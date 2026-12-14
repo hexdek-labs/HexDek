@@ -404,7 +404,6 @@ func readTriageLogIfAny(t *testing.T, path string) []judgeViolationRecord {
 	return readTriageLog(t, path)
 }
 
-
 // TestJudgeWatchdog_LivenessHangTimerFires pins the live wall_clock
 // self-report: a sampled game that never reaches Finish writes a
 // liveness record with the repro seed once the budget elapses.
@@ -455,6 +454,29 @@ func TestJudgeWatchdog_LivenessFinishDisarmsTimer(t *testing.T) {
 	}
 }
 
+// TestJudgeWatchdog_SwallowContractGuardIsNotAViolation pins the OTHER side
+// of the cap-contract distinction: a swallow-contract guard bounds the damage
+// and deliberately lets the game continue, so firing one without a decided end
+// is correct behaviour and must NOT be reported. Without this, the obvious
+// "fix" to its sibling test above is to widen DrawContractGuards, which would
+// turn every bounded-but-healthy stack drain into a liveness violation.
+func TestJudgeWatchdog_SwallowContractGuardIsNotAViolation(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "violations.jsonl")
+	w := &judgeWatchdog{gameRate: 1.0, logPath: logPath}
+	rng := rand.New(rand.NewSource(1))
+	jr := w.beginGame(rng, 271828, nil)
+
+	gs := gameengine.NewGameState(2, rand.New(rand.NewSource(2)), nil)
+	gameengine.LogLoopGuardFired(gs, "drain_iteration_cap", map[string]interface{}{"stack_remaining": 3})
+
+	jr.Finish(gs, nil, nil)
+	for _, r := range readTriageLogIfAny(t, logPath) {
+		if r.Dimension == judge.DimensionLiveness && r.Rule == "cap_contract" {
+			t.Errorf("swallow-contract guard reported as a cap_contract breach: %+v", r)
+		}
+	}
+}
+
 // TestJudgeWatchdog_LivenessCapContractViaUniformEvent: a game whose
 // event log carries a loop_guard_fired but no decided end must write a
 // liveness/cap_contract record — scanning the UNIFORM event kind, not
@@ -466,7 +488,17 @@ func TestJudgeWatchdog_LivenessCapContractViaUniformEvent(t *testing.T) {
 	jr := w.beginGame(rng, 314159, nil)
 
 	gs := gameengine.NewGameState(2, rand.New(rand.NewSource(2)), nil)
-	gameengine.LogLoopGuardFired(gs, "drain_iteration_cap", map[string]interface{}{"stack_remaining": 3})
+	// r177: the fixture must name a DRAW-contract guard. This previously used
+	// drain_iteration_cap, which is SWALLOW-contract and therefore emits no
+	// violation, so the test failed deterministically for ~2 months while
+	// looking like an engine red. The distinction is real: at the iteration
+	// cap DrainStack does NOT clear gs.Stack, so the leftover items persist
+	// and a later drain continues them — the wall-clock deadline is what
+	// terminates, not the cap. sba_max_passes differs because it genuinely
+	// cannot make progress (CR 104.4b draws the game). Do not "fix" this by
+	// adding drain_iteration_cap to judge.DrawContractGuards; that would
+	// report a draw-contract breach every time a deep stack merely yielded.
+	gameengine.LogLoopGuardFired(gs, "trigger_loop_cap", map[string]interface{}{"fires": 3})
 	// Game did NOT end: the guard's abort-as-draw contract is broken.
 
 	jr.Finish(gs, nil, nil)
