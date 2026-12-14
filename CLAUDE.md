@@ -260,6 +260,39 @@ Fetch oracle data: `scripts/fetch-oracle.sh`
 - [ ] Tutor inference for modal spells and complex wording
 - [ ] NLP-grade oracle text parsing (replace substring matching for edge cases)
 
+## Operating Notes (Hex)
+
+> Standing instructions for the agent working this repo. Added 2026-12-14 on wiedeman's call.
+
+- **Model / effort:** the HexDek Discord lane runs `claude-fable-5-2` at effort `high`.
+  Set in two places and BOTH are needed — `~/.local/share/botfather/start-hexdek.sh` (`MODEL=`,
+  because the `--model` flag overrides settings) and `~/.claude/settings.json` under
+  `modelSettings."claude-fable-5-2".effortLevel`. Effort is fixed per session, so a change
+  only takes effect on the next lane restart. The sibling `modelSettings."claude-opus-5"`
+  entry pins opus-5 to `medium` and will silently override the global `high` if a lane is
+  ever switched back to that model.
+- **Subagents / fan-out: my discretion.** Authorised 2026-12-14 — no need to ask before
+  spawning subagents or a swarm for HexDek work. Judgement still applies: delegate genuinely
+  parallel or read-across-many-files work, do small bounded checks inline, and never delegate
+  a check that is cheaper to run directly. Brief an agent with the goal, what is already ruled
+  out, and the files worth reading — that brief is all the context it gets.
+- **CHECK WHICH COMMIT YOU ARE READING BEFORE TRUSTING THIS FILE.** On 2026-12-14 the local
+  checkout sat on `dev/mobile-blank-tabs-r60`, **2,695 commits behind origin/main**, carrying a
+  `CLAUDE.md` with **9** Open Issue Log rows where main has **44**. Committing that file would
+  have deleted 35 genuinely open rows. One command answers it:
+  `git diff --stat origin/main -- CLAUDE.md`. A row written in a stale checkout is not filed,
+  and an Issue Log read from one is fiction. Verify rows against `origin/main`, not the tree.
+- **Working tree hygiene for delegated work:** this repo is routinely dirty with in-flight
+  work (481 dirty entries on 2026-12-14). Subagents get read-only instructions on the tree,
+  scripts go in a scratchpad, and any worktree lives under `/private/tmp`, never inside the
+  repo. Commit explicit paths (`git commit -o <paths>`) so another worker's staged changes
+  cannot sweep in.
+- **Disk is a recurring outage cause, not a one-off.** `~/hexdek/server.log` on .206 reached
+  **3.58 GB unrotated** and a full disk killed the production API on 2026-11-19 17:00; the same
+  class of failure killed the Discord pusher on 2026-12-01. Check free space before blaming
+  code for a process that stopped.
+- **Never announce an unverified fix and never give an ETA** in any user-facing room.
+
 ## Issue Log
 
 > **Rule:** ANY time a test, audit, Goldilocks run, Loki fuzz, or manual investigation surfaces a bug, invariant violation, or unexpected behavior — log it here IMMEDIATELY. No exceptions. Format: date, source, description, status.
