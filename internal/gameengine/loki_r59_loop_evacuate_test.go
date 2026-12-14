@@ -29,7 +29,7 @@ func TestEvacuateStackSpellsToGraveyard_NoOpLoopBranch(t *testing.T) {
 	gs.Stack = append(gs.Stack, &StackItem{Card: spell, Controller: 0, ID: 99})
 
 	pre := len(gs.Seats[0].Graveyard) + len(gs.Stack)
-	evacuateStackSpellsToGraveyard(gs)
+	evacuateStackSpellsToGraveyard(gs, "loop_shortcut_break")
 	gs.Stack = gs.Stack[:0]
 	post := len(gs.Seats[0].Graveyard) + len(gs.Stack)
 
@@ -50,7 +50,7 @@ func TestEvacuateStackSpellsToGraveyard_RoutesByOwnerNotController(t *testing.T)
 	spell := &Card{Name: "A Tale for the Ages", Owner: 1}
 	gs.Stack = append(gs.Stack, &StackItem{Card: spell, Controller: 0, ID: 101})
 
-	evacuateStackSpellsToGraveyard(gs)
+	evacuateStackSpellsToGraveyard(gs, "loop_shortcut_break")
 
 	if len(gs.Seats[1].Graveyard) != 1 || gs.Seats[1].Graveyard[0] != spell {
 		t.Fatalf("expected spell to land in OWNER seat 1 graveyard, got seat0=%v seat1=%v",
@@ -76,7 +76,7 @@ func TestEvacuateStackSpellsToGraveyard_SkipsCopiesAndAbilities(t *testing.T) {
 	gs.Stack = append(gs.Stack, &StackItem{Card: copyCard, Controller: 0, IsCopy: true, ID: 1})
 	gs.Stack = append(gs.Stack, &StackItem{Card: abilityCard, Source: srcPerm, Controller: 0, ID: 2})
 
-	evacuateStackSpellsToGraveyard(gs)
+	evacuateStackSpellsToGraveyard(gs, "loop_shortcut_break")
 
 	if len(gs.Seats[0].Graveyard) != 0 {
 		t.Fatalf("copies and ability items must not be placed in graveyard, got %v", gs.Seats[0].Graveyard)

@@ -9,8 +9,8 @@ package gameengine
 // iteration count, advance the game state.
 
 const (
-	loopMinReps    = 3  // require 3 full repetitions to confirm a loop
-	loopMaxPeriod  = 6  // check periods 1-6 (covers all real MTG loops)
+	loopMinReps    = 3   // require 3 full repetitions to confirm a loop
+	loopMaxPeriod  = 6   // check periods 1-6 (covers all real MTG loops)
 	loopMaxProject = 500 // max cycles to project forward
 	loopPermCap    = 200 // per-seat permanent cap for projection
 )
@@ -219,18 +219,18 @@ func (ld *loopDetector) projectAndApply(gs *GameState) bool {
 		}
 	}
 	if allZero {
-		evacuateStackSpellsToGraveyard(gs)
+		evacuateStackSpellsToGraveyard(gs, "loop_shortcut_break")
 		gs.Stack = gs.Stack[:0]
 		cycleIIDs, cycleNames := extractCycleIIDs(ld.snapshots, period)
 		gs.LogEvent(Event{
 			Kind:   "loop_shortcut",
 			Source: "no_op_loop",
 			Details: map[string]interface{}{
-				"period":             period,
-				"action":             "break_no_op",
-				"rule":               "727",
-				"cycle_length":       period,
-				"participating_iids": cycleIIDs,
+				"period":              period,
+				"action":              "break_no_op",
+				"rule":                "727",
+				"cycle_length":        period,
+				"participating_iids":  cycleIIDs,
 				"participating_names": cycleNames,
 			},
 		})
@@ -280,7 +280,7 @@ func (ld *loopDetector) projectAndApply(gs *GameState) bool {
 		}
 	}
 	if maxCycles <= 0 {
-		evacuateStackSpellsToGraveyard(gs)
+		evacuateStackSpellsToGraveyard(gs, "loop_shortcut_break")
 		gs.Stack = gs.Stack[:0]
 		return true
 	}
@@ -327,7 +327,7 @@ func (ld *loopDetector) projectAndApply(gs *GameState) bool {
 		}
 	}
 
-	evacuateStackSpellsToGraveyard(gs)
+	evacuateStackSpellsToGraveyard(gs, "loop_shortcut_break")
 	gs.Stack = gs.Stack[:0]
 
 	cycleIIDs, cycleNames := extractCycleIIDs(ld.snapshots, period)
@@ -376,7 +376,7 @@ func (ld *loopDetector) projectAndApply(gs *GameState) bool {
 // cap), nuking gs.Stack vanishes the card and breaks zone conservation
 // — see Loki r44 game 420 / Breya pod / Dragonborn Looter +
 // A Tale for the Ages disappearing post-Unholy-Indenture reanimate loop.
-func evacuateStackSpellsToGraveyard(gs *GameState) {
+func evacuateStackSpellsToGraveyard(gs *GameState, reason string) {
 	if gs == nil {
 		return
 	}
@@ -407,7 +407,7 @@ func evacuateStackSpellsToGraveyard(gs *GameState) {
 			Seat:   owner,
 			Source: item.Card.DisplayName(),
 			Details: map[string]interface{}{
-				"reason": "loop_shortcut_break",
+				"reason": reason,
 				"to":     "graveyard",
 				"rule":   "727",
 			},

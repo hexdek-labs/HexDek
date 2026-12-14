@@ -95,6 +95,17 @@ func DrainStack(gs *GameState) {
 	gs.Flags["drain_depth"]++
 	defer func() { gs.Flags["drain_depth"]-- }()
 	if gs.Flags["drain_depth"] > maxDrainRecursion {
+		// r177: this truncation used to drop the slice outright. A real
+		// (non-copy) spell card on the stack is a real card, so dropping it
+		// DELETES it from the game and trips ZoneConservation "real cards
+		// disappeared" — the r44/game-420 cluster. loop_shortcut.go's three
+		// truncation sites all evacuate first; this one was missed by that
+		// sweep, and because it emitted nothing its firing was unobservable
+		// (a server.log grep for it can only ever return zero).
+		LogLoopGuardFired(gs, "drain_recursion_cap", map[string]interface{}{
+			"stack_remaining": len(gs.Stack), "cap": maxDrainRecursion,
+		})
+		evacuateStackSpellsToGraveyard(gs, "drain_recursion_cap")
 		gs.Stack = gs.Stack[:0]
 		return
 	}
