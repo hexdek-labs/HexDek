@@ -37,4 +37,7 @@ func init() {
 	// bare init() registration is stripped by Reset() (the Sai-fix gap),
 	// so re-register on Reset to keep ownership — and the handlers — alive.
 	AddResetHook(registerEtbLibraryTutorFamily)
+	// r176: the sibling family above was registered in init() but never
+	// hooked, so Reset() stripped it permanently (measured: 9 handlers lost).
+	AddResetHook(registerShuffleSelfFromGraveFamily)
 }
