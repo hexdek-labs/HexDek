@@ -112,9 +112,18 @@ func splitConditional(raw string) (string, string) {
 }
 
 var (
-	reYouControl      = regexp.MustCompile(`^you control (?:a |an |another )?(.+)$`)
-	reYouDontControl  = regexp.MustCompile(`^you (?:don't|do not) control (?:a |an )?(.+)$`)
-	reControlNo       = regexp.MustCompile(`^you control no (.+)$`)
+	reYouControl     = regexp.MustCompile(`^you control (?:a |an |another )?(.+)$`)
+	reYouDontControl = regexp.MustCompile(`^you (?:don't|do not) control (?:a |an )?(.+)$`)
+	reControlNo      = regexp.MustCompile(`^you control no (.+)$`)
+	// r178 — quantified control gates. These MUST be tried before
+	// reYouControl, whose `(.+)` swallows the quantifier and hands
+	// countControlledByType an unmatchable filter ("three or more
+	// artifacts"). Before r178 reControlNo was dead for exactly that
+	// reason: reYouControl matched "you control no X" first, so the
+	// negation never ran and the gate read false where it should read
+	// true.
+	reControlCount    = regexp.MustCompile(`^you control (\w+) or (more|fewer|less) (.+)$`)
+	reControlExactly  = regexp.MustCompile(`^you control exactly (\w+) (.+)$`)
 	reGraveyardCount  = regexp.MustCompile(`^there are (?:(\d+)|five|four|three|seven|ten) or more cards in your graveyard`)
 	reGraveyardGE     = regexp.MustCompile(`^(?:you have |there are )(?:(\d+)|five|four|three|seven|ten) or more (?:cards? )?(?:in (?:your )?graveyard|(?:creature|instant|sorcery|mana value) cards? in your graveyard|mana values? among cards in your graveyard)`)
 	reLifeGE          = regexp.MustCompile(`^(?:you have|your life total is) (\d+) or more life`)
@@ -133,13 +142,33 @@ var (
 	reCounterOnSelf   = regexp.MustCompile(`^(?:it|~|this creature) has (?:a |an |one or more )?(\+\d+/\+\d+|\-\d+/\-\d+|\w+) counters? on it`)
 	reNoCounterOnSelf = regexp.MustCompile(`^(?:it|~|this creature) (?:has|had) no (\+\d+/\+\d+|\-\d+/\-\d+|\w+) counters? on it`)
 	reManaSpent       = regexp.MustCompile(`^at least (\d+) (\w+) mana was spent`)
+	// r178 — state-of-self gates. reSelfIs below is greedy enough to
+	// claim all of these as *type* checks ("this creature is tapped" ->
+	// self_is_type("tapped")), which self_is_type then answers false
+	// forever. They are matched first and routed to real kinds; the
+	// states the engine does not track are rejected outright by
+	// reSelfIsNonType so they stay honestly unrecognized instead of
+	// masquerading as an evaluated type gate.
+	reSelfTapped       = regexp.MustCompile(`^(?:it|~|this (?:creature|permanent|artifact)|that creature) is tapped$`)
+	reSelfUntapped     = regexp.MustCompile(`^(?:it|~|this (?:creature|permanent|artifact)|that creature) is untapped$`)
+	reCreatureDied     = regexp.MustCompile(`^a creature died(?: under your control)? this turn$`)
+	reMonarch          = regexp.MustCompile(`^you'?re the monarch$`)
+	reNoCardsInHand    = regexp.MustCompile(`^you have no cards in hand$`)
+	reControlCommander = regexp.MustCompile(`^you control (?:your|a) commander$`)
+	// Coven, spelled out. The quantified-control arm would hand the
+	// "with different powers" clause to countControlledByType, which
+	// cannot express it; CovenActive can, and already does.
+	reCoven = regexp.MustCompile(`^you control three or more creatures with different powers$`)
+	// States that are genuinely about the source but are NOT card types.
+	// self_is_type would answer every one of them false.
+	reSelfIsNonType = regexp.MustCompile(`^(?:it|~|this (?:creature|permanent|spell|card)|that creature) (?:is|was) (?:a |an )?(?:suspected|monstrous|renowned|enchanted|equipped|attacking|blocked|blocking|bargained|historic|modified|face up|face down|on the battlefield|in (?:your|the) (?:graveyard|command zone|hand)|destroyed|dealt damage|the (?:second|third|first) spell)`)
 	// CR §603.6c "if you cast it" intervening-if. Matches "you cast it",
 	// "you cast this", "it was cast", and "it was cast from your hand"
 	// variants. The inverse forms ("wasn't cast", "you didn't cast it")
 	// are handled by reSelfNotCast below.
-	reYouCastIt   = regexp.MustCompile(`^you cast (?:it|this|~|this (?:creature|spell|permanent))(?: from your hand)?$`)
-	reSelfWasCast = regexp.MustCompile(`^(?:it|~|this (?:creature|spell|permanent)) was cast(?: from your hand)?$`)
-	reSelfNotCast = regexp.MustCompile(`^(?:(?:it|~|this (?:creature|spell|permanent)) (?:wasn'?t|was not) cast|you (?:didn'?t|did not) cast (?:it|this|~))$`)
+	reYouCastIt    = regexp.MustCompile(`^you cast (?:it|this|~|this (?:creature|spell|permanent))(?: from your hand)?$`)
+	reSelfWasCast  = regexp.MustCompile(`^(?:it|~|this (?:creature|spell|permanent)) was cast(?: from your hand)?$`)
+	reSelfNotCast  = regexp.MustCompile(`^(?:(?:it|~|this (?:creature|spell|permanent)) (?:wasn'?t|was not) cast|you (?:didn'?t|did not) cast (?:it|this|~))$`)
 	reCastFromHand = regexp.MustCompile(`from your hand`)
 )
 
@@ -164,13 +193,37 @@ func parseConditionText(cond string) *gameast.Condition {
 		return &gameast.Condition{Kind: "self_was_not_cast"}
 	}
 
+	// Named control gates come before the generic ones: reYouControl's
+	// trailing `(.+)` swallows every one of them otherwise.
+	if reControlCommander.MatchString(cond) {
+		return &gameast.Condition{Kind: "you_control_commander"}
+	}
+	if reCoven.MatchString(cond) {
+		return &gameast.Condition{Kind: "coven"}
+	}
+	// Quantified and negated control gates come next: reYouControl's
+	// trailing `(.+)` would otherwise swallow the quantifier.
+	if m := reControlNo.FindStringSubmatch(cond); m != nil {
+		return &gameast.Condition{Kind: "you_dont_control", Args: []interface{}{m[1]}}
+	}
+	if m := reControlCount.FindStringSubmatch(cond); m != nil {
+		if n, ok := wordToInt(m[1]); ok {
+			op := ">="
+			if m[2] != "more" {
+				op = "<="
+			}
+			return &gameast.Condition{Kind: "you_control_count", Args: []interface{}{m[3], op, n}}
+		}
+	}
+	if m := reControlExactly.FindStringSubmatch(cond); m != nil {
+		if n, ok := wordToInt(m[1]); ok {
+			return &gameast.Condition{Kind: "you_control_count", Args: []interface{}{m[2], "==", n}}
+		}
+	}
 	if m := reYouControl.FindStringSubmatch(cond); m != nil {
 		return &gameast.Condition{Kind: "you_control", Args: []interface{}{m[1]}}
 	}
 	if m := reYouDontControl.FindStringSubmatch(cond); m != nil {
-		return &gameast.Condition{Kind: "you_dont_control", Args: []interface{}{m[1]}}
-	}
-	if m := reControlNo.FindStringSubmatch(cond); m != nil {
 		return &gameast.Condition{Kind: "you_dont_control", Args: []interface{}{m[1]}}
 	}
 
@@ -230,6 +283,26 @@ func parseConditionText(cond string) *gameast.Condition {
 		return &gameast.Condition{Kind: "mana_spent", Args: []interface{}{m[2], n}}
 	}
 
+	if reSelfTapped.MatchString(cond) {
+		return &gameast.Condition{Kind: "self_is_tapped"}
+	}
+	if reSelfUntapped.MatchString(cond) {
+		return &gameast.Condition{Kind: "self_is_untapped"}
+	}
+	if reCreatureDied.MatchString(cond) {
+		return &gameast.Condition{Kind: "creature_died_this_turn"}
+	}
+	if reMonarch.MatchString(cond) {
+		return &gameast.Condition{Kind: "you_are_monarch"}
+	}
+	if reNoCardsInHand.MatchString(cond) {
+		return &gameast.Condition{Kind: "hellbent"}
+	}
+	// A state-of-self clause that is not a type check must not be handed
+	// to self_is_type, which would answer it false forever.
+	if reSelfIsNonType.MatchString(cond) {
+		return &gameast.Condition{Kind: "raw", Args: []interface{}{cond}}
+	}
 	if m := reSelfIs.FindStringSubmatch(cond); m != nil {
 		return &gameast.Condition{Kind: "self_is_type", Args: []interface{}{m[1]}}
 	}

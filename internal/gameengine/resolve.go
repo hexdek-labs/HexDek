@@ -418,6 +418,17 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 	if c == nil {
 		return true
 	}
+	// r178 — a raw-text gate ("if", "etb_if") carries an undecomposed
+	// oracle clause instead of structured args. Re-parse it through the
+	// grammar parseConditionText already speaks. A clause that does not
+	// map to something we can answer honestly returns nil and falls
+	// through to the fail-closed default below, still counted under its
+	// original kind. See condition_if_reparse_r178.go.
+	if rawConditionKinds[c.Kind] {
+		if inner := reparseRawCondition(c); inner != nil {
+			return evalCondition(gs, src, inner)
+		}
+	}
 	switch c.Kind {
 	case "life_threshold":
 		// args = (op, n). MVP: check source controller's life.
@@ -610,6 +621,98 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		}
 		return src.Flags["was_cast"] == 0
 
+	case "you_control_count":
+		// r178 — args = (filter, op, n). The quantified form of
+		// you_control ("you control three or more artifacts"). Before
+		// r178 the quantifier stayed glued to the filter and
+		// countControlledByType matched nothing, so every one of these
+		// read a confident zero.
+		if src == nil || len(c.Args) < 3 {
+			return false
+		}
+		filter, _ := c.Args[0].(string)
+		op, _ := c.Args[1].(string)
+		n, _ := asInt(c.Args[2])
+		return compareInt(countControlledByType(gs, src.Controller, filter), op, n)
+
+	case "you_control_creature_power_ge":
+		// args = (n). Live census on .206 read 26,411 fail-closed
+		// evaluations of this kind — it is emitted directly by Thor,
+		// not only via the raw-text path.
+		if src == nil || len(c.Args) < 1 {
+			return false
+		}
+		n, _ := asInt(c.Args[0])
+		for _, p := range gs.Seats[src.Controller].Battlefield {
+			if p == nil || !p.hasType("creature") {
+				continue
+			}
+			if p.Power() >= n {
+				return true
+			}
+		}
+		return false
+
+	case "self_is_tapped":
+		if src == nil {
+			return false
+		}
+		return src.Tapped
+
+	case "self_is_untapped":
+		if src == nil {
+			return false
+		}
+		return !src.Tapped
+
+	case "self_has_counter":
+		// args = (kind). "if it has a +1/+1 counter on it" — the
+		// one-or-more form of counter_on_self.
+		if src == nil || len(c.Args) < 1 {
+			return false
+		}
+		kind, _ := c.Args[0].(string)
+		if src.Counters == nil {
+			return false
+		}
+		return src.Counters[kind] > 0
+
+	case "creature_died_this_turn", "morbid":
+		// CR §702 morbid. gs.Flags["creature_died_this_turn"] is
+		// maintained by zone_change.go for both death paths.
+		if gs == nil || gs.Flags == nil {
+			return false
+		}
+		return gs.Flags["creature_died_this_turn"] > 0
+
+	case "fateful_hour":
+		// Fateful hour — controller at 5 or less life.
+		if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
+			return false
+		}
+		return gs.Seats[src.Controller].Life <= 5
+
+	case "you_are_monarch":
+		if src == nil {
+			return false
+		}
+		return IsMonarch(gs, src.Controller)
+
+	case "you_control_commander", "lieutenant":
+		// Lieutenant — "as long as you control your commander".
+		if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
+			return false
+		}
+		for _, p := range gs.Seats[src.Controller].Battlefield {
+			if p == nil || p.Card == nil {
+				continue
+			}
+			if IsCommanderCard(gs, src.Controller, p.Card) {
+				return true
+			}
+		}
+		return false
+
 	case "raw":
 		// Parser-recognized conditional whose text couldn't be
 		// decomposed — retains default-true (see doc comment above).
@@ -716,7 +819,7 @@ func countControlledByType(gs *GameState, seat int, filter string) int {
 				continue
 			}
 		}
-		if filter == "" || filter == "permanent" || p.hasType(filter) || cardHasType(p.Card, filter) || cardHasSubtype(p.Card, filter) {
+		if filter == "" || filter == "permanent" || matchesControlFilter(p, filter) {
 			if minPower >= 0 && p.Card.BasePower < minPower {
 				continue
 			}
