@@ -423,10 +423,16 @@ func ControlsCommander(gs *GameState, seatIdx int) bool {
 		if perm == nil || perm.Card == nil || perm.Controller != seatIdx {
 			continue
 		}
-		for _, cname := range seat.CommanderNames {
-			if DFCCardMatchesName(perm.Card, cname) {
-				return true
-			}
+		// r178 — route through the canonical identity predicate rather
+		// than matching names here. IsCommanderCard applies CR §903.3a:
+		// a TOKEN copy of a commander (Helm of the Host, Cackling
+		// Counterpart, Mimic Vat) shares the name but is not the card.
+		// The local name match counted such a token, so the free-spell
+		// family (Fierce Guardianship, Deadly Rollick, Deflecting Swat,
+		// Flawless Maneuver) would cast for free off a token copy while
+		// the real commander sat in the command zone.
+		if IsCommanderCard(gs, seatIdx, perm.Card) {
+			return true
 		}
 	}
 	return false

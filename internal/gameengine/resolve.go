@@ -399,9 +399,12 @@ func resolvePaidOptionalCost(gs *GameState, src *Permanent, c *gameast.Condition
 			return true, false
 		}
 		return true, Forage(gs, src.Controller, sourceName(src))
-	default:
-		return false, false
 	}
+	// r178 — the resource costs (mana, energy, life, discard, loot).
+	// Forage above is 2 of the corpus's 717 nodes; everything else used
+	// to fall straight through to the fail-closed default. See
+	// paid_optional_cost_r178.go.
+	return payOptionalCost(gs, src, name)
 }
 
 // evalCondition evaluates a boolean condition. MVP supports the common
@@ -703,15 +706,7 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
 			return false
 		}
-		for _, p := range gs.Seats[src.Controller].Battlefield {
-			if p == nil || p.Card == nil {
-				continue
-			}
-			if IsCommanderCard(gs, src.Controller, p.Card) {
-				return true
-			}
-		}
-		return false
+		return ControlsCommander(gs, src.Controller)
 
 	case "raw":
 		// Parser-recognized conditional whose text couldn't be
