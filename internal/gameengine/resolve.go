@@ -487,8 +487,9 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		}
 		return CheckRaid(gs, src.Controller)
 
-	case "kicked":
-		// Kicker is tracked as a flag on the permanent.
+	case "kicked", "was_kicked":
+		// Kicker is tracked as a flag on the permanent. Thor emits both
+		// spellings; r178 aliases them rather than leaving one failing closed.
 		if src == nil {
 			return false
 		}
@@ -523,7 +524,7 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		}
 		return CovenActive(gs, src.Controller)
 
-	case "descended_this_turn":
+	case "descended_this_turn", "you_descended_this_turn":
 		if src == nil {
 			return false
 		}
@@ -707,6 +708,85 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 			return false
 		}
 		return ControlsCommander(gs, src.Controller)
+
+	// r178 — ability-word gates. Every predicate below already existed,
+	// exported, with its own tests; evalCondition simply never called
+	// any of them, so a threshold / delirium / metalcraft / spell
+	// mastery / ferocious / raid gate in CONDITION position fell to the
+	// fail-closed default while the card's rider-position gate worked
+	// fine. 201 nodes across 201 cards in the 2026-10-16 dataset.
+	//
+	// Deliberately NOT wired, because the AST does not carry enough to
+	// answer them and a guess would be worse than a counted no-op:
+	//   domain (21 nodes)            — a COUNT with no threshold in args
+	//   did_prior_action (191)       — which prior action? no args
+	//   no_spells_cast_last_turn (32) and its twin — the engine keeps no
+	//                                  previous-turn spell history
+	//   landfall (5)                 — no per-seat land-entered flag
+	// Each stays on the census burn-down list.
+	case "threshold":
+		if src == nil {
+			return false
+		}
+		return ThresholdActive(gs, src.Controller)
+
+	case "delirium":
+		if src == nil {
+			return false
+		}
+		return DeliriumActive(gs, src.Controller)
+
+	case "metalcraft":
+		if src == nil {
+			return false
+		}
+		return MetalcraftActive(gs, src.Controller)
+
+	case "spell_mastery":
+		if src == nil {
+			return false
+		}
+		return SpellMasteryActive(gs, src.Controller)
+
+	case "ferocious":
+		if src == nil {
+			return false
+		}
+		return FerociousActive(gs, src.Controller)
+
+	case "raid":
+		if src == nil {
+			return false
+		}
+		return RaidActive(gs, src.Controller)
+
+	case "gained_life_this_turn":
+		if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
+			return false
+		}
+		return gs.Seats[src.Controller].Turn.LifeGained > 0
+
+	case "it_was_a_creature":
+		// A dies/leaves gate — "it" is the source, past tense.
+		if src == nil {
+			return false
+		}
+		return src.hasType("creature") || (src.Card != nil && cardHasType(src.Card, "creature"))
+
+	case "no_creatures_on_battlefield":
+		// Board-wide, not per-seat: "if there are no creatures on the
+		// battlefield" counts every seat.
+		for i := range gs.Seats {
+			if gs.Seats[i] == nil {
+				continue
+			}
+			for _, p := range gs.Seats[i].Battlefield {
+				if p != nil && p.hasType("creature") {
+					return false
+				}
+			}
+		}
+		return true
 
 	case "raw":
 		// Parser-recognized conditional whose text couldn't be
