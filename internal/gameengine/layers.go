@@ -167,17 +167,27 @@ type ContinuousEffect struct {
 	// carried through for forward-compat with a future dependency
 	// resolver.
 	DependsOn []string
+
+	// StaticCondition is the "as long as X" gate from the Static
+	// ability that generated this effect (r178). Evaluated FRESH in
+	// applyLayer's candidate filter on every layer pass, for the same
+	// reason Predicate is: a coven or threshold gate flips mid-turn as
+	// the board changes. nil for an unconditional effect, which is
+	// almost all of them. See static_condition_gate_r178.go — before
+	// r178 the gate was dropped at registration and the effect ran
+	// permanently.
+	StaticCondition *gameast.Condition
 }
 
 // Layer order constants.
 const (
-	LayerCopy       = 1 // §613.1a
-	LayerControl    = 2 // §613.1b
-	LayerText       = 3 // §613.1c
-	LayerType       = 4 // §613.1d
-	LayerColor      = 5 // §613.1e
-	LayerAbility    = 6 // §613.1f
-	LayerPT         = 7 // §613.1g / §613.4
+	LayerCopy    = 1 // §613.1a
+	LayerControl = 2 // §613.1b
+	LayerText    = 3 // §613.1c
+	LayerType    = 4 // §613.1d
+	LayerColor   = 5 // §613.1e
+	LayerAbility = 6 // §613.1f
+	LayerPT      = 7 // §613.1g / §613.4
 )
 
 // Duration tags. Mirror Python DURATION_* constants.
@@ -249,6 +259,14 @@ func (gs *GameState) RegisterContinuousEffect(ce *ContinuousEffect) *ContinuousE
 	}
 	if ce.Duration == "" {
 		ce.Duration = DurationPermanent
+	}
+	// r178 — stamp the enclosing Static's "as long as X" gate onto the
+	// effect. registerASTStaticEffects sets pendingStaticCondition for
+	// the duration of one Static's registration, so every effect that
+	// Static produces inherits its gate without touching the ~40
+	// per-ModKind register helpers between here and there.
+	if ce.StaticCondition == nil && gs.pendingStaticCondition != nil {
+		ce.StaticCondition = gs.pendingStaticCondition
 	}
 	gs.ContinuousEffects = append(gs.ContinuousEffects, ce)
 	gs.InvalidateCharacteristicsCache()
@@ -476,10 +494,10 @@ func containsFold(xs []string, want string) bool {
 //  2. Compute BaseCharacteristics (printed, with face-down override).
 //  3. For layer in (1, 2, 3, 4, 5, 6, 7a, 7b, 7c, 7d, 7e):
 //     a. Gather every ContinuousEffect in gs.ContinuousEffects whose
-//        (Layer, Sublayer) matches.
+//     (Layer, Sublayer) matches.
 //     b. Sort by (Timestamp ascending, SourcePerm pointer for stability).
 //     c. For each: if Predicate(gs, perm) is true, call
-//        ApplyFn(gs, perm, chars).
+//     ApplyFn(gs, perm, chars).
 //  4. Apply counter P/T modifications (§613.4c): +1/+1 counter → +1/+1,
 //     -1/-1 counter → -1/-1. Applied post-layer because the engine
 //     doesn't track per-counter timestamps. Also add +N/+N from
@@ -843,6 +861,12 @@ func applyLayer(gs *GameState, perm *Permanent, chars *Characteristics, layer in
 		if ce.SourcePerm != nil && ce.SourcePerm.PhasedOut {
 			continue
 		}
+		// r178 — "as long as X" gate on the generating Static. Checked
+		// here, beside the phased-out skip, because both ask the same
+		// question: does this registered effect function right now.
+		if ce.StaticCondition != nil && !staticConditionApplies(gs, ce) {
+			continue
+		}
 		if ce.Layer != layer {
 			continue
 		}
@@ -1169,9 +1193,9 @@ func CopyPermanentLayered(gs *GameState, target, source *Permanent, duration str
 		Source: srcBase.Name,
 		Details: map[string]interface{}{
 			"target_timestamp": target.Timestamp,
-			"source_name":     srcBase.Name,
-			"duration":        duration,
-			"rule":            "707.2",
+			"source_name":      srcBase.Name,
+			"duration":         duration,
+			"rule":             "707.2",
 		},
 	})
 }
@@ -1188,15 +1212,16 @@ func CopyPermanentLayered(gs *GameState, target, source *Permanent, duration str
 // per_card_runtime.py _humility_strip_abilities.
 //
 // CR §613 citations:
-//   §613.1f layer 6  — ability-removing effects
-//   §613.4b layer 7b — set P/T to a specific value
+//
+//	§613.1f layer 6  — ability-removing effects
+//	§613.4b layer 7b — set P/T to a specific value
 func RegisterHumility(gs *GameState, p *Permanent) {
 	if p == nil {
 		return
 	}
 	ts := gs.NextTimestamp()
 	stripAbilities := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types,"creature") {
+		if !charsHaveType(chars.Types, "creature") {
 			return
 		}
 		chars.Abilities = nil
@@ -1204,7 +1229,7 @@ func RegisterHumility(gs *GameState, p *Permanent) {
 		chars.LostAllAbilities = true
 	}
 	setBase11 := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types,"creature") {
+		if !charsHaveType(chars.Types, "creature") {
 			return
 		}
 		chars.Power = 1
@@ -1551,12 +1576,12 @@ func RegisterOpalescence(gs *GameState, p *Permanent) {
 		return true
 	}
 	addCreatureType := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types,"creature") {
+		if !charsHaveType(chars.Types, "creature") {
 			chars.Types = append(chars.Types, "creature")
 		}
 	}
 	setPtToCMC := func(_ *GameState, t *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types,"creature") {
+		if !charsHaveType(chars.Types, "creature") {
 			return
 		}
 		// Opalescence only SETS P/T on permanents it turned INTO
@@ -2210,7 +2235,7 @@ func RegisterMycosynthLattice(gs *GameState, p *Permanent) {
 	}
 	ts := gs.NextTimestamp()
 	addArtifact := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types,"artifact") {
+		if !charsHaveType(chars.Types, "artifact") {
 			chars.Types = append(chars.Types, "artifact")
 		}
 	}
@@ -2319,7 +2344,7 @@ func RegisterEnsoulArtifact(gs *GameState, p *Permanent) {
 		return t == source.AttachedTo
 	}
 	addCreatureType := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types,"creature") {
+		if !charsHaveType(chars.Types, "creature") {
 			chars.Types = append(chars.Types, "creature")
 		}
 	}
@@ -2390,7 +2415,7 @@ func RegisterConspiracy(gs *GameState, p *Permanent) {
 		return false
 	}
 	addChosenSubtype := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types,"creature") {
+		if !charsHaveType(chars.Types, "creature") {
 			return
 		}
 		for _, s := range chars.Subtypes {
@@ -2640,7 +2665,12 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 	if p.Card.AST == nil {
 		return
 	}
+	// r178 — the gate is scoped to one Static at a time; clear it on the
+	// way out so a conditional Static cannot leak onto anything
+	// registered after this card.
+	defer func() { gs.pendingStaticCondition = nil }()
 	for _, ab := range p.Card.AST.Abilities {
+		gs.pendingStaticCondition = nil
 		st, ok := ab.(*gameast.Static)
 		if !ok || st.Modification == nil {
 			continue
@@ -2663,6 +2693,13 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 		if st.Modification.Layer == "" && !staticKindAllowedLayerless(st.Modification.ModKind) {
 			continue
 		}
+		// r178 — scope this Static's gate over everything it registers.
+		// Set immediately before the switch and cleared at the top of
+		// the next iteration (and after the loop), NOT via defer: a
+		// defer inside a loop fires at function exit, so the first
+		// conditional Static would have stamped its gate onto every
+		// later unconditional one on the same card.
+		gs.pendingStaticCondition = st.Condition
 		mod := st.Modification
 		switch mod.ModKind {
 

@@ -341,6 +341,13 @@ type GameState struct {
 	// r156 — the per-Permanent slot replaced the map; only the epoch
 	// lives here now. Bumping it invalidates every permanent at once
 	// without touching any of them.
+	// pendingStaticCondition carries the "as long as X" gate of the
+	// Static ability currently being registered, so every continuous
+	// effect it produces inherits that gate (r178). Scoped to one
+	// Static inside registerASTStaticEffects and nil everywhere else —
+	// never serialized, never read outside registration.
+	pendingStaticCondition *gameast.Condition
+
 	charCacheEpoch uint64
 
 	// r159 — free list of n*n dependency matrices for DependencyOrder.
