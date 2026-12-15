@@ -1,6 +1,8 @@
 package gameengine
 
 import (
+	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -148,4 +150,46 @@ func staticConditionApplies(gs *GameState, ce *ContinuousEffect) bool {
 		return true
 	}
 	return evalCondition(gs, ce.SourcePerm, ce.StaticCondition)
+}
+
+// reAsLongAs matches the "as long as <CONDITION>, <EFFECT>" clause that
+// Thor files whole into Condition{kind:"conditional", args:[...]}.
+//
+// 374 of the 525 "conditional" nodes carry this shape (348 cards). The
+// EFFECT half needs no work here — it is the Modification that the
+// Static already registered, and registering it was never the bug.
+// Dropping the CONDITION half was. So extracting just the condition and
+// using it as the gate is the entire fix for this family.
+var reAsLongAs = regexp.MustCompile(`(?i)^as long as (.+?), (.+)$`)
+
+// staticGateFor turns a Static's raw condition into a structured one the
+// layer path can answer, or returns it unchanged when it cannot.
+//
+// Resolved ONCE, at registration. applyLayer runs its candidate filter
+// thirteen times per GetEffectiveCharacteristics and thousands of times
+// per game; running a regex and the text parser in there would put card
+// text parsing on the hottest path in the engine. The derived condition
+// is structured, so the gate evaluates exactly like any other.
+func staticGateFor(c *gameast.Condition) *gameast.Condition {
+	if c == nil {
+		return nil
+	}
+	if rawConditionKinds[c.Kind] {
+		if inner := reparseRawCondition(c); inner != nil {
+			return inner
+		}
+		return c
+	}
+	if c.Kind == "conditional" && len(c.Args) > 0 {
+		if txt, ok := c.Args[0].(string); ok {
+			if m := reAsLongAs.FindStringSubmatch(strings.TrimSpace(txt)); m != nil {
+				if inner := reparseRawCondition(&gameast.Condition{
+					Kind: "if", Args: []interface{}{m[1]},
+				}); inner != nil {
+					return inner
+				}
+			}
+		}
+	}
+	return c
 }

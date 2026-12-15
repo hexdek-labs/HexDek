@@ -51,6 +51,9 @@ func reparseRawCondition(c *gameast.Condition) *gameast.Condition {
 	if !ok || strings.TrimSpace(txt) == "" {
 		return nil
 	}
+	if isCompoundConditionText(txt) {
+		return nil
+	}
 	inner := parseConditionText(txt)
 	if inner == nil || inner.Kind == "raw" || rawConditionKinds[inner.Kind] {
 		return nil
@@ -59,6 +62,37 @@ func reparseRawCondition(c *gameast.Condition) *gameast.Condition {
 		return nil
 	}
 	return inner
+}
+
+// reNumericComparator is the "N or more / less / fewer / greater" phrasing
+// that legitimately contains the word "or" without being a disjunction.
+var reNumericComparator = regexp.MustCompile(` or (?:more|less|fewer|greater)\b`)
+
+// isCompoundConditionText reports whether a raw gate joins two clauses.
+//
+// Most of parseConditionText's whole-clause regexes are anchored at the
+// START only — reYourTurn is `^it'?s your turn` with no terminator — so
+// they match a PREFIX and silently discard the rest. "as long as it's
+// your turn AND you control four or more mountains" parsed as plain
+// your_turn: the mountain requirement vanished and the gate read
+// satisfied on any turn of yours. That is a fail-open, and it is the
+// same shape as the you_control filter rejects, just reached through a
+// different arm, so it has to be caught before the arms run rather than
+// per-kind afterwards.
+//
+// Anchoring every regex with $ was the alternative and it is worse: it
+// would also reject the harmless trailing tails the corpus is full of
+// ("it's the first combat phase OF THE TURN", "a permanent left the
+// battlefield UNDER YOUR CONTROL this turn"), which parse correctly
+// today. A conjunction is the thing that changes the answer.
+func isCompoundConditionText(txt string) bool {
+	low := strings.ToLower(txt)
+	if strings.Contains(low, " and ") {
+		return true
+	}
+	// Strip the comparator phrasings, then any remaining " or " is a
+	// genuine disjunction whose second half nothing would evaluate.
+	return strings.Contains(reNumericComparator.ReplaceAllString(low, " "), " or ")
 }
 
 // conditionIsEvaluable reports whether a parsed Condition's arguments are

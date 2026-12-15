@@ -2699,7 +2699,7 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 		// defer inside a loop fires at function exit, so the first
 		// conditional Static would have stamped its gate onto every
 		// later unconditional one on the same card.
-		gs.pendingStaticCondition = st.Condition
+		gs.pendingStaticCondition = staticGateFor(st.Condition)
 		mod := st.Modification
 		switch mod.ModKind {
 

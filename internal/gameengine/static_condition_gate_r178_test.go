@@ -144,3 +144,70 @@ func TestR178_EvaluableSetMatchesEvalCondition(t *testing.T) {
 			"each would silently switch its static OFF: %v", got)
 	}
 }
+
+// TestR178_AsLongAsStaticGate — Thor files "as long as X, EFFECT" whole
+// into Condition{kind:"conditional"}. 374 of the 525 such nodes carry
+// that shape. The EFFECT half needs nothing: the Static already
+// registered it, and registering it was never the bug. Extracting the
+// CONDITION half and gating on it is the whole fix for this family.
+func TestR178_AsLongAsStaticGate(t *testing.T) {
+	gs := newFixtureGame(t)
+	ast := r178StaticCard(&gameast.Condition{
+		Kind: "conditional",
+		Args: []interface{}{"as long as you control an artifact, this creature gets +4/+4"},
+	})
+	p := addBattlefieldWithAST(gs, 0, "R178 Gated Buff", 0, 0, ast, "creature")
+	RegisterContinuousEffectsForPermanent(gs, p)
+
+	if c := GetEffectiveCharacteristics(gs, p); c.Power != 0 {
+		t.Errorf("as-long-as gate applied with no artifact: %d/%d, want 0/0", c.Power, c.Toughness)
+	}
+	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, &Permanent{
+		Card: &Card{Name: "Sol Ring", Types: []string{"artifact"}}, Controller: 0, Owner: 0,
+	})
+	gs.InvalidateCharacteristicsCache()
+	if c := GetEffectiveCharacteristics(gs, p); c.Power != 4 || c.Toughness != 4 {
+		t.Errorf("as-long-as gate stayed shut with an artifact out: %d/%d, want 4/4",
+			c.Power, c.Toughness)
+	}
+}
+
+// TestR178_CompoundGateIsNeverFailOpen — most of parseConditionText's
+// whole-clause regexes are anchored at the START only, so they match a
+// PREFIX and discard the rest. "as long as it's your turn and you
+// control four or more mountains" parsed as plain your_turn: the
+// mountain requirement vanished and the gate read satisfied on any turn
+// of yours. A conjunction must be refused, not half-answered.
+func TestR178_CompoundGateIsNeverFailOpen(t *testing.T) {
+	for _, txt := range []string{
+		"it's your turn and you control four or more mountains",
+		"you control an artifact and an enchantment",
+		"you control a desert or there is a desert card in your graveyard",
+		"you have descended this turn and an opponent lost life this turn",
+		// Not conjunctions, but the same hazard reached another way:
+		// the "as long as X, Y" split takes the FIRST comma, so a
+		// condition that itself continues past one would be truncated.
+		// Both of these must be refused by the filter instead.
+		"you control exactly two permanents named ~",
+		"this equipment is attached to a creature",
+	} {
+		if c := reparseRawCondition(&gameast.Condition{
+			Kind: "if", Args: []interface{}{txt},
+		}); c != nil {
+			t.Errorf("compound gate %q accepted as %s%v — only one half would be evaluated",
+				txt, c.Kind, c.Args)
+		}
+	}
+	// The numeric comparators legitimately contain "or" and must survive.
+	for _, txt := range []string{
+		"you have 5 or less life",
+		"there are seven or more cards in your graveyard",
+		"you control three or more artifacts",
+	} {
+		if c := reparseRawCondition(&gameast.Condition{
+			Kind: "if", Args: []interface{}{txt},
+		}); c == nil {
+			t.Errorf("the conjunction guard ate a numeric comparator: %q", txt)
+		}
+	}
+}
