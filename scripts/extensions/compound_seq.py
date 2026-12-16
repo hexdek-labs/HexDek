@@ -329,8 +329,25 @@ def _may_repeat_any(m):
 )
 def _for_each(m):
     set_clause, body_clause = m.group(1), m.group(2)
+    # r179 — args[1] carries the body clause VERBATIM.
+    #
+    # The body is also parsed into `body` below, but parse_effect drops the
+    # clause's reference to the iterated element on the way into a Filter:
+    # "for each opponent, destroy target noncreature permanent that player
+    # controls" becomes Destroy{Filter{base:permanent, you_control:False,
+    # opponent_controls:False}} and "that player controls" survives nowhere
+    # in the node. 193 of the corpus's 268 for_each nodes have a body that
+    # references the element that way.
+    #
+    # The engine cannot safely repeat such a body N times — it would apply
+    # it to an arbitrary permanent N times instead of once per opponent —
+    # so it has to be able to TELL. Keeping the raw clause on the condition
+    # is what makes that test possible on the AST instead of only on the
+    # oracle text, which is the distinction an earlier attempt at this fix
+    # got wrong: it classified 65 nodes as safe by grepping the body for
+    # "that player", a phrase the body never carried.
     return Conditional(
-        condition=_cond("for_each", set_clause.strip()),
+        condition=_cond("for_each", set_clause.strip(), body_clause.strip()),
         body=_u(body_clause),
     )
 
@@ -478,8 +495,12 @@ def _trailing_if_you_dont(m, raw):
 def _trailing_for_each(m, raw):
     set_clause = m.group(1).strip()
     body = m.group(2).strip()
+    # r179 — mirror the effect-level emitter: the condition carries the body
+    # clause as args[1] so a consumer reading the CONDITION (the node the
+    # engine gates on) sees the element referent without having to find the
+    # sibling Modification. args[0]/args[1] of for_each_rider are unchanged.
     return Static(
-        condition=_cond("for_each", set_clause),
+        condition=_cond("for_each", set_clause, body),
         modification=Modification(
             kind="for_each_rider",
             args=(set_clause, body),

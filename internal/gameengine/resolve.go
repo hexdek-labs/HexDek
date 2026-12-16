@@ -368,6 +368,17 @@ func resolveConditional(gs *GameState, src *Permanent, e *gameast.Conditional) {
 			return
 		}
 	}
+	// r179 — "for each X, <body>" is an iteration count, not a gate, so a
+	// boolean evalCondition case cannot express it; the arm lives here for
+	// the same reason paid_optional_cost does. It fails closed: a set it
+	// cannot count or a body that needs a per-element binding returns
+	// false and keeps hitting the condition census under "for_each".
+	// See for_each_iteration_r179.go and FOREACH_CENSUS.md.
+	if e.Condition != nil && e.Condition.Kind == "for_each" {
+		if resolveForEach(gs, src, e) {
+			return
+		}
+	}
 	if evalCondition(gs, src, e.Condition) {
 		if e.Body != nil {
 			ResolveEffect(gs, src, e.Body)
