@@ -144,6 +144,12 @@ func rasputinActivate(gs *gameengine.GameState, src *gameengine.Permanent, abili
 			Amount:     1,
 			SourceCard: src.Card.DisplayName(),
 			OneShot:    true,
+			// Printed text: "Prevent the next 1 damage that would be
+			// dealt to Rasputin THIS TURN." Rasputin enters with seven
+			// dream counters, so before r179 every unused activation
+			// left a permanent shield on the board — seven stacked
+			// prevention shields that never expired.
+			ExpiresEndOfTurn: true,
 		})
 		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 			"seat":      seat,

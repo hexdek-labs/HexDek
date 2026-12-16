@@ -493,6 +493,13 @@ func ScanExpiredDurations(gs *GameState, phase, step string) {
 		// call a temporary keyword granted through the flag was permanent.
 		ExpireKeywordGrantsEOT(gs)
 		ExpireZoneCastGrants(gs)
+		// r179 — "prevent the next N damage ... THIS TURN" shields.
+		// Before this, PreventionShield carried no duration at all and
+		// cleanupShields removed only exhausted ones, so an unused
+		// this-turn shield persisted for the rest of the game. See
+		// prevention.go. Shields with their own expiry (The One Ring's
+		// "until your next turn") are not marked and survive here.
+		ExpirePreventionShields(gs)
 		ExpireEOTGraveyardFlashbackGrants(gs)
 		ExpireOrphanedGraveyardFlashbackGrants(gs)
 		ExpireZoneCastPoliciesByDuration(gs)
