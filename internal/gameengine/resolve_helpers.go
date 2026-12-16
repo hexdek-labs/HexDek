@@ -927,7 +927,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// Any opponent may sacrifice a creature — Savra-style.
 	// -----------------------------------------------------------------
 	case "any_opp_may_sac_creature":
-		// CR §701.17 — "Each opponent may sacrifice a creature." Optional
+		// CR §701.21a — "Each opponent may sacrifice a creature." Optional
 		// effect for opponents. Simulation heuristic: opponents decline to
 		// sacrifice (conservative — opponents wouldn't voluntarily give up
 		// resources unless specifically advantageous). No state mutation.

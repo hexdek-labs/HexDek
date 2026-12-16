@@ -417,7 +417,7 @@ func TestWrathOfGod_IndestructibleSurvives(t *testing.T) {
 }
 
 // TestSacrifice_BypassesIndestructible — sacrifice CAN remove indestructible
-// permanents per CR §701.17b.
+// permanents per CR §701.21a.
 func TestSacrifice_BypassesIndestructible(t *testing.T) {
 	gs := newFixtureGame(t)
 
@@ -431,7 +431,7 @@ func TestSacrifice_BypassesIndestructible(t *testing.T) {
 	// Should be gone from battlefield.
 	for _, p := range gs.Seats[0].Battlefield {
 		if p.Card.Name == "Darksteel Colossus" {
-			t.Fatal("sacrifice should remove indestructible creatures (CR §701.17b)")
+			t.Fatal("sacrifice should remove indestructible creatures (CR §701.21a)")
 		}
 	}
 

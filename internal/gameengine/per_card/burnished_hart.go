@@ -17,7 +17,7 @@ import (
 //
 // Implementation:
 //   - OnActivated index 0: sacrifice via gameengine.SacrificePermanent
-//     (handles §701.17 zone change + LTB triggers), then scan the
+//     (handles §701.21a zone change + LTB triggers), then scan the
 //     controller's library for up to two basic land cards and route
 //     each through MoveCard(library → battlefield_tapped) so landfall
 //     observers (Valakut Exploration, Lotus Cobra, etc.) see the tapped

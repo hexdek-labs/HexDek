@@ -2331,7 +2331,7 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		actorSeats = ordered
 	}
 	for _, seat := range actorSeats {
-		// CR §701.17 — "each player sacrifices" is NOT targeted; the AFFECTED
+		// CR §701.21a — "each player sacrifices" is NOT targeted; the AFFECTED
 		// player chooses one of their OWN matching permanents (routed through
 		// that seat's hat). Build the candidate pool, then delegate the choice.
 		var candidates []*Permanent
@@ -2346,7 +2346,7 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		}
 		// Route through SacrificePermanent which runs §614 replacement
 		// effects, fires dies/LTB triggers, and handles commander redirect.
-		// Sacrifice bypasses indestructible per CR §701.17b.
+		// Sacrifice bypasses indestructible per CR §701.21a.
 		SacrificePermanent(gs, victim, sourceName(src))
 	}
 }

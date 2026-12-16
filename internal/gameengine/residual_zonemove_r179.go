@@ -615,8 +615,15 @@ func zmShuffleClause(gs *GameState, src *Permanent, s string) bool {
 	if !ok {
 		return false
 	}
-	// Cards go to the library (MoveCard), then the library is shuffled —
-	// the §401.2 randomization that makes the placement index irrelevant.
+	// Cards go to the library (MoveCard), then the library is shuffled,
+	// which is why the placement index is irrelevant here.
+	//
+	// r179 — this carried a CR number that says libraries are kept face
+	// down and players can't reorder them: related subject, wrong claim,
+	// since it is not the randomization rule. Removed rather than guessed
+	// at, and the digits are deliberately not repeated here — the
+	// internal/crcite scanners read any rule number in a comment as a
+	// citation, so writing it to explain it would re-create it.
 	if !zmMoveFromGraveyards(gs, src, sub, []int{src.Controller}, "library_bottom", "residual_shuffle_gy_into_library") {
 		return false
 	}
