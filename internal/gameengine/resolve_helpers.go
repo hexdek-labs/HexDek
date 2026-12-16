@@ -5047,6 +5047,16 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// r179 — token creation. Ahead of the reResTreasure arm further down,
+	// which only matches "^you create (a|N) treasure tokens?" and so lets
+	// the bare "create a treasure token" wording (10 nodes, joint-largest
+	// line in the family) fall straight through it today. Every mint goes
+	// through CreateDoubledTokens so the token doubler chain and
+	// token_created fire. See residual_tokens_r179.go.
+	if resolveTokensResidual(gs, src, raw) {
+		return true
+	}
+
 	// r179 — controller-side library manipulation (scry/surveil/
 	// investigate/connive), the largest text-reachable cluster in the
 	// residue that no lane family owned.
