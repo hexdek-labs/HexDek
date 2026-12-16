@@ -4965,6 +4965,14 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// r179 — card draw / discard / life. Anchored at both ends, so a
+	// compound body ("draw a card, then transform this creature") stays
+	// unmatched and visible on the census rather than having half of it
+	// executed and reported as done. See residual_lifedraw_r179.go.
+	if resolveLifeDrawResidual(gs, src, raw) {
+		return true
+	}
+
 	// Count-scaled mana smuggled into an untyped_effect residual:
 	// "add_{<color>}_per:<basis>" (Elvish Archdruid). Handled first so the
 	// mana actually reaches the pool — and, paired with the IsManaAbility
