@@ -357,7 +357,7 @@ func PayAdditionalCost(gs *GameState, seatIdx int, card *Card, add *AdditionalCo
 		if victim == nil {
 			return nil
 		}
-		// Route through SacrificePermanent for proper §701.17 handling:
+		// Route through SacrificePermanent for proper §701.21a handling:
 		// replacement effects (Rest in Peace, etc.), dies/LTB triggers,
 		// and commander redirect. Fixes ZoneConservation violations where
 		// the old removePermanent + manual graveyard add could leak cards.

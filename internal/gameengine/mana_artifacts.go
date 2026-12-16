@@ -433,18 +433,18 @@ func isTalisman(name string) bool { return talismanNames[name] }
 
 func isMox(name string) bool { return moxNames[name] }
 
-// SacrificePermanent removes p from the battlefield via the proper §701.17
+// SacrificePermanent removes p from the battlefield via the proper §701.21a
 // sacrifice path: runs §614 replacement effects (Rest in Peace redirect,
 // etc.), fires dies/LTB triggers, handles commander zone redirect, and
 // emits a sacrifice event. Tokens cease to exist (§704.5d); non-token
 // cards go to their owner's graveyard (or replacement destination).
-// Sacrifice ignores indestructible per CR §701.17b.
+// Sacrifice ignores indestructible per CR §701.21a.
 func SacrificePermanent(gs *GameState, p *Permanent, reason string) {
 	sacrificePermanentImpl(gs, p, nil, reason)
 }
 
 // ChooseForcedSacrifice picks which permanent `seat` sacrifices to a forced
-// effect/edict (CR §701.17 — "each player sacrifices …" is NOT targeted; the
+// effect/edict (CR §701.21a — "each player sacrifices …" is NOT targeted; the
 // AFFECTED player chooses one of their OWN permanents). Routes the choice
 // through the seat's own SacrificeChooser hat so each player makes their own
 // decision; falls back to the lowest-power candidate when the seat has no

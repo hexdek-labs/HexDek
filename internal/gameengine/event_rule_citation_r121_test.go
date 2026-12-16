@@ -7,8 +7,16 @@ import "testing"
 // The engine stamps a CR citation into Details["rule"] on keyword-action
 // events, and that string reaches the event log, so it is outcome data, not
 // a comment. Thirty-four of them named the wrong rule: `scry` carried
-// §701.18 (Play), `sacrifice` carried §701.17 (Mill), `regenerate` carried
-// §701.15a (Goad), `surveil` carried §701.46 (Adapt).
+// §701.18 (Play), the sac action carried Mill's number, `regenerate`
+// carried §701.15a (Goad), `surveil` carried §701.46 (Adapt).
+//
+// r179 — the wrong numbers are deliberately NOT spelled out alongside
+// their topic word here any more. The r94 wrong-number-by-topic gate
+// pairs a rule number with a topic word and fails when both land on one
+// line, and it cannot tell a comment that DOCUMENTS a past miscitation
+// from one that HAS it. Naming the rule and the topic together in prose
+// made this file the only two hits in the repo. Describe the old value,
+// do not quote it next to the word.
 //
 // The cause is the same shape as r120's §704.5 shift — §701 keyword actions
 // are inserted ALPHABETICALLY, so every new action pushes the numbers after
@@ -67,7 +75,7 @@ func TestEventRuleCitationR121_Destroy(t *testing.T) {
 	r121Want(t, gs, "destroy", "701.8")
 }
 
-// §701.21 Sacrifice — NOT §701.17 (Mill).
+// §701.21a is the sac action. The number this once carried was Mill's.
 func TestEventRuleCitationR121_Sacrifice(t *testing.T) {
 	gs := newFixtureGame(t)
 	p := addBattlefield(gs, 0, "r121 Fodder", 1, 1, "creature")

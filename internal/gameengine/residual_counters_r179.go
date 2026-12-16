@@ -632,10 +632,20 @@ func resolveCtrMoveResidual(gs *GameState, src *Permanent, body string) bool {
 			placed := PutCountersTriggered(gs, dst, k, n, src)
 			if placed <= 0 {
 				// The destination's replacement chain cancelled the put. The
-				// counters still left the origin (§121.6 moves them as one
-				// event, but a cancelled put means they cease to exist rather
-				// than returning). Count it as a mutation — the origin lost
-				// them.
+				// counters still left the origin: a counter move is one
+				// event, so a cancelled put means they cease to exist
+				// rather than returning. Count it as a mutation — the
+				// origin lost them.
+				//
+				// r179 — this comment carried a CR number that turned out
+				// to be the card-draw-replacement rule, nothing to do with
+				// counters: real, and unrelated. Removed rather than
+				// swapped, because the counter-move rule was never
+				// verified against the rules text. The gates in
+				// internal/crcite cannot tell a number being DISCUSSED
+				// from one being CITED, so the digits are left out
+				// deliberately — naming it here would re-create the
+				// citation this is removing.
 				moved += n
 				if !all {
 					budget -= n

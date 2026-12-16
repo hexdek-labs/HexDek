@@ -1218,7 +1218,7 @@ func buildZoneChangeClaimTests() []claimTest {
 			return nil
 		}},
 		// Sacrifice → GY (bypasses indestructible)
-		{claim: "701.17: sacrifice bypasses indestructible", category: cat, test: func() *failure {
+		{claim: "701.21a: sacrifice bypasses indestructible", category: cat, test: func() *failure {
 			gs := advGameState()
 			creature := makePerm(gs, 0, "Indestructible Sacrifice", []string{"creature"}, 4, 4)
 			creature.Flags["kw:indestructible"] = 1

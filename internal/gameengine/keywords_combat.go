@@ -621,7 +621,7 @@ func GetAnnihilatorN(gs *GameState, p *Permanent) int {
 }
 
 // ApplyAnnihilator forces the defending player to sacrifice N permanents.
-// CR §702.86 / §701.17: the sacrifice is the DEFENDING player's choice among
+// CR §702.86 / §701.21a: the sacrifice is the DEFENDING player's choice among
 // THEIR OWN permanents (any type), so each pick routes through that seat's own
 // SacrificeChooser hat (ChooseForcedSacrifice) — not an attacker-side policy.
 // (The old code imposed a hardcoded "smallest creature, non-creatures first"

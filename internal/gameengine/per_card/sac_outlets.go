@@ -11,7 +11,7 @@ import (
 //
 // Pattern: activated ability whose cost is sacrificing a creature you control.
 // Each outlet's EFFECT differs (mana, scry, counter, mill, damage, indestructible).
-// Uses gameengine.SacrificePermanent() for proper §701.17 sacrifice handling.
+// Uses gameengine.SacrificePermanent() for proper §701.21a sacrifice handling.
 // ============================================================================
 
 // --- Ashnod's Altar ---

@@ -36,7 +36,7 @@ func TestRegen_ExileNotReplacedByShield(t *testing.T) {
 	}
 }
 
-// Scope: SACRIFICE is not a destruction (CR §701.17 ignores even
+// Scope: SACRIFICE is not a destruction (CR §701.21a ignores even
 // indestructible) — a regen shield must NOT save it and must NOT be
 // consumed.
 func TestRegen_SacrificeNotReplacedByShield(t *testing.T) {

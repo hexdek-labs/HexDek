@@ -132,7 +132,7 @@ func zimoneDinaActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 }
 
 func zimoneDinaDoOnce(gs *gameengine.GameState, src, fodder *gameengine.Permanent) {
-	// SacrificePermanent (CR §701.17) handles §614 "would die"
+	// SacrificePermanent (CR §701.21a) handles §614 "would die"
 	// replacements, §903.9b commander redirect (Zimone-and-Dina decks
 	// often sacrifice legendary commanders for value — Yawgmoth /
 	// Ashnod's Altar style), detachAll for auras/equipment, replacement

@@ -119,6 +119,38 @@ var r94WrongByTopic = []struct {
 	// the reverse — "T must not cite anything but R" — is a separate
 	// claim and needs its own entry.
 	{"701.39", "goad", "Bolster", "701.15"},
+
+	// r179 — the SECOND instance of the same inverse gap, found hours
+	// after the goad one, in a different rule.
+	//
+	// §701.17 is Mill. Sacrifice is §701.21, and it has exactly ONE
+	// subrule, the "a" one — so the "b" subrule that some sites had been
+	// corrected to does not exist. (Its digits are deliberately not
+	// written anywhere in this file: TestCRCitations_NoDanglingRules reads
+	// any rule number in a comment as a citation, so spelling it out to
+	// explain it makes this file the repo's only citation of a rule that
+	// exists in no edition. Learned the hard way, twice in one hour.)
+	// Seventeen sites across thirteen files cited
+	// §701.17 for sacrifice: resolve.go, resolve_helpers.go, costs.go,
+	// mana_artifacts.go, keywords_combat.go, three per_card handlers,
+	// two test files, and a claim string in cmd/hexdek-thor.
+	//
+	// And again the gate already knew: event_rule_citation_r121_test.go
+	// says in its own header comment that "`sacrifice` carried §701.17
+	// (Mill)" and asserts §701.21 at line 70. That gate covers event-log
+	// citations only, so every COMMENT kept the wrong number while a
+	// test fifty lines away asserted the right one. Identical shape to
+	// the goad entry above: the correct value is present somewhere in
+	// the repo, which is what makes the wrong one invisible.
+	{"701.17", "sacrific", "Mill", "701.21a"},
+	// NOT pinned: the "b" subrule of Sacrifice. §701.21 has only subrule
+	// a, so that number names nothing — and several sites had been
+	// "corrected" to it. It cannot be pinned HERE, because a badRule that
+	// exists in no edition makes this table the repo's only citation of a
+	// non-existent rule, and TestCRCitations_NoDanglingRules then flags
+	// this file. The dangling gate is the right owner for that class and
+	// already catches it. Noted without the digits so nobody re-adds it,
+	// and so this comment does not itself become the citation.
 }
 
 // r121 — an event-log citation and the Kind naming its action sit in the

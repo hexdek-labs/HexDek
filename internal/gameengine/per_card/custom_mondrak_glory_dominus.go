@@ -29,7 +29,7 @@ import (
 //
 //     Fix: use SacrificePermanent (which does the full battlefield exit
 //     — drops the Permanent, runs §704.5 SBAs, fires LTB triggers, and
-//     routes the Card to the graveyard per CR §701.17). Also corrects
+//     routes the Card to the graveyard per CR §701.21a). Also corrects
 //     three additional bugs versus the printed oracle:
 //       (a) "Exile two creatures" → "Sacrifice two artifacts and/or
 //           creatures" (the printed cost is sacrifice, and the filter
