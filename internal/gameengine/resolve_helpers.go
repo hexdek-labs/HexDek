@@ -135,7 +135,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		targets := pickTargetFromModArgs(gs, src, e.Args)
 		for _, t := range targets {
 			if t.Kind == TargetKindPermanent && t.Permanent != nil {
-				// CR §701.39 — route through GoadCreature so the goad carries
+				// CR §701.15 — route through GoadCreature so the goad carries
 				// the goader's seat (the "attack a player other than you"
 				// restriction) AND the "until your next turn" expiry. A bare
 				// Flags["goaded"]=1 left the goad permanent and goader-less,
@@ -4324,7 +4324,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		targets := pickTargetFromModArgs(gs, src, e.Args)
 		for _, t := range targets {
 			if t.Kind == TargetKindPermanent && t.Permanent != nil {
-				// CR §701.39 — route through GoadCreature for the goader-seat
+				// CR §701.15 — route through GoadCreature for the goader-seat
 				// restriction + "until your next turn" expiry (see case "goad").
 				GoadCreature(gs, controllerSeat(src), t.Permanent)
 			}

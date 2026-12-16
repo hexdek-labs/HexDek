@@ -6,7 +6,7 @@ package gameengine
 // trimmed `chosen` to its first entry AFTER enforceGoadMustAttack
 // appended goaded creatures at the tail. A non-goaded creature could
 // end up as the sole attacker while a goaded creature stayed home —
-// silently violating CR §701.39 "the goaded creature must attack" and
+// silently violating CR §701.15 "the goaded creature must attack" and
 // §509.1d (maximize requirements satisfied subject to the restriction).
 //
 // Fix: when Silent Arbiter is active and we trim to 1 attacker, prefer

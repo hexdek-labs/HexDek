@@ -4041,7 +4041,7 @@ func cardPrefersMain1(c *gameengine.Card) bool {
 }
 
 // cardIsGoad detects spell or activated-ability oracle text that
-// applies the Goad effect (CR §701.39). Matches the literal "goad"
+// applies the Goad effect (CR §701.15). Matches the literal "goad"
 // keyword which the parser uses uniformly for Magic's modern Goad
 // implementations (Coastal Piracy of Smoke, Lure of the Wilds, Disrupt
 // Decorum, Agitator Ant, Cleavemaul Knight, Maelstrom Wanderer's

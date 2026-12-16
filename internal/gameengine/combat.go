@@ -616,7 +616,7 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 	// so policy bugs remain visible even though they no longer execute.
 	chosen = sanitizeDeclaredAttackers(gs, attackerSeat, chosen, legal)
 
-	// CR §701.39 — Goad enforcement (must attack if able). Any legal
+	// CR §701.15 — Goad enforcement (must attack if able). Any legal
 	// goaded creature the Hat omitted is force-added. "If able" is
 	// satisfied by being in `legal` (canAttack passed). The Silent
 	// Arbiter cap below may still trim, but the engine no longer
@@ -668,7 +668,7 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 			continue
 		}
 		// Hat picks which opponent each attacker targets (§506.1).
-		// CR §701.39 — Goad's "attacks a player other than you if able"
+		// CR §701.15 — Goad's "attacks a player other than you if able"
 		// rider: filter the goader out of the defender pool unless
 		// doing so empties it. Both the default heuristic and the Hat
 		// callback see the filtered list so the rule holds regardless
@@ -2930,7 +2930,7 @@ func cowardBlockRestrictionActive(gs *GameState) bool {
 }
 
 // enforceGoadMustAttack adds any goaded creatures from `legal` that the
-// Hat omitted from `chosen` back into the attacker set. CR §701.39
+// Hat omitted from `chosen` back into the attacker set. CR §701.15
 // requires the goaded creature to attack each combat if able; "able"
 // here is satisfied by membership in `legal` (canAttack passed and the
 // combat restriction lets it through). Returns the augmented list.
@@ -2967,7 +2967,7 @@ func enforceGoadMustAttack(gs *GameState, chosen, legal []*Permanent) []*Permane
 	return out
 }
 
-// filterGoaderFromDefenders applies the §701.39 "attacks a player other
+// filterGoaderFromDefenders applies the §701.15 "attacks a player other
 // than you if able" rider to a defender pool. Returns livingOpps minus
 // the goader, unless filtering would empty the slice (the "if able"
 // escape — if the goader is the only living opponent, the goaded

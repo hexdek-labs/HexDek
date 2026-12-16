@@ -101,6 +101,24 @@ var r94WrongByTopic = []struct {
 	{"702.97", "soulbond", "Scavenge", "702.95"},
 	{"701.32", "populate", "Set in Motion", "701.36a"},
 	{"702.137", "magecraft", "Spectacle", "nothing — §207.2c, ability words have no CR entry"},
+
+	// r179 — the INVERSE direction, which this table never covered.
+	//
+	// Two entries above already encode that §701.15 IS Goad, and they
+	// are both phrased as "some other topic wrongly cites Goad's
+	// number". Nothing pinned the opposite: goad itself citing someone
+	// else's number. §701.39 is Bolster, and twelve sites across seven
+	// files cited it for goad — resolve_helpers.go, combat.go (×6),
+	// keywords_misc.go as event DATA, hat/yggdrasil.go, and three test
+	// files. keywords_goad.go, the file the mismatch gate CAN see by
+	// filename, had the right number all along, which is exactly why
+	// nothing caught the other seven files.
+	//
+	// Lesson: a pin written as "topic X must not cite rule R" guards one
+	// direction only. When a pair is added for "R belongs to topic T",
+	// the reverse — "T must not cite anything but R" — is a separate
+	// claim and needs its own entry.
+	{"701.39", "goad", "Bolster", "701.15"},
 }
 
 // r121 — an event-log citation and the Kind naming its action sit in the

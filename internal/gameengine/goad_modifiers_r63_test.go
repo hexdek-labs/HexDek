@@ -8,7 +8,7 @@ import (
 
 // TestGoad_GenericResolvePath_StampsGoaderAndExpiry pins the r63 headline fix:
 // the generic AST goad resolution (ModKind "goad") now routes through
-// GoadCreature, so the goad carries the goader's seat (CR §701.39 "attack a
+// GoadCreature, so the goad carries the goader's seat (CR §701.15 "attack a
 // player other than you") AND an expiry ("until your next turn"). Before the
 // fix it set a bare Flags["goaded"]=1 — goader-less and permanent.
 func TestGoad_GenericResolvePath_StampsGoaderAndExpiry(t *testing.T) {
@@ -32,7 +32,7 @@ func TestGoad_GenericResolvePath_StampsGoaderAndExpiry(t *testing.T) {
 	if target.Flags["goaded_by_seat"] != 0 {
 		t.Fatalf("generic goad must record the goader seat (0), got %d", target.Flags["goaded_by_seat"])
 	}
-	// The goader (seat 0) must be a forbidden defender per §701.39.
+	// The goader (seat 0) must be a forbidden defender per §701.15.
 	if !CannotAttackGoader(gs, target, 0) {
 		t.Fatal("the goader (seat 0) must be a forbidden attack target")
 	}
