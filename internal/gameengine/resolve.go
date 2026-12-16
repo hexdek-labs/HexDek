@@ -2553,6 +2553,7 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		count = modified
 	}
 	enablerID := currentMintEnablerID(gs)
+	tokenColors := normalizeTokenColors(e.Color)
 	mintEvent := TokenMintEvent{
 		SourceInstanceID: enablerID,
 		SourceName:       sourceName(src),
@@ -2562,6 +2563,12 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 			Types:     append([]string(nil), types...),
 			Power:     pow,
 			Toughness: tough,
+			// r179 — CopiableCharacteristics has carried Colors and
+			// Keywords since Phase 5 and this record populated neither,
+			// so the mint log described a token that did not match the
+			// one minted.
+			Colors:   append([]string(nil), tokenColors...),
+			Keywords: append([]string(nil), e.Keywords...),
 		},
 		BaseCount:      baseCount,
 		FinalCount:     count,
@@ -2608,6 +2615,14 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 			BasePower:     pow,
 			BaseToughness: tough,
 			Types:         types,
+			// r179 — e.Color was read ONLY by the !hasCreature test above,
+			// which uses it to decide whether to append the "creature"
+			// type, and was never written to the card. Every structured
+			// token the engine made was colourless: 805 of 2192 CreateToken
+			// nodes across 787 cards carry a printed colour. Colour is not
+			// cosmetic here — devotion, tribal-and-colour payoffs,
+			// colour-restricted auras and protection/ward all read it.
+			Colors: tokenColors,
 		}
 		// InstanceID Phase 5: every minted token gets a fresh TK ID with
 		// EnablerInstanceID = the resolving ability's AB instance. Same
@@ -2632,6 +2647,15 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 			Timestamp:     gs.NextTimestamp(),
 			Counters:      map[string]int{},
 			Flags:         map[string]int{},
+		}
+		// r179 — e.Keywords was never read at all, so a token printed
+		// with flying did not fly. Applied BEFORE the replacement
+		// registration and the ETB cascade, because both can read the
+		// token's keywords (a flier entering is a different event to a
+		// ground creature entering) and a keyword applied afterwards
+		// would be invisible to them.
+		if len(e.Keywords) > 0 {
+			SetKeywordFlags(gs, p, e.Keywords...)
 		}
 		gs.Seats[controller].Battlefield = append(gs.Seats[controller].Battlefield, p)
 		RegisterReplacementsForPermanent(gs, p)
