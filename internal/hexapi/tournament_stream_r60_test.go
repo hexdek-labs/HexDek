@@ -330,9 +330,13 @@ func TestTournamentStream_LiveMatchEventReaches(t *testing.T) {
 		t.Fatalf("status run_id mismatch: %v", statusPayload["run_id"])
 	}
 
-	// Fire a match event. Tiny delay to ensure the subscriber is
-	// registered (Subscribe in the handler happens before status emit).
-	time.Sleep(50 * time.Millisecond)
+	// Fire a match event. No delay needed: handleTournamentStream
+	// calls mb.Subscribe (tournament_stream_r60.go:252) BEFORE it
+	// writes the status event (:264), specifically so there is no
+	// gap between status emission and registration. Having read the
+	// status frame above therefore already proves the subscriber is
+	// registered — the previous 50ms sleep here implied that ordering
+	// was unguaranteed, which would have made this a real race.
 	sm.MatchBroadcaster.Broadcast(555, BuildMatchEvent(
 		555, 4, 100, 0, []string{"Atraxa", "Krenko", "Yuriko", "Edgar"},
 		12, 3, 1, time.Unix(1_700_000_000, 0),

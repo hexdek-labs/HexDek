@@ -29,6 +29,15 @@ import (
 // http.Flusher (the production handler bails to 500 if Flusher
 // isn't implemented; httptest.ResponseRecorder DOES satisfy it
 // since Go 1.7, but be explicit so the test signals intent).
+// The mutex guards BOTH the flush counter and every access to the
+// embedded recorder's Body. The production handler runs in its own
+// goroutine and writes SSE frames into that unsynchronized
+// *bytes.Buffer while drainSSEFrames reads it, so Write and body()
+// must share one lock — a `bytes.Buffer.String()` racing a
+// `bytes.Buffer.grow()` can copy from a stale backing array, not
+// merely trip the race detector. This mirrors sseRecorder in
+// showmatch_tournament_endpoint_r60_test.go, which locks both sides.
+// Read Body directly only after the handler goroutine has exited.
 type flushRecorder struct {
 	*httptest.ResponseRecorder
 	flushed int
@@ -40,6 +49,22 @@ func (f *flushRecorder) Flush() {
 	f.flushed++
 	f.mu.Unlock()
 	f.ResponseRecorder.Flush()
+}
+
+// Write shadows the embedded recorder's Write so handler-side frame
+// writes serialize against body().
+func (f *flushRecorder) Write(b []byte) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.ResponseRecorder.Write(b)
+}
+
+// body returns a snapshot of everything written so far. Safe to call
+// while the handler goroutine is still running.
+func (f *flushRecorder) body() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.ResponseRecorder.Body.String()
 }
 
 func newFlushRecorder() *flushRecorder {
@@ -55,7 +80,7 @@ func drainSSEFrames(t *testing.T, rec *flushRecorder, want int, timeout time.Dur
 	deadline := time.Now().Add(timeout)
 	frames := []sseFrame{}
 	for time.Now().Before(deadline) && len(frames) < want {
-		body := rec.Body.String()
+		body := rec.body()
 		frames = parseSSEFrames(body)
 		if len(frames) >= want {
 			break
@@ -124,7 +149,7 @@ func TestEventStreamSSE_ReadyThenFilteredByGameID(t *testing.T) {
 	if got := drainSSEFrames(t, rec, 1, 2*time.Second); len(got) < 1 {
 		cancel()
 		<-done
-		t.Fatalf("ready frame never arrived; body=%q", rec.Body.String())
+		t.Fatalf("ready frame never arrived; body=%q", rec.body())
 	}
 
 	// Publish an event for our game + an event for a different game.
@@ -149,7 +174,7 @@ func TestEventStreamSSE_ReadyThenFilteredByGameID(t *testing.T) {
 
 	if len(frames) < 3 {
 		t.Fatalf("want >= 3 frames (ready + 2 matching), got %d; body=%q",
-			len(frames), rec.Body.String())
+			len(frames), rec.body())
 	}
 	if frames[0].Event != "ready" {
 		t.Errorf("first frame event=%q, want ready", frames[0].Event)
@@ -170,8 +195,8 @@ func TestEventStreamSSE_ReadyThenFilteredByGameID(t *testing.T) {
 	// Foreign-game event filtered → its CombosFired data shouldn't
 	// appear in any frame's data field. We assert by substring on
 	// the raw body since data is JSON.
-	if strings.Contains(rec.Body.String(), `"from_turn":1`) {
-		t.Errorf("foreign game (game_id=99) leaked into per-game stream; body=%q", rec.Body.String())
+	if strings.Contains(rec.body(), `"from_turn":1`) {
+		t.Errorf("foreign game (game_id=99) leaked into per-game stream; body=%q", rec.body())
 	}
 }
 
@@ -211,7 +236,7 @@ func TestEventStreamSSE_StructDataMatchesGameID(t *testing.T) {
 
 	if len(frames) < 2 {
 		t.Fatalf("typed-struct event not forwarded; got %d frames; body=%q",
-			len(frames), rec.Body.String())
+			len(frames), rec.body())
 	}
 	if frames[1].Event != EventTurnTransition {
 		t.Errorf("frame event=%q, want %q", frames[1].Event, EventTurnTransition)
@@ -248,7 +273,7 @@ func TestEventStreamSSE_NoGameIDDropsFromPerGameStream(t *testing.T) {
 	cancel()
 	<-done
 
-	frames := parseSSEFrames(rec.Body.String())
+	frames := parseSSEFrames(rec.body())
 	if len(frames) != 1 {
 		t.Errorf("want only ready frame, got %d frames: %+v", len(frames), frames)
 	}
