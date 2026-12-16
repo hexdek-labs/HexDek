@@ -86,9 +86,13 @@ func TestEventsWS_SubscribeFilter_NarrowsStream(t *testing.T) {
 	if err := conn.Write(context.Background(), websocket.MessageText, payload); err != nil {
 		t.Fatalf("write subscribe: %v", err)
 	}
-	// Give the reader goroutine a beat to apply the filter — the
-	// bus has no synchronous handshake. 50ms is plenty.
-	time.Sleep(100 * time.Millisecond)
+	// Wait for the filter to actually be applied rather than guessing
+	// how long the reader goroutine needs. The bus has no synchronous
+	// handshake, but the subscriber's filter IS the condition we care
+	// about, so poll that instead of sleeping a fixed duration. The
+	// 2s bound is a backstop, not the expected wait (measured worst
+	// case is ~2.5ms even at GOMAXPROCS=1 on a loaded box).
+	waitForSubscriberFilter(t, bus, EventGauntletProgress, EventGameEnd, 2*time.Second)
 
 	// Publish both kinds; only gauntlet.progress should arrive.
 	bus.Publish(Event{Type: EventGameEnd, Data: "should-be-filtered-out"})
@@ -355,6 +359,37 @@ func waitForSubscribers(t *testing.T, bus *EventBus, want int, timeout time.Dura
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("waited %s for SubscriberCount=%d; got %d", timeout, want, bus.SubscriberCount())
+}
+
+// waitForSubscriberFilter blocks until every subscriber on the bus
+// accepts `accept` and rejects `reject`, or the timeout fires. The
+// websocket handler applies a client's subscribe() filter from its
+// reader goroutine with no handshake back to the caller, so this is
+// the condition a filter test must wait on — sleeping a fixed
+// duration instead assumes a scheduler latency the test cannot
+// control.
+func waitForSubscriberFilter(t *testing.T, bus *EventBus, accept, reject string, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		applied := true
+		bus.mu.RLock()
+		if len(bus.subscribers) == 0 {
+			applied = false
+		}
+		for s := range bus.subscribers {
+			if !s.wants(accept) || s.wants(reject) {
+				applied = false
+			}
+		}
+		bus.mu.RUnlock()
+		if applied {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("waited %s for the subscribe(%q) filter to be applied (and %q suppressed); it never was",
+		timeout, accept, reject)
 }
 
 // waitForConnections is the connection-cap analogue of
