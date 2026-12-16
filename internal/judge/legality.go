@@ -240,6 +240,16 @@ var unbannedOverrides = map[string]map[string]bool{
 		// Worldfire was unbanned ahead of the Format Panel era and is
 		// confirmed legal in the 2026-04-30 oracle snapshot.
 		"worldfire": true,
+		// Unbanned 2026-12-14 (Commander Banned & Restricted update,
+		// effective that date). Both were simultaneously ADDED to the
+		// Game Changers list, so they are legal everywhere a Game
+		// Changer is legal. The hardcoded commanderBannedList above
+		// still carries both, which is exactly what this override layer
+		// exists to correct; they come out of that list when the oracle
+		// legality cache is re-fetched (the snapshot on the host is
+		// 2026-09-14, so its cached legality predates this change).
+		"griselbrand":       true,
+		"sylvan primordial": true,
 	},
 }
 
