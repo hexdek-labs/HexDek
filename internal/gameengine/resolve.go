@@ -245,8 +245,43 @@ func resolveSequence(gs *GameState, src *Permanent, e *gameast.Sequence) {
 		gs.Flags["_devotion_rider_depth"]++
 	}
 
+	// r179 — did_prior_action success channel. Clear the producer slot
+	// before each item; after the item resolves, publish whatever it
+	// reported into the slot the gate reads. A did_prior_action
+	// Conditional at Items[i] therefore sees exactly Items[i-1]'s
+	// self-verdict, and Unknown when Items[i-1] is not wired.
+	//
+	// savedOutcome isolates nesting: this Sequence restores the
+	// producer slot it was handed, so when THIS Sequence is itself a
+	// predecessor its parent reads Unknown rather than our last child's
+	// verdict. See prior_action_r179.go.
+	savedOutcome, savedPrior := 0, 0
+	if gs != nil {
+		if gs.Flags == nil {
+			gs.Flags = map[string]int{}
+		}
+		savedOutcome = gs.Flags[flagEffectOutcome]
+		savedPrior = gs.Flags[flagPriorActionOutcome]
+	}
 	for _, item := range e.Items {
+		if gs != nil {
+			gs.Flags[flagEffectOutcome] = int(PriorActionUnknown)
+		}
 		ResolveEffect(gs, src, item)
+		if gs != nil {
+			// Only the NAMED set may report. Anything else publishes
+			// Unknown, so an incidental report from deep inside an
+			// unrelated arm can never be read as this item's verdict.
+			if priorActionReportingKind(item) {
+				gs.Flags[flagPriorActionOutcome] = gs.Flags[flagEffectOutcome]
+			} else {
+				gs.Flags[flagPriorActionOutcome] = int(PriorActionUnknown)
+			}
+		}
+	}
+	if gs != nil {
+		gs.Flags[flagEffectOutcome] = savedOutcome
+		gs.Flags[flagPriorActionOutcome] = savedPrior
 	}
 
 	if gs != nil {
@@ -730,7 +765,6 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 	// Deliberately NOT wired, because the AST does not carry enough to
 	// answer them and a guess would be worse than a counted no-op:
 	//   domain (21 nodes)            — a COUNT with no threshold in args
-	//   did_prior_action (191)       — which prior action? no args
 	//   no_spells_cast_last_turn (32) and its twin — the engine keeps no
 	//                                  previous-turn spell history
 	//   landfall (5)                 — no per-seat land-entered flag
@@ -798,6 +832,26 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 			}
 		}
 		return true
+
+	case "did_prior_action":
+		// r179 — "if you do" / "if you did" / "if that creature died
+		// this way": a gate on whether the PRECEDING Sequence item
+		// actually happened. All 191 corpus nodes are direct Sequence
+		// children at index >= 1, so resolveSequence has published the
+		// predecessor's self-verdict before we get here.
+		//
+		// THREE states. Succeeded/Failed answer the gate. Unknown — an
+		// unwired or unreportable predecessor — deliberately BREAKS out
+		// to the fail-closed default below and still bumps the census,
+		// so the remaining gap stays measurable instead of becoming a
+		// silent wrong answer. See prior_action_r179.go.
+		switch priorActionOutcome(gs) {
+		case PriorActionSucceeded:
+			return true
+		case PriorActionFailed:
+			return false
+		}
+		// Unknown — fall through to the census + fail-closed default.
 
 	case "raw":
 		// Parser-recognized conditional whose text couldn't be
@@ -1252,6 +1306,11 @@ func resolveDraw(gs *GameState, src *Permanent, e *gameast.Draw) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: 0}}
 		}
 	}
+	// r179 — success channel. "Draw a card. If you do, ..." succeeds only
+	// if a card actually moved library->hand; a draw from an empty or
+	// short library reports FAILURE even though it still logs a "draw"
+	// event (see prior_action_r179.go).
+	anyDrawn := false
 	for _, t := range targets {
 		seat, ok := seatFromTarget(t)
 		if !ok {
@@ -1292,8 +1351,11 @@ func resolveDraw(gs *GameState, src *Permanent, e *gameast.Draw) {
 		// for each card drawn. Mirrors Python _fire_draw_trigger_observers.
 		if drawn > 0 {
 			FireDrawTriggerObservers(gs, seat, drawn, false)
+			anyDrawn = true
 		}
 	}
+	// r179 report-last: after every nested draw trigger has unwound.
+	reportEffectOutcome(gs, anyDrawn)
 }
 
 func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
@@ -1314,12 +1376,19 @@ func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
 		}
 	}
 	maybeFireCrime(gs, src, targets)
+	// r179 — success channel. "Discard a card. If you do, draw a card"
+	// (Conspiracy Theorist, Akoum Flameseeker, Gristle Glutton, Kindle
+	// the Carnage) must report FAILURE from an empty hand.
+	anyDiscarded := false
 	for _, t := range targets {
 		seat, ok := seatFromTarget(t)
 		if !ok {
 			continue
 		}
 		discarded := discardN(gs, seat, count, e.ChosenBy)
+		if discarded > 0 {
+			anyDiscarded = true
+		}
 		gs.LogEvent(Event{
 			Kind:   "discard",
 			Seat:   controllerSeat(src),
@@ -1328,6 +1397,8 @@ func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
 			Amount: discarded,
 		})
 	}
+	// r179 report-last.
+	reportEffectOutcome(gs, anyDiscarded)
 }
 
 // DiscardCard moves a specific card from hand to graveyard and fires the
@@ -1644,21 +1715,36 @@ func resolveSetLife(gs *GameState, src *Permanent, e *gameast.SetLife) {
 func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 	targets := PickTargetHarmful(gs, src, e.Target)
 	maybeFireCrime(gs, src, targets)
+	// r179 — success channel. No legal target, or an indestructible
+	// one, reports FAILURE.
+	anyDestroyed := false
 	for _, t := range targets {
 		if t.Kind != TargetKindPermanent || t.Permanent == nil {
 			continue
 		}
 		// Route through DestroyPermanent which checks indestructible,
 		// runs §614 replacement effects, and fires dies/LTB triggers.
-		DestroyPermanent(gs, t.Permanent, src)
+		// Its bool return is exactly the r179 success signal: false for
+		// an indestructible target, a regenerated one, or one a §614
+		// replacement saved.
+		if DestroyPermanent(gs, t.Permanent, src) {
+			anyDestroyed = true
+		}
 	}
+	// r179 report-last: after dies/LTB triggers have unwound.
+	reportEffectOutcome(gs, anyDestroyed)
 }
 
 func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	// Check if this is targeting a spell on the stack (e.g. Ashiok's Erasure).
 	base := normalizeBase(e.Target.Base)
+	// r179 — success channel. Each early return below fires only when
+	// its sub-handler reported that it DID exile something, so each one
+	// reports success; the battlefield loop at the bottom reports
+	// whether any target actually left.
 	if base == "spell" || base == "instant_or_sorcery_spell" {
 		if exileStackSpell(gs, src, e.Target) {
+			reportEffectOutcome(gs, true)
 			return
 		}
 	}
@@ -1667,6 +1753,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	// can't be permanents on the battlefield).
 	if isGraveyardBounceFilter(base) {
 		if exileFromGraveyard(gs, src, e) {
+			reportEffectOutcome(gs, true)
 			return
 		}
 	}
@@ -1678,6 +1765,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	// nothing on the battlefield; fall through to a graveyard search.
 	if base == "card" {
 		if exileFromGraveyard(gs, src, e) {
+			reportEffectOutcome(gs, true)
 			return
 		}
 	}
@@ -1697,12 +1785,16 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 				n = v
 			}
 		}
+		movedTop := 0
 		if seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil {
 			lib := gs.Seats[seat]
 			for i := 0; i < n && len(lib.Library) > 0; i++ {
 				MoveCard(gs, lib.Library[0], seat, "library", "exile", "exile_library_top")
+				movedTop++
 			}
 		}
+		// r179 — an empty library exiles nothing: FAILURE.
+		reportEffectOutcome(gs, movedTop > 0)
 		return
 	}
 
@@ -1720,6 +1812,8 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 
 	targets := PickTargetHarmful(gs, src, e.Target)
 	maybeFireCrime(gs, src, targets)
+	// r179 — success channel for the battlefield / player-targeted arms.
+	anyExiled := false
 	for _, t := range targets {
 		switch t.Kind {
 		case TargetKindPermanent:
@@ -1732,6 +1826,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 					controlSeat = controllerSeat(src)
 				}
 				FlickerPermanent(gs, t.Permanent, controlSeat)
+				anyExiled = true
 				continue
 			}
 			if isDelayedFlicker && t.Permanent.Card != nil {
@@ -1748,15 +1843,20 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 				// Exile the target (canonical path — §614 replacements, LTB
 				// triggers, token cessation). A token ceases here and will not
 				// be found in exile at end step, so it correctly never returns.
-				ExilePermanent(gs, t.Permanent, src)
+				if ExilePermanent(gs, t.Permanent, src) {
+					anyExiled = true
+				}
 				if !wasToken {
 					RegisterDelayedFlickerReturn(gs, card, controlSeat, delayedPlusOne, srcName)
 				}
 				continue
 			}
 			// Route through ExilePermanent which runs §614 replacement
-			// effects, commander redirect, and fires LTB triggers.
-			ExilePermanent(gs, t.Permanent, src)
+			// effects, commander redirect, and fires LTB triggers. Its
+			// bool return is the r179 success signal.
+			if ExilePermanent(gs, t.Permanent, src) {
+				anyExiled = true
+			}
 		case TargetKindSeat:
 			// Player-targeted exile (e.g. Bojuka Bog): exile all cards in
 			// target player's graveyard.
@@ -1772,6 +1872,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			for _, c := range cards {
 				MoveCard(gs, c, seat, "graveyard", "exile", "exile-graveyard")
 			}
+			anyExiled = true
 			gs.LogEvent(Event{
 				Kind:   "exile",
 				Seat:   controllerSeat(src),
@@ -1785,6 +1886,8 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			})
 		}
 	}
+	// r179 report-last: after LTB triggers have unwound.
+	reportEffectOutcome(gs, anyExiled)
 }
 
 func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
@@ -1793,6 +1896,7 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	if base == "spell" || base == "instant_or_sorcery_spell" {
 		// Try to bounce a spell from the stack back to owner's hand.
 		if bounceStackSpell(gs, src, e.Target) {
+			reportEffectOutcome(gs, true)
 			return
 		}
 	}
@@ -1803,6 +1907,7 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// when the filter base is instant/sorcery, search the graveyard instead.
 	if isGraveyardBounceFilter(base) {
 		if bounceFromGraveyard(gs, src, e) {
+			reportEffectOutcome(gs, true)
 			return
 		}
 	}
@@ -1819,6 +1924,7 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// normal PickTargetHarmful path below.
 	if base == "self" && src != nil && src.Card != nil && !permanentOnBattlefield(gs, src) {
 		if bounceSelfAfterLeave(gs, src, e) {
+			reportEffectOutcome(gs, true)
 			return
 		}
 	}
@@ -1835,6 +1941,10 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// control" still resolve within the own side.
 	targets := PickTargetHarmful(gs, src, e.Target)
 	maybeFireCrime(gs, src, targets)
+	// r179 — success channel. "Return up to one other target permanent
+	// you control to its owner's hand. If you do, ..." (Mirkwood
+	// Nurturer) reports FAILURE when nothing was returned.
+	anyBounced := false
 	for _, t := range targets {
 		if t.Kind != TargetKindPermanent || t.Permanent == nil {
 			continue
@@ -1847,9 +1957,14 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 			dest = "library_bottom"
 		}
 		// Route through BouncePermanent which runs commander redirect
-		// (§903.9b) and fires LTB triggers.
-		BouncePermanent(gs, t.Permanent, src, dest)
+		// (§903.9b) and fires LTB triggers. Its bool return is the r179
+		// success signal.
+		if BouncePermanent(gs, t.Permanent, src, dest) {
+			anyBounced = true
+		}
 	}
+	// r179 report-last: after LTB triggers have unwound.
+	reportEffectOutcome(gs, anyBounced)
 }
 
 // simplifyDistributeCreatureFilter recovers a plain creature target
@@ -2088,6 +2203,11 @@ func resolveTap(gs *GameState, src *Permanent, e *gameast.TapEffect) {
 		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
 	}
 	maybeFireCrime(gs, src, targets)
+	// r179 — success channel. "Tap target untapped creature you control.
+	// If you do, ..." (Energy Tap, Spirit Flare) counts only a real
+	// untapped->tapped TRANSITION: landing on an already-tapped
+	// permanent accomplishes nothing and reports FAILURE.
+	anyTapped := false
 	for _, t := range targets {
 		if t.Kind == TargetKindPermanent && t.Permanent != nil {
 			wasTapped := t.Permanent.Tapped
@@ -2097,6 +2217,7 @@ func resolveTap(gs *GameState, src *Permanent, e *gameast.TapEffect) {
 			// and Emmara, Soul of the Accord. Only fire when actually
 			// transitioning from untapped to tapped.
 			if !wasTapped {
+				anyTapped = true
 				FireCardTrigger(gs, "tap_event", map[string]interface{}{
 					"seat": t.Permanent.Controller,
 					"perm": t.Permanent,
@@ -2105,6 +2226,8 @@ func resolveTap(gs *GameState, src *Permanent, e *gameast.TapEffect) {
 			}
 		}
 	}
+	// r179 report-last: after tap triggers have unwound.
+	reportEffectOutcome(gs, anyTapped)
 }
 
 func resolveUntap(gs *GameState, src *Permanent, e *gameast.UntapEffect) {
@@ -2273,9 +2396,23 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		"that_creature", "that creature",
 		"this_creature", "this creature",
 		"that_thing", "that":
-		if src != nil {
-			SacrificePermanent(gs, src, sourceName(src))
+		// r179 — "sacrifice this enchantment. If you do, ..." (Promise
+		// of Bunrei, Standstill, Grave Peril, Awaken the Sky Tyrant,
+		// Mystery Key, Flame-Kin War Scout). Success requires the
+		// source to actually have been on the battlefield to sacrifice;
+		// a §603.10 look-back trigger whose source already left reports
+		// FAILURE rather than silently granting the rider.
+		if src == nil {
+			reportEffectOutcome(gs, false)
+			return
 		}
+		// Behavior unchanged: the call stays unconditional. Success is
+		// OBSERVED — it was on the battlefield before and is gone
+		// after — so a §603.10 look-back trigger whose source already
+		// left, or a §614 replacement that saved it, reports FAILURE.
+		wasOnField := permanentOnBattlefield(gs, src)
+		SacrificePermanent(gs, src, sourceName(src))
+		reportEffectOutcome(gs, wasOnField && !permanentOnBattlefield(gs, src))
 		return
 	}
 
@@ -2330,6 +2467,9 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		}
 		actorSeats = ordered
 	}
+	// r179 — success channel. "Sacrifice a creature. If you do, ..."
+	// reports FAILURE when the actor has nothing matching to sacrifice.
+	anySacrificed := false
 	for _, seat := range actorSeats {
 		// CR §701.21a — "each player sacrifices" is NOT targeted; the AFFECTED
 		// player chooses one of their OWN matching permanents (routed through
@@ -2342,13 +2482,21 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		}
 		victim := ChooseForcedSacrifice(gs, seat, candidates, "effect")
 		if victim == nil {
+			// r179 — no eligible permanent: this seat sacrificed
+			// nothing. CR §701.21a — sacrificing moves a permanent
+			// you control from the battlefield to its owner's
+			// graveyard; with nothing matching there is no such
+			// move and the "if you do" rider must not fire.
 			continue
 		}
+		anySacrificed = true
 		// Route through SacrificePermanent which runs §614 replacement
 		// effects, fires dies/LTB triggers, and handles commander redirect.
 		// Sacrifice bypasses indestructible per CR §701.21a.
 		SacrificePermanent(gs, victim, sourceName(src))
 	}
+	// r179 report-last: after dies/LTB triggers have unwound.
+	reportEffectOutcome(gs, anySacrificed)
 }
 
 func resolveTurnFaceUp(gs *GameState, src *Permanent, e *gameast.TurnFaceUp) {
@@ -2996,6 +3144,13 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 	isPlayerCounter := e.CounterKind == "poison" || e.CounterKind == "rad" ||
 		e.CounterKind == "energy" || e.CounterKind == "experience"
 
+	// r179 — success channel. "Remove a +1/+1 counter from it. If you
+	// do, ..." (Woeleecher, Clockwork Hydra, Noosegraf Mob, Thought
+	// Gorger, Exemplar of Strength, Fishing Pole). Success is the
+	// OBSERVED counter delta, so a remove with no counters present, a
+	// cancelled §614 put, and the MVP no-op "move" arm all report
+	// FAILURE rather than granting the rider for free.
+	anyCounterChanged := false
 	for _, t := range targets {
 		// Handle player-targeted counters (poison, rad, energy, experience).
 		if t.Kind == TargetKindSeat && isPlayerCounter {
@@ -3034,6 +3189,7 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 					"on_player":    true,
 				},
 			})
+			anyCounterChanged = true
 			continue
 		}
 
@@ -3041,6 +3197,10 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 			continue
 		}
 		effectiveCount := count
+		beforeCount := 0
+		if t.Permanent.Counters != nil {
+			beforeCount = t.Permanent.Counters[e.CounterKind]
+		}
 		switch op {
 		case "put":
 			// §614: would_put_counter replacement chain — Hardened Scales
@@ -3060,6 +3220,13 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 			}
 		case "move":
 			// MVP no-op — move-counters needs a second target slot.
+		}
+		afterCount := 0
+		if t.Permanent.Counters != nil {
+			afterCount = t.Permanent.Counters[e.CounterKind]
+		}
+		if afterCount != beforeCount {
+			anyCounterChanged = true
 		}
 		// §613.4c / Phase 8: counter mutations change the post-pass
 		// P/T, so any cached Characteristics for this permanent is
@@ -3087,6 +3254,8 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 			})
 		}
 	}
+	// r179 report-last: after counter_placed triggers have unwound.
+	reportEffectOutcome(gs, anyCounterChanged)
 }
 
 // -----------------------------------------------------------------------------
@@ -3251,7 +3420,11 @@ func placeTutoredCard(gs *GameState, seat int, c *Card, dest string) {
 }
 
 func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
+	// r179 — success channel. No source, no matching card in the
+	// graveyard, or a §304.4/§307.1 refusal all report FAILURE; only an
+	// actual battlefield arrival reports success.
 	if src == nil {
+		reportEffectOutcome(gs, false)
 		return
 	}
 	seat := src.Controller
@@ -3265,6 +3438,7 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 		}
 	}
 	if idx == -1 {
+		reportEffectOutcome(gs, false)
 		return
 	}
 	c := gy[idx]
@@ -3288,6 +3462,7 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 				"rule":        "304.4",
 			},
 		})
+		reportEffectOutcome(gs, false)
 		return
 	}
 	// InstanceID gap-walk: reanimate path may race a per_card handler
@@ -3313,6 +3488,8 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 			"target_card": c.DisplayName(),
 		},
 	})
+	// r179 report-last: after ETB triggers have unwound.
+	reportEffectOutcome(gs, true)
 }
 
 func resolveRecurse(gs *GameState, src *Permanent, e *gameast.Recurse) {
