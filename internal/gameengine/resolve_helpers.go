@@ -4922,7 +4922,6 @@ var (
 	reResPlayAsLongAsExiled = regexp.MustCompile(`(?i)^you may (?:play|cast) (?:that card|it|those cards|them|this card) for as long as it remains exiled`)
 	reResExilePlay          = regexp.MustCompile(`(?i)^play exiled cards? until end of turn`)
 	reResExtraLand          = regexp.MustCompile(`(?i)^(?:you may play an )?extra land`)
-	reResGoad               = regexp.MustCompile(`(?i)^goad (?:it|that creature|target creature|each creature|pronoun)`)
 	reResRegenerate         = regexp.MustCompile(`(?i)^regenerate (?:target |that |this )?creature`)
 	reResAddManaColor       = regexp.MustCompile(`(?i)^(?:add(?:_two_of)?|that player adds) (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)?(?: mana of)? any (?:one )?(?:color|type)`)
 	reResGainControl        = regexp.MustCompile(`(?i)^gain control of `)
@@ -4933,10 +4932,8 @@ var (
 	reResSkipTurn           = regexp.MustCompile(`(?i)^skip (?:your )?next turn`)
 	reResChangeTgt          = regexp.MustCompile(`(?i)^(?:change target|you may choose new targets?)`)
 	reResExileSelf          = regexp.MustCompile(`(?i)^exile ~(?:,? then return (?:it|~) to the battlefield| with (?:three|two|\d+) time counters? on it)`)
-	reResPutCreatureBF      = regexp.MustCompile(`(?i)^you may put a (?:creature|land) card from among them onto the battlefield`)
 	reResTreasure           = regexp.MustCompile(`(?i)^you create (?:a|(\d+)) treasure tokens?`)
 	reResBolster            = regexp.MustCompile(`(?i)^bolster (\d+)`)
-	reResTapTarget          = regexp.MustCompile(`(?i)^tap (?:(\d+|x) target |target |enchanted |that )`)
 	reResUntapTarget        = regexp.MustCompile(`(?i)^untap (?:another target|target|this|that|enchanted)`)
 	reResCantBlock          = regexp.MustCompile(`(?i)^(?:up to \w+ target |target |it |that creature )?(?:creatures? )?can'?t block`)
 	reResMustAttack         = regexp.MustCompile(`(?i)^target (?:creature|permanent) (?:attacks?|blocks?) (?:this turn )?if able`)
@@ -4951,7 +4948,6 @@ var (
 	reResReturnFromGY       = regexp.MustCompile(`(?i)^(?:return|put) (?:target |that |a )?card (?:from (?:your|a|target player'?s?) graveyard|in your graveyard) (?:on (?:the )?(?:top|bottom) of|to|into) (?:your|its owner'?s?|their) (?:library|hand)`)
 	reResOppCreatureNeg     = regexp.MustCompile(`(?i)^creatures your opponents control get -(\d+)/-(\d+)`)
 	reResLoseLifeForX       = regexp.MustCompile(`(?i)^you lose (\d+) life for each`)
-	reResDrawSeven          = regexp.MustCompile(`(?i)^draw seven cards`)
 )
 
 func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
@@ -4962,6 +4958,17 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// first so a modal body isn't mis-matched by a single-verb pattern
 	// below. Returns true (handled) when the modal structure is recognized.
 	if ResolveModalText(gs, src, raw) {
+		return true
+	}
+
+	// r179 — choice / optionality. Dispatched here, ahead of the
+	// reResChangeTgt arm below, because that arm matches
+	// "^you may choose new targets" and returns true; if it ran first
+	// those 8 nodes would keep reading as covered while nothing retargets.
+	// The optional-prefix unwrapper recurses back into this function; its
+	// termination is structural (the inner string must be strictly
+	// shorter), not a counter. See residual_choice_r179.go.
+	if resolveChoiceResidual(gs, src, raw) {
 		return true
 	}
 
@@ -4989,6 +4996,14 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// r179 — the damage wordings resolveDealDamageEqualCount does not
+	// reach. Deliberately AFTER it (it owns the count-basis cluster) and
+	// before the reResDamageToSelf arm, two of whose wordings this
+	// executes rather than logs. See residual_damage_r179.go.
+	if resolveDamageResidual(gs, src, raw) {
+		return true
+	}
+
 	// parsed_tail:each_player_mill — "each {player|opponent} mills N cards".
 	if EachPlayerMillFromTail(gs, src, raw) {
 		return true
@@ -4999,6 +5014,43 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// Stampede + the keyword-grant arms of modal Charms/Commands. See
 	// mod_tail_grant_keyword_eot_r63.go.
 	if resolveGrantKeywordEOTText(gs, src, raw) {
+		return true
+	}
+
+	// r179 — P/T arithmetic and keyword grants. Ahead of the
+	// reResOppCreatureNeg arm, which parses the P/T values out of
+	// "creatures your opponents control get -N/-N", puts them in an event,
+	// and applies no debuff. Three of that arm's four corpus nodes are
+	// handled here; the fourth ("... instead") is refused because a
+	// replacement needs the amount being replaced.
+	if resolvePTKeywordResidual(gs, src, raw) {
+		return true
+	}
+
+	// r179 — counters. Placements route through PutCountersTriggered so
+	// the doubler chain and the counter_placed trigger fire; removals use
+	// a negative AddCounter deliberately, because a removal is not a put.
+	if resolveCountersResidual(gs, src, raw) {
+		return true
+	}
+
+	// r179 — zone movement. Nothing in it calls removePermanent or
+	// removeFromZone directly; battlefield exits go through
+	// resolveBounce/resolveExile and everything else through MoveCard.
+	if resolveZoneMoveResidual(gs, src, raw) {
+		return true
+	}
+
+	// r179 — removal and tempo. Fully shadows the reResTapTarget arm
+	// (deleted below), which matched "tap target ..." and tapped nothing.
+	if resolveRemovalResidual(gs, src, raw) {
+		return true
+	}
+
+	// r179 — controller-side library manipulation (scry/surveil/
+	// investigate/connive), the largest text-reachable cluster in the
+	// residue that no lane family owned.
+	if resolveTriageResidual(gs, src, raw) {
 		return true
 	}
 
@@ -5041,11 +5093,6 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 
 	if reResExtraLand.MatchString(raw) {
 		gs.LogEvent(Event{Kind: "extra_land_drop", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
-	if reResGoad.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "goad", Seat: seat, Source: sourceName(src)})
 		return true
 	}
 
@@ -5138,11 +5185,6 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
-	if reResPutCreatureBF.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "put_creature_battlefield", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
 	if m := reResTreasure.FindStringSubmatch(raw); m != nil {
 		n := 1
 		if m[1] != "" {
@@ -5171,11 +5213,6 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 			}
 		}
 		gs.LogEvent(Event{Kind: "bolster", Seat: seat, Source: sourceName(src), Amount: n})
-		return true
-	}
-
-	if reResTapTarget.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "tap_target", Seat: seat, Source: sourceName(src)})
 		return true
 	}
 
@@ -5315,16 +5352,6 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 
 	if reResLoseLifeForX.MatchString(raw) {
 		gs.LogEvent(Event{Kind: "lose_life_per", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
-	if reResDrawSeven.MatchString(raw) {
-		if seat >= 0 && seat < len(gs.Seats) {
-			for i := 0; i < 7; i++ {
-				gs.drawOne(seat)
-			}
-		}
-		gs.LogEvent(Event{Kind: "draw", Seat: seat, Source: sourceName(src), Amount: 7})
 		return true
 	}
 
