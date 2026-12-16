@@ -48,6 +48,29 @@ type PreventionShield struct {
 	OneShot bool
 	// Consumed is set after a one-shot shield is fully used.
 	Consumed bool
+	// ExpiresEndOfTurn marks a shield whose printed wording bounds it to
+	// the current turn — "prevent the next N damage that would be dealt
+	// to X THIS TURN", which is the wording essentially every one-shot
+	// prevention effect uses. Reaped by ExpirePreventionShields at the
+	// cleanup step.
+	//
+	// r179 — before this field there was NO duration on a shield at all
+	// and cleanupShields removed only Consumed ones, so a "this turn"
+	// shield that was never fully used persisted for the REST OF THE
+	// GAME. Rasputin Dreamweaver is the live case: its printed text is
+	// "Prevent the next 1 damage that would be dealt to Rasputin this
+	// turn", it has seven dream counters, and each unused activation left
+	// a permanent shield behind.
+	//
+	// Left FALSE for shields with their own expiry mechanism. The One
+	// Ring's is "until your next turn" and its delayed trigger marks its
+	// own shields Consumed at that boundary, so reaping it at end of turn
+	// would cut its protection short by a full turn cycle.
+	ExpiresEndOfTurn bool
+	// CreatedTurn is gs.Turn at AddPreventionShield time, so the cleanup
+	// sweep can tell a shield created THIS turn from one that has already
+	// survived a boundary.
+	CreatedTurn int
 }
 
 // PreventDamageToPlayer checks all prevention shields and protection
@@ -301,6 +324,12 @@ func AddPreventionShield(gs *GameState, shield PreventionShield) {
 	if gs == nil {
 		return
 	}
+	// r179 — stamp the turn so ExpirePreventionShields can distinguish
+	// "created this turn" from "already survived a boundary". Callers
+	// that set it explicitly are left alone.
+	if shield.CreatedTurn == 0 {
+		shield.CreatedTurn = gs.Turn
+	}
 	gs.PreventionShields = append(gs.PreventionShields, shield)
 	gs.LogEvent(Event{
 		Kind:   "prevention_shield_added",
@@ -327,6 +356,43 @@ func cleanupShields(gs *GameState) {
 		}
 	}
 	gs.PreventionShields = kept
+}
+
+// ExpirePreventionShields reaps end-of-turn prevention shields at the
+// cleanup step (CR §514.2 — "until end of turn" effects end).
+//
+// Called from ScanExpiredDurations' cleanup arm, beside the other
+// duration sweeps. Only shields explicitly marked ExpiresEndOfTurn are
+// touched: a shield with its own expiry mechanism (The One Ring's "until
+// your next turn") must survive this boundary, and an unbounded
+// "prevent all damage" shield must survive it too.
+//
+// Returns the number reaped so a caller can log or assert on it.
+func ExpirePreventionShields(gs *GameState) int {
+	if gs == nil || len(gs.PreventionShields) == 0 {
+		return 0
+	}
+	kept := gs.PreventionShields[:0]
+	reaped := 0
+	for _, s := range gs.PreventionShields {
+		if s.ExpiresEndOfTurn && !s.Consumed {
+			reaped++
+			gs.LogEvent(Event{
+				Kind:   "prevention_shield_expired",
+				Seat:   s.TargetSeat,
+				Source: s.SourceCard,
+				Amount: s.Amount,
+				Details: map[string]interface{}{
+					"created_turn": s.CreatedTurn,
+					"expired_turn": gs.Turn,
+				},
+			})
+			continue
+		}
+		kept = append(kept, s)
+	}
+	gs.PreventionShields = kept
+	return reaped
 }
 
 // sourceMatchesFilter checks if a damage source matches a filter string.
