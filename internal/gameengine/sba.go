@@ -754,7 +754,8 @@ func sba704_5g(gs *GameState) bool {
 			}
 			t := gs.ToughnessOf(p)
 			if t > 0 && p.MarkedDamage >= t {
-				if p.IsIndestructible() {
+				// r179 — layer-aware; see indestructible_layer_r179.go.
+				if isIndestructible(gs, p) {
 					continue // §702.12b
 				}
 				destroyPermSBA(gs, p, "lethal_damage", "704.5g")
@@ -809,7 +810,8 @@ func sba704_5h(gs *GameState) bool {
 				continue // no actual damage on the creature
 			}
 			// §704.5h — any nonzero damage from a deathtouch source is lethal.
-			if p.IsIndestructible() {
+			// r179 — layer-aware; see indestructible_layer_r179.go.
+			if isIndestructible(gs, p) {
 				continue // §702.12b
 			}
 			destroyPermSBA(gs, p, "deathtouch_damage", "704.5h")

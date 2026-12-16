@@ -84,7 +84,13 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 	}
 
 	// §702.12b: indestructible permanents can't be destroyed.
-	if perm.IsIndestructible() {
+	//
+	// r179 — asks the LAYER-AWARE guard. perm.IsIndestructible() alone
+	// reads only Flags / GrantedAbilities / counters, so a creature whose
+	// indestructible is printed on it as an AST keyword, or granted by a
+	// continuous effect, was destroyed anyway. See
+	// indestructible_layer_r179.go.
+	if isIndestructible(gs, perm) {
 		gs.LogEvent(Event{
 			Kind:   "destroy_prevented",
 			Seat:   perm.Controller,
