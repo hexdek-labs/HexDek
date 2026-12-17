@@ -136,8 +136,8 @@ func TestCrumbAndGetIt_PromisedAlsoGrantsIndestructibleAndDeliversFood(t *testin
 
 func TestWearDown_NotPromisedDestroysOne(t *testing.T) {
 	gs := newGame(t, 2)
-	addPerm(gs, 1, "Sol Ring", "artifact").Card.Types = append([]string{"artifact", "cmc:1"})
-	addPerm(gs, 1, "Mind's Eye", "artifact").Card.Types = append([]string{"artifact", "cmc:5"})
+	addPerm(gs, 1, "Sol Ring", "artifact").Card.Types = []string{"artifact", "cmc:1"}
+	addPerm(gs, 1, "Mind's Eye", "artifact").Card.Types = []string{"artifact", "cmc:5"}
 	preOppArtifacts := countCardTypeOnBattlefield(gs, 1, "artifact")
 
 	gameengine.InvokeResolveHook(gs, giftItem(0, "Wear Down", "sorcery", "card", false, -1))
@@ -150,8 +150,8 @@ func TestWearDown_NotPromisedDestroysOne(t *testing.T) {
 
 func TestWearDown_PromisedDestroysTwo(t *testing.T) {
 	gs := newGame(t, 2)
-	addPerm(gs, 1, "Sol Ring", "artifact").Card.Types = append([]string{"artifact", "cmc:1"})
-	addPerm(gs, 1, "Mind's Eye", "artifact").Card.Types = append([]string{"artifact", "cmc:5"})
+	addPerm(gs, 1, "Sol Ring", "artifact").Card.Types = []string{"artifact", "cmc:1"}
+	addPerm(gs, 1, "Mind's Eye", "artifact").Card.Types = []string{"artifact", "cmc:5"}
 
 	gameengine.InvokeResolveHook(gs, giftItem(0, "Wear Down", "sorcery", "card", true, 1))
 

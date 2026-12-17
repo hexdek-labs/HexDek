@@ -277,7 +277,7 @@ func felhideSpiritbinderInspired(gs *gameengine.GameState, perm *gameengine.Perm
 	tokenCard := &gameengine.Card{
 		Name:          target.Card.DisplayName() + " (Spiritbinder token)",
 		Owner:         src.Controller,
-		Types:         append(append([]string{"token", "enchantment"}, target.Card.Types...)),
+		Types:         append([]string{"token", "enchantment"}, target.Card.Types...),
 		BasePower:     target.Card.BasePower,
 		BaseToughness: target.Card.BaseToughness,
 		TypeLine:      target.Card.TypeLine,

@@ -1,7 +1,6 @@
 package hexapi
 
 import (
-	"sync/atomic"
 	"testing"
 )
 
@@ -129,6 +128,4 @@ func TestR136_MemoOnlyGatesTheDeferrableVerdict(t *testing.T) {
 			t.Fatalf("verdict %q must never be deferred", verdict)
 		}
 	}
-	var unused atomic.Int64
-	_ = unused
 }

@@ -348,6 +348,19 @@ type GameState struct {
 	// never serialized, never read outside registration.
 	pendingStaticCondition *gameast.Condition
 
+	// pendingStaticOrdinal is the 1-based index of the Static ability
+	// currently being registered within its card's AST ability list, or
+	// 0 when no AST Static registration is in flight (r179). Stored
+	// 1-based so the zero value means "inactive" — ordinal 0 is a real
+	// ability index. RegisterContinuousEffect folds it into HandlerID so
+	// two statics of the SAME kind printed on ONE card get distinct
+	// identities instead of collapsing into one (Wild Nacatl's two
+	// +1/+1 clauses, Yavimaya Kavu's power and toughness CDAs). Scoped
+	// to one Static inside registerASTStaticEffects exactly like
+	// pendingStaticCondition; never serialized, never read outside
+	// registration.
+	pendingStaticOrdinal int
+
 	charCacheEpoch uint64
 
 	// r159 — free list of n*n dependency matrices for DependencyOrder.

@@ -250,6 +250,19 @@ func (gs *GameState) RegisterContinuousEffect(ce *ContinuousEffect) *ContinuousE
 	if ce.CreatedTurn == 0 {
 		ce.CreatedTurn = gs.Turn
 	}
+	// r179 — fold the enclosing Static's ordinal into the identity. Every
+	// per-ModKind register helper keys its HandlerID on a fixed
+	// discriminator plus the SOURCE permanent (layerHandlerKey), which is
+	// unique per source but NOT per registration: two statics of the same
+	// kind printed on one card produced the same key and the idempotency
+	// scan below silently dropped the second. Suffixing here rather than
+	// in the ~40 helpers keeps every call site untouched, and mirrors how
+	// r178 threads pendingStaticCondition through the same loop. Costs one
+	// string per REGISTRATION (ETB-time), nothing per layer pass —
+	// applyLayer never reads HandlerID.
+	if ce.HandlerID != "" && gs.pendingStaticOrdinal > 0 {
+		ce.HandlerID += "#" + itoaLayers(gs.pendingStaticOrdinal-1)
+	}
 	if ce.HandlerID != "" {
 		for _, existing := range gs.ContinuousEffects {
 			if existing != nil && existing.HandlerID == ce.HandlerID {
@@ -2668,13 +2681,25 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 	// r178 — the gate is scoped to one Static at a time; clear it on the
 	// way out so a conditional Static cannot leak onto anything
 	// registered after this card.
-	defer func() { gs.pendingStaticCondition = nil }()
-	for _, ab := range p.Card.AST.Abilities {
+	// r179 — same scoping for the per-Static ordinal: it must not outlive
+	// this loop or the sibling scanners that run after it
+	// (registerAttachmentBuffs, registerAuraLoses …) would inherit a
+	// stale suffix.
+	defer func() {
 		gs.pendingStaticCondition = nil
+		gs.pendingStaticOrdinal = 0
+	}()
+	for i, ab := range p.Card.AST.Abilities {
+		gs.pendingStaticCondition = nil
+		gs.pendingStaticOrdinal = 0
 		st, ok := ab.(*gameast.Static)
 		if !ok || st.Modification == nil {
 			continue
 		}
+		// r179 — stamp this Static's identity over everything it
+		// registers, including the empty-ModKind keyword-grant branch
+		// below. 1-based: 0 means "not inside an AST Static".
+		gs.pendingStaticOrdinal = i + 1
 		// r63 keyword-grant sweep: inert empty-ModKind static keyword
 		// grants ("creatures you control have flying", "all creatures
 		// have haste") carry no ModKind/Layer — the keyword lives only in
@@ -2842,15 +2867,32 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 		case "text_change_land_type":
 			// AST-driven Layer 3 text-changing: swap basic land type words.
 			// from/to read from p.Flags["text_from_*"] / ["text_to_*"].
+			//
+			// r179 — ordinal suppressed deliberately. "text_land_type" is
+			// the ONE discriminator in this switch that is also used by a
+			// named per-card handler (RegisterSwirlTheMists / MindBend /
+			// MagicalHack / TraitDoctoring, which run earlier in
+			// RegisterContinuousEffectsForPermanent); those cards reach
+			// BOTH paths and rely on the shared key to register the swap
+			// once. A text swap is one-per-card by construction — a card
+			// cannot print two independent ones — so there is nothing here
+			// for the ordinal to disambiguate.
+			gs.pendingStaticOrdinal = 0
 			RegisterTextChangeLandType(gs, p, p.Card.DisplayName())
 
 		case "text_change_color_word":
 			// AST-driven Layer 3 text-changing: swap color words.
 			// Args: [fromColor, toColor] (strings).
+			//
+			// r179 — ordinal suppressed for the same reason as
+			// text_change_land_type above: Trait Doctoring reaches this
+			// key from its named handler too, and the key already carries
+			// the from/to colors, so distinct swaps are already distinct.
 			if len(mod.Args) >= 2 {
 				fromColor, _ := mod.Args[0].(string)
 				toColor, _ := mod.Args[1].(string)
 				if fromColor != "" && toColor != "" {
+					gs.pendingStaticOrdinal = 0
 					RegisterTextChangeColorWord(gs, p, p.Card.DisplayName(), fromColor, toColor)
 				}
 			}
