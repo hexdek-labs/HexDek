@@ -1,0 +1,106 @@
+name: unit-tests
+
+# r179 — the gap BESIDE the Hex Judge gate, not a replacement for it.
+#
+# judge.yml already runs a real correctness gate: 300 seeded chaos games
+# across all five dimensions with the strict InstanceID census, the full
+# invariant table and the ride-along legality validator, baseline-gated.
+# It is not build-only, and this file does not supersede it.
+#
+# The two catch different things and neither covers the other:
+#
+#   - The judge gate catches INVARIANT VIOLATIONS IN PLAY — cards
+#     vanishing, ratings corrupting, illegal board states — across 300
+#     games of whatever those decks happen to do.
+#
+#   - Unit tests catch A SPECIFIC RULE BEING WRONG in a situation those
+#     300 games may never reach.
+#
+# Four bugs fixed on 2026-12-16 are the argument for this file:
+#
+#   #1088  a creature given indestructible by an anthem died to Murder
+#   #1089  prevention shields never expired — Fog lasted the whole game
+#   #1097  every structured token was minted colourless and keyword-less,
+#          across 787 cards
+#   #1086  a creature printing two "+1/+1 as long as X" abilities got
+#          only one — Wild Nacatl capped at 2/2
+#
+# The judge gate caught NONE of them, and correctly so: in all four the
+# game stays internally consistent. It just plays the wrong Magic. All
+# four now have unit tests that fail without their fix, and this is what
+# runs them. #1084 — a data race failing six tests under -race — would
+# also have gone unseen, because nothing ran -race.
+#
+# Package scope and the reason for each:
+#
+#   go vet ./...                 clean on main as of f7e5cd3a (six real
+#                                findings fixed, zero suppressions), so
+#                                it starts green and stays enforceable.
+#   internal/gameengine          ~50-120s. The rules engine.
+#   internal/gameengine/per_card TestLord_Morophon_ChosenTypeAnthem_
+#                                Dynamic was filed 2026-06-14 as failing
+#                                ~1 run in 6. Measured 2026-12-16 before
+#                                gating: 0 failures in 30 full-package
+#                                runs and 80 isolated runs. At the filed
+#                                rate, 30 clean runs is a 0.4% outcome,
+#                                so the flake is either fixed or far
+#                                rarer than filed. NOT claimed fixed — if
+#                                this step goes red on a PR that did not
+#                                touch per_card, put the run in #1086's
+#                                sibling issue rather than re-running
+#                                until green.
+#   internal/hexapi -race        the only package with a known data race
+#                                (#1084, fixed in 3597ff72). Gating it is
+#                                how the next one gets caught instead of
+#                                lived with.
+#
+# NOT gated, deliberately: internal/hat and internal/tournament have
+# unmeasured runtime. Add them after timing them, not before — a gate
+# that times out teaches people to ignore gates.
+
+on:
+  pull_request:
+    paths:
+      - "**.go"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/unit-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "**.go"
+      - "go.mod"
+      - "go.sum"
+
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: engine unit tests + vet
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Vet first: it takes seconds, and a vet failure usually means the
+      # test run below would be diagnosing a symptom of it.
+      - name: go vet
+        run: go vet ./...
+
+      - name: Rules engine unit tests
+        run: go test ./internal/gameengine/ -count=1 -timeout 900s
+
+      - name: Per-card handler tests
+        run: go test ./internal/gameengine/per_card/ -count=1 -timeout 900s
+
+      # Separate step because this is the only gate that can catch a
+      # concurrency bug, and internal/hexapi is the package that had one.
+      - name: API tests (race detector)
+        run: go test ./internal/hexapi/ -race -count=1 -timeout 1800s
