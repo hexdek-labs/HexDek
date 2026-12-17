@@ -148,6 +148,18 @@ func expand(spec BoardSpec, eff gameast.Effect, prefixes []*Delta) ([]*Delta, bo
 			if !ok {
 				return nil, false
 			}
+			// r179 — "you may <cost>. if you do, <payoff>" puts the COST
+			// in the condition's args as text, not as an Effect node, so
+			// expand() above modelled the payoff alone. Since r178 the
+			// engine actually pays that cost, so the taken branch must
+			// carry cost + payoff. See paid_optional_cost_r179.go; an
+			// unmodellable cost leaves the payoff-only expectation
+			// rather than inventing a delta.
+			if e.Condition != nil && e.Condition.Kind == "paid_optional_cost" && len(e.Condition.Args) > 0 {
+				if txt, isStr := e.Condition.Args[0].(string); isStr {
+					applyOptionalCostDelta(taken, txt)
+				}
+			}
 			out = append(out, taken...)
 		}
 		if e.ElseBody != nil {
