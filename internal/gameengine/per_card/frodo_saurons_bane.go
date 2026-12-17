@@ -27,7 +27,7 @@ import (
 //       idx 0 → Citizen → Scout transformation if currently Citizen.
 //                Set BasePower/BaseToughness to 2/3 via temp_power +
 //                Flags["frodo_p_override"]/Flags["frodo_t_override"];
-//                add lifelink keyword via Flags["has_lifelink"]=1.
+//                add lifelink via the canonical Flags["kw:lifelink"].
 //       idx 1 → Scout → Rogue transformation if currently Scout. Power/
 //                toughness inherit the Scout's 2/3 (printed text doesn't
 //                restate p/t for the Rogue form; the activated ability
@@ -77,7 +77,12 @@ func frodoSauronsBaneActivate(gs *gameengine.GameState, src *gameengine.Permanen
 		src.Flags["frodo_form"] = 1
 		src.Flags["frodo_p_override"] = 2
 		src.Flags["frodo_t_override"] = 3
-		src.Flags["has_lifelink"] = 1
+		// r179 (#1119) — the canonical runtime keyword key is
+		// "kw:<keyword>". Permanent.HasKeyword reads AST keywords,
+		// GrantedAbilities, Flags["kw:"+want] and keyword counters — it
+		// has never read "has_lifelink", so the Scout form's lifelink
+		// was inert.
+		src.Flags["kw:lifelink"] = 1
 		// Apply via base P/T override + tempPower compute path the
 		// engine respects.
 		src.Card.BasePower = 2
@@ -102,7 +107,17 @@ func frodoSauronsBaneActivate(gs *gameengine.GameState, src *gameengine.Permanen
 		src.Flags["frodo_form"] = 2
 		// Form keeps Scout's 2/3 stats unless cancelled. Drop lifelink
 		// per printed Rogue text (only the combat-damage trigger).
-		src.Flags["has_lifelink"] = 0
+		// DELETE, not = 0. HasKeyword tests PRESENCE
+		// (`if _, ok := p.Flags["kw:"+want]; ok`), not the value, so
+		// setting zero would leave the Rogue form with lifelink — the
+		// opposite of the printed text.
+		delete(src.Flags, "kw:lifelink")
+		// r179 — and INVALIDATE. The idx 0 branch calls this after its
+		// grant; this branch did not, so even once the key was correct
+		// the layer-aware reader kept serving the cached Scout
+		// characteristics and the Rogue form still had lifelink. Caught
+		// by the regression, not by reading the diff.
+		gs.InvalidateCharacteristicsCache()
 		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 			"seat":      src.Controller,
 			"transform": "scout_to_rogue",
