@@ -80,3 +80,10 @@ hexdek/e2e/report/
 
 # Go test coverage profile
 cover.out
+
+# r179 — training sample output. internal/hexapi/samples.jsonl was tracked
+# by accident (c50b492b) because 67 tests build a zero-value Showmatch,
+# leaving trainingDir empty so the emitters wrote into the package dir.
+# The writer is guarded now; this keeps a stray one from being committed.
+samples.jsonl
+samples.jsonl.*

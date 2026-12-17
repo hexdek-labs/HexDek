@@ -8,7 +8,6 @@ import (
 	"math"
 	"math/rand"
 	"net/http"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
@@ -621,8 +620,7 @@ func (room *SpectateRoom) runOneSpectateGame() {
 		if len(samples) > 0 {
 			labels := hat.LabelSamplesWithPivot(samples, roomPivot)
 			enriched := hat.EnrichSamples(samples, labels)
-			_ = sm.selfPlay.WriteEnrichedSamples(
-				filepath.Join(sm.trainingDir, "samples.jsonl"), enriched)
+			sm.writeTrainingSamples(enriched)
 		}
 	}
 

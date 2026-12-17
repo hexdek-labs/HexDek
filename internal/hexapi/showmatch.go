@@ -1600,8 +1600,7 @@ func (sm *Showmatch) RunGauntlet(owner, id string, numGames int) {
 			if len(samples) > 0 {
 				labels := hat.LabelSamplesWithPivot(samples, pivot)
 				enriched := hat.EnrichSamples(samples, labels)
-				_ = sm.selfPlay.WriteEnrichedSamples(
-					filepath.Join(sm.trainingDir, "samples.jsonl"), enriched)
+				sm.writeTrainingSamples(enriched)
 			}
 		}
 
@@ -2428,8 +2427,7 @@ func (sm *Showmatch) runOneGameFast(rng *rand.Rand) (turnsPlayed int) {
 		if len(samples) > 0 {
 			labels := hat.LabelSamplesWithPivot(samples, bracketPivot)
 			enriched := hat.EnrichSamples(samples, labels)
-			_ = sm.selfPlay.WriteEnrichedSamples(
-				filepath.Join(sm.trainingDir, "samples.jsonl"), enriched)
+			sm.writeTrainingSamples(enriched)
 		}
 	}
 
@@ -2778,8 +2776,7 @@ func (sm *Showmatch) runOneGame(rng *rand.Rand) {
 		if len(samples) > 0 {
 			labels := hat.LabelSamplesWithPivot(samples, showPivot)
 			enriched := hat.EnrichSamples(samples, labels)
-			_ = sm.selfPlay.WriteEnrichedSamples(
-				filepath.Join(sm.trainingDir, "samples.jsonl"), enriched)
+			sm.writeTrainingSamples(enriched)
 		}
 	}
 
