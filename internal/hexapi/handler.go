@@ -29,6 +29,14 @@ import (
 
 type Handler struct {
 	DecksDir      string
+
+	// bg tracks the fire-and-forget goroutines this Handler starts: the
+	// six runFreya sites. Production never waits on them;
+	// tests and a future graceful shutdown can, via
+	// WaitForBackgroundWork. Added because runFreya writes into DecksDir
+	// and raced t.TempDir() cleanup — see background_work_r179.go.
+	bg backgroundWork
+
 	Showmatch     *Showmatch
 	IndexHTMLPath string
 	cardDB        map[string]oracleCard
@@ -658,11 +666,11 @@ func (h *Handler) handleUpdateDeck(w http.ResponseWriter, r *http.Request) {
 			cardNames = append(cardNames, n)
 		}
 	}
-	go h.registerDeckVersion(owner, id, cmdrCard, cardNames)
+	h.goBackground(func() { h.registerDeckVersion(owner, id, cmdrCard, cardNames) })
 
 	// Auto-trigger Freya analysis on every deck update.
 	h.publishDeck(owner+"/"+id, deckEvent{Event: "freya_started", Data: `{"status":"analyzing"}`})
-	go h.runFreya(deckPath)
+	h.goBackground(func() { h.runFreya(deckPath) })
 
 	writeJSON(w, map[string]any{
 		"id":             id,
@@ -825,7 +833,7 @@ func (h *Handler) handleCloneDeck(w http.ResponseWriter, r *http.Request) {
 			cardNames = append(cardNames, n)
 		}
 	}
-	go h.registerDeckVersion(dstOwner, dstID, cmdrCard, cardNames)
+	h.goBackground(func() { h.registerDeckVersion(dstOwner, dstID, cmdrCard, cardNames) })
 
 	srcCustom := h.loadCustomName(r.Context(), srcOwner, srcID)
 	cloneName := srcCustom
@@ -859,7 +867,7 @@ func (h *Handler) handleCloneDeck(w http.ResponseWriter, r *http.Request) {
 	// analysis tied to the new deck path so subsequent edits land on
 	// a correct baseline. SSE clients see freya_started/_complete.
 	h.publishDeck(dstKey, deckEvent{Event: "freya_started", Data: `{"status":"analyzing"}`})
-	go h.runFreya(dstPath)
+	h.goBackground(func() { h.runFreya(dstPath) })
 
 	writeJSON(w, map[string]any{
 		"id":             dstID,
@@ -1001,7 +1009,7 @@ func (h *Handler) handleForkDeck(w http.ResponseWriter, r *http.Request) {
 			cardNames = append(cardNames, n)
 		}
 	}
-	go h.registerDeckVersion(dstOwner, dstID, cmdrCard, cardNames)
+	h.goBackground(func() { h.registerDeckVersion(dstOwner, dstID, cmdrCard, cardNames) })
 
 	srcCustom := h.loadCustomName(r.Context(), srcOwner, srcID)
 	forkName := srcCustom
@@ -1030,7 +1038,7 @@ func (h *Handler) handleForkDeck(w http.ResponseWriter, r *http.Request) {
 	})
 
 	h.publishDeck(dstKey, deckEvent{Event: "freya_started", Data: `{"status":"analyzing"}`})
-	go h.runFreya(dstPath)
+	h.goBackground(func() { h.runFreya(dstPath) })
 
 	writeJSON(w, map[string]any{
 		"id":             dstID,
@@ -1161,7 +1169,7 @@ func (h *Handler) handleGetAnalysis(w http.ResponseWriter, r *http.Request) {
 		// Auto-trigger Freya analysis if the deck file exists.
 		deckPath := findDeckFile(h.DecksDir, owner, id)
 		if deckPath != "" {
-			go h.runFreya(deckPath)
+			h.goBackground(func() { h.runFreya(deckPath) })
 			writeJSON(w, map[string]any{"status": "analyzing", "message": "Freya analysis started — refresh in a few seconds"})
 			return
 		}
@@ -1203,7 +1211,7 @@ func (h *Handler) handleRunAnalysis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	go h.runFreyaFresh(deckPath)
+	h.goBackground(func() { h.runFreyaFresh(deckPath) })
 	writeJSON(w, map[string]any{"status": "analyzing", "deck": owner + "/" + id})
 }
 
@@ -1576,7 +1584,7 @@ func (h *Handler) handleImportDeck(w http.ResponseWriter, r *http.Request) {
 			cardNames = append(cardNames, n)
 		}
 	}
-	go h.registerDeckVersion(owner, finalID, cmdrCard, cardNames)
+	h.goBackground(func() { h.registerDeckVersion(owner, finalID, cmdrCard, cardNames) })
 
 	if name != "" && name != "imported_deck" {
 		h.saveCustomName(r.Context(), owner, finalID, name)
@@ -1598,7 +1606,7 @@ func (h *Handler) handleImportDeck(w http.ResponseWriter, r *http.Request) {
 	})
 
 	// Auto-trigger Freya analysis on import.
-	go h.runFreya(deckPath)
+	h.goBackground(func() { h.runFreya(deckPath) })
 
 	resp := map[string]any{
 		"id":             finalID,
@@ -1822,7 +1830,7 @@ func (h *Handler) handleMoxfieldImport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	finalID := strings.TrimSuffix(filepath.Base(deckPath), ".txt")
-	go h.registerDeckVersion(owner, finalID, cmdrName, cardNames)
+	h.goBackground(func() { h.registerDeckVersion(owner, finalID, cmdrName, cardNames) })
 
 	if len(req.Tags) > 0 {
 		if tagsJSON, err := normalizeTags(req.Tags); err == nil && tagsJSON != "" {
@@ -1968,7 +1976,7 @@ func (h *Handler) handleArchidektImport(w http.ResponseWriter, r *http.Request) 
 	}
 
 	finalID := strings.TrimSuffix(filepath.Base(deckPath), ".txt")
-	go h.registerDeckVersion(owner, finalID, cmdrName, cardNames)
+	h.goBackground(func() { h.registerDeckVersion(owner, finalID, cmdrName, cardNames) })
 
 	if len(req.Tags) > 0 {
 		if tagsJSON, err := normalizeTags(req.Tags); err == nil && tagsJSON != "" {

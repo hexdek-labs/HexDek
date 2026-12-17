@@ -58,6 +58,19 @@ func setupCloneTest(t *testing.T) (*Handler, http.Handler, string) {
 	h.SetDB(db)
 	mux := http.NewServeMux()
 	h.Register(mux)
+	// r179 (#1084) — the deck save / clone / fork / import endpoints start
+	// a background Freya run that writes a profile INTO decksDir, and
+	// decksDir is under t.TempDir(). Without this wait the TempDir
+	// cleanup RemoveAll races that write and the test fails with
+	//
+	//   TempDir RemoveAll cleanup: unlinkat .../decks: directory not empty
+	//
+	// reported as the TEST failing, which is why it read as a mysterious
+	// intermittent rather than a teardown race. Registered in the SHARED
+	// setup rather than in the one test that happened to flake, because
+	// every test built here can reach a runFreya site.
+	t.Cleanup(h.WaitForBackgroundWork)
+
 	return h, mux, decksDir
 }
 
