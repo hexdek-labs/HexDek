@@ -288,6 +288,31 @@ func sacrificePermanentImpl(gs *GameState, perm *Permanent, source *Permanent, r
 	}
 	// NOTE: sacrifice does NOT check indestructible (CR §701.21a).
 
+	// r179 (#1117) — "can't be sacrificed" IS honoured, and needs its own
+	// gate precisely because the line above means it cannot reuse the
+	// indestructible one. Sacrifice deliberately bypasses indestructible
+	// and regeneration; a sacrifice RESTRICTION is a different thing and
+	// has to be checked separately.
+	//
+	// Jon Irenicus, Shattered One wrote this flag on the creature it
+	// gifts to an opponent and nothing read it, so the restriction the
+	// card exists to impose was unenforced — the opponent could sacrifice
+	// the gift freely. Worse, the handler logged "cant_be_sacrificed:
+	// true" in its event map, so a log reader saw confirmation that it
+	// had been applied.
+	if perm.Flags != nil && perm.Flags["cant_be_sacrificed"] > 0 {
+		gs.LogEvent(Event{
+			Kind:   "sacrifice_prevented",
+			Seat:   perm.Controller,
+			Source: sourceName(source),
+			Details: map[string]interface{}{
+				"target_card": perm.Card.DisplayName(),
+				"reason":      "cant_be_sacrificed",
+			},
+		})
+		return false
+	}
+
 	// §614 "would die" replacement chain — sacrifice is still a "dies" event.
 	repl := FireDieEvent(gs, perm)
 	if repl.Cancelled {
