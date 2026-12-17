@@ -52,6 +52,11 @@ func writeCompositionPriorRecord(dataDir string, rec CompositionPriorReplayRecor
 		return
 	}
 	_ = os.WriteFile(path, data, 0o644)
+	// r179 (#1112) — bound the directory. Before this nothing ever
+	// deleted a record and the host reached 508,005 files / 2.6 GB with a
+	// 604 MB directory inode. See composition_prior_retention_r179.go for
+	// the retention policy and why trimming is safe.
+	maybePruneCompositionPriors(dataDir)
 }
 
 // LoadCompositionPriorRecord loads a previously-persisted per-game
