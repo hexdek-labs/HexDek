@@ -19,7 +19,18 @@ export default function ReconnectBanner({
   maxAttempts,
   nextRetryAt,
   onReconnect,
-  label = 'LIVE FORGE',
+  // r179 (#1087) — names the CONNECTION, not a module.
+  //
+  // This defaulted to 'LIVE FORGE' and no caller ever passes it: AppShell
+  // renders the banner app-wide with status/attempt/maxAttempts/
+  // nextRetryAt/onReconnect only. So a dropped socket on ANY page
+  // rendered "LIVE FORGE / / GAVE UP AFTER 10 ATTEMPTS", which reads as
+  // "the Live Forge module is broken".
+  //
+  // A real user filed a careful bug report against Live Forge on exactly
+  // that wording while the actual fault was the API being unreachable,
+  // and spent their effort on the wrong subsystem.
+  label = 'LIVE FEED',
 }) {
   const [, tick] = useState(0)
   useEffect(() => {
@@ -47,7 +58,10 @@ export default function ReconnectBanner({
   if (contacting) {
     message = 'CONTACTING SERVER...'
   } else if (failed) {
-    message = `GAVE UP AFTER ${maxAttempts} ATTEMPTS`
+    // Name the cause, not the attempt count. "GAVE UP AFTER 10 ATTEMPTS"
+    // says what WE stopped doing; it never says that the server could not
+    // be reached, which is the one fact the reader needs.
+    message = `SERVER UNREACHABLE — ${maxAttempts} ATTEMPTS FAILED`
   } else if (attempt > 0) {
     message = `ATTEMPT ${attempt} / ${maxAttempts}`
   } else {
