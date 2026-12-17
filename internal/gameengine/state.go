@@ -3094,6 +3094,30 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	if s == nil || s.Lost {
 		return 0
 	}
+	// r179 (#1119) — "your life total can't change" (Teferi's Protection).
+	// Checked in the PRIMITIVES, not at call sites: there are far too many
+	// of the latter and every one of them would have to remember.
+	//
+	// per_card/game_changers.go:181 has been setting this flag, and
+	// NOTHING read it, so Teferi's Protection's damage immunity and
+	// phase-out both worked while the life-lock third of its text did
+	// not — drains, "each opponent loses N life", pay-life costs and
+	// Bolas's Citadel all still moved the life total.
+	//
+	// Deliberately NOT a damage check: damage is already handled by
+	// protection_from_everything in PreventDamageToPlayer, and damage that
+	// reaches here has been through that gate. This is the non-damage
+	// path.
+	if s != nil && s.Flags != nil && s.Flags["life_cant_change"] > 0 {
+		gs.LogEvent(Event{
+			Kind:   "life_change_prevented",
+			Seat:   seat,
+			Source: source,
+			Amount: amount,
+			Details: map[string]interface{}{"reason": "life_cant_change"},
+		})
+		return 0
+	}
 	// §614 replacement chain (doublers / deltas / can't-gain / gain→loss).
 	// No would_gain_life ApplyFn re-enters GainLife (the gain→loss handler
 	// calls LoseLife), so this cannot recurse.
@@ -3146,6 +3170,19 @@ func LoseLife(gs *GameState, seat, amount int, source string) {
 	}
 	s := gs.Seats[seat]
 	if s == nil || s.Lost {
+		return
+	}
+	// r179 (#1119) — the loss half of "your life total can't change".
+	// See the matching guard in GainLife; same reasoning, same reason it
+	// lives in the primitive rather than at the call sites.
+	if s.Flags != nil && s.Flags["life_cant_change"] > 0 {
+		gs.LogEvent(Event{
+			Kind:   "life_change_prevented",
+			Seat:   seat,
+			Source: source,
+			Amount: amount,
+			Details: map[string]interface{}{"reason": "life_cant_change"},
+		})
 		return
 	}
 	s.Life -= amount
