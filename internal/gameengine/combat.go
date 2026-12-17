@@ -1453,6 +1453,28 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	if IsSuspected(blocker) {
 		return false
 	}
+	// r179 (#1089 / #1119) — "can't block" restrictions. These flags were
+	// WRITTEN by several cards and read by nothing, so every creature
+	// told it could not block blocked anyway.
+	//
+	//   cant_block         the generic restriction. Written at
+	//                      resolve_helpers.go:1743 and :5186 plus four
+	//                      per_card handlers — all of them no-ops until
+	//                      now.
+	//   unleash_cant_block unleash's defining COST: a creature with a
+	//                      +1/+1 counter on it can't block (Exava,
+	//                      Rakdos Blood Witch). The +1/+1 upside was
+	//                      applied and the cost was not, which made the
+	//                      mechanic strictly better than printed.
+	//
+	// Checked here rather than at the writers because this is the single
+	// chokepoint every block-legality decision passes through — the same
+	// reasoning as the life-lock guard living in GainLife/LoseLife.
+	if blocker.Flags != nil {
+		if blocker.Flags["cant_block"] > 0 || blocker.Flags["unleash_cant_block"] > 0 {
+			return false
+		}
+	}
 	// §702.26: phased-out permanents don't exist.
 	if blocker.PhasedOut || attacker.PhasedOut {
 		return false
