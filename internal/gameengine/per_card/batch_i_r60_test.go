@@ -287,7 +287,7 @@ func TestScrollRack_SwapsLandsForFreshCards(t *testing.T) {
 	if !foundSpell {
 		t.Errorf("high-quality spell should remain in hand")
 	}
-	// At least one fresh card came into hand.
+	// The transfer should bring in three cards without recording a draw.
 	freshInHand := 0
 	for _, c := range gs.Seats[0].Hand {
 		for _, n := range []string{"fresh1", "fresh2", "fresh3", "fresh4", "fresh5"} {
@@ -296,8 +296,14 @@ func TestScrollRack_SwapsLandsForFreshCards(t *testing.T) {
 			}
 		}
 	}
-	if freshInHand == 0 {
-		t.Errorf("expected at least one fresh card from library top in hand")
+	if freshInHand != 3 {
+		t.Errorf("fresh cards in hand = %d, want 3", freshInHand)
+	}
+	if got := gs.Seats[0].Turn.CardsDrawn; got != 0 {
+		t.Errorf("Scroll Rack counted %d draws, want 0", got)
+	}
+	if got := hasEvent(gs, "draw"); got != 0 {
+		t.Errorf("Scroll Rack emitted %d draw events, want 0", got)
 	}
 }
 
