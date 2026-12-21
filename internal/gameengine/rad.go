@@ -17,6 +17,8 @@ func FireRadCounterTriggers(gs *GameState) {
 	if gs == nil {
 		return
 	}
+	// Finish the radiation instruction (including life loss) before mill triggers.
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 	for i, s := range gs.Seats {
 		if i != gs.Active || s == nil || s.Lost || s.LeftGame {
 			continue

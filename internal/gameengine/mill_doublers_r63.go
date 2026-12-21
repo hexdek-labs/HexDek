@@ -106,12 +106,9 @@ func FireMillEvent(gs *GameState, seat, count int, src *Permanent) *ReplEvent {
 	return FireEvent(gs, ev)
 }
 
-// MillCards resolves one player's mill instruction through the shared count
-// replacement pipeline. Return the cards moved, including cards redirected to
-// exile, for effects that refer to cards milled this way. Zone changes use the
-// existing engine path. Multi-player simultaneous triggers and bespoke mill
-// handlers not yet migrated to this helper remain separate follow-up work.
-func MillCards(gs *GameState, seat, count int, src *Permanent, reason string) []*Card {
+// millCardsWithoutBatch resolves one player's count replacement and zone moves.
+// Call only from MillBatch, which publishes one event for the instruction.
+func millCardsWithoutBatch(gs *GameState, seat, count int, src *Permanent, reason string) []*Card {
 	ev := FireMillEvent(gs, seat, count, src)
 	if ev.Cancelled || ev.Count() <= 0 {
 		return nil

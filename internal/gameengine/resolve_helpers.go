@@ -2979,9 +2979,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				})
 			}
 		case strings.HasPrefix(kaRaw, "mill"):
-			for i := 0; i < kaCount; i++ {
-				gs.millOne(kaSeat)
-			}
+			MillCards(gs, kaSeat, kaCount, src, "mill")
 			kaResolved = true
 		case strings.HasPrefix(kaRaw, "proliferate"):
 			// CR §701.34: delegate to the canonical "proliferate"

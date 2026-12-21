@@ -98,7 +98,18 @@ func PushSimultaneousTriggers(gs *GameState, triggers []*StackItem) {
 		if item.Kind == "" {
 			item.Kind = "triggered"
 		}
+		prepareCounterSpread(gs, item)
 		PushStackItem(gs, item)
+	}
+
+	// All targets are chosen and all sibling triggers are on the stack
+	// before target observers receive the announcement.
+	for _, item := range ordered {
+		if isCounterSpread(item) {
+			for _, target := range item.Targets {
+				fireAnnouncedTargetedTrigger(gs, item.Controller, target)
+			}
+		}
 	}
 
 	gs.LogEvent(Event{
