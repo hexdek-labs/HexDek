@@ -1500,18 +1500,16 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
 		}
 	}
+	requests := make([]MillRequest, 0, len(targets))
 	for _, t := range targets {
-		seat, ok := seatFromTarget(t)
-		if !ok {
-			continue
+		if seat, ok := seatFromTarget(t); ok {
+			requests = append(requests, MillRequest{Seat: seat, Count: count})
 		}
-		milled := len(MillCards(gs, seat, count, src, "mill"))
+	}
+	for _, result := range MillBatch(gs, requests, src, "mill") {
 		gs.LogEvent(Event{
-			Kind:   "mill",
-			Seat:   controllerSeat(src),
-			Target: seat,
-			Source: sourceName(src),
-			Amount: milled,
+			Kind: "mill", Seat: controllerSeat(src), Target: result.Seat,
+			Source: sourceName(src), Amount: len(result.Cards),
 		})
 	}
 }

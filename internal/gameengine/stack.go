@@ -2341,6 +2341,14 @@ func ResolveStackTop(gs *GameState) {
 		}
 	}
 
+	// Targeted counter-spread triggers already chose targets on stack placement.
+	// A zero-target optional trigger does nothing; never re-pick at resolution.
+	if isCounterSpread(item) {
+		resolveCounterSpread(gs, item)
+		StateBasedActions(gs)
+		return
+	}
+
 	// Distinguish permanent spells from instant/sorcery spells. CR §608.3:
 	// a permanent spell becomes a permanent on the battlefield when it
 	// resolves. Non-permanent (instant/sorcery) spells resolve their effect

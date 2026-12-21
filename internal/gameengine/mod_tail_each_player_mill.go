@@ -57,8 +57,12 @@ func EachPlayerMillFromTail(gs *GameState, src *Permanent, raw string) bool {
 	}
 
 	milled := 0
+	requests := make([]MillRequest, 0, len(targets))
 	for _, t := range targets {
-		milled += len(MillCards(gs, t, n, src, "mill"))
+		requests = append(requests, MillRequest{Seat: t, Count: n})
+	}
+	for _, result := range MillBatch(gs, requests, src, "mill") {
+		milled += len(result.Cards)
 	}
 	gs.LogEvent(Event{
 		Kind:   "mill",

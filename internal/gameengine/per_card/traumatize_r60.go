@@ -69,16 +69,7 @@ func traumatizeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 
 	count := len(gs.Seats[target].Library) / 2
-	milled := 0
-	for i := 0; i < count; i++ {
-		ts := gs.Seats[target]
-		if ts == nil || len(ts.Library) == 0 {
-			break
-		}
-		top := ts.Library[0]
-		gameengine.MoveCard(gs, top, target, "library", "graveyard", "mill")
-		milled++
-	}
+	milled := len(gameengine.MillCards(gs, target, count, item.Source, "mill"))
 	gs.LogEvent(gameengine.Event{
 		Kind:   "mill",
 		Seat:   seat,
