@@ -171,6 +171,7 @@ func TestMorophon_DoesNotDiscountOffTribe(t *testing.T) {
 func TestTheLocustGod_LootDrawsAndDiscards(t *testing.T) {
 	gs := newGame(t, 2)
 	locust := addPerm(gs, 0, "The Locust God", "creature", "legendary", "god")
+	locust.Card.BasePower, locust.Card.BaseToughness = 4, 4 // use a legal surviving creature fixture
 	gs.Seats[0].ManaPool = 4
 	// Library has one card; hand has two (one land + one nonland).
 	addLibrary(gs, 0, "Drawn Card")

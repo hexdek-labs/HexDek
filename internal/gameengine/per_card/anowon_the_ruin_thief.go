@@ -97,28 +97,13 @@ func anowonTheRuinThiefCombatDamage(gs *gameengine.GameState, perm *gameengine.P
 		return
 	}
 
-	// Mill X cards from the defender's library (X = damage amount).
-	milled := 0
+	// Count replacements and downstream mill triggers apply to this instruction.
+	defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
+	cards := gameengine.MillCards(gs, defenderSeat, amount, perm, "anowon_mill")
+	milled := len(cards)
 	creatureMilled := false
-	for i := 0; i < amount; i++ {
-		if len(defender.Library) == 0 {
-			break
-		}
-		top := defender.Library[0]
-		gameengine.MoveCard(gs, top, defenderSeat, "library", "graveyard", "anowon_mill")
-		milled++
-		gs.LogEvent(gameengine.Event{
-			Kind:   "mill",
-			Seat:   perm.Controller,
-			Target: defenderSeat,
-			Source: perm.Card.DisplayName(),
-			Amount: 1,
-			Details: map[string]interface{}{
-				"card":   top.DisplayName(),
-				"reason": slug,
-			},
-		})
-		if cardHasType(top, "creature") {
+	for _, card := range cards {
+		if cardHasType(card, "creature") {
 			creatureMilled = true
 		}
 	}

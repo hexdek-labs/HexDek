@@ -936,6 +936,8 @@ func UntapAll(gs *GameState, seatIdx int) {
 		return
 	}
 
+	// Collect all untap observers together; they must not interrupt the untap loop.
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 	// r116 — build the aura_no_untap host set ONCE. This used to be a
 	// per-permanent predicate that rescanned every seat's battlefield,
 	// making the untap step O(n^2) in board size on every turn of every
@@ -1084,6 +1086,7 @@ func UntapAll(gs *GameState, seatIdx int) {
 			// transition. FireInspiredTriggers is a no-op for
 			// permanents without the keyword, so the per-permanent
 			// dispatch cost is a single keyword lookup.
+			observeOrbUntap(gs, p)
 			FireInspiredTriggers(gs, p)
 		}
 	}

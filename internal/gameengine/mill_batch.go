@@ -87,6 +87,7 @@ func MillBatch(gs *GameState, requests []MillRequest, src *Permanent, reason str
 			queueCounterSpread(gs, p, nonland)
 		}
 	}
+	observeMillBatchPayoffs(gs, results, nonland)
 	FireCardTrigger(gs, "cards_milled", map[string]interface{}{"results": results, "total": total, "nonland_count": nonland, "source_perm": src})
 	return results
 }
