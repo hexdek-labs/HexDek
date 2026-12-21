@@ -152,6 +152,14 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 		},
 	})
 
+	// Cycling triggers go above the cycling draw on the stack. Fractured
+	// Sanity has its own trigger while it is being cycled, not on the battlefield.
+	if card.DisplayName() == "Fractured Sanity" {
+		src := &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner}
+		PushTriggeredAbility(gs, src, &gameast.Mill{Count: *gameast.NumInt(4), Target: gameast.EachOpponent()})
+	}
+	fireCyclingTriggers(gs, seatIdx, card)
+
 	// Typecycling: search library for matching type.
 	typeSearch := TypecyclingType(card)
 	if typeSearch != "" {
@@ -169,23 +177,9 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 			})
 		}
 	} else {
-		// Plain cycling: draw a card.
-		if _, ok := gs.drawOne(seatIdx); ok {
-			gs.LogEvent(Event{
-				Kind:   "draw",
-				Seat:   seatIdx,
-				Target: seatIdx,
-				Source: card.DisplayName(),
-				Amount: 1,
-				Details: map[string]interface{}{
-					"reason": "cycling",
-				},
-			})
-		}
+		// Plain cycling: draw through the canonical replacement/trigger path.
+		DrawN(gs, seatIdx, 1, &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner})
 	}
-
-	// Fire "when you cycle" triggers on permanents.
-	fireCyclingTriggers(gs, seatIdx, card)
 
 	return nil
 }

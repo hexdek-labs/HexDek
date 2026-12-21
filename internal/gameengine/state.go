@@ -3110,10 +3110,10 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	// path.
 	if s != nil && s.Flags != nil && s.Flags["life_cant_change"] > 0 {
 		gs.LogEvent(Event{
-			Kind:   "life_change_prevented",
-			Seat:   seat,
-			Source: source,
-			Amount: amount,
+			Kind:    "life_change_prevented",
+			Seat:    seat,
+			Source:  source,
+			Amount:  amount,
 			Details: map[string]interface{}{"reason": "life_cant_change"},
 		})
 		return 0
@@ -3177,10 +3177,10 @@ func LoseLife(gs *GameState, seat, amount int, source string) {
 	// lives in the primitive rather than at the call sites.
 	if s.Flags != nil && s.Flags["life_cant_change"] > 0 {
 		gs.LogEvent(Event{
-			Kind:   "life_change_prevented",
-			Seat:   seat,
-			Source: source,
-			Amount: amount,
+			Kind:    "life_change_prevented",
+			Seat:    seat,
+			Source:  source,
+			Amount:  amount,
 			Details: map[string]interface{}{"reason": "life_cant_change"},
 		})
 		return
@@ -3279,6 +3279,10 @@ func (gs *GameState) drawOne(seat int) (*Card, bool) {
 		return nil, false
 	}
 	s := gs.Seats[seat]
+	if s == nil || s.Lost || s.LeftGame {
+		return nil, false
+	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 	if len(s.Library) == 0 {
 		s.AttemptedEmptyDraw = true
 		return nil, false

@@ -152,6 +152,9 @@ func keywordActive(gs *GameState, p *Permanent, kw string) bool {
 	if gs == nil {
 		return p.HasKeyword(kw)
 	}
+	if kw == "unblockable" && livePayoff(gs, p, "The Mindskinner") {
+		return true
+	}
 	return gs.HasKeywordOf(p, kw)
 }
 
@@ -1027,6 +1030,10 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 		// handler; pushing the AST effect too resolves the ability
 		// twice. Mirrors the #1059 gate on the observer classes.
 		perCardOwnsAttack := PerCardOwnsTrigger(atk.Card.DisplayName(), "creature_attacks")
+		if livePayoff(gs, atk, "Fleet Swallower") {
+			queueFleetSwallower(gs, atk)
+			perCardOwnsAttack = true
+		}
 		for _, ab := range iterAttackTriggers(atk.Card) {
 			if perCardOwnsAttack {
 				break
@@ -2352,7 +2359,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	// effects → prevention; the controller of the affected object
 	// picks an ordering among the replacements (approximated by
 	// registration order here).
-	if len(gs.DamageReplacements) > 0 && src != nil && src.Card != nil {
+	if (len(gs.DamageReplacements) > 0 || len(payoffSources(gs, "The Mindskinner")) > 0) && src != nil && src.Card != nil {
 		ctx := &DamageContext{
 			Source:     src,
 			SourceName: src.Card.DisplayName(),

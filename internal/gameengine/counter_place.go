@@ -29,6 +29,8 @@ func PutCountersTriggered(gs *GameState, perm *Permanent, kind string, n int, sr
 	if src != nil {
 		srcSeat = controllerSeat(src)
 	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	observeCounterPlacement(gs, perm, kind, modified)
 	FireCardTrigger(gs, "counter_placed", map[string]interface{}{
 		"target_perm":  perm,
 		"target_seat":  perm.Controller,

@@ -1,5 +1,7 @@
 package gameengine
 
+import "github.com/hexdek/hexdek/internal/gameast"
+
 // Wave 3c — APNAP trigger ordering (CR §603.3b).
 //
 // When multiple triggered abilities fire simultaneously (e.g. two ETBs
@@ -99,6 +101,9 @@ func PushSimultaneousTriggers(gs *GameState, triggers []*StackItem) {
 			item.Kind = "triggered"
 		}
 		prepareCounterSpread(gs, item)
+		if e, ok := item.Effect.(*gameast.Mill); ok && e.Target.Targeted && isRequiredSingleTargetFilter(e.Target) && len(item.Targets) == 0 {
+			item.Targets = AnnounceTargets(gs, item.Source, item.Controller, e.Target)
+		}
 		PushStackItem(gs, item)
 	}
 

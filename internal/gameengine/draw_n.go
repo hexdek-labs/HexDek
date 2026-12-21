@@ -3,7 +3,7 @@ package gameengine
 // draw_n.go — DrawN, the single exported "draw N cards for a seat"
 // primitive.
 //
-// WHY THIS EXISTS
+// # WHY THIS EXISTS
 //
 // The canonical draw path is `gs.drawOne` (unexported) wrapped in the
 // §614.11 replacement loop: NarsetBlocksDraw → FireDrawEvent (draw
@@ -24,30 +24,33 @@ package gameengine
 //
 // CONTRACT
 //
-//	DrawN(gs, seat, n, src) -> number of cards actually drawn
+//		DrawN(gs, seat, n, src) -> number of cards actually drawn
 //
-//   - seat: the player drawing (NOT necessarily src.Controller — pass
-//     the drawing seat explicitly so "target player draws" works).
-//   - n: requested card count; n <= 0 is treated as a no-op (returns 0).
-//   - src: the effect source for event attribution / replacement
-//     context; may be nil (a synthetic spell source) — handlers pass the
-//     resolving permanent or the transient spell-source Permanent.
+//	  - seat: the player drawing (NOT necessarily src.Controller — pass
+//	    the drawing seat explicitly so "target player draws" works).
+//	  - n: requested card count; n <= 0 is treated as a no-op (returns 0).
+//	  - src: the effect source for event attribution / replacement
+//	    context; may be nil (a synthetic spell source) — handlers pass the
+//	    resolving permanent or the transient spell-source Permanent.
 //
-// Mirrors the per-seat body of resolveDraw (resolve.go). Kept as a
-// distinct exported function rather than refactoring resolveDraw to call
-// it, so adopting DrawN carries zero risk of regressing the AST draw
-// path — the two share the same primitives (FireDrawEvent / drawOne /
-// IncrementDrawCount / FireDrawTriggerObservers) and therefore the same
-// semantics.
+// Both generic draw effects and card-specific handlers use DrawCards.
 func DrawN(gs *GameState, seat, n int, src *Permanent) int {
+	return len(DrawCards(gs, seat, n, src))
+}
+
+// DrawCards returns the actual drawn card identities through the same draw
+// replacement and trigger path. Per-card callers needing the card itself
+// must not emulate a draw with MoveCard.
+func DrawCards(gs *GameState, seat, n int, src *Permanent) []*Card {
 	if gs == nil || n <= 0 {
-		return 0
+		return nil
 	}
 	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
-		return 0
+		return nil
 	}
 
-	drawn := 0
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	drawn := []*Card{}
 	for i := 0; i < n; i++ {
 		// CR §702.52 — dredge replaces this would-draw if the player chooses.
 		// A replaced draw is NOT a draw: skip drawOne + IncrementDrawCount.
@@ -63,8 +66,8 @@ func DrawN(gs *GameState, seat, n int, src *Permanent) int {
 			continue
 		}
 		for k := 0; k < modifiedCount; k++ {
-			if _, ok := gs.drawOne(seat); ok {
-				drawn++
+			if card, ok := gs.drawOne(seat); ok {
+				drawn = append(drawn, card)
 				IncrementDrawCount(gs, seat)
 			}
 		}
@@ -75,13 +78,13 @@ func DrawN(gs *GameState, seat, n int, src *Permanent) int {
 		Seat:   controllerSeat(src),
 		Target: seat,
 		Source: sourceName(src),
-		Amount: drawn,
+		Amount: len(drawn),
 	})
 	// Fire draw-trigger observers (Smothering Tithe, Orcish Bowmasters)
 	// for the batch — mirrors resolveDraw / Python
 	// _fire_draw_trigger_observers.
-	if drawn > 0 {
-		FireDrawTriggerObservers(gs, seat, drawn, false)
+	if len(drawn) > 0 {
+		FireDrawTriggerObservers(gs, seat, len(drawn), false)
 	}
 	return drawn
 }

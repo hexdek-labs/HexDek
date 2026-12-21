@@ -74,27 +74,10 @@ func rhysticStudyOnCast(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 // drawOne pulls the top of seat's library into their hand and logs a
 // "draw" event. Sets AttemptedEmptyDraw when the library is empty.
 func drawOne(gs *gameengine.GameState, seat int, source string) *gameengine.Card {
-	if gs == nil || seat < 0 || seat >= len(gs.Seats) {
+	src := &gameengine.Permanent{Card: &gameengine.Card{Name: source}, Controller: seat}
+	cards := gameengine.DrawCards(gs, seat, 1, src)
+	if len(cards) == 0 {
 		return nil
 	}
-	s := gs.Seats[seat]
-	if len(s.Library) == 0 {
-		s.AttemptedEmptyDraw = true
-		gs.LogEvent(gameengine.Event{
-			Kind:   "draw_failed_empty",
-			Seat:   seat,
-			Source: source,
-		})
-		return nil
-	}
-	c := s.Library[0]
-	gameengine.MoveCard(gs, c, seat, "library", "hand", "draw")
-	gs.LogEvent(gameengine.Event{
-		Kind:   "draw",
-		Seat:   seat,
-		Target: seat,
-		Source: source,
-		Amount: 1,
-	})
-	return c
+	return cards[0]
 }

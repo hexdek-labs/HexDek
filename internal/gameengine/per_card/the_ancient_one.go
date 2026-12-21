@@ -98,6 +98,7 @@ func theAncientOneActivated(gs *gameengine.GameState, src *gameengine.Permanent,
 	if seat == nil {
 		return
 	}
+	defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
 	// Draw a card.
 	drew := drawOne(gs, src.Controller, src.Card.DisplayName())
 	// Discard a card. We don't have a clean per_card discard helper;
@@ -105,7 +106,7 @@ func theAncientOneActivated(gs *gameengine.GameState, src *gameengine.Permanent,
 	discarded := (*gameengine.Card)(nil)
 	if len(seat.Hand) > 0 {
 		discarded = seat.Hand[0]
-		moveCardBetweenZones(gs, src.Controller, discarded, "hand", "graveyard", "the_ancient_one_discard")
+		gameengine.DiscardCard(gs, discarded, src.Controller)
 	}
 	// Mill = MV of discarded.
 	if discarded != nil {
@@ -117,13 +118,7 @@ func theAncientOneActivated(gs *gameengine.GameState, src *gameengine.Permanent,
 				break
 			}
 			if oppSeat >= 0 {
-				target := gs.Seats[oppSeat]
-				milled := 0
-				for milled < mv && len(target.Library) > 0 {
-					top := target.Library[0]
-					moveCardBetweenZones(gs, oppSeat, top, "library", "graveyard", "the_ancient_one_mill")
-					milled++
-				}
+				milled := len(gameengine.MillCards(gs, oppSeat, mv, src, "the_ancient_one_mill"))
 				emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 					"seat":         src.Controller,
 					"target_seat":  oppSeat,
