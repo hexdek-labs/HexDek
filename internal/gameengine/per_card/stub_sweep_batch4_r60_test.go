@@ -35,13 +35,10 @@ func TestBloodchiefAscension_NoPartialOnDrainBranch(t *testing.T) {
 	asc.Counters["quest"] = 3
 	gs.Seats[1].Life = 40
 
-	// Card lands in opponent's graveyard from somewhere.
-	gameengine.FireCardTrigger(gs, "zone_change", map[string]interface{}{
-		"to_zone":   "graveyard",
-		"from_zone": "library",
-		"seat":      1,
-		"card":      "Some Card",
-	})
+	// Exercise a real zone move, not the legacy synthetic notification.
+	c := addCard(gs, 1, "Some Card", "creature")
+	gs.Seats[1].Library = []*gameengine.Card{c}
+	gameengine.MoveCard(gs, c, 1, "library", "graveyard", "test")
 
 	if gs.Seats[1].Life != 38 {
 		t.Errorf("expected opp life 38 after 2-drain; got %d", gs.Seats[1].Life)

@@ -218,7 +218,7 @@ func FireDrawCardASTTriggers(gs *GameState, drawerSeat int) {
 		}
 		perms := append([]*Permanent{}, s.Battlefield...)
 		for _, p := range perms {
-			if p == nil || p.Card == nil || p.Card.AST == nil {
+			if p == nil || p.Card == nil || p.Card.AST == nil || p.PhasedOut || IsFaceDown(p) || gs.HasLostAllAbilities(p) {
 				continue
 			}
 			for _, ab := range p.Card.AST.Abilities {

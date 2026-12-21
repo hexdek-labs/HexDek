@@ -422,6 +422,7 @@ func CastFromZone(
 	}
 	item.CostMeta["zone_cast_keyword"] = perm.Keyword
 	PushStackItem(gs, item)
+	announceMillFinisherTargets(gs, item)
 
 	// Storm.
 	if HasStormKeyword(card) {

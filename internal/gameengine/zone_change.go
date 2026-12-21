@@ -542,7 +542,7 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 
 	// Determine which trigger events match this zone change.
 	events := zoneChangeToTriggerEvents(fromZone, toZone)
-	if len(events) == 0 {
+	if len(events) == 0 && fromZone != "graveyard" {
 		return
 	}
 
@@ -553,6 +553,12 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 	// choice rather than each push-and-resolving inline before the next is
 	// placed.
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+
+	observeKonradZone(gs, perm, card, fromZone, toZone)
+	observeBloodchiefGraveyard(gs, perm, card, fromZone, toZone)
+	if len(events) == 0 {
+		return
+	}
 
 	// 1. Fire self-triggers: scan the dying/leaving permanent's own abilities
 	//    for matching triggers. Per CR §603.10 we look at the state just before
@@ -878,6 +884,11 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 			if observer == dyingPerm {
 				continue
 			}
+			// Bloodchief's intervening-if is evaluated at the actual graveyard
+			// entry by observeBloodchiefGraveyard, not the residual AST.
+			if observer.Card.DisplayName() == "Bloodchief Ascension" && toZone == "graveyard" {
+				continue
+			}
 
 			for _, ab := range observer.Card.AST.Abilities {
 				trig, ok := ab.(*gameast.Triggered)
@@ -902,8 +913,7 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 					if !observerDeathMatchesByRaw(trig, observer, dyingPerm) {
 						continue
 					}
-					if HasTriggerHook != nil &&
-						HasTriggerHook(observer.Card.DisplayName(), "creature_dies") {
+					if PerCardOwnsTrigger(observer.Card.DisplayName(), "creature_dies") {
 						continue
 					}
 					PushTriggeredAbilityNode(gs, observer, trig)

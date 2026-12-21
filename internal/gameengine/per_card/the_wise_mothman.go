@@ -20,12 +20,8 @@ import (
 //   - OnETB: each living seat gains one rad counter (Flags["rad_counters"]++).
 //   - "creature_attacks" filtered to Mothman: same rad-handout when Mothman
 //     herself is the declared attacker.
-//   - The third clause (mill-driven +1/+1 spread) requires a "nonland card
-//     milled" trigger that the engine does not emit, so we log it as
-//     partial. Rad counters cause precombat mills that already drain a
-//     significant fraction of opponents' libraries; the mill-payoff clause
-//     would compound that, but cleanly modeling it requires engine-level
-//     plumbing outside this batch's scope.
+//   - The mill-driven counter spread is dispatched by gameengine.MillBatch,
+//     where simultaneous mills and announcement-time targets are available.
 func registerTheWiseMothman(r *Registry) {
 	r.OnETB("The Wise Mothman", theWiseMothmanETB)
 	r.OnTrigger("The Wise Mothman", "creature_attacks", theWiseMothmanAttacks)
@@ -38,11 +34,9 @@ func theWiseMothmanETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 	dealtRad := theWiseMothmanHandOutRad(gs, perm, "etb")
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":      perm.Controller,
-		"radded":    dealtRad,
+		"seat":   perm.Controller,
+		"radded": dealtRad,
 	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"mill_payoff_+1/+1_counters_unimplemented")
 }
 
 func theWiseMothmanAttacks(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

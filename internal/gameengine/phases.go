@@ -887,6 +887,12 @@ func UntapAll(gs *GameState, seatIdx int) {
 			sx.Flags = map[string]int{}
 		}
 		sx.Flags["miracle_draws_this_turn"] = 0
+		// Life loss is a fact about the current game turn, not the last
+		// personal turn of the damaged player. Bloodchief Ascension, Sygg
+		// and similar observers must not see loss from an earlier turn.
+		sx.Turn.LifeLost = 0
+		delete(sx.Flags, "life_lost_this_turn")
+		delete(sx.Flags, "lost_life_this_turn")
 		// CR §702.76 (Prowl) / §702.173a (Freerunning) — both gate on "dealt
 		// combat damage to a player THIS TURN", tracked in TurnCounters
 		// .CombatDamageBy and this seat flag. Both are populated only for the
@@ -936,6 +942,8 @@ func UntapAll(gs *GameState, seatIdx int) {
 		return
 	}
 
+	// Collect all untap observers together; they must not interrupt the untap loop.
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 	// r116 — build the aura_no_untap host set ONCE. This used to be a
 	// per-permanent predicate that rescanned every seat's battlefield,
 	// making the untap step O(n^2) in board size on every turn of every
@@ -1084,6 +1092,7 @@ func UntapAll(gs *GameState, seatIdx int) {
 			// transition. FireInspiredTriggers is a no-op for
 			// permanents without the keyword, so the per-permanent
 			// dispatch cost is a single keyword lookup.
+			observeOrbUntap(gs, p)
 			FireInspiredTriggers(gs, p)
 		}
 	}

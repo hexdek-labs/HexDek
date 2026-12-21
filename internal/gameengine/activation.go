@@ -1104,10 +1104,16 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 			resolveCtx["sacrificed_perm"] = v
 		}
 	}
-	InvokeActivatedHook(gs, item.Source, item.AbilityIdx, resolveCtx)
+	// The Water Crystal's parsed residual does not express the hand-size
+	// mill. Costs were already paid by ActivateAbility; never pay twice.
+	crystalHandled := resolveWaterCrystalActivation(gs, item)
+	if !crystalHandled {
+		InvokeActivatedHook(gs, item.Source, item.AbilityIdx, resolveCtx)
+	}
 
-	// If an AST effect is present, resolve it as well.
-	if item.Effect != nil {
+	// If an AST effect is present, resolve it as well unless an authoritative
+	// handler supplied the complete effect.
+	if item.Effect != nil && !crystalHandled {
 		src := item.Source
 		if src == nil && item.Card != nil {
 			// Mirror the spell-resolution synthetic-Permanent in

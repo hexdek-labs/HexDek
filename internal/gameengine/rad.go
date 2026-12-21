@@ -1,7 +1,5 @@
 package gameengine
 
-import "strings"
-
 // Rad counter trigger — Fallout set mechanic (24 cards).
 //
 // CR (Radiation token): "At the beginning of your precombat main phase,
@@ -9,18 +7,20 @@ import "strings"
 // card milled this way, you lose 1 life and a rad counter."
 // Rad counters are removed per NONLAND card milled, not per total milled.
 
-// FireRadCounterTriggers processes rad counters for all players. Called
+// FireRadCounterTriggers processes rad counters only for the active player. Called
 // at the beginning of the precombat main phase (wired from
-// tournament/turn.go). Each player with rad counters > 0:
-//   1. Mills rad_count cards (or remaining library, whichever is smaller)
-//   2. Loses 1 life per nonland card milled
-//   3. Removes rad counters equal to the number of cards milled
+// tournament/turn.go). If the active player has rad counters > 0:
+//  1. Mills rad_count cards, subject to mill replacements and library size
+//  2. Loses 1 life per nonland card milled
+//  3. Removes rad counters equal to the number of nonland cards milled
 func FireRadCounterTriggers(gs *GameState) {
 	if gs == nil {
 		return
 	}
+	// Finish the radiation instruction (including life loss) before mill triggers.
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 	for i, s := range gs.Seats {
-		if s == nil || s.Lost {
+		if i != gs.Active || s == nil || s.Lost || s.LeftGame {
 			continue
 		}
 		radCount := 0
@@ -31,23 +31,13 @@ func FireRadCounterTriggers(gs *GameState) {
 			continue
 		}
 
-		// Mill radCount cards (or whatever remains in library).
+		// Apply count replacements to the entire mill instruction. Radiation
+		// loses life for each nonland actually milled, including extra cards.
+		milled := MillCards(gs, i, radCount, nil, "mill")
+		cardsMilled := len(milled)
 		nonlandMilled := 0
-		cardsMilled := 0
-		for j := 0; j < radCount && len(s.Library) > 0; j++ {
-			card := s.Library[0]
-			MoveCard(gs, card, i, "library", "graveyard", "mill")
-			cardsMilled++
-			isLand := false
-			if card != nil {
-				for _, t := range card.Types {
-					if strings.ToLower(t) == "land" {
-						isLand = true
-						break
-					}
-				}
-			}
-			if !isLand {
+		for _, card := range milled {
+			if !CardHasTypeExact(card, "land") {
 				nonlandMilled++
 			}
 		}

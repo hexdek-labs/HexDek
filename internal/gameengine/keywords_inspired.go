@@ -239,6 +239,8 @@ func UntapPermanent(gs *GameState, perm *Permanent, reason string) bool {
 			"reason": reason,
 		},
 	})
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	observeOrbUntap(gs, perm)
 	FireInspiredTriggers(gs, perm)
 	return true
 }

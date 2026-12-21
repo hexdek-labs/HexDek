@@ -143,5 +143,6 @@ func ApplyDamageReplacement(gs *GameState, ctx *DamageContext) (int, bool) {
 			break
 		}
 	}
+	applyMindskinner(gs, ctx)
 	return ctx.Amount, ctx.Prevented
 }

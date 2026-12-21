@@ -214,14 +214,7 @@ func altarOfDementiaActivated(gs *gameengine.GameState, src *gameengine.Permanen
 	// Mill target player equal to creature's power.
 	// Target: use context target_seat if provided, otherwise pick an opponent.
 	targetSeat := pickTargetSeat(gs, seat, ctx)
-	milled := 0
-	for i := 0; i < power; i++ {
-		if targetSeat >= 0 && targetSeat < len(gs.Seats) && len(gs.Seats[targetSeat].Library) > 0 {
-			card := gs.Seats[targetSeat].Library[0]
-			gameengine.MoveCard(gs, card, targetSeat, "library", "graveyard", "mill")
-			milled++
-		}
-	}
+	milled := len(gameengine.MillCards(gs, targetSeat, power, src, "mill"))
 
 	emit(gs, slug, "Altar of Dementia", map[string]interface{}{
 		"seat":        seat,

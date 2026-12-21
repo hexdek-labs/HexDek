@@ -932,6 +932,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// rewrites "target" to "each" — there are no targets) and when no
 	// legal target exists (Targets stays empty; the r61 PR-3 lazy fizzle
 	// gate applies unchanged).
+	announceMillFinisherTargets(gs, item)
 	if len(item.Targets) == 0 && item.Effect != nil && altCostMeta["overloaded"] == nil {
 		if f, ok := announceTargetFilter(item); ok {
 			announceSrc := &Permanent{
@@ -2341,6 +2342,14 @@ func ResolveStackTop(gs *GameState) {
 		}
 	}
 
+	// Targeted counter-spread triggers already chose targets on stack placement.
+	// A zero-target optional trigger does nothing; never re-pick at resolution.
+	if isCounterSpread(item) {
+		resolveCounterSpread(gs, item)
+		StateBasedActions(gs)
+		return
+	}
+
 	// Distinguish permanent spells from instant/sorcery spells. CR §608.3:
 	// a permanent spell becomes a permanent on the battlefield when it
 	// resolves. Non-permanent (instant/sorcery) spells resolve their effect
@@ -2383,7 +2392,12 @@ func ResolveStackTop(gs *GameState) {
 	// stock dispatch — the handler is the authoritative spell body.
 	// Used by Doomsday / Demonic Consultation / Tainted Pact, whose
 	// oracle text doesn't fit the general AST.
-	snowflakeFired := InvokeResolveHook(gs, item)
+	snowflakeFired := 0
+	if isSpell && resolveMillFinisher(gs, item) {
+		snowflakeFired = 1
+	} else {
+		snowflakeFired = InvokeResolveHook(gs, item)
+	}
 
 	// Resolve the effect if present. CR §608.2c.
 	if item.Effect != nil && snowflakeFired == 0 {

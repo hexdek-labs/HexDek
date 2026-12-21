@@ -1,6 +1,9 @@
 package gameengine
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // Mill doublers — CR §614 replacement effects that change how many cards a mill
 // puts into a graveyard (e.g. Bruvac the Grandiloquent: "If an opponent would
@@ -33,11 +36,11 @@ func millDoubleFactor(gs *GameState, targetSeat int) int {
 	}
 	factor := 1
 	for _, s := range gs.Seats {
-		if s == nil {
+		if s == nil || s.Lost || s.LeftGame {
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if p == nil || p.Card == nil || !isMillDoubler(p.Card) {
+			if p == nil || p.Card == nil || p.PhasedOut || IsFaceDown(p) || !isMillDoubler(p.Card) || gs.HasLostAllAbilities(p) {
 				continue
 			}
 			// Bruvac: doubles only the controller's opponents' mills.
@@ -47,4 +50,85 @@ func millDoubleFactor(gs *GameState, targetSeat int) int {
 		}
 	}
 	return factor
+}
+
+// FireMillEvent applies count replacements once per affected player and mill
+// instruction, not once per card. Discover the live statics at event creation
+// so effects cannot survive a permanent leaving play or phasing out. Use the
+// existing replacement dispatcher for the affected player's order choice.
+func FireMillEvent(gs *GameState, seat, count int, src *Permanent) *ReplEvent {
+	ev := NewReplEvent("would_mill")
+	ev.Source, ev.TargetSeat = src, seat
+	ev.SetCount(count)
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil || gs.Seats[seat].Lost || gs.Seats[seat].LeftGame || count <= 0 {
+		ev.Cancelled = true
+		return ev
+	}
+	for i, s := range gs.Seats {
+		if s == nil || s.Lost || s.LeftGame {
+			continue
+		}
+		for j, p := range s.Battlefield {
+			if p == nil || p.Card == nil || p.Controller == seat || p.PhasedOut || IsFaceDown(p) {
+				continue
+			}
+			name := p.Card.DisplayName()
+			double := strings.EqualFold(name, "Bruvac the Grandiloquent")
+			add := strings.EqualFold(name, "The Water Crystal")
+			if (!double && !add) || gs.HasLostAllAbilities(p) {
+				continue
+			}
+			ev.LocalEffects = append(ev.LocalEffects, &ReplacementEffect{
+				EventType: "would_mill", HandlerID: fmt.Sprintf("mill_amount:%d:%d", i, j),
+				SourcePerm: p, ControllerSeat: p.Controller, Timestamp: p.Timestamp, Category: CategoryOther,
+				Applies: func(_ *GameState, event *ReplEvent) bool { return event.Count() > 0 },
+				ApplyFn: func(_ *GameState, event *ReplEvent) {
+					// Saturate at max int to keep large copied replacement chains safe.
+					n, max := event.Count(), int(^uint(0)>>1)
+					if double {
+						if n > max/2 {
+							n = max
+						} else {
+							n *= 2
+						}
+					} else {
+						if n > max-4 {
+							n = max
+						} else {
+							n += 4
+						}
+					}
+					event.SetCount(n)
+				},
+			})
+		}
+	}
+	return FireEvent(gs, ev)
+}
+
+// millCardsWithoutBatch resolves one player's count replacement and zone moves.
+// Call only from MillBatch, which publishes one event for the instruction.
+func millCardsWithoutBatch(gs *GameState, seat, count int, src *Permanent, reason string) []*Card {
+	ev := FireMillEvent(gs, seat, count, src)
+	if ev.Cancelled || ev.Count() <= 0 {
+		return nil
+	}
+	s := gs.Seats[seat]
+	n := ev.Count()
+	if n > len(s.Library) {
+		n = len(s.Library)
+	}
+	milled := make([]*Card, 0, n)
+	for i := 0; i < n && len(s.Library) > 0; i++ {
+		c := s.Library[0]
+		if c == nil {
+			break
+		}
+		result := MoveCard(gs, c, seat, "library", "graveyard", reason)
+		if result.FinalZone != "" && result.FinalZone != "library" {
+			milled = append(milled, c)
+			s.Turn.Milled++
+		}
+	}
+	return milled
 }

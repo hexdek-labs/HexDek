@@ -1165,7 +1165,7 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 		// not just combat. Pre-r63 applyDamage consulted only the ReplEvent
 		// redirect chain above, so a Furnace failed to double a burn spell.
 		// Runs BEFORE the §615 prevention shields per §616.
-		if len(gs.DamageReplacements) > 0 {
+		if len(gs.DamageReplacements) > 0 || len(payoffSources(gs, "The Mindskinner")) > 0 {
 			ctx := &DamageContext{
 				Source:     src,
 				SourceName: sourceName(src),
@@ -1316,41 +1316,7 @@ func resolveDraw(gs *GameState, src *Permanent, e *gameast.Draw) {
 		if !ok {
 			continue
 		}
-		// §614.11: replacement effects fire PER draw-card event. A doubler
-		// (Alhammarret's Archive) turns each would_draw into N draws; an
-		// alt-win (Laboratory Maniac) cancels the draw and sets Won.
-		drawn := 0
-		for i := 0; i < count; i++ {
-			// CR §702.52 — dredge replaces this would-draw if chosen. A
-			// replaced draw is NOT a draw: skip drawOne + IncrementDrawCount.
-			if MaybeDredgeReplaceDraw(gs, seat) {
-				continue
-			}
-			if NarsetBlocksDraw(gs, seat) {
-				break
-			}
-			modifiedCount, cancelled := FireDrawEvent(gs, seat, src)
-			if cancelled {
-				continue
-			}
-			for k := 0; k < modifiedCount; k++ {
-				if _, ok := gs.drawOne(seat); ok {
-					drawn++
-					IncrementDrawCount(gs, seat)
-				}
-			}
-		}
-		gs.LogEvent(Event{
-			Kind:   "draw",
-			Seat:   controllerSeat(src),
-			Target: seat,
-			Source: sourceName(src),
-			Amount: drawn,
-		})
-		// Fire draw-trigger observers (Smothering Tithe, Orcish Bowmasters)
-		// for each card drawn. Mirrors Python _fire_draw_trigger_observers.
-		if drawn > 0 {
-			FireDrawTriggerObservers(gs, seat, drawn, false)
+		if DrawN(gs, seat, count, src) > 0 {
 			anyDrawn = true
 		}
 	}
@@ -1481,9 +1447,12 @@ func discardN(gs *GameState, seat, n int, policy string) int {
 }
 
 func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
-	count, _ := evalNumber(gs, src, &e.Count)
+	count, known := evalNumber(gs, src, &e.Count)
+	if !known {
+		count = 1 // preserve legacy unknown-count fallback
+	}
 	if count <= 0 {
-		count = 1
+		return
 	}
 	targets := PickTarget(gs, src, e.Target)
 	// A REQUIRED "target player/opponent mills" with no legal target fizzles
@@ -1497,29 +1466,25 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
 		}
 	}
+	requests := make([]MillRequest, 0, len(targets))
 	for _, t := range targets {
-		seat, ok := seatFromTarget(t)
-		if !ok {
-			continue
+		if seat, ok := seatFromTarget(t); ok {
+			requests = append(requests, MillRequest{Seat: seat, Count: count})
 		}
-		// CR §614 mill doublers (Bruvac the Grandiloquent): if a doubler in
-		// play applies to this seat, the mill amount is replaced — a mill of N
-		// becomes a mill of 2N (so we do 2N single-card mills). Applied
-		// per-target since Bruvac only doubles its controller's OPPONENTS.
-		n := count * millDoubleFactor(gs, seat)
-		milled := 0
-		for i := 0; i < n; i++ {
-			if _, ok := gs.millOne(seat); ok {
-				milled++
+	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	for {
+		results := MillBatch(gs, requests, src, "mill")
+		repeat := false
+		for _, result := range results {
+			gs.LogEvent(Event{Kind: "mill", Seat: controllerSeat(src), Target: result.Seat, Source: sourceName(src), Amount: len(result.Cards)})
+			if strings.EqualFold(sourceName(src), "Sphinx's Tutelage") && shareMilledColor(result.Cards) {
+				repeat = true
 			}
 		}
-		gs.LogEvent(Event{
-			Kind:   "mill",
-			Seat:   controllerSeat(src),
-			Target: seat,
-			Source: sourceName(src),
-			Amount: milled,
-		})
+		if !repeat || len(requests) != 1 || gs.Flags["ended"] == 1 {
+			break
+		}
 	}
 }
 
@@ -3092,6 +3057,7 @@ func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility)
 }
 
 func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 	count, _ := evalNumber(gs, src, &e.Count)
 	if count <= 0 {
 		count = 1
@@ -3206,17 +3172,15 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 			// §614: would_put_counter replacement chain — Hardened Scales
 			// adds +1, Doubling Season doubles (order matters — see
 			// replacement_test.go APNAP cases).
-			modified, cancelled := FirePutCounterEvent(gs, t.Permanent, e.CounterKind, count, src)
-			if cancelled || modified <= 0 {
+			effectiveCount = PutCountersTriggered(gs, t.Permanent, e.CounterKind, count, src)
+			if effectiveCount <= 0 {
 				continue
 			}
-			effectiveCount = modified
-			t.Permanent.AddCounter(e.CounterKind, modified)
 		case "remove":
 			t.Permanent.AddCounter(e.CounterKind, -count)
 		case "double":
 			if t.Permanent.Counters != nil {
-				t.Permanent.AddCounter(e.CounterKind, t.Permanent.Counters[e.CounterKind])
+				effectiveCount = PutCountersTriggered(gs, t.Permanent, e.CounterKind, t.Permanent.Counters[e.CounterKind], src)
 			}
 		case "move":
 			// MVP no-op — move-counters needs a second target slot.
@@ -3243,16 +3207,6 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 				"counter_kind": e.CounterKind,
 			},
 		})
-		if op == "put" && effectiveCount > 0 {
-			FireCardTrigger(gs, "counter_placed", map[string]interface{}{
-				"target_perm":  t.Permanent,
-				"target_seat":  t.Permanent.Controller,
-				"counter_kind": e.CounterKind,
-				"amount":       effectiveCount,
-				"source_card":  sourceName(src),
-				"source_seat":  controllerSeat(src),
-			})
-		}
 	}
 	// r179 report-last: after counter_placed triggers have unwound.
 	reportEffectOutcome(gs, anyCounterChanged)

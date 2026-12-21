@@ -69,6 +69,11 @@ func PerCardOwnsActivated(cardName string) bool {
 // ability is a bug in that handler — the PROGRESSION checker flags it
 // as a missed fire.
 func PerCardOwnsTrigger(cardName string, events ...string) bool {
+	for _, event := range events {
+		if (cardName == "Bloodchief Ascension" && (event == "end_step" || event == "zone_change" || event == "put_into_graveyard" || event == "card_to_gy_anywhere")) || (cardName == "Dreamborn Muse" && event == "upkeep") || (cardName == "Syr Konrad, the Grim" && (event == "creature_dies" || event == "dies")) {
+			return true
+		}
+	}
 	if HasTriggerHook == nil {
 		return false
 	}
@@ -108,7 +113,10 @@ func PerCardOwnsTrigger(cardName string, events ...string) bool {
 //   - "perm":        *Permanent                — for ETB events
 //   - "amount":      int                       — for life/damage events
 func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
-	if TriggerHook == nil || gs == nil {
+	if gs == nil {
+		return
+	}
+	if TriggerHook == nil && !(event == "life_lost" && len(payoffSources(gs, "Mindcrank")) > 0) && !(event == "upkeep" && len(payoffSources(gs, "Dreamborn Muse")) > 0) && !(event == "end_step" && len(payoffSources(gs, "Bloodchief Ascension")) > 0) {
 		return
 	}
 	// CR §603.3b: per-card triggers fired off a single game event must be
@@ -119,7 +127,20 @@ func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
 	// Re-entrant: if the caller already opened a batch, this is a no-op
 	// pass-through and the pending triggers flush at the outer End.
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
-	TriggerHook(gs, event, ctx)
+	if event == "life_lost" {
+		seat, _ := ctx["seat"].(int)
+		amount, _ := ctx["amount"].(int)
+		observeMindcrank(gs, seat, amount)
+	}
+	if event == "upkeep" {
+		observeDreambornUpkeep(gs, gs.Active)
+	}
+	if event == "end_step" {
+		observeBloodchiefEndStep(gs)
+	}
+	if TriggerHook != nil {
+		TriggerHook(gs, event, ctx)
+	}
 }
 
 // InvokeETBHook calls the ETB hook if installed. Safe to call always.

@@ -2326,7 +2326,7 @@ func registerDefaults() {
 	// are already covered by light_paws_emperors_voice.go and
 	// custom_tiamat.go.
 	registerNecromancy(Global())
-	registerBloodchiefAscension(Global())
+	// Bloodchief Ascension uses event-time observers in the engine.
 	registerKodamaOfTheEastTree(Global())
 
 	// dev/muninn-handlers-13-20 — next tranche of Muninn parser-gap
