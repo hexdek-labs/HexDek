@@ -71,6 +71,10 @@ type ReplEvent struct {
 	//   would_lose_game / would_win_game
 	Type string
 
+	// LocalEffects are event-scoped replacements discovered from live state.
+	// They participate in the normal affected-player choice and applied-once chain.
+	LocalEffects []*ReplacementEffect
+
 	// Source is the permanent causing this event (e.g. Lightning Bolt's
 	// controller's creature). May be nil for player-initiated actions
 	// like "draw a card at upkeep".
@@ -354,6 +358,8 @@ func FireEvent(gs *GameState, ev *ReplEvent) *ReplEvent {
 			op = ReplacementOpHalve
 		case after == before:
 			op = ReplacementOpRedirect
+		case ev.Type == "would_mill" && candidate.SourcePerm != nil && candidate.SourcePerm.Card != nil && candidate.SourcePerm.Card.DisplayName() == "The Water Crystal":
+			op = ReplacementOpAdd
 		}
 		sourceName := ""
 		if candidate.SourcePerm != nil && candidate.SourcePerm.Card != nil {
@@ -378,12 +384,16 @@ func FireEvent(gs *GameState, ev *ReplEvent) *ReplEvent {
 // pickReplacement returns the next applicable replacement per §616.1,
 // or nil if none apply.
 func pickReplacement(gs *GameState, ev *ReplEvent) *ReplacementEffect {
-	if len(gs.Replacements) == 0 {
+	if len(gs.Replacements) == 0 && len(ev.LocalEffects) == 0 {
 		return nil
 	}
 	// Gather applicable effects.
 	applicable := make([]*ReplacementEffect, 0, 4)
-	for _, re := range gs.Replacements {
+	effects := gs.Replacements
+	if len(ev.LocalEffects) > 0 {
+		effects = append(append([]*ReplacementEffect(nil), effects...), ev.LocalEffects...)
+	}
+	for _, re := range effects {
 		if re == nil {
 			continue
 		}
