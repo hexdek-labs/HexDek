@@ -20,6 +20,11 @@ func MillBatch(gs *GameState, seats []int, count int, src *Permanent) []MillResu
 	return millBatchBySeat(gs, seats, func(int) int { return count }, src)
 }
 
+// MillBatchBySeat resolves one grouped instruction with a separate count for each player.
+func MillBatchBySeat(gs *GameState, seats []int, countForSeat func(int) int, src *Permanent) []MillResult {
+	return millBatchBySeat(gs, seats, countForSeat, src)
+}
+
 func millBatchBySeat(gs *GameState, seats []int, countForSeat func(int) int, src *Permanent) []MillResult {
 	if gs == nil || len(seats) == 0 {
 		return nil
