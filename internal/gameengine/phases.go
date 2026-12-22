@@ -49,6 +49,7 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 	if step == "" && phase == "" {
 		return
 	}
+	precombatMain := isPrecombatMainBoundary(phase, step)
 	// CR §603.3b: all phase/step triggers across all seats fire from the same
 	// boundary event and must be batched, ordered APNAP + controller-choice,
 	// then drained. Per-card OnTrigger handlers fired further down also need
@@ -106,7 +107,8 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 				// FireCardTrigger below dispatches the handler; pushing
 				// the AST effect too resolves the ability twice.
 				if name := perm.Card.DisplayName(); (step == "upkeep" && PerCardOwnsTrigger(name, "upkeep")) ||
-					((step == "end" || step == "end_step" || step == "end_of_turn") && PerCardOwnsTrigger(name, "end_step")) {
+					((step == "end" || step == "end_step" || step == "end_of_turn") && PerCardOwnsTrigger(name, "end_step")) ||
+					(precombatMain && PerCardOwnsTrigger(name, "precombat_main_controller")) {
 					continue
 				}
 				// Intervening-if: evaluate the condition now, and again on
@@ -143,6 +145,10 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 		"phase":       phase,
 		"step":        step,
 		"active_seat": gs.Active,
+	}
+	if precombatMain {
+		FireCardTrigger(gs, "precombat_main_controller", ctx)
+		return
 	}
 	switch step {
 	case "upkeep":
@@ -189,6 +195,11 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 	}
 }
 
+func isPrecombatMainBoundary(phase, step string) bool {
+	return phase == "precombat_main" || step == "precombat_main" ||
+		(step == "main" && phase != "postcombat_main")
+}
+
 // triggerMatchesPhaseStep returns true if the trigger fires at the given
 // (phase, step) boundary. Lenient match: accept either Trigger.Phase or
 // Trigger.Event fields carrying the phase/step name.
@@ -198,6 +209,10 @@ func triggerMatchesPhaseStep(t *gameast.Trigger, phase, step string) bool {
 	}
 	tp := strings.ToLower(strings.TrimSpace(t.Phase))
 	ev := strings.ToLower(strings.TrimSpace(t.Event))
+	if isPrecombatMainBoundary(phase, step) &&
+		(tp == "precombat_main" || ev == "precombat_main" || ev == "precombat_main_controller") {
+		return true
+	}
 	// Upkeep (CR §503.1).
 	if step == "upkeep" {
 		if tp == "upkeep" || ev == "upkeep" || ev == "your_upkeep" || ev == "each_upkeep" {
@@ -260,7 +275,7 @@ func triggerMatchesPhaseStepRaw(t *gameast.Trigger, phase, step, raw string) boo
 	st := strings.ToLower(strings.TrimSpace(step))
 	// First main phase (CR §505) — fires at the precombat main boundary.
 	if strings.Contains(r, "first main phase") {
-		return ph == "precombat_main" || (st == "main" && ph != "postcombat_main")
+		return isPrecombatMainBoundary(ph, st)
 	}
 	// Second main phase — fires at the postcombat main boundary.
 	if strings.Contains(r, "second main phase") {

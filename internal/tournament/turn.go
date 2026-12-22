@@ -377,6 +377,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		return
 	}
 	gs.Phase, gs.Step = "main", "precombat_main"
+	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
+	if gs.CheckEnd() || seat.Lost {
+		return
+	}
 	// Rad counter trigger fires at the beginning of precombat main phase.
 	gameengine.FireRadCounterTriggers(gs)
 	// CR §714.2b: "As your precombat main phase begins, you put a lore

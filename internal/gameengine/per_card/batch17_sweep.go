@@ -43,12 +43,12 @@ func howlingMineUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 // ---------------------------------------------------------------------------
 // Black Market Connections — "At the beginning of your precombat main
 // phase, choose one or more — draw a card (lose 2 life), create a
-// Treasure (lose 2 life), create a 3/2 changeling (lose 3 life)."
+// Treasure (lose 1 life), create a 3/2 changeling (lose 3 life)."
 // Greedy: always pick draw + treasure. Skip changeling below 10 life.
 // ---------------------------------------------------------------------------
 
 func registerBlackMarketConnections(r *Registry) {
-	r.OnTrigger("Black Market Connections", "upkeep_controller", blackMarketUpkeep)
+	r.OnTrigger("Black Market Connections", "precombat_main_controller", blackMarketUpkeep)
 }
 
 func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -64,15 +64,11 @@ func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		return
 	}
 
-	// Draw a card, lose 2 life.
-	if len(seat.Library) > 0 {
-		card := seat.Library[0]
-		gameengine.MoveCard(gs, card, perm.Controller, "library", "hand", "draw")
-		gameengine.LoseLife(gs, perm.Controller, 2, "Black Market Connections")
-	}
-	// Create a Treasure, lose 2 life.
-	gameengine.CreateTreasureToken(gs, perm.Controller)
+	// Both selected modes are mandatory once chosen.
+	drawOne(gs, perm.Controller, "Black Market Connections")
 	gameengine.LoseLife(gs, perm.Controller, 2, "Black Market Connections")
+	gameengine.CreateTreasureToken(gs, perm.Controller)
+	gameengine.LoseLife(gs, perm.Controller, 1, "Black Market Connections")
 	// Create a 3/2 changeling if life > 10.
 	if seat.Life > 10 {
 		gameengine.CreateCreatureToken(gs, perm.Controller, "Shapeshifter",
@@ -82,6 +78,7 @@ func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	emit(gs, "black_market_connections_trigger", "Black Market Connections", map[string]interface{}{
 		"seat":      perm.Controller,
 		"life_after": seat.Life,
+		"step":       gs.Step,
 	})
 }
 
