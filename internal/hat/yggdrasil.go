@@ -4978,10 +4978,18 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 	h.recordParentTier(h.classifyDecision(gs), gs.Turn)
 	h.explorationFactor(gs, seatIdx)
 
+	var fallout *gameengine.Card
 	pool := make([]*gameengine.Card, 0, len(castable))
 	for _, c := range castable {
 		if c == nil || gameengine.CardHasCounterSpell(c) {
 			continue
+		}
+		if isMothmanPilot(gs, seatIdx) && c.DisplayName() == "Nuclear Fallout" {
+			left := gameengine.EnsureTypedPool(gs.Seats[seatIdx]).Total() - gameengine.CalculateTotalCost(gs, c, seatIdx)
+			if mothmanFalloutX(gs, seatIdx, left) == 0 {
+				continue
+			}
+			fallout = c
 		}
 		pool = append(pool, c)
 	}
@@ -4991,6 +4999,10 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 
 	if card := mothmanComboCast(gs, seatIdx, pool); card != nil {
 		return card
+	}
+
+	if fallout != nil {
+		return fallout
 	}
 
 	// Combo sequencer override: if a combo is executable this turn,
@@ -9988,6 +10000,9 @@ func (h *YggdrasilHat) triggerPriority(item *gameengine.StackItem) float64 {
 // -- Interface: ChooseX --
 
 func (h *YggdrasilHat) ChooseX(gs *gameengine.GameState, seatIdx int, card *gameengine.Card, availableMana int) int {
+	if card != nil && card.DisplayName() == "Nuclear Fallout" && isMothmanPilot(gs, seatIdx) {
+		return mothmanFalloutX(gs, seatIdx, availableMana)
+	}
 	if availableMana <= 0 {
 		return 0
 	}
