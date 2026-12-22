@@ -699,10 +699,10 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 		})
 	}
 
-	// 5. Fire generic "zone_change" for any zone transition from the
-	//    battlefield. Non-battlefield transitions are handled in MoveCard
-	//    (zone_move.go). Used by Ketramose, Necrotic Ooze, Underworld
-	//    Breach, Sidisi Brood Tyrant.
+	// 5. Notify per-card observers of the zone change. MoveCard can also
+	// emit a reason-specific zone_change for a non-battlefield move. The
+	// owner and token fields identify this notification for observers that
+	// count physical cards arriving in a graveyard.
 	if card != nil {
 		zcSeat := -1
 		if perm != nil {
@@ -711,11 +711,13 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 			zcSeat = card.Owner
 		}
 		FireCardTrigger(gs, "zone_change", map[string]interface{}{
-			"seat":      zcSeat,
-			"card":      card.DisplayName(),
-			"from_zone": fromZone,
-			"to_zone":   toZone,
-			"source":    "effect",
+			"seat":       zcSeat,
+			"owner_seat": card.Owner,
+			"is_token":   perm != nil && perm.IsToken(),
+			"card":       card.DisplayName(),
+			"from_zone":  fromZone,
+			"to_zone":    toZone,
+			"source":     "effect",
 		})
 	}
 
