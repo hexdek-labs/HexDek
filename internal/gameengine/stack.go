@@ -1543,6 +1543,15 @@ var responseTelemetryOn = false
 // SetResponseTelemetry toggles the diagnostic tally (measurement harness only).
 func SetResponseTelemetry(on bool) { responseTelemetryOn = on }
 
+// ResponseCounterCost returns the cost of the chosen response, including
+// taxes on the commander-free alternative for Fierce Guardianship.
+func ResponseCounterCost(gs *GameState, card *Card, seat int) (cost int, commanderFree bool) {
+	if card != nil && card.DisplayName() == "Fierce Guardianship" && ControlsCommander(gs, seat) {
+		return ApplyCostModifiers(0, ScanCostModifiers(gs, card, seat)), true
+	}
+	return CalculateTotalCost(gs, card, seat), false
+}
+
 func PriorityRound(gs *GameState) {
 	if gs == nil {
 		return
@@ -1660,7 +1669,8 @@ func PriorityRound(gs *GameState) {
 			if respEffect == nil {
 				respEffect = counterSpellEffect(resp.Card)
 			}
-			if ExtractCounterSpellNode(respEffect) != nil {
+			isCounter := ExtractCounterSpellNode(respEffect) != nil
+			if isCounter {
 				if top.Countered || !CounterCanTarget(respEffect, top) {
 					gs.LogEvent(Event{
 						Kind: "response_rejected", Seat: seat,
@@ -1700,11 +1710,28 @@ func PriorityRound(gs *GameState) {
 			// Pay its cost; if broke, skip. CR §601.2f — cost statics
 			// apply to response casts exactly like main-phase casts.
 			cost := CalculateTotalCost(gs, resp.Card, seat)
+			if isCounter {
+				var commanderFree bool
+				cost, commanderFree = ResponseCounterCost(gs, resp.Card, seat)
+				resp.Effect = respEffect
+				if commanderFree {
+					if resp.CostMeta == nil {
+						resp.CostMeta = map[string]interface{}{}
+					}
+					resp.CostMeta["commander_free"] = true
+				}
+			}
 			// Tap the responder's own mana sources to fund the response if
 			// the pool is short (the usual case on an opponent's turn, where
 			// only the active player has floated mana). Skip only if even
 			// tapping out can't cover the cost.
 			if !fundResponseMana(gs, s, cost) {
+				gs.LogEvent(Event{
+					Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(),
+					Details: map[string]interface{}{
+						"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
+					},
+				})
 				if responseTelemetryOn {
 					ResponseTelemetry.FundFail++
 				}
@@ -1733,6 +1760,7 @@ func PriorityRound(gs *GameState) {
 			}
 			s.ManaPool -= cost
 			SyncManaAfterSpend(s)
+			gs.LastCastManaSpent = cost
 			if cost > 0 {
 				gs.LogEvent(Event{
 					Kind:   "pay_mana",

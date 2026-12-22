@@ -7406,10 +7406,10 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 		if !gameengine.CounterCanTarget(gameengine.CounterSpellEffectOf(c), top) {
 			continue
 		}
-		if !gameengine.CanPayColoredCost(colored, c) {
+		cmc, commanderFree := gameengine.ResponseCounterCost(gs, c, seatIdx)
+		if colored.Total() < cmc || (!commanderFree && !gameengine.CanPayColoredCost(colored, c)) {
 			continue
 		}
-		cmc := gameengine.ManaCostOf(c)
 		if bestCounter == nil || cmc < bestCounterCMC ||
 			(cmc == bestCounterCMC && c.DisplayName() < bestCounter.DisplayName()) {
 			bestCounter = c
