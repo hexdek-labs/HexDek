@@ -17,32 +17,22 @@ import (
 //
 // Implementation:
 //   - Flying — handled by the AST keyword pipeline.
-//   - OnETB: each living seat gains one rad counter (Flags["rad_counters"]++).
-//   - "creature_attacks" filtered to Mothman: same rad-handout when Mothman
-//     herself is the declared attacker.
-//   - The third clause (mill-driven +1/+1 spread) requires a "nonland card
-//     milled" trigger that the engine does not emit, so we log it as
-//     partial. Rad counters cause precombat mills that already drain a
-//     significant fraction of opponents' libraries; the mill-payoff clause
-//     would compound that, but cleanly modeling it requires engine-level
-//     plumbing outside this batch's scope.
+//   - The parsed ETB ability puts one rad counter on each living seat.
+//   - "creature_attacks" hands out rad counters when Mothman is the attacker.
+//   - "cards_milled" queues one counter trigger for the whole instruction.
+//     The engine locks the targets when it puts that trigger on the stack.
 func registerTheWiseMothman(r *Registry) {
-	r.OnETB("The Wise Mothman", theWiseMothmanETB)
 	r.OnTrigger("The Wise Mothman", "creature_attacks", theWiseMothmanAttacks)
+	r.OnTrigger("The Wise Mothman", "cards_milled", theWiseMothmanMilled)
 }
 
-func theWiseMothmanETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	const slug = "the_wise_mothman_etb_rad_each_player"
-	if gs == nil || perm == nil {
+func theWiseMothmanMilled(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	count, _ := ctx["nonland_count"].(int)
+	if count <= 0 || perm == nil || perm.PhasedOut || gameengine.IsFaceDown(perm) ||
+		gs.HasLostAllAbilities(perm) {
 		return
 	}
-	dealtRad := theWiseMothmanHandOutRad(gs, perm, "etb")
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":      perm.Controller,
-		"radded":    dealtRad,
-	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"mill_payoff_+1/+1_counters_unimplemented")
+	gameengine.PushCreatureCounterTrigger(gs, perm, count)
 }
 
 func theWiseMothmanAttacks(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

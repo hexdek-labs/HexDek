@@ -900,7 +900,9 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 	// active player first, active player last). Mana-ability triggers
 	// (usesStack=false) don't use the stack and keep APNAP order.
 	apnap := gameengine.APNAPOrder(gs)
-	usesStack := !isManaAbilityEvent(event)
+	// Grouped-mill handlers collect their stack items from the event payload.
+	// The group is still open here, so those items are placed together later.
+	usesStack := !isManaAbilityEvent(event) && canonical != "cards_milled"
 	order := apnap
 	if usesStack && len(apnap) > 1 {
 		order = make([]int, len(apnap))
@@ -940,7 +942,7 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 					// inline, matching the PushTriggeredAbility pattern.
 					gameengine.PushPerCardTrigger(gs, h.perm, handler, ctx)
 				} else {
-					// Mana ability — resolve immediately without using the stack.
+					// Resolve a mana ability or collect a grouped-mill trigger.
 					handler(gs, h.perm, ctx)
 				}
 			}

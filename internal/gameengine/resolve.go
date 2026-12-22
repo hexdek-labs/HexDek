@@ -3062,6 +3062,18 @@ func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility)
 }
 
 func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
+	var announced *StackItem
+	if n := len(gs.resolvingItems); n > 0 {
+		item := gs.resolvingItems[n-1]
+		if hasCreatureCounterTargets(item) && item.Effect == e {
+			announced = item
+			if src != nil && src.Controller != item.Controller {
+				source := *src
+				source.Controller = item.Controller
+				src = &source
+			}
+		}
+	}
 	count, _ := evalNumber(gs, src, &e.Count)
 	if count <= 0 {
 		count = 1
@@ -3086,14 +3098,16 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 			targetFilter = nf
 		}
 	}
-	targets := PickTarget(gs, src, targetFilter)
-	// Fallback: if no target found, apply to source permanent (self-targeting
-	// counter effects like "put a +1/+1 counter on this creature"). Skip the
-	// fallback when the source is no longer on the battlefield — a
-	// leaves-play distribute must not silently sink its counters into a dead
-	// source.
-	if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) {
-		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
+	var targets []Target
+	if announced != nil {
+		// An empty announced choice is valid and does nothing.
+		targets = announced.Targets
+	} else {
+		targets = PickTarget(gs, src, targetFilter)
+		// Keep the existing self-counter fallback for the lazy resolution path.
+		if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) {
+			targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
+		}
 	}
 	if op == "distribute" {
 		// The SPLIT is a player choice (§601.2d); greedy concentrates

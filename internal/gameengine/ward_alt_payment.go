@@ -152,11 +152,17 @@ type wardPayFunc func(gs *GameState, caster *Seat, source *Permanent, cost WardC
 
 // wardPaymentDispatch is the single source of truth for routing
 // WardCostType → resolution. Adding a new variant is one row.
-var wardPaymentDispatch = map[WardCostType]wardPayFunc{
-	WardCostSacrifice: payWardBySacrifice,
-	WardCostDiscard:   payWardByDiscard,
-	WardCostBlight:    payWardByBlight,
-	WardCostLife:      payWardByLife,
+var wardPaymentDispatch map[WardCostType]wardPayFunc
+
+func init() {
+	// Payments can generate triggers that target another warded permanent.
+	// Populate the runtime dispatch after package variable initialization.
+	wardPaymentDispatch = map[WardCostType]wardPayFunc{
+		WardCostSacrifice: payWardBySacrifice,
+		WardCostDiscard:   payWardByDiscard,
+		WardCostBlight:    payWardByBlight,
+		WardCostLife:      payWardByLife,
+	}
 }
 
 // tryPayAltWardCost dispatches via wardPaymentDispatch. On success:
@@ -405,7 +411,7 @@ func payWardByLife(gs *GameState, caster *Seat, source *Permanent, cost WardCost
 	// triggers (and bypassed the post-end guard flagged in the judge sweep).
 	LoseLife(gs, caster.Idx, n, "ward_alt_pay_life")
 	return true, map[string]interface{}{
-		"paid_life":      n,
+		"paid_life":         n,
 		"caster_life_after": caster.Life,
 	}
 }

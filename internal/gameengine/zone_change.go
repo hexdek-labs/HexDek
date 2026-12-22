@@ -1117,6 +1117,9 @@ func isTargetStillLegal(gs *GameState, item *StackItem, t Target) bool {
 			return false
 		}
 		if item != nil {
+			if hasCreatureCounterTargets(item) && !gs.IsCreatureOf(t.Permanent) {
+				return false
+			}
 			src := stackItemSourceCard(item)
 			if src != nil && !CanBeTargetedByCombat(gs, t.Permanent, item.Controller, src) {
 				return false

@@ -175,6 +175,12 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	if item.ID == 0 {
 		item.ID = nextStackID(gs)
 	}
+	chosen, targeted := item.CostMeta[creatureCounterTargetKey].(bool)
+	announceCounters := targeted && !chosen
+	if announceCounters {
+		item.CostMeta[creatureCounterTargetKey] = true
+		item.Targets = chooseCreatureCounterTargets(gs, item)
+	}
 	gs.Stack = append(gs.Stack, item)
 	if item.Kind == "triggered" && item.Targets == nil {
 		if filter, ok := announceTargetFilter(item); ok {
@@ -206,6 +212,12 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 		Source:  name,
 		Details: details,
 	})
+	if announceCounters {
+		for _, target := range item.Targets {
+			fireAnnouncedTargetedTrigger(gs, item.Controller, target)
+		}
+		CheckWardOnTargeting(gs, item)
+	}
 	if announcementComplete {
 		queueAnnouncedCrime(gs, item)
 	}
@@ -249,7 +261,7 @@ func PushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect) 
 // /tmp/fable-review/progression-triggers-r63.md), so this lights up as
 // the parser starts carrying the clause.
 func PushTriggeredAbilityWithIf(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition) *StackItem {
-	return pushTriggeredAbility(gs, src, effect, interveningIf, nil)
+	return pushTriggeredAbility(gs, src, effect, interveningIf, nil, false)
 }
 
 // PushTriggeredAbilityNode is the node-aware form of the same chokepoint
@@ -269,12 +281,12 @@ func PushTriggeredAbilityNode(gs *GameState, src *Permanent, trig *gameast.Trigg
 	if trig == nil {
 		return nil
 	}
-	return pushTriggeredAbility(gs, src, trig.Effect, trig.InterveningIf, trig)
+	return pushTriggeredAbility(gs, src, trig.Effect, trig.InterveningIf, trig, false)
 }
 
-// pushTriggeredAbility is the single implementation behind both entry
-// points. trig may be nil for callers that only hold an effect.
-func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered) *StackItem {
+// pushTriggeredAbility is the shared path for collecting or placing triggers.
+// trig may be nil for callers that only hold an effect.
+func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, creatureCounterTrigger bool) *StackItem {
 	if gs == nil || src == nil || effect == nil {
 		return nil
 	}
@@ -352,6 +364,12 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 	}
 	if interveningIf != nil {
 		item.CostMeta = map[string]interface{}{"intervening_if": interveningIf}
+	}
+	if creatureCounterTrigger {
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta[creatureCounterTargetKey] = false
 	}
 	if src.Card != nil {
 		// StackItem.Card is usually for spells, not triggers, but we point it
