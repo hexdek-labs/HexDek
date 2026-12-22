@@ -1743,26 +1743,19 @@ func PriorityRound(gs *GameState) {
 			// tapping out can't cover the cost.
 			manaTrace := responseManaTrace{before: *EnsureTypedPool(s)}
 			manaTrace.before.Restricted = append([]RestrictedMana(nil), manaTrace.before.Restricted...)
-			var sourceNames []string
-			var coloredEstimate interface{}
 			if s.ManaPool < cost {
-				sourceNames = responseManaSourceNames(s)
-				coloredEstimate = AvailableColoredManaEstimate(gs, s)
+				manaTrace.sources = responseManaSourceNames(s)
+				manaTrace.estimate = AvailableColoredManaEstimate(gs, s)
 			}
 			if !fundResponseMana(gs, s, cost, &manaTrace) {
-				gs.LogEvent(Event{
-					Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(),
-					Details: map[string]interface{}{
-						"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
-						"printed_mana_cost": resp.Card.ManaCostString,
-						"floating_before": manaTrace.before,
-						"colored_estimate_before": coloredEstimate,
-						"untapped_candidates": sourceNames,
-						"attempted_sources": manaTrace.attempts,
-						"funding_enabled": ResponseManaFundingEnabled,
-						"target_stack_id": top.ID,
-					},
-				})
+				details := map[string]interface{}{
+					"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
+					"printed_mana_cost": resp.Card.ManaCostString,
+					"funding_enabled": ResponseManaFundingEnabled,
+					"target_stack_id": top.ID,
+				}
+				manaTrace.addDetails(details)
+				gs.LogEvent(Event{Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(), Details: details})
 				if responseTelemetryOn {
 					ResponseTelemetry.FundFail++
 				}
