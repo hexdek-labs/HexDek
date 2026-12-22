@@ -1,7 +1,6 @@
 package per_card
 
 import (
-	"github.com/hexdek/hexdek/internal/gameast"
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
@@ -32,12 +31,8 @@ func fathomMageCounterPlaced(gs *gameengine.GameState, perm *gameengine.Permanen
 			return
 		}
 		seat := gs.Seats[controller]
-		if seat.Hat != nil {
-			options := []gameast.Effect{
-				&gameast.Draw{Count: *gameast.NumInt(1), Target: gameast.Filter{Base: "controller"}},
-				&gameast.Sequence{},
-			}
-			if seat.Hat.ChooseMode(gs, controller, options) != 0 {
+		if chooser, ok := seat.Hat.(gameengine.OptionalDrawChooser); ok {
+			if !chooser.ChooseOptionalDraw(gs, controller, source.Card) {
 				return
 			}
 		} else if len(seat.Library) == 0 {

@@ -60,9 +60,13 @@ type fathomMageChoiceHat struct {
 	mode int
 }
 
-func (h *fathomMageChoiceHat) ChooseMode(*gameengine.GameState, int, []gameast.Effect) int {
-	return h.mode
+func (h *fathomMageChoiceHat) ChooseOptionalDraw(*gameengine.GameState, int, *gameengine.Card) bool {
+	return h.mode == 0
 }
+
+type passModeHat struct{ testHat }
+
+func (*passModeHat) ChooseMode(*gameengine.GameState, int, []gameast.Effect) int { return 1 }
 
 func TestFathomMage_EvolveAndOptionalDraw(t *testing.T) {
 	for _, tc := range []struct {
@@ -71,6 +75,7 @@ func TestFathomMage_EvolveAndOptionalDraw(t *testing.T) {
 		draws int
 	}{
 		{name: "accept", hat: &fathomMageChoiceHat{}, draws: 1},
+		{name: "mode picker would pass", hat: &passModeHat{}, draws: 1},
 		{name: "decline", hat: &fathomMageChoiceHat{mode: 1}, draws: 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
