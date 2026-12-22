@@ -12,6 +12,10 @@ type battlefieldEntryBatch struct {
 // Battlefield observers see the returned permanents together, under the
 // intended controller. Private-zone destinations retain their owners.
 func ReturnGraveyardCardsUnderControl(gs *GameState, controller int, cards []*Card, reason string) []*Permanent {
+	return returnGraveyardCardsUnderControl(gs, controller, cards, "battlefield", reason)
+}
+
+func returnGraveyardCardsUnderControl(gs *GameState, controller int, cards []*Card, destination, reason string) []*Permanent {
 	if gs == nil || controller < 0 || controller >= len(gs.Seats) || gs.Seats[controller] == nil ||
 		gs.Seats[controller].Lost || gs.Seats[controller].LeftGame {
 		return nil
@@ -32,7 +36,7 @@ func ReturnGraveyardCardsUnderControl(gs *GameState, controller int, cards []*Ca
 		if index < 0 {
 			continue
 		}
-		result := moveCardWithEntries(gs, card, card.Owner, "graveyard", "battlefield", reason, false, nil, batch)
+		result := moveCardWithEntries(gs, card, card.Owner, "graveyard", destination, reason, false, nil, batch)
 		if result.FinalZone == "" && !slices.Contains(owner.Graveyard, card) {
 			owner.Graveyard = slices.Insert(owner.Graveyard, min(index, len(owner.Graveyard)), card)
 			gs.InvalidateCharacteristicsCache()

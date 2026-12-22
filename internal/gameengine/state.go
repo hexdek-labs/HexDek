@@ -1540,6 +1540,8 @@ func newSeat(idx int) *Seat {
 // etc.). The engine never mutates CardAST pointers.
 type Card struct {
 	drawnIntoHandTurn int
+	milledIntoGraveyardTurn int
+	milledGraveyardStamp    int
 	AST      *gameast.CardAST
 	Name     string // cached for tokens / copies that may diverge from AST.Name
 	Owner    int    // seat index of the owner (original owner, not controller)
@@ -3010,6 +3012,9 @@ func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entri
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
+	if zone != "graveyard" {
+		c.milledIntoGraveyardTurn = 0
+	}
 	// CR §708.9 / §702.37: face-down cards are turned face-up when they
 	// move to any zone other than the battlefield. Clear the FaceDown flag.
 	// Cards entering the battlefield may remain face-down (Morph, Manifest).
@@ -3043,6 +3048,7 @@ func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entri
 		if inSlice(s.Graveyard) {
 			return
 		}
+		c.milledIntoGraveyardTurn = 0
 		s.Graveyard = append(s.Graveyard, c)
 		if !cardHasType(c, "token") {
 			s.Turn.CardsEnteredGraveyard++

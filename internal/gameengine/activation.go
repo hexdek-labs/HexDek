@@ -559,6 +559,26 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		}
 	}
 
+	var milledTarget milledActivationTarget
+	if rule := activationRules.MilledReturn; rule.CardType != "" {
+		legal := milledGraveyardTargets(gs, rule.CardType)
+		if targets == nil && len(legal) > 0 {
+			choice := legal[0]
+			if hat := gs.Seats[seatIdx].Hat; hat != nil {
+				filter := gameast.Filter{Base: rule.CardType, Targeted: true}
+				picked := hat.ChooseTarget(gs, seatIdx, filter, legal)
+				if targetInLegalSet(picked, legal) {
+					choice = picked
+				}
+			}
+			targets = []Target{choice}
+		}
+		if len(targets) != 1 || !targetInLegalSet(targets[0], legal) {
+			return &CastError{Reason: "no_legal_milled_graveyard_target"}
+		}
+		milledTarget = milledActivationTarget{rule: rule, timestamp: targets[0].Card.milledGraveyardStamp}
+	}
+
 	// 0.7. Announcement-time target legality. CR §602.2b: targets for an
 	// activated ability are chosen as the ability is activated. §115.2 +
 	// the keyword targeting rules (§702.11 hexproof, §702.18 shroud,
@@ -1077,6 +1097,12 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			"sacrificed_power": sacrificedPower,
 		}
 	}
+	if milledTarget.rule.CardType != "" {
+		if item.CostMeta == nil {
+			item.CostMeta = make(map[string]interface{})
+		}
+		item.CostMeta["milled_graveyard_target"] = milledTarget
+	}
 	// Mint an AB AbilityInstance for this stack item. Activated abilities
 	// have no triggering event so EnablerInstanceID stays empty per the
 	// §4.3 schema. TriggerMetadata stays nil; AbilityID encodes the
@@ -1133,8 +1159,13 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 	}
 	InvokeActivatedHook(gs, item.Source, item.AbilityIdx, resolveCtx)
 
-	// If an AST effect is present, resolve it as well.
-	if item.Effect != nil {
+	if target, ok := item.CostMeta["milled_graveyard_target"].(milledActivationTarget); ok {
+		if len(item.Targets) == 1 && targetInLegalSet(item.Targets[0], milledGraveyardTargets(gs, target.rule.CardType)) &&
+			target.timestamp == item.Targets[0].Card.milledGraveyardStamp {
+			returnGraveyardCardsUnderControl(gs, item.Controller, []*Card{item.Targets[0].Card},
+				target.rule.Destination, target.rule.Cause)
+		}
+	} else if item.Effect != nil {
 		src := item.Source
 		if src == nil && item.Card != nil {
 			// Mirror the spell-resolution synthetic-Permanent in

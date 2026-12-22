@@ -123,6 +123,12 @@ func finishMoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, dest, re
 	if fromZone == "library" && dest == "hand" && reason == "draw" {
 		card.drawnIntoHandTurn = gs.Turn + 1
 	}
+	if groupedMill || reason == "mill" {
+		if fromZone == "library" && dest == "graveyard" {
+			card.milledIntoGraveyardTurn = gs.Turn + 1
+			card.milledGraveyardStamp = gs.NextTimestamp()
+		}
+	}
 	// Ramp / recursion / "put onto the battlefield" effects bypass
 	// the cast path (tryPlayLand, resolvePermanentSpellETB), so an
 	// MDFC with a land back face would otherwise enter under its

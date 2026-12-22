@@ -341,6 +341,13 @@ func targetInLegalSet(t Target, legal []Target) bool {
 				return true
 			}
 		}
+	case TargetKindCard:
+		for _, l := range legal {
+			if t.Card != nil && l.Kind == TargetKindCard && l.Card == t.Card &&
+				l.Seat == t.Seat && l.Zone == t.Zone {
+				return true
+			}
+		}
 	}
 	return false
 }

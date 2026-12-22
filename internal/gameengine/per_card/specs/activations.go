@@ -24,6 +24,12 @@ func ActivatedAbility(name string, index int) Activation {
 		if index == 0 {
 			return Activation{SacrificeCreature: true, TargetPlayer: true}
 		}
+	case "tato farmer":
+		if index == 1 {
+			return Activation{MilledReturn: MilledReturn{
+				CardType: "land", Destination: "battlefield_tapped", Cause: "tato_farmer",
+			}}
+		}
 	}
 	return Activation{}
 }
