@@ -1190,6 +1190,11 @@ func manaCostOf(card *Card) int {
 	if card == nil {
 		return 0
 	}
+	// The corpus supplies the spell's printed cost and mana value. An
+	// activated ability's cost belongs to the permanent, not the spell.
+	if card.ManaCostString != "" && card.CMC > 0 {
+		return card.CMC
+	}
 	for _, t := range card.Types {
 		if strings.HasPrefix(t, "cost:") {
 			n := 0
