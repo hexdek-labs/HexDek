@@ -204,6 +204,9 @@ func collectTrigger(gs *GameState, item *StackItem) {
 	if item.Kind == "" {
 		item.Kind = "triggered"
 	}
+	if parent := gs.currentResolution(); parent != nil && item.triggeringStackID == 0 {
+		item.triggeringStackID = parent.ID
+	}
 	gs.pendingTriggers = append(gs.pendingTriggers, item)
 	name := ""
 	if item.Card != nil {

@@ -190,17 +190,21 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	}
 	// Stack trace: log push event for CR audit.
 	GlobalStackTrace.Log("push", name, item.Controller, len(gs.Stack), "spell_cast")
+	details := map[string]interface{}{
+		"stack_id":       item.ID,
+		"stack_size":     len(gs.Stack),
+		"rule":           "608.1",
+		"target_count":   len(item.Targets),
+		"player_targets": stackPlayerTargets(item.Targets),
+	}
+	if item.triggeringStackID > 0 {
+		details["triggering_stack_id"] = item.triggeringStackID
+	}
 	gs.LogEvent(Event{
-		Kind:   "stack_push",
-		Seat:   item.Controller,
-		Source: name,
-		Details: map[string]interface{}{
-			"stack_id":       item.ID,
-			"stack_size":     len(gs.Stack),
-			"rule":           "608.1",
-			"target_count":   len(item.Targets),
-			"player_targets": stackPlayerTargets(item.Targets),
-		},
+		Kind:    "stack_push",
+		Seat:    item.Controller,
+		Source:  name,
+		Details: details,
 	})
 	if announcementComplete {
 		queueAnnouncedCrime(gs, item)

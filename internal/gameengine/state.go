@@ -24,6 +24,7 @@ package gameengine
 
 import (
 	"fmt"
+	"maps"
 	"math/rand"
 
 	"github.com/hexdek/hexdek/internal/astload"
@@ -956,6 +957,9 @@ const (
 // must not retain the *Event past the call (it may point at a stack
 // copy that is not stored anywhere).
 func (gs *GameState) LogEvent(ev Event) {
+	if gs.EventPolicy != EventLogNone {
+		gs.addResolutionEvidence(&ev)
+	}
 	gs.EventsLogged++
 	evPtr := &ev
 	switch gs.EventPolicy {
@@ -990,6 +994,41 @@ func (gs *GameState) LogEvent(ev Event) {
 			continue
 		}
 		s.Hat.ObserveEvent(gs, i, evPtr)
+	}
+}
+
+// currentResolution returns the innermost item whose resolution is in progress.
+func (gs *GameState) currentResolution() *StackItem {
+	if n := len(gs.resolvingItems); n > 0 {
+		return gs.resolvingItems[n-1]
+	}
+	return nil
+}
+
+// addResolutionEvidence records the enclosing stack frame without changing the
+// event's own source (which can name, for example, the card that was moved).
+func (gs *GameState) addResolutionEvidence(ev *Event) {
+	item := gs.currentResolution()
+	if item == nil || item.ID == 0 {
+		return
+	}
+	switch ev.Kind {
+	case "draw", "damage", "damage_prevented", "life_change", "counter_mod",
+		"mill", "mill_batch", "zone_change", "enter_battlefield", "reanimate",
+		"create_token", "destroy", "sacrifice", "exile", "discard",
+		"trigger_evaluated", "triggered_ability", "trigger_fires":
+		ev.Details = maps.Clone(ev.Details)
+		if ev.Details == nil {
+			ev.Details = make(map[string]interface{}, 2)
+		}
+		ev.Details["resolution_stack_id"] = item.ID
+		card := item.Card
+		if item.Source != nil && item.Source.Card != nil {
+			card = item.Source.Card
+		}
+		if card != nil {
+			ev.Details["resolution_source"] = card.DisplayName()
+		}
 	}
 }
 
@@ -2679,6 +2718,10 @@ type StackItem struct {
 	Effect     gameast.Effect // the effect to resolve on pop
 	Targets    []Target       // resolved targets
 	Countered  bool
+
+	// triggeringStackID identifies the resolution that caused a trigger to
+	// queue. The triggering item may have left the stack before this one is pushed.
+	triggeringStackID int
 
 	// Kind discriminates the stack item type for resolution dispatch.
 	// Valid values:
