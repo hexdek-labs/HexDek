@@ -77,6 +77,26 @@ func tutorToTop(gs *gameengine.GameState, seat int, filter func(*gameengine.Card
 			break
 		}
 	}
+	if source == "Mystical Tutor" {
+		if chooser, ok := s.Hat.(interface {
+			ChooseMysticalTutor(*gameengine.GameState, int, []*gameengine.Card) *gameengine.Card
+		}); ok {
+			var candidates []*gameengine.Card
+			for _, card := range s.Library {
+				if card != nil && filter(card) {
+					candidates = append(candidates, card)
+				}
+			}
+			chosen := chooser.ChooseMysticalTutor(gs, seat, candidates)
+			for i, card := range s.Library {
+				if card != nil && card == chosen && filter(card) {
+					foundIdx = i
+					break
+				}
+			}
+		}
+	}
+
 	if foundIdx < 0 {
 		shuffleLibraryPerCard(gs, seat)
 		return false
