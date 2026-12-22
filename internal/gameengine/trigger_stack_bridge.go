@@ -43,6 +43,16 @@ const maxPerCardInlineResolveDepth = 25
 // round and resolves. Triggers that fire during another item's resolution
 // instead join the pending queue until the enclosing resolution finishes.
 func PushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}) {
+	pushPerCardTrigger(gs, perm, handler, ctx, false)
+}
+
+// QueuePerCardTrigger lets an OnTriggerCollector add a Go handler to the
+// current trigger batch. The batch orders it with other simultaneous triggers.
+func QueuePerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}) {
+	pushPerCardTrigger(gs, perm, handler, ctx, true)
+}
+
+func pushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}, joinBatch bool) {
 	if gs == nil || perm == nil || handler == nil {
 		return
 	}
@@ -164,7 +174,7 @@ func PushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState,
 		},
 	}
 
-	if gs.Flags["_resolve_frame_depth"] > 0 {
+	if gs.Flags["_resolve_frame_depth"] > 0 || (joinBatch && gs.triggerBatchDepth > 0) {
 		trigger.Ctx = maps.Clone(ctx)
 		collectTrigger(gs, item)
 		logPerCardTrigger(gs, item, cardName)
