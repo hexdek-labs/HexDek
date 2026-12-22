@@ -123,6 +123,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	// reanimate / token-mint paths that enter via FirePermanentETBTriggers
 	// rather than the stack-cast path in resolvePermanentSpellETB.
 	if !faceDown {
+		attachPlayerAuraEnteringWithoutCast(gs, perm)
 		ApplyStaticETBCounters(gs, perm)
 		// CR §614.1d — generic "enters tapped unless <condition>" static
 		// (checklands / fastlands / slowlands / life- and opponent-count

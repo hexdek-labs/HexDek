@@ -991,6 +991,14 @@ func sba704_5m(gs *GameState) bool {
 			if p.PhasedOut {
 				continue
 			}
+			if isPlayerAura(p.Card) {
+				if _, ok := EnchantedPlayer(gs, p); ok {
+					continue
+				}
+				destroyPermSBA(gs, p, "aura_illegal_attach", "704.5m")
+				changed = true
+				continue
+			}
 			// An Aura on the battlefield with no legal attachment is illegal.
 			// §704.5m applies whether the Aura was explicitly wired or not.
 			if p.AttachedTo == nil || !permanentOnBattlefield(gs, p.AttachedTo) {

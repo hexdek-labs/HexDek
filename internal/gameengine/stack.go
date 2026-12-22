@@ -563,6 +563,16 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		return &CastError{Reason: "grand_abolisher"}
 	}
 
+	if isPlayerAura(card) {
+		legal := playerAuraAttachmentChoices(gs)
+		if targets == nil {
+			targets = choosePlayerAuraAttachment(gs, seatIdx, true, legal)
+		}
+		if len(targets) != 1 || !targetInLegalSet(targets[0], legal) {
+			return &CastError{Reason: "no_legal_player_aura_target"}
+		}
+	}
+
 	mill := optionalHalfLibraryMill(collectSpellEffect(card))
 	optionalMill := cardHasType(card, "sorcery") && mill != nil
 	if optionalMill {
@@ -2948,7 +2958,11 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// as a permanent spell, it must be attached to a legal object. Infer the
 	// target type from the card's oracle text / TypeLine and attach to a
 	// valid own permanent. Without this, SBA §704.5m destroys unattached auras.
-	if perm.IsAura() {
+	if isPlayerAura(card) {
+		if len(item.Targets) == 1 && item.Targets[0].Kind == TargetKindSeat {
+			attachAuraToPlayer(gs, perm, item.Targets[0].Seat)
+		}
+	} else if perm.IsAura() {
 		attachAuraOnETB(gs, perm)
 	}
 

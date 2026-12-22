@@ -1081,6 +1081,7 @@ type CastRecord struct {
 // directly. Per_card handlers read them instead of rolling their own flags.
 // Reset once per turn via Reset() in UntapAll.
 type TurnCounters struct {
+	CardsEnteredGraveyard int
 	LifeGained          int  // total life gained this turn (from GainLife)
 	LifeLost            int  // total life lost this turn (from LoseLife + combat damage)
 	DamageReceived      int  // total damage received this turn (combat + noncombat)
@@ -3043,6 +3044,9 @@ func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entri
 			return
 		}
 		s.Graveyard = append(s.Graveyard, c)
+		if !cardHasType(c, "token") {
+			s.Turn.CardsEnteredGraveyard++
+		}
 	case "exile":
 		if inSlice(s.Exile) {
 			return
