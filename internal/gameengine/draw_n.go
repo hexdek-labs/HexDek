@@ -46,6 +46,20 @@ func DrawN(gs *GameState, seat, n int, src *Permanent) int {
 // replacement, bookkeeping, and trigger path as DrawN. Callers resolving
 // a multi-step effect own any trigger batching around that effect.
 func DrawCards(gs *GameState, seat, n int, src *Permanent) []*Card {
+	return drawCards(gs, seat, n, src, false)
+}
+
+// DrawForTurn handles the normal draw-step draw. It shares the draw pipeline
+// with spells and abilities and preserves the per-card draw-step log.
+func DrawForTurn(gs *GameState, seat int) {
+	if gs == nil {
+		return
+	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	drawCards(gs, seat, 1, nil, true)
+}
+
+func drawCards(gs *GameState, seat, n int, src *Permanent, drawStep bool) []*Card {
 	if gs == nil || n <= 0 {
 		return nil
 	}
@@ -69,20 +83,40 @@ func DrawCards(gs *GameState, seat, n int, src *Permanent) []*Card {
 			continue
 		}
 		for k := 0; k < modifiedCount; k++ {
+			if drawStep && k == 0 {
+				if gs.Flags == nil {
+					gs.Flags = map[string]int{}
+				}
+				gs.Flags["_suppress_first_draw_trigger_seat"] = seat + 1
+			}
 			if card, ok := gs.drawOne(seat); ok {
 				drawn = append(drawn, card)
 				IncrementDrawCount(gs, seat)
+				if drawStep {
+					gs.LogEvent(Event{
+						Kind:   "draw",
+						Seat:   seat,
+						Source: card.DisplayName(),
+						Amount: 1,
+						Details: map[string]interface{}{
+							"rule":      "504.1",
+							"hand_size": len(gs.Seats[seat].Hand),
+						},
+					})
+				}
 			}
 		}
 	}
 
-	gs.LogEvent(Event{
-		Kind:   "draw",
-		Seat:   controllerSeat(src),
-		Target: seat,
-		Source: sourceName(src),
-		Amount: len(drawn),
-	})
+	if !drawStep {
+		gs.LogEvent(Event{
+			Kind:   "draw",
+			Seat:   controllerSeat(src),
+			Target: seat,
+			Source: sourceName(src),
+			Amount: len(drawn),
+		})
+	}
 	// Fire draw-trigger observers (Smothering Tithe, Orcish Bowmasters)
 	// for the batch — mirrors resolveDraw / Python
 	// _fire_draw_trigger_observers.

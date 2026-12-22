@@ -3278,6 +3278,12 @@ func (gs *GameState) drawOne(seat int) (*Card, bool) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return nil, false
 	}
+	// Consume this marker before moving the card. Zone-change and miracle
+	// callbacks can draw another card before this draw finishes.
+	isDrawStepDraw := gs.Flags["_suppress_first_draw_trigger_seat"] == seat+1
+	if isDrawStepDraw {
+		delete(gs.Flags, "_suppress_first_draw_trigger_seat")
+	}
 	s := gs.Seats[seat]
 	if len(s.Library) == 0 {
 		s.AttemptedEmptyDraw = true
@@ -3311,19 +3317,6 @@ func (gs *GameState) drawOne(seat int) (*Card, bool) {
 	// Sphinx drawing two in response to an opponent draw).
 	if gs.Flags == nil {
 		gs.Flags = map[string]int{}
-	}
-	// CR §614.6 "except the first one they draw in each of their draw
-	// steps" (Orcish Bowmasters, Notion Thief): the turn runner stamps
-	// gs.Flags["_suppress_first_draw_trigger_seat"] = seat+1 before the
-	// draw-step draw. Consume it HERE — the chokepoint every draw passes
-	// through and where card_drawn fires — and surface it in the trigger
-	// ctx. Pre-r62 the marker was consumed in FireDrawTriggerObservers,
-	// which turn-step draws never reach, so it leaked onto the seat's
-	// NEXT effect draw and suppressed the wrong trigger.
-	isDrawStepDraw := false
-	if v, ok := gs.Flags["_suppress_first_draw_trigger_seat"]; ok && v == seat+1 {
-		isDrawStepDraw = true
-		delete(gs.Flags, "_suppress_first_draw_trigger_seat")
 	}
 	gs.Flags["_card_drawn_depth"]++
 	if gs.Flags["_card_drawn_depth"] <= 8 {

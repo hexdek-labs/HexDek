@@ -888,45 +888,9 @@ func skipsOpeningDraw(gs *gameengine.GameState, active int) bool {
 	return len(gs.Seats) == 2 && gs.Turn == 1 && active == firstActive(gs)
 }
 
-// drawTop pulls one card from the top of seat's library into its hand.
+// drawTop performs the turn-based draw through the engine's draw pipeline.
 func drawTop(gs *gameengine.GameState, seatIdx int) {
-	// CR §702.52 — dredge replaces a would-draw. Offered first: if the
-	// player dredges, no draw happens (so Narset / draw-count are moot for
-	// this event). Returns true only when a dredge was actually performed.
-	if gameengine.MaybeDredgeReplaceDraw(gs, seatIdx) {
-		return
-	}
-	// Narset: opponents can't draw more than one card each turn.
-	if gameengine.NarsetBlocksDraw(gs, seatIdx) {
-		return
-	}
-	s := gs.Seats[seatIdx]
-	if len(s.Library) == 0 {
-		s.AttemptedEmptyDraw = true
-		return
-	}
-	c := s.Library[0]
-	s.Library = s.Library[1:]
-	s.Hand = append(s.Hand, c)
-	gameengine.IncrementDrawCount(gs, seatIdx)
-	gs.LogEvent(gameengine.Event{
-		Kind:   "draw",
-		Seat:   seatIdx,
-		Source: c.DisplayName(),
-		Amount: 1,
-		Details: map[string]interface{}{
-			"rule":      "504.1",
-			"hand_size": len(s.Hand),
-		},
-	})
-	// Fire draw-trigger observers (Smothering Tithe, Orcish Bowmasters).
-	// Set the suppress-first-draw-step flag so Bowmasters skips the
-	// normal draw-step draw (CR §614.6).
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["_suppress_first_draw_trigger_seat"] = seatIdx + 1
-	gameengine.FireDrawTriggerObservers(gs, seatIdx, 1, false)
+	gameengine.DrawForTurn(gs, seatIdx)
 }
 
 // seatCanAct reports whether a seat is still a live participant that may
