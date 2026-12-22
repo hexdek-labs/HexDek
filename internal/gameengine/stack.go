@@ -261,7 +261,7 @@ func PushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect) 
 // /tmp/fable-review/progression-triggers-r63.md), so this lights up as
 // the parser starts carrying the clause.
 func PushTriggeredAbilityWithIf(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition) *StackItem {
-	return pushTriggeredAbility(gs, src, effect, interveningIf, nil, false)
+	return pushTriggeredAbility(gs, src, effect, interveningIf, nil, nil)
 }
 
 // PushTriggeredAbilityNode is the node-aware form of the same chokepoint
@@ -281,12 +281,12 @@ func PushTriggeredAbilityNode(gs *GameState, src *Permanent, trig *gameast.Trigg
 	if trig == nil {
 		return nil
 	}
-	return pushTriggeredAbility(gs, src, trig.Effect, trig.InterveningIf, trig, false)
+	return pushTriggeredAbility(gs, src, trig.Effect, trig.InterveningIf, trig, nil)
 }
 
 // pushTriggeredAbility is the shared path for collecting or placing triggers.
 // trig may be nil for callers that only hold an effect.
-func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, creatureCounterTrigger bool) *StackItem {
+func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, costMeta map[string]interface{}) *StackItem {
 	if gs == nil || src == nil || effect == nil {
 		return nil
 	}
@@ -361,15 +361,13 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		Source:     src,
 		Effect:     effect,
 		Kind:       "triggered",
+		CostMeta:   costMeta,
 	}
 	if interveningIf != nil {
-		item.CostMeta = map[string]interface{}{"intervening_if": interveningIf}
-	}
-	if creatureCounterTrigger {
 		if item.CostMeta == nil {
 			item.CostMeta = map[string]interface{}{}
 		}
-		item.CostMeta[creatureCounterTargetKey] = false
+		item.CostMeta["intervening_if"] = interveningIf
 	}
 	if src.Card != nil {
 		// StackItem.Card is usually for spells, not triggers, but we point it

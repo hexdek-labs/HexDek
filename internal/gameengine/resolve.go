@@ -1469,7 +1469,22 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 	if count <= 0 {
 		return
 	}
-	targets := PickTarget(gs, src, e.Target)
+	var targets []Target
+	if n := len(gs.resolvingItems); n > 0 {
+		item := gs.resolvingItems[n-1]
+		if seat, locked := item.CostMeta[millTriggerSeatKey].(int); locked && item.Effect == e {
+			targets = []Target{{Kind: TargetKindSeat, Seat: seat}}
+			if src != nil && src.Controller != item.Controller {
+				// The trigger keeps its controller if its source changes hands.
+				source := *src
+				source.Controller = item.Controller
+				src = &source
+			}
+		}
+	}
+	if len(targets) == 0 {
+		targets = PickTarget(gs, src, e.Target)
+	}
 	// A REQUIRED "target player/opponent mills" with no legal target fizzles
 	// at the §608.2b resolution gate (stack.go ResolveStackTop) before
 	// reaching here, so it never manufactures a target. Untargeted mill

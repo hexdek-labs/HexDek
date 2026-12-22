@@ -24,7 +24,7 @@ func PushCreatureCounterTrigger(gs *GameState, src *Permanent, limit int) *Stack
 		CounterKind: "+1/+1",
 		Target:      gameast.Filter{Base: "creature", Targeted: true, Quantifier: "up_to_n", Count: gameast.NumInt(limit)},
 	}
-	return pushTriggeredAbility(gs, src, effect, nil, nil, true)
+	return pushTriggeredAbility(gs, src, effect, nil, nil, map[string]interface{}{creatureCounterTargetKey: false})
 }
 
 func chooseCreatureCounterTargets(gs *GameState, item *StackItem) []Target {

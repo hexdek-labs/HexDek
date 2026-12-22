@@ -77,7 +77,7 @@ func RegistryGeneration() uint64 { return registryGeneration.Load() }
 type triggerMemo struct {
 	gen     uint64
 	name    string
-	byEvent map[string][]TriggerHandler // nil means "this card has no handlers"
+	byEvent map[string][]triggerRegistration // nil means "this card has no handlers"
 }
 
 var (
@@ -103,7 +103,7 @@ func ResetTriggerMemoStatsForTest() {
 //
 // It is the ONLY reader of the memo slot and the only writer of it.
 // The returned map must not be mutated by the caller.
-func (r *Registry) triggerTableFor(c *gameengine.Card) map[string][]TriggerHandler {
+func (r *Registry) triggerTableFor(c *gameengine.Card) map[string][]triggerRegistration {
 	if c == nil {
 		return nil
 	}
@@ -120,18 +120,18 @@ func (r *Registry) triggerTableFor(c *gameengine.Card) map[string][]TriggerHandl
 	// there rather than unioning. Preserved verbatim so the memo cannot
 	// quietly change which handlers a card dispatches.
 	r.mu.RLock()
-	var found map[string][]TriggerHandler
+	var found map[string][]triggerRegistration
 	for _, k := range lookupCandidates(name) {
 		if t := r.onTrigger[k]; t != nil {
 			found = t
 			break
 		}
 	}
-	var owned map[string][]TriggerHandler
+	var owned map[string][]triggerRegistration
 	if found != nil {
-		owned = make(map[string][]TriggerHandler, len(found))
+		owned = make(map[string][]triggerRegistration, len(found))
 		for ev, hs := range found {
-			owned[ev] = append([]TriggerHandler(nil), hs...)
+			owned[ev] = append([]triggerRegistration(nil), hs...)
 		}
 	}
 	r.mu.RUnlock()
