@@ -1,7 +1,6 @@
 package gameengine
 
-// draw_n.go — DrawN, the single exported "draw N cards for a seat"
-// primitive.
+// DrawN draws cards for a seat and returns the number actually drawn.
 //
 // WHY THIS EXISTS
 //
@@ -40,14 +39,21 @@ package gameengine
 // IncrementDrawCount / FireDrawTriggerObservers) and therefore the same
 // semantics.
 func DrawN(gs *GameState, seat, n int, src *Permanent) int {
+	return len(DrawCards(gs, seat, n, src))
+}
+
+// DrawCards returns the identities of the cards drawn through the same
+// replacement, bookkeeping, and trigger path as DrawN. Callers resolving
+// a multi-step effect own any trigger batching around that effect.
+func DrawCards(gs *GameState, seat, n int, src *Permanent) []*Card {
 	if gs == nil || n <= 0 {
-		return 0
+		return nil
 	}
 	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
-		return 0
+		return nil
 	}
 
-	drawn := 0
+	var drawn []*Card
 	for i := 0; i < n; i++ {
 		// CR §702.52 — dredge replaces this would-draw if the player chooses.
 		// A replaced draw is NOT a draw: skip drawOne + IncrementDrawCount.
@@ -63,8 +69,8 @@ func DrawN(gs *GameState, seat, n int, src *Permanent) int {
 			continue
 		}
 		for k := 0; k < modifiedCount; k++ {
-			if _, ok := gs.drawOne(seat); ok {
-				drawn++
+			if card, ok := gs.drawOne(seat); ok {
+				drawn = append(drawn, card)
 				IncrementDrawCount(gs, seat)
 			}
 		}
@@ -75,13 +81,13 @@ func DrawN(gs *GameState, seat, n int, src *Permanent) int {
 		Seat:   controllerSeat(src),
 		Target: seat,
 		Source: sourceName(src),
-		Amount: drawn,
+		Amount: len(drawn),
 	})
 	// Fire draw-trigger observers (Smothering Tithe, Orcish Bowmasters)
 	// for the batch — mirrors resolveDraw / Python
 	// _fire_draw_trigger_observers.
-	if drawn > 0 {
-		FireDrawTriggerObservers(gs, seat, drawn, false)
+	if len(drawn) > 0 {
+		FireDrawTriggerObservers(gs, seat, len(drawn), false)
 	}
 	return drawn
 }
