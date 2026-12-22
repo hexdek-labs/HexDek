@@ -3113,6 +3113,12 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 	if op == "" {
 		op = "put"
 	}
+	if op == "proliferate" {
+		seat := controllerSeat(src)
+		placed, _ := resolveProliferate(gs, seat)
+		reportEffectOutcome(gs, placed > 0)
+		return
+	}
 	targetFilter := e.Target
 	if op == "distribute" {
 		// CR §701 "distribute N counters among one or more targets":

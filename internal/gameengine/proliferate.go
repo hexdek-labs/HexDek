@@ -1,6 +1,9 @@
 package gameengine
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/hexdek/hexdek/internal/gameengine/counters"
 )
 
@@ -46,8 +49,7 @@ func Proliferate(gs *GameState, controller int, targets []ProliferateTarget) (in
 	// build the canonical choice list.
 	var (
 		choices         []counters.ProliferateChoice
-		permTargets     []*Permanent
-		permKinds       []string
+		permTargets     = map[int]ProliferateTarget{}
 		permsSeen       = map[*Permanent]bool{}
 		playerSeats     []*Seat
 		playerSeatsSeen = map[*Seat]bool{}
@@ -76,12 +78,11 @@ func Proliferate(gs *GameState, controller int, targets []ProliferateTarget) (in
 				seedPermCounterView(t.Permanent)
 				permsSeen[t.Permanent] = true
 			}
+			permTargets[len(choices)] = ProliferateTarget{Permanent: t.Permanent, CounterType: canon}
 			choices = append(choices, counters.ProliferateChoice{
 				Target:      t.Permanent.AsCounterTarget(),
-				CounterType: t.CounterType,
+				CounterType: canon,
 			})
-			permTargets = append(permTargets, t.Permanent)
-			permKinds = append(permKinds, canon)
 			continue
 		}
 		// Player target.
@@ -102,14 +103,22 @@ func Proliferate(gs *GameState, controller int, targets []ProliferateTarget) (in
 		tick = len(gs.EventLog)
 	}
 	applied, err := counters.Proliferate(choices, sourceIID, tick)
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	type placement struct {
+		target ProliferateTarget
+		amount int
+	}
+	var placements []placement
 
 	// Mirror per-permanent placements back to the legacy Counters map
 	// so per_card observers / invariant scans / AST-detect paths that
 	// read `p.Counters[kind]` see the post-proliferate value.
-	for i, perm := range permTargets {
-		if i >= applied || perm == nil {
+	for i := 0; i < applied; i++ {
+		target, ok := permTargets[i]
+		if !ok {
 			continue
 		}
+		perm, kind := target.Permanent, target.CounterType
 		// §122.1g counter-doublers (Doubling Season, Hardened Scales,
 		// Branching Evolution, Vorinclex, Conclave Mentor, …) amplify a
 		// PROLIFERATED counter just like any other placement. The counters-
@@ -118,9 +127,9 @@ func Proliferate(gs *GameState, controller int, targets []ProliferateTarget) (in
 		// the real §616 "would_put_counter" replacement walk must run here at
 		// the engine level. perm.Counters (the legacy map P/T + SBAs read) is
 		// the authoritative store, so the doubled count is applied there.
-		placed := proliferatePlacementCount(gs, perm, permKinds[i])
+		placed := proliferatePlacementCount(gs, perm, kind)
 		if placed > 0 {
-			if permKinds[i] == "lore" && perm.IsSaga() {
+			if kind == "lore" && perm.IsSaga() {
 				// CR §714.2b / §701.34: proliferating a Saga's lore counter is
 				// a lore-counter placement, so it must fire the newly-reached
 				// chapter ability — route through AddLoreCounters (which does
@@ -128,8 +137,9 @@ func Proliferate(gs *GameState, controller int, targets []ProliferateTarget) (in
 				// AddCounter that would silently bump lore past a chapter.
 				AddLoreCounters(gs, perm, placed)
 			} else {
-				perm.AddCounter(permKinds[i], placed)
+				perm.AddCounter(kind, placed)
 			}
+			placements = append(placements, placement{target: target, amount: placed})
 		}
 	}
 	// Reconcile view stacks: drop the transient baseline entries while
@@ -143,6 +153,33 @@ func Proliferate(gs *GameState, controller int, targets []ProliferateTarget) (in
 
 	if applied > 0 {
 		gs.InvalidateCharacteristicsCache()
+	}
+	source := ""
+	if item := gs.currentResolution(); item != nil {
+		if item.Source != nil {
+			source = sourceName(item.Source)
+		} else if item.Card != nil {
+			source = item.Card.DisplayName()
+		}
+	}
+	for _, placed := range placements {
+		perm := placed.target.Permanent
+		kind := placed.target.CounterType
+		gs.LogEvent(Event{
+			Kind: "counter_mod", Seat: controller, Target: perm.Controller,
+			Source: source, Amount: placed.amount,
+			Details: map[string]interface{}{
+				"op": "proliferate", "counter_kind": kind, "target_card": perm.Card.DisplayName(),
+			},
+		})
+		FireCardTrigger(gs, "counter_placed", map[string]interface{}{
+			"target_perm":  perm,
+			"target_seat":  perm.Controller,
+			"counter_kind": kind,
+			"amount":       placed.amount,
+			"source_card":  source,
+			"source_seat":  controller,
+		})
 	}
 	gs.LogEvent(Event{
 		Kind:   "proliferate",
@@ -282,8 +319,8 @@ func BuildGreedyProliferateTargets(gs *GameState, controller int) []ProliferateT
 			if !isOurs && p.Counters["+1/+1"] > 0 {
 				continue
 			}
-			for kind, count := range p.Counters {
-				if count <= 0 {
+			for _, kind := range slices.Sorted(maps.Keys(p.Counters)) {
+				if p.Counters[kind] <= 0 {
 					continue
 				}
 				out = append(out, ProliferateTarget{Permanent: p, CounterType: kind})

@@ -139,3 +139,23 @@ func TestFathomMage_CountersPlacedWhileEntering(t *testing.T) {
 		t.Errorf("after entering: counters = %d, hand = %d, want 2 of each", counters, hand)
 	}
 }
+
+func TestFathomMage_ProliferateReportsActualCounterPlacement(t *testing.T) {
+	gs := newGame(t, 2)
+	mage := addPerm(gs, 0, "Fathom Mage", "creature")
+	mage.Card.BasePower, mage.Card.BaseToughness = 1, 1
+	mage.Counters["+1/+1"], mage.Counters["charge"] = 1, 1
+	source := addPerm(gs, 0, "Doubling Season", "enchantment")
+	gameengine.RegisterDoublingSeason(gs, source)
+	addLibrary(gs, 0, "Island", "Forest", "Swamp")
+
+	// Exercise the parsed effect route used by combat-damage proliferate.
+	gameengine.ResolveEffect(gs, source, &gameast.CounterMod{Op: "proliferate", CounterKind: "any"})
+
+	if got := mage.Counters["+1/+1"]; got != 3 {
+		t.Errorf("+1/+1 counters = %d, want 3 after doubling", got)
+	}
+	if got := len(gs.Seats[0].Hand); got != 2 {
+		t.Errorf("draws = %d, want one for each added +1/+1 counter", got)
+	}
+}
