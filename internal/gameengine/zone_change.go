@@ -204,6 +204,10 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 // exile. Replacement effects may redirect. Commander redirect applies.
 // Unlike destroy, exile is NOT stopped by indestructible.
 func ExilePermanent(gs *GameState, perm *Permanent, source *Permanent) bool {
+	return exilePermanent(gs, perm, source, nil)
+}
+
+func exilePermanent(gs *GameState, perm *Permanent, source *Permanent, instruction *exileInstruction) bool {
 	if gs == nil || perm == nil {
 		return false
 	}
@@ -249,9 +253,9 @@ func ExilePermanent(gs *GameState, perm *Permanent, source *Permanent) bool {
 	markPermanentCeaseIfToken(gs, perm)
 	if !perm.IsToken() {
 		finalZone := FireZoneChange(gs, perm, perm.Card, perm.Card.Owner, "battlefield", destZone)
-		FireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", finalZone)
+		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", finalZone, instruction)
 	} else {
-		FireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", destZone)
+		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", destZone, instruction)
 	}
 
 	// Phase 8: dissolve any Mutate / Meld merge — each constituent card
@@ -502,6 +506,10 @@ func BouncePermanent(gs *GameState, perm *Permanent, source *Permanent, dest str
 //   - fromZone: the source zone ("battlefield", "hand", "library", etc.)
 //   - toZone:   the final destination zone ("graveyard", "exile", "hand", etc.)
 func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone, toZone string) {
+	fireZoneChangeTriggers(gs, perm, card, fromZone, toZone, nil)
+}
+
+func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone, toZone string, instruction *exileInstruction) {
 	if gs == nil {
 		return
 	}
@@ -720,6 +728,15 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 			"to_zone":    toZone,
 			"source":     "effect",
 		})
+	}
+
+	if toZone == "exile" && (fromZone == "graveyard" || fromZone == "battlefield") &&
+		card != nil && (perm == nil || !perm.IsToken()) {
+		if instruction == nil {
+			exileInstruction{count: 1}.fire(gs)
+		} else {
+			instruction.count++
+		}
 	}
 
 	// 6. Fire "land_to_graveyard" for any land card entering a graveyard from

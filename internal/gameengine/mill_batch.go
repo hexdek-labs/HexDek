@@ -52,7 +52,7 @@ func MillBatch(gs *GameState, seats []int, count int, src *Permanent) []MillResu
 			if card == nil || !slices.Contains(seat.Library, card) {
 				continue
 			}
-			dest := moveCard(gs, card, plan.seat, "library", "graveyard", "mill", true).FinalZone
+			dest := moveCard(gs, card, plan.seat, "library", "graveyard", "mill", true, nil).FinalZone
 			switch dest {
 			case "", "library", "library_top", "library_bottom":
 				continue

@@ -1,0 +1,32 @@
+package gameengine
+
+import "slices"
+
+// exileInstruction counts cards exiled together from graveyards or the
+// battlefield. A separate instruction uses a separate count.
+type exileInstruction struct {
+	count int
+}
+
+func (instruction exileInstruction) fire(gs *GameState) {
+	if instruction.count > 0 {
+		FireCardTrigger(gs, "cards_exiled_from_graveyards_or_battlefield", map[string]interface{}{
+			"count": instruction.count,
+		})
+	}
+}
+
+// ExileGraveyard exiles a seat's graveyard as one instruction and
+// returns the number of cards actually exiled.
+func ExileGraveyard(gs *GameState, seat int) int {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return 0
+	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	var instruction exileInstruction
+	for _, card := range slices.Clone(gs.Seats[seat].Graveyard) {
+		moveCard(gs, card, seat, "graveyard", "exile", "exile-from-graveyard", false, &instruction)
+	}
+	instruction.fire(gs)
+	return instruction.count
+}

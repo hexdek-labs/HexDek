@@ -57,10 +57,10 @@ type MoveResult struct {
 // reason is a free-form log string (e.g. "mill", "discard", "surveil",
 // "cascade-exile") — recorded in the fired events for debug traceability.
 func MoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string) MoveResult {
-	return moveCard(gs, card, ownerSeat, fromZone, toZone, reason, false)
+	return moveCard(gs, card, ownerSeat, fromZone, toZone, reason, false, nil)
 }
 
-func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string, groupedMill bool) MoveResult {
+func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string, groupedMill bool, instruction *exileInstruction) MoveResult {
 	if gs == nil || card == nil {
 		return MoveResult{}
 	}
@@ -134,7 +134,7 @@ func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 	if dest == "exile" && ownerSeat >= 0 && ownerSeat < len(gs.Seats) && gs.Seats[ownerSeat] != nil {
 		gs.Seats[ownerSeat].Turn.ExiledCards++
 	}
-	FireZoneChangeTriggers(gs, nil, card, fromZone, dest)
+	fireZoneChangeTriggers(gs, nil, card, fromZone, dest, instruction)
 
 	if fromZone == "graveyard" {
 		FireCardTrigger(gs, "graveyard_leave", map[string]interface{}{

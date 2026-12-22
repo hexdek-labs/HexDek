@@ -56,13 +56,7 @@ func bojukaBogETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 
 	// Exile all cards from that player's graveyard.
-	target := gs.Seats[bestOpp]
-	exiled := len(target.Graveyard)
-	gyCards := append([]*gameengine.Card(nil), target.Graveyard...)
-	target.Graveyard = nil
-	for _, c := range gyCards {
-		gameengine.MoveCard(gs, c, bestOpp, "graveyard", "exile", "exile-from-graveyard")
-	}
+	exiled := gameengine.ExileGraveyard(gs, bestOpp)
 
 	gs.LogEvent(gameengine.Event{
 		Kind:   "exile_graveyard",

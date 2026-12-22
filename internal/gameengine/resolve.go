@@ -1802,6 +1802,9 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	targets := PickTargetHarmful(gs, src, e.Target)
 	// r179 — success channel for the battlefield / player-targeted arms.
 	anyExiled := false
+	var instruction exileInstruction
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	defer func() { instruction.fire(gs) }()
 	for _, t := range targets {
 		switch t.Kind {
 		case TargetKindPermanent:
@@ -1831,7 +1834,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 				// Exile the target (canonical path — §614 replacements, LTB
 				// triggers, token cessation). A token ceases here and will not
 				// be found in exile at end step, so it correctly never returns.
-				if ExilePermanent(gs, t.Permanent, src) {
+				if exilePermanent(gs, t.Permanent, src, &instruction) {
 					anyExiled = true
 				}
 				if !wasToken {
@@ -1842,7 +1845,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			// Route through ExilePermanent which runs §614 replacement
 			// effects, commander redirect, and fires LTB triggers. Its
 			// bool return is the r179 success signal.
-			if ExilePermanent(gs, t.Permanent, src) {
+			if exilePermanent(gs, t.Permanent, src, &instruction) {
 				anyExiled = true
 			}
 		case TargetKindSeat:
@@ -1858,7 +1861,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			cards := make([]*Card, len(gs.Seats[seat].Graveyard))
 			copy(cards, gs.Seats[seat].Graveyard)
 			for _, c := range cards {
-				MoveCard(gs, c, seat, "graveyard", "exile", "exile-graveyard")
+				moveCard(gs, c, seat, "graveyard", "exile", "exile-graveyard", false, &instruction)
 			}
 			anyExiled = true
 			gs.LogEvent(Event{
