@@ -330,9 +330,9 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			hook(gs)
 		}
 
-		// §504 Draw — first active player does not draw on turn 1.
+		// §103.8a: only the starting player in two-player games skips the first draw step.
 		gs.Phase, gs.Step = "beginning", "draw"
-		if gs.Turn > 1 || active != firstActive(gs) {
+		if !skipsOpeningDraw(gs, active) {
 			if gameengine.NecropotenceSkipsDraw(gs, active) {
 				gs.LogEvent(gameengine.Event{
 					Kind: "skip_draw", Seat: active,
@@ -342,25 +342,25 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			} else {
 				drawTop(gs, active)
 			}
-		}
-		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-		gameengine.FireCardTrigger(gs, "draw_step_controller", map[string]interface{}{
-			"active_seat": active,
-		})
-		gameengine.StateBasedActions(gs)
-		// Drain triggers from draw step (e.g., Orcish Bowmasters).
-		drainStack(gs)
-		if gs.CheckEnd() || seat.Lost {
-			return
-		}
-		// §504.1 priority window: players get priority after the draw and
-		// after draw-step triggers resolve. Instant-speed actions before
-		// moving to main phase (e.g., Brainstorm in response to draw trigger,
-		// flash creatures, Teferi's Protection before main). APNAP — opponents
-		// receive a window too (CR §405.3).
-		runInstantPriorityAPNAP(gs, active)
-		if gs.CheckEnd() || seat.Lost {
-			return
+			gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
+			gameengine.FireCardTrigger(gs, "draw_step_controller", map[string]interface{}{
+				"active_seat": active,
+			})
+			gameengine.StateBasedActions(gs)
+			// Drain triggers from draw step (e.g., Orcish Bowmasters).
+			drainStack(gs)
+			if gs.CheckEnd() || seat.Lost {
+				return
+			}
+			// §504.1 priority window: players get priority after the draw and
+			// after draw-step triggers resolve. Instant-speed actions before
+			// moving to main phase (e.g., Brainstorm in response to draw trigger,
+			// flash creatures, Teferi's Protection before main). APNAP — opponents
+			// receive a window too (CR §405.3).
+			runInstantPriorityAPNAP(gs, active)
+			if gs.CheckEnd() || seat.Lost {
+				return
+			}
 		}
 		if turnEndingNow() {
 			fastForwardCleanup()
@@ -890,6 +890,10 @@ func drawN(gs *gameengine.GameState, seatIdx int, n int) {
 		seat.Library = seat.Library[1:]
 		seat.Hand = append(seat.Hand, c)
 	}
+}
+
+func skipsOpeningDraw(gs *gameengine.GameState, active int) bool {
+	return len(gs.Seats) == 2 && gs.Turn == 1 && active == firstActive(gs)
 }
 
 // drawTop pulls one card from the top of seat's library into its hand.
