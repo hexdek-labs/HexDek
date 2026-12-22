@@ -135,25 +135,3 @@ func vindictiveTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	_ = gs.CheckEnd()
 	gameengine.GainLife(gs, seat, 1, "Vindictive Vampire")
 }
-
-func registerSyrKonrad(r *Registry) {
-	r.OnTrigger("Syr Konrad, the Grim", "creature_dies", syrKonradTrigger)
-}
-
-func syrKonradTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
-		return
-	}
-	seat := perm.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-	// Whenever ANY creature dies → each opponent loses 1.
-	for i, s := range gs.Seats {
-		if s == nil || s.Lost || i == seat {
-			continue
-		}
-		gameengine.LoseLife(gs, i, 1, "Syr Konrad, the Grim")
-	}
-	_ = gs.CheckEnd()
-}

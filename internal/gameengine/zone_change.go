@@ -715,6 +715,7 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 			"owner_seat": card.Owner,
 			"is_token":   perm != nil && perm.IsToken(),
 			"card":       card.DisplayName(),
+			"card_data":  card,
 			"from_zone":  fromZone,
 			"to_zone":    toZone,
 			"source":     "effect",
