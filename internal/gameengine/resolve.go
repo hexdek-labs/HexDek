@@ -970,23 +970,6 @@ func countControlledByType(gs *GameState, seat int, filter string) int {
 }
 
 // -----------------------------------------------------------------------------
-// Crime detection (OTJ §702.159)
-// -----------------------------------------------------------------------------
-
-// maybeFireCrime checks if any of the given targets belong to an opponent
-// of the source's controller. If so, it commits a crime once per
-// resolution (at most one crime fires regardless of how many
-// targets qualify). Delegates to FireCrimeIfTargetingOpponent in
-// keywords_crime.go, which centralizes the per-turn counter bookkeeping,
-// the "first crime each turn" gate, and the structured trigger fan-out.
-func maybeFireCrime(gs *GameState, src *Permanent, targets []Target) {
-	if gs == nil || src == nil || len(targets) == 0 {
-		return
-	}
-	FireCrimeIfTargetingOpponent(gs, src.Controller, sourceName(src), targets)
-}
-
-// -----------------------------------------------------------------------------
 // Leaf handlers
 // -----------------------------------------------------------------------------
 
@@ -1006,7 +989,6 @@ func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
 		}
 	}
-	maybeFireCrime(gs, src, targets)
 	if e.Divided && len(targets) > 1 {
 		// CR §601.2d: "distribute N damage among any number of targets".
 		// The caster divides the total damage among the targets at cast
@@ -1375,7 +1357,6 @@ func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
 		}
 	}
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. "Discard a card. If you do, draw a card"
 	// (Conspiracy Theorist, Akoum Flameseeker, Gristle Glutton, Kindle
 	// the Carnage) must report FAILURE from an empty hand.
@@ -1714,7 +1695,6 @@ func resolveSetLife(gs *GameState, src *Permanent, e *gameast.SetLife) {
 
 func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 	targets := PickTargetHarmful(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. No legal target, or an indestructible
 	// one, reports FAILURE.
 	anyDestroyed := false
@@ -1811,7 +1791,6 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	isDelayedFlicker, delayedYourControl, delayedPlusOne := exileDelayedFlickerSpec(src)
 
 	targets := PickTargetHarmful(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel for the battlefield / player-targeted arms.
 	anyExiled := false
 	for _, t := range targets {
@@ -1940,7 +1919,6 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// via PickTargetHarmful — finding #2). Filters restricted to "you
 	// control" still resolve within the own side.
 	targets := PickTargetHarmful(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. "Return up to one other target permanent
 	// you control to its owner's hand. If you do, ..." (Mirkwood
 	// Nurturer) reports FAILURE when nothing was returned.
@@ -2202,7 +2180,6 @@ func resolveTap(gs *GameState, src *Permanent, e *gameast.TapEffect) {
 	if len(targets) == 0 && src != nil {
 		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
 	}
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. "Tap target untapped creature you control.
 	// If you do, ..." (Energy Tap, Spirit Flare) counts only a real
 	// untapped->tapped TRANSITION: landing on an already-tapped
@@ -2306,7 +2283,6 @@ func preferTapState(gs *GameState, src *Permanent, f gameast.Filter, targets []T
 
 func resolveGainControl(gs *GameState, src *Permanent, e *gameast.GainControl) {
 	targets := PickTarget(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	newController := 0
 	if src != nil {
 		newController = src.Controller
@@ -3577,12 +3553,6 @@ func resolveCounterSpell(gs *GameState, src *Permanent, e *gameast.CounterSpell)
 	// side effects that can't be expressed in the AST. This function only
 	// runs for counterspells that DON'T have a per-card handler.
 	casterSeat := controllerSeat(src)
-
-	// Countering a spell always targets an opponent's spell — commit a
-	// crime. FireCommitsCrimeTriggers bumps the per-turn
-	// counter and runs the "first crime each turn" gate alongside the
-	// regular "crime" trigger fan-out.
-	FireCommitsCrimeTriggers(gs, casterSeat, sourceName(src), "countered_spell")
 
 	ResolveCounterSpellGeneric(gs, casterSeat, e)
 }

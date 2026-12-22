@@ -164,6 +164,11 @@ func nextStackID(gs *GameState) int {
 // used by CastSpell, PushTriggeredAbility, and the response-casting code
 // path inside PriorityRound.
 func PushStackItem(gs *GameState, item *StackItem) *StackItem {
+	return pushStackItem(gs, item, true)
+}
+
+// A hand cast finishes announcing its targets after the provisional push.
+func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *StackItem {
 	if gs == nil || item == nil {
 		return item
 	}
@@ -171,6 +176,12 @@ func PushStackItem(gs *GameState, item *StackItem) *StackItem {
 		item.ID = nextStackID(gs)
 	}
 	gs.Stack = append(gs.Stack, item)
+	if item.Kind == "triggered" && item.Targets == nil {
+		if filter, ok := announceTargetFilter(item); ok {
+			item.Targets = AnnounceTargets(gs, item.Source, item.Controller, filter)
+		}
+	}
+
 	name := ""
 	if item.Card != nil {
 		name = item.Card.DisplayName()
@@ -191,6 +202,9 @@ func PushStackItem(gs *GameState, item *StackItem) *StackItem {
 			"player_targets": stackPlayerTargets(item.Targets),
 		},
 	})
+	if announcementComplete {
+		queueAnnouncedCrime(gs, item)
+	}
 	return item
 }
 
@@ -931,7 +945,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.CostMeta["buyback_cost"] = buybackCost
 		}
 	}
-	PushStackItem(gs, item)
+	pushStackItem(gs, item, false)
 
 	// r62 — CR §601.2c announcement-time target selection. When the caller
 	// passed no targets (the turn runner and most AI paths), pick them NOW
@@ -957,6 +971,15 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.Targets = AnnounceTargets(gs, announceSrc, seatIdx, f)
 		}
 	}
+
+	if item.Targets == nil {
+		if counter := ExtractCounterSpellNode(item.Effect); counter != nil {
+			if target := findGenericCounterTarget(gs, seatIdx, counter.Target); target != nil {
+				item.Targets = []Target{{Kind: TargetKindStackItem, Stack: target}}
+			}
+		}
+	}
+	queueAnnouncedCrime(gs, item)
 
 	// Ride-along legality validator: the announcement is complete — the
 	// spell is on the stack with its targets and CostMeta stamped, and
@@ -1457,7 +1480,8 @@ func PriorityRound(gs *GameState) {
 	}
 	const maxDepth = 8
 	for depth := 0; depth < maxDepth; depth++ {
-		if len(gs.Stack) == 0 {
+		placeTriggersBeforePriority(gs)
+		if len(gs.Stack) == 0 || gs.Flags["ended"] == 1 {
 			return
 		}
 		top := gs.Stack[len(gs.Stack)-1]
@@ -2085,7 +2109,11 @@ func cardPresentOffStack(gs *GameState, card *Card) bool {
 }
 
 func ResolveStackTop(gs *GameState) {
-	if gs == nil || len(gs.Stack) == 0 {
+	if gs == nil {
+		return
+	}
+	placeTriggersBeforePriority(gs)
+	if len(gs.Stack) == 0 {
 		return
 	}
 	if gs.Flags == nil {
