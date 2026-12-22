@@ -907,21 +907,17 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 	// order (active player's FIRST), so under LIFO the active player's
 	// triggers resolve LAST and the last non-active player's resolve FIRST.
 	//
-	// PushPerCardTrigger does NOT batch-then-drain: it pushes AND resolves
-	// each trigger INLINE as it is iterated (callers fire mid-SBA / mid-
-	// zone-change and rely on seeing effects before control returns). With
-	// inline resolution the *iteration order IS the resolution order*, so
-	// iterating APNAP (active first) here would resolve the active player's
-	// triggers FIRST — backwards from §603.3b. To reproduce the LIFO
-	// outcome we iterate in resolution order = REVERSE APNAP (last non-
-	// active player first, active player last). Mana-ability triggers
-	// (usesStack=false) don't use the stack and keep APNAP order.
+	// Outside a resolution frame, stack handlers resolve inline, so visit
+	// seats in reverse APNAP order. During resolution, they collect into the
+	// pending batch, which applies APNAP when it places the triggers.
+	// Mana abilities continue to run immediately.
+
 	apnap := gameengine.APNAPOrder(gs)
 	// Grouped-mill handlers collect their stack items from the event payload.
 	// The group is still open here, so those items are placed together later.
 	usesStack := !isManaAbilityEvent(event) && canonical != "cards_milled"
 	order := apnap
-	if usesStack && len(apnap) > 1 {
+	if usesStack && gs.Flags["_resolve_frame_depth"] == 0 && len(apnap) > 1 {
 		order = make([]int, len(apnap))
 		for i := range apnap {
 			order[len(apnap)-1-i] = apnap[i]
@@ -954,9 +950,7 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 					return
 				}
 				if usesStack && !registration.collect {
-					// Push to stack instead of resolving immediately (CR §603.3).
-					// PushPerCardTrigger handles the priority round and resolution
-					// inline, matching the PushTriggeredAbility pattern.
+					// The stack bridge defers these during another resolution.
 					gameengine.PushPerCardTrigger(gs, h.perm, registration.handler, ctx)
 				} else {
 					// Resolve a mana ability or collect a trigger for the batch.

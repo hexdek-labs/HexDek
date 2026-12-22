@@ -2151,7 +2151,11 @@ func ResolveStackTop(gs *GameState) {
 		gs.Flags["_resolve_frame_depth"]--
 		// Outermost frame closed: any triggers that accumulated during this
 		// resolution now go on the stack and resolve.
-		if gs.Flags["_resolve_frame_depth"] == 0 && len(gs.pendingTriggers) > 0 && gs.Flags["ended"] != 1 {
+		if gs.Flags["_resolve_frame_depth"] == 0 && gs.triggerBatchDepth == 0 {
+			if gs.Flags["ended"] == 1 {
+				gs.pendingTriggers = nil
+				return
+			}
 			drainPendingTriggers(gs)
 		}
 	}()

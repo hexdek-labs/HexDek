@@ -113,10 +113,10 @@ func EndTriggerBatch(gs *GameState, opened bool) {
 //
 // The drain itself runs ResolveStackTop in a loop; if those resolutions
 // fire further triggers they collect into pendingTriggers again, and the
-// outer-loop check picks them up. resolve_depth gates infinite recursion
-// via maxResolveDepth, matching the legacy PushTriggeredAbility pattern.
+// next iteration places them above any siblings still on the stack.
+// The same drain owns the budget across the entire cascade.
 func drainPendingTriggers(gs *GameState) {
-	if gs == nil || len(gs.pendingTriggers) == 0 {
+	if gs == nil || len(gs.pendingTriggers) == 0 || gs.Flags["_draining_pending_triggers"] != 0 {
 		return
 	}
 	if gs.Flags == nil {
@@ -133,61 +133,44 @@ func drainPendingTriggers(gs *GameState) {
 		return
 	}
 
-	// Drain loop. New triggers may accumulate during resolution; we keep
-	// pulling batches off pendingTriggers until it stays empty.
-	//
-	// LIVENESS guard (r63, game-216 stall): an unbounded cascade can spin
-	// here forever — each resolution re-fills pendingTriggers and/or pushes
-	// more onto the stack (e.g. a trigger resolves a permanent whose ETB
-	// processing — resolvePermanentSpellETB → ApplyRiot, token/copy creation,
-	// further ETB triggers — produces the next resolution). That work is NOT a
-	// counted "trigger fire", so the per-turn trigger_loop_cap (stack.go) never
-	// trips, and the live grinder abandoned such a game at the 10-minute
-	// wall-clock budget. The spin can be in EITHER loop: the outer batch-pull
-	// OR the inner stack-drain within a single batch. So cap TOTAL resolutions
-	// across both loops (one counter, incremented per ResolveStackTop) the same
-	// way DrainStack caps maxStackDrainIterations — a finite bound far above any
-	// legitimate turn. On trip, emit the uniform loop-guard event, drop the
-	// runaway stack + pending queue, and return so the turn (and game) ends.
-	resolves := 0
-	for len(gs.pendingTriggers) > 0 {
-		batch := gs.pendingTriggers
-		gs.pendingTriggers = nil
+	gs.Flags["_draining_pending_triggers"] = 1
+	defer delete(gs.Flags, "_draining_pending_triggers")
 
-		stackBefore := len(gs.Stack)
-		PushSimultaneousTriggers(gs, batch)
+	stackBefore := len(gs.Stack)
+	resolves := 0
+	for len(gs.pendingTriggers) > 0 || len(gs.Stack) > stackBefore {
+		if gs.Flags["ended"] == 1 || CheckGameDeadline(gs, "trigger_drain") {
+			return
+		}
+		if len(gs.pendingTriggers) > 0 {
+			batch := gs.pendingTriggers
+			gs.pendingTriggers = nil
+			PushSimultaneousTriggers(gs, batch)
+		}
 		if len(gs.Stack) <= stackBefore {
 			continue
 		}
 
-		for len(gs.Stack) > stackBefore {
-			if gs.Flags["ended"] == 1 {
-				return
-			}
-			if CheckGameDeadline(gs, "trigger_drain") {
-				return
-			}
-			resolves++
-			if resolves > maxTriggerDrainIterations {
-				LogLoopGuardFired(gs, "trigger_drain_cap", map[string]interface{}{
-					"resolves": resolves - 1,
-					"cap":      maxTriggerDrainIterations,
-					"stack":    len(gs.Stack),
-					"pending":  len(gs.pendingTriggers),
-				})
-				// CR §104.4b — the cascade re-fills the stack/queue every
-				// resolution and won't terminate (an unbroken spell-copy loop:
-				// game-216 was Veyran, Voice of Duality doubling magecraft/copy
-				// triggers so each copy spawned more). End the game as a draw,
-				// mirroring the per-turn trigger_loop_cap.
-				gs.pendingTriggers = nil
-				EndGameAsLoopDraw(gs, "trigger_drain_cap")
-				return
-			}
-			PriorityRound(gs)
-			if len(gs.Stack) <= stackBefore {
-				break
-			}
+		// A single budget covers the entire cascade, including resolutions
+		// that queue more triggers. Token and copy loops can evade the
+		// per-turn trigger fire counter.
+		resolves++
+		if resolves > maxTriggerDrainIterations {
+			LogLoopGuardFired(gs, "trigger_drain_cap", map[string]interface{}{
+				"resolves": resolves - 1,
+				"cap":      maxTriggerDrainIterations,
+				"stack":    len(gs.Stack),
+				"pending":  len(gs.pendingTriggers),
+			})
+			gs.pendingTriggers = nil
+			EndGameAsLoopDraw(gs, "trigger_drain_cap")
+			return
+		}
+		PriorityRound(gs)
+		if gs.Flags["ended"] == 1 {
+			return
+		}
+		if len(gs.pendingTriggers) == 0 && len(gs.Stack) > stackBefore {
 			ResolveStackTop(gs)
 		}
 	}
