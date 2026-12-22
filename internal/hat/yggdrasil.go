@@ -5005,6 +5005,10 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 		return fallout
 	}
 
+	if ramp := mothmanEarlyRamp(gs, seatIdx, pool); ramp != nil {
+		return ramp
+	}
+
 	// Combo sequencer override: if a combo is executable this turn,
 	// skip normal evaluation and cast the next combo piece immediately.
 	// 3rd Eye: Entropy-gated combo — if an opponent with interactive
