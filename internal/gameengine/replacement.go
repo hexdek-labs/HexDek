@@ -48,6 +48,7 @@ package gameengine
 // Thread-safety: single-goroutine per GameState (same as rest of engine).
 
 import (
+	"slices"
 	"sort"
 )
 
@@ -64,12 +65,16 @@ import (
 // Cancelled, honor modified payload counts).
 type ReplEvent struct {
 	// Type is the event discriminator. Stable set:
-	//   would_draw / would_gain_life / would_lose_life /
+	//   would_draw / would_mill / would_gain_life / would_lose_life /
 	//   would_be_dealt_damage / would_put_counter /
 	//   would_create_token / would_fire_etb_trigger /
 	//   would_die / would_be_put_into_graveyard /
 	//   would_lose_game / would_win_game
 	Type string
+
+	// localEffects are discovered for this event from live permanents.
+	// They use the same ordering and applied-once rules as registered effects.
+	localEffects []*ReplacementEffect
 
 	// Source is the permanent causing this event (e.g. Lightning Bolt's
 	// controller's creature). May be nil for player-initiated actions
@@ -215,6 +220,10 @@ type ReplacementEffect struct {
 	// event.Cancelled = true to suppress the action entirely.
 	ApplyFn func(*GameState, *ReplEvent)
 
+	// addsToCount distinguishes a count increase from a multiplier in the
+	// audit trail, even when both happen to produce the same count.
+	addsToCount bool
+
 	// RedirectsZone declares that this replacement, when applied to a
 	// would_die / would_be_put_into_graveyard event, changes the
 	// destination zone (or cancels the move) — Rest in Peace, Leyline,
@@ -354,6 +363,8 @@ func FireEvent(gs *GameState, ev *ReplEvent) *ReplEvent {
 			op = ReplacementOpHalve
 		case after == before:
 			op = ReplacementOpRedirect
+		case candidate.addsToCount:
+			op = ReplacementOpAdd
 		}
 		sourceName := ""
 		if candidate.SourcePerm != nil && candidate.SourcePerm.Card != nil {
@@ -378,12 +389,16 @@ func FireEvent(gs *GameState, ev *ReplEvent) *ReplEvent {
 // pickReplacement returns the next applicable replacement per §616.1,
 // or nil if none apply.
 func pickReplacement(gs *GameState, ev *ReplEvent) *ReplacementEffect {
-	if len(gs.Replacements) == 0 {
+	if len(gs.Replacements) == 0 && len(ev.localEffects) == 0 {
 		return nil
 	}
 	// Gather applicable effects.
 	applicable := make([]*ReplacementEffect, 0, 4)
-	for _, re := range gs.Replacements {
+	effects := gs.Replacements
+	if len(ev.localEffects) != 0 {
+		effects = slices.Concat(effects, ev.localEffects)
+	}
+	for _, re := range effects {
 		if re == nil {
 			continue
 		}

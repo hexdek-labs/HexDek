@@ -1462,9 +1462,12 @@ func discardN(gs *GameState, seat, n int, policy string) int {
 }
 
 func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
-	count, _ := evalNumber(gs, src, &e.Count)
-	if count <= 0 {
+	count, resolved := evalNumber(gs, src, &e.Count)
+	if !resolved {
 		count = 1
+	}
+	if count <= 0 {
+		return
 	}
 	targets := PickTarget(gs, src, e.Target)
 	// A REQUIRED "target player/opponent mills" with no legal target fizzles
@@ -1483,7 +1486,7 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 		if !ok {
 			continue
 		}
-		milled := gs.millWithDoublers(seat, count)
+		milled := gs.millForInstruction(seat, count, src)
 		gs.LogEvent(Event{
 			Kind:   "mill",
 			Seat:   controllerSeat(src),
