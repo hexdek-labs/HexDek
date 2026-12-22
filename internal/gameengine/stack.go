@@ -181,6 +181,17 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 		item.CostMeta[creatureCounterTargetKey] = true
 		item.Targets = chooseCreatureCounterTargets(gs, item)
 	}
+	if item.Kind == "triggered" && item.Targets == nil {
+		if mill := optionalPlayerMill(item.Effect); mill != nil {
+			if gs.Seats[item.Controller].Hat == nil {
+				filter := mill.Target
+				filter.Base = "opponent"
+				item.Targets = legalSinglePlayerTargets(gs, filter, item.Controller)
+			} else {
+				item.Targets = announceOptionalPlayerTargets(gs, item.Controller, mill)
+			}
+		}
+	}
 	gs.Stack = append(gs.Stack, item)
 	if item.Kind == "triggered" && item.Targets == nil {
 		if filter, ok := announceTargetFilter(item); ok {
@@ -2494,6 +2505,12 @@ func ResolveStackTop(gs *GameState) {
 		var src *Permanent
 		if item.Source != nil {
 			src = item.Source
+			if item.Kind == "triggered" && src.Controller != item.Controller && optionalPlayerMill(item.Effect) != nil {
+				// The ability keeps its controller if the source changes hands.
+				source := *src
+				source.Controller = item.Controller
+				src = &source
+			}
 		} else if item.Card != nil {
 			// For spell resolution we synthesize a transient Permanent as
 			// the source so existing resolve.go handlers (which all take

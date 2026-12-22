@@ -1480,6 +1480,12 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 	if count <= 0 {
 		return
 	}
+	if optionalPlayerMill(e) != nil {
+		// A declared empty list is legal. Use only the surviving stack targets.
+		seats := stackPlayerTargets(gs.announcedTargets)
+		logMillResults(gs, src, MillBatch(gs, seats, count, src))
+		return
+	}
 	var targets []Target
 	if n := len(gs.resolvingItems); n > 0 {
 		item := gs.resolvingItems[n-1]
