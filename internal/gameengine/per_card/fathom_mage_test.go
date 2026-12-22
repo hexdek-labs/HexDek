@@ -168,3 +168,38 @@ func TestFathomMage_ProliferateReportsActualCounterPlacement(t *testing.T) {
 		t.Errorf("draws = %d, want one for each added +1/+1 counter", got)
 	}
 }
+
+func TestFathomMage_MothmanMillCounterTriggersDraw(t *testing.T) {
+	gs := newGame(t, 2)
+	gs.EventPolicy = gameengine.EventLogFull
+	mothmanTestCreature(gs, 0, "The Wise Mothman")
+	mage := mothmanTestCreature(gs, 0, "Fathom Mage")
+	gs.Seats[0].Hat = &mothmanTargetHat{preferred: []*gameengine.Permanent{mage}}
+	addLibrary(gs, 0, "Island", "Forest")
+	addLibrary(gs, 1, "Nonland to mill")
+
+	gameengine.MillBatch(gs, []int{1}, 1, nil)
+
+	if mage.Counters["+1/+1"] != 1 || len(gs.Seats[0].Hand) != 1 {
+		t.Fatalf("expected one Mothman counter and one Fathom Mage draw, got %d/%d",
+			mage.Counters["+1/+1"], len(gs.Seats[0].Hand))
+	}
+	var mothmanID, mageID int
+	for _, ev := range gs.EventLog {
+		switch {
+		case ev.Kind == "stack_push" && ev.Source == "The Wise Mothman":
+			mothmanID, _ = ev.Details["stack_id"].(int)
+		case ev.Kind == "stack_push" && ev.Source == "Fathom Mage":
+			mageID, _ = ev.Details["stack_id"].(int)
+			if mothmanID == 0 || ev.Details["triggering_stack_id"] != mothmanID {
+				t.Fatalf("Fathom Mage stack item lacks its Mothman parent: %v", ev.Details)
+			}
+		case ev.Kind == "draw" && ev.Source == "Fathom Mage":
+			if mageID == 0 || ev.Details["resolution_stack_id"] != mageID {
+				t.Fatalf("draw lacks its Fathom Mage stack attribution: %v", ev.Details)
+			}
+			return
+		}
+	}
+	t.Fatal("no attributable Fathom Mage draw")
+}
