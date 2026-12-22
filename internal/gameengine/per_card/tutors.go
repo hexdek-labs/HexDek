@@ -77,20 +77,29 @@ func tutorToTop(gs *gameengine.GameState, seat int, filter func(*gameengine.Card
 			break
 		}
 	}
+	details := map[string]interface{}{
+		"destination": "library_top",
+		"reason":      "tutor",
+	}
 	if source == "Mystical Tutor" {
-		if chooser, ok := s.Hat.(interface {
-			ChooseMysticalTutor(*gameengine.GameState, int, []*gameengine.Card) *gameengine.Card
-		}); ok {
-			var candidates []*gameengine.Card
-			for _, card := range s.Library {
-				if card != nil && filter(card) {
-					candidates = append(candidates, card)
-				}
+		var candidates []*gameengine.Card
+		candidateNames := []string{}
+		for _, card := range s.Library {
+			if card != nil && (filter == nil || filter(card)) {
+				candidates = append(candidates, card)
+				candidateNames = append(candidateNames, card.DisplayName())
 			}
-			chosen := chooser.ChooseMysticalTutor(gs, seat, candidates)
+		}
+		details["legal_candidates"] = candidateNames
+		details["decision_reason"] = "first_legal_fallback"
+		if chooser, ok := s.Hat.(interface {
+			ChooseMysticalTutor(*gameengine.GameState, int, []*gameengine.Card) (*gameengine.Card, string)
+		}); ok && len(candidates) != 0 {
+			chosen, reason := chooser.ChooseMysticalTutor(gs, seat, candidates)
 			for i, card := range s.Library {
-				if card != nil && card == chosen && filter(card) {
+				if card != nil && card == chosen && (filter == nil || filter(card)) {
 					foundIdx = i
+					details["decision_reason"] = reason
 					break
 				}
 			}
@@ -99,6 +108,10 @@ func tutorToTop(gs *gameengine.GameState, seat int, filter func(*gameengine.Card
 
 	if foundIdx < 0 {
 		shuffleLibraryPerCard(gs, seat)
+		if source == "Mystical Tutor" {
+			details["decision_reason"] = "no_legal_candidate"
+			gs.LogEvent(gameengine.Event{Kind: "search_library", Seat: seat, Source: source, Details: details})
+		}
 		return false
 	}
 	card := s.Library[foundIdx]
@@ -106,15 +119,12 @@ func tutorToTop(gs *gameengine.GameState, seat int, filter func(*gameengine.Card
 	// Shuffle FIRST, then place on top.
 	shuffleLibraryPerCard(gs, seat)
 	s.Library = append([]*gameengine.Card{card}, s.Library...)
+	details["found_card"] = card.DisplayName()
 	gs.LogEvent(gameengine.Event{
-		Kind:   "search_library",
-		Seat:   seat,
-		Source: source,
-		Details: map[string]interface{}{
-			"found_card":  card.DisplayName(),
-			"destination": "library_top",
-			"reason":      "tutor",
-		},
+		Kind:    "search_library",
+		Seat:    seat,
+		Source:  source,
+		Details: details,
 	})
 	return true
 }

@@ -4,9 +4,9 @@ import "github.com/hexdek/hexdek/internal/gameengine"
 
 // ChooseMysticalTutor supplies a line-specific choice for the Mothman pilot.
 // Returning nil leaves other decks on their existing tutor policy.
-func (h *YggdrasilHat) ChooseMysticalTutor(gs *gameengine.GameState, seat int, legal []*gameengine.Card) *gameengine.Card {
+func (h *YggdrasilHat) ChooseMysticalTutor(gs *gameengine.GameState, seat int, legal []*gameengine.Card) (*gameengine.Card, string) {
 	if !isMothmanPilot(gs, seat) {
-		return nil
+		return nil, ""
 	}
 	ownPower := mothmanBoardPower(gs, seat)
 	underPressure := false
@@ -19,11 +19,14 @@ func (h *YggdrasilHat) ChooseMysticalTutor(gs *gameengine.GameState, seat int, l
 	}
 	if underPressure {
 		if wipe := firstMothmanTutorChoice(legal, "Nuclear Fallout", "Toxic Deluge", "Damnation"); wipe != nil {
-			return wipe
+			return wipe, "board_pressure"
 		}
 	}
-	return firstMothmanTutorChoice(legal, "Maddening Cacophony", "Fractured Sanity",
-		"Singularity Rupture", "Breach the Multiverse")
+	if mill := firstMothmanTutorChoice(legal, "Maddening Cacophony", "Fractured Sanity",
+		"Singularity Rupture", "Breach the Multiverse"); mill != nil {
+		return mill, "mill_finish"
+	}
+	return nil, ""
 }
 
 func mothmanBoardPower(gs *gameengine.GameState, seat int) int {
