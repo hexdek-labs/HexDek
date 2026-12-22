@@ -420,6 +420,19 @@ func BaseCharacteristics(p *Permanent) *Characteristics {
 	c.Types = append([]string(nil), p.Card.Types...)
 	// Partition supertypes from types.
 	c.Types, c.Supertypes = partitionTypes(c.Types)
+	// Start layer 4 with the printed subtypes so additive effects retain
+	// them and type-setting effects can replace them.
+	if _, subtypes, ok := strings.Cut(p.Card.TypeLine, " — "); ok {
+		words := strings.Fields(strings.ToLower(subtypes))
+		for i := 0; i < len(words); i++ {
+			if words[i] == "time" && i+1 < len(words) && words[i+1] == "lord" {
+				c.Subtypes = append(c.Subtypes, "time lord")
+				i++
+				continue
+			}
+			c.Subtypes = append(c.Subtypes, words[i])
+		}
+	}
 
 	// §613.1e baseline: the card's printed (copiable) colors. Seed these so
 	// layer-5 color-change effects compose on top of the real base rather than
