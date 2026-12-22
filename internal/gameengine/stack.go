@@ -1470,7 +1470,7 @@ var typedSpellBodyEnabled = os.Getenv("HEXDEK_NO_TYPED_SPELL") == ""
 // pool, which on an opponent's turn is empty) in the same binary.
 var ResponseManaFundingEnabled = true
 
-func fundResponseMana(gs *GameState, s *Seat, needed int) bool {
+func fundResponseMana(gs *GameState, s *Seat, needed int, trace *responseManaTrace) bool {
 	if s == nil {
 		return false
 	}
@@ -1497,6 +1497,7 @@ func fundResponseMana(gs *GameState, s *Seat, needed int) bool {
 			name = p.Card.DisplayName()
 		}
 		AddMana(gs, s, "any", 1, name)
+		trace.record(name, 1, true)
 	}
 	// Pass 2: mana artifacts (Sol Ring, Signets, …). Snapshot the slice so
 	// sacrifice-as-cost rocks that remove themselves don't corrupt iteration.
@@ -1513,7 +1514,8 @@ func fundResponseMana(gs *GameState, s *Seat, needed int) bool {
 			if !IsArtifactOnly(p) || ArtifactHasDestructiveCost(p) {
 				continue
 			}
-			ApplyArtifactMana(gs, s, p)
+			pips, applied := ApplyArtifactMana(gs, s, p)
+			trace.record(p.Card.DisplayName(), pips, applied)
 		}
 	}
 	return s.ManaPool >= needed
@@ -1725,11 +1727,26 @@ func PriorityRound(gs *GameState) {
 			// the pool is short (the usual case on an opponent's turn, where
 			// only the active player has floated mana). Skip only if even
 			// tapping out can't cover the cost.
-			if !fundResponseMana(gs, s, cost) {
+			manaTrace := responseManaTrace{before: *EnsureTypedPool(s)}
+			manaTrace.before.Restricted = append([]RestrictedMana(nil), manaTrace.before.Restricted...)
+			var sourceNames []string
+			var coloredEstimate interface{}
+			if s.ManaPool < cost {
+				sourceNames = responseManaSourceNames(s)
+				coloredEstimate = AvailableColoredManaEstimate(gs, s)
+			}
+			if !fundResponseMana(gs, s, cost, &manaTrace) {
 				gs.LogEvent(Event{
 					Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(),
 					Details: map[string]interface{}{
 						"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
+						"printed_mana_cost": resp.Card.ManaCostString,
+						"floating_before": manaTrace.before,
+						"colored_estimate_before": coloredEstimate,
+						"untapped_candidates": sourceNames,
+						"attempted_sources": manaTrace.attempts,
+						"funding_enabled": ResponseManaFundingEnabled,
+						"target_stack_id": top.ID,
 					},
 				})
 				if responseTelemetryOn {
