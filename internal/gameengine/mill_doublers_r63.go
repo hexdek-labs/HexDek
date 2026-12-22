@@ -60,20 +60,3 @@ func fireMillCountEvent(gs *GameState, seat, count int, src *Permanent) *ReplEve
 	}
 	return FireEvent(gs, ev)
 }
-
-// millForInstruction applies mill-count replacements for one player, then uses
-// the normal zone-change path for each card.
-func (gs *GameState) millForInstruction(seat, count int, src *Permanent) int {
-	ev := fireMillCountEvent(gs, seat, count, src)
-	if ev.Cancelled {
-		return 0
-	}
-	milled := 0
-	for i := 0; i < ev.Count(); i++ {
-		if _, ok := gs.millOne(seat); !ok {
-			break
-		}
-		milled++
-	}
-	return milled
-}
