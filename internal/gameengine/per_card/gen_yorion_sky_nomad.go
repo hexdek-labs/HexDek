@@ -70,17 +70,19 @@ func yorionSkyNomadETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 
 	exiledCards := make([]*gameengine.Card, 0, len(targets))
 	exiledNames := make([]string, 0, len(targets))
-	for _, p := range targets {
-		card := p.Card
-		if !gameengine.ExilePermanent(gs, p, perm) {
-			continue
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for _, p := range targets {
+			card := p.Card
+			if !instruction.ExilePermanent(p, perm) {
+				continue
+			}
+			if card == nil {
+				continue
+			}
+			exiledCards = append(exiledCards, card)
+			exiledNames = append(exiledNames, card.DisplayName())
 		}
-		if card == nil {
-			continue
-		}
-		exiledCards = append(exiledCards, card)
-		exiledNames = append(exiledNames, card.DisplayName())
-	}
+	})
 
 	if len(exiledCards) > 0 {
 		owner := perm.Controller

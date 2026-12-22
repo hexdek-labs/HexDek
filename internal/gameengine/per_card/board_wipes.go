@@ -241,41 +241,46 @@ func farewellResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	exiledPerms := 0
 	exiledGY := 0
 
-	// Phase 1: Collect all permanents to exile (artifacts + creatures + enchantments).
-	var toExile []*gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil {
+	// The printed modes resolve in order and each is a separate instruction.
+	for _, matches := range []func(*gameengine.Permanent) bool{
+		(*gameengine.Permanent).IsArtifact,
+		(*gameengine.Permanent).IsCreature,
+		(*gameengine.Permanent).IsEnchantment,
+	} {
+		var victims []*gameengine.Permanent
+		for _, seat := range gs.Seats {
+			if seat == nil {
 				continue
 			}
-			if p.IsCreature() || p.IsArtifact() || p.IsEnchantment() {
-				toExile = append(toExile, p)
+			for _, perm := range seat.Battlefield {
+				if perm != nil && matches(perm) {
+					victims = append(victims, perm)
+				}
 			}
 		}
-	}
-
-	// Exile permanents. Use ExilePermanent for proper zone-change handling.
-	for _, p := range toExile {
-		if gameengine.ExilePermanent(gs, p, nil) {
-			exiledPerms++
-		}
+		gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+			for _, perm := range victims {
+				if instruction.ExilePermanent(perm, nil) {
+					exiledPerms++
+				}
+			}
+		})
 	}
 
 	// Phase 2: Exile all graveyards.
-	for seatIdx, s := range gs.Seats {
-		if s == nil {
-			continue
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for seatIdx, s := range gs.Seats {
+			if s == nil {
+				continue
+			}
+			gyCards := append([]*gameengine.Card(nil), s.Graveyard...)
+			for _, c := range gyCards {
+				if instruction.ExileCard(c, seatIdx, "graveyard", "exile-from-graveyard").FinalZone == "exile" {
+					exiledGY++
+				}
+			}
 		}
-		exiledGY += len(s.Graveyard)
-		gyCards := append([]*gameengine.Card(nil), s.Graveyard...)
-		s.Graveyard = nil
-		for _, c := range gyCards {
-			gameengine.MoveCard(gs, c, seatIdx, "graveyard", "exile", "exile-from-graveyard")
-		}
-	}
+	})
 
 	emit(gs, slug, "Farewell", map[string]interface{}{
 		"seat":            item.Controller,

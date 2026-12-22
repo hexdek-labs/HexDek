@@ -30,3 +30,29 @@ func ExileGraveyard(gs *GameState, seat int) int {
 	instruction.fire(gs)
 	return instruction.count
 }
+
+// ExileInstruction groups the cards moved by a single custom exile
+// instruction. Its methods use the normal zone and replacement paths.
+type ExileInstruction struct {
+	game  *GameState
+	moves exileInstruction
+}
+
+// RunExileInstruction groups moves performed by resolve. Call it once per
+// instruction, including a separate call for each mode of a modal spell.
+func RunExileInstruction(gs *GameState, resolve func(*ExileInstruction)) {
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	instruction := &ExileInstruction{game: gs}
+	resolve(instruction)
+	instruction.moves.fire(gs)
+}
+
+// ExilePermanent moves a permanent using the canonical battlefield exit.
+func (instruction *ExileInstruction) ExilePermanent(perm, source *Permanent) bool {
+	return exilePermanent(instruction.game, perm, source, &instruction.moves)
+}
+
+// ExileCard moves a card from a non-battlefield zone.
+func (instruction *ExileInstruction) ExileCard(card *Card, owner int, fromZone, reason string) MoveResult {
+	return moveCard(instruction.game, card, owner, fromZone, "exile", reason, false, &instruction.moves)
+}

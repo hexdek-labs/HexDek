@@ -66,13 +66,15 @@ func abdelAdrianETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	// on 2026-05-11. See docs/may11-nil-deref-forensics.md.
 	exiledNames := make([]string, 0, len(picks))
 	exiledCount := 0
-	for _, p := range picks {
-		name := p.Card.DisplayName()
-		if gameengine.ExilePermanent(gs, p, perm) {
-			exiledNames = append(exiledNames, name)
-			exiledCount++
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for _, p := range picks {
+			name := p.Card.DisplayName()
+			if instruction.ExilePermanent(p, perm) {
+				exiledNames = append(exiledNames, name)
+				exiledCount++
+			}
 		}
-	}
+	})
 
 	for i := 0; i < exiledCount; i++ {
 		token := &gameengine.Card{

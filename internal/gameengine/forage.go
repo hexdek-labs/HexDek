@@ -90,9 +90,11 @@ func Forage(gs *GameState, seat int, sourceName string) bool {
 			}
 		}
 		s.Graveyard = remaining
-		for _, c := range exiled {
-			MoveCard(gs, c, seat, "graveyard", "exile", "forage")
-		}
+		RunExileInstruction(gs, func(instruction *ExileInstruction) {
+			for _, c := range exiled {
+				instruction.ExileCard(c, seat, "graveyard", "forage")
+			}
+		})
 		mode = "exile_three"
 	}
 
