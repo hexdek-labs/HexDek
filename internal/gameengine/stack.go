@@ -184,12 +184,26 @@ func PushStackItem(gs *GameState, item *StackItem) *StackItem {
 		Seat:   item.Controller,
 		Source: name,
 		Details: map[string]interface{}{
-			"stack_id":   item.ID,
-			"stack_size": len(gs.Stack),
-			"rule":       "608.1",
+			"stack_id":       item.ID,
+			"stack_size":     len(gs.Stack),
+			"rule":           "608.1",
+			"target_count":   len(item.Targets),
+			"player_targets": stackPlayerTargets(item.Targets),
 		},
 	})
 	return item
+}
+
+// stackPlayerTargets snapshots seat targets without retaining live game objects.
+// Keep the empty slice explicit in the tournament JSON.
+func stackPlayerTargets(targets []Target) []int {
+	seats := make([]int, 0, len(targets))
+	for _, target := range targets {
+		if seat, ok := target.SeatTarget(); ok {
+			seats = append(seats, seat)
+		}
+	}
+	return seats
 }
 
 // PushTriggeredAbility creates a StackItem for a triggered ability and pushes
@@ -2164,8 +2178,9 @@ func ResolveStackTop(gs *GameState) {
 						Kind: "trigger_fizzled", Seat: item.Controller, Target: -1,
 						Source: name,
 						Details: map[string]interface{}{
-							"reason": "intervening_if_false_at_resolution",
-							"rule":   "603.4",
+							"stack_id": item.ID,
+							"reason":   "intervening_if_false_at_resolution",
+							"rule":     "603.4",
 						},
 					})
 					return
@@ -2179,9 +2194,14 @@ func ResolveStackTop(gs *GameState) {
 		Seat:   item.Controller,
 		Source: name,
 		Details: map[string]interface{}{
+			"stack_id":   item.ID,
 			"countered":  item.Countered,
 			"stack_size": len(gs.Stack),
 			"rule":       "608.2",
+			// CastSpell can announce targets after the initial push. Capture
+			// the current targets before resolution removes illegal ones.
+			"target_count":   len(item.Targets),
+			"player_targets": stackPlayerTargets(item.Targets),
 		},
 	})
 
@@ -2209,6 +2229,7 @@ func ResolveStackTop(gs *GameState) {
 					"to":        toZone,
 					"countered": true,
 					"rule":      ruleTag,
+					"stack_id":  item.ID,
 				},
 			})
 		}
@@ -2227,8 +2248,9 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"rule":   "608.2b",
-					"reason": "all_targets_illegal",
+					"stack_id": item.ID,
+					"rule":     "608.2b",
+					"reason":   "all_targets_illegal",
 				},
 			})
 			// Countered on resolution — spell leaves the stack. Same
@@ -2271,8 +2293,9 @@ func ResolveStackTop(gs *GameState) {
 					Seat:   item.Controller,
 					Source: name,
 					Details: map[string]interface{}{
-						"rule":   "608.2b",
-						"reason": "no_legal_target",
+						"stack_id": item.ID,
+						"rule":     "608.2b",
+						"reason":   "no_legal_target",
 					},
 				})
 				// Countered on resolution — spell leaves the stack. Same
@@ -2451,9 +2474,10 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":     "already_relocated",
-					"rule":   "608.3a",
-					"reason": "card_left_stack_before_post_resolution_routing",
+					"to":       "already_relocated",
+					"rule":     "608.3a",
+					"reason":   "card_left_stack_before_post_resolution_routing",
+					"stack_id": item.ID,
 				},
 			})
 		} else if isPermanent {
@@ -2523,8 +2547,9 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":   "ceases_to_exist",
-					"rule": "707.10a",
+					"to":       "ceases_to_exist",
+					"rule":     "707.10a",
+					"stack_id": item.ID,
 				},
 			})
 			// Phase 4 census drop: §707.10 spell-copy InstanceID exits
@@ -2552,6 +2577,7 @@ func ResolveStackTop(gs *GameState) {
 					"reason":    "omen_shuffle_into_library",
 					"cast_zone": item.CastZone,
 					"rule":      "720.3d",
+					"stack_id":  item.ID,
 				},
 			})
 			gs.LogEvent(Event{
@@ -2589,6 +2615,7 @@ func ResolveStackTop(gs *GameState) {
 					"reason":    "zone_cast_exile_on_resolve",
 					"cast_zone": item.CastZone,
 					"rule":      exileOnResolveRule(item),
+					"stack_id":  item.ID,
 				},
 			})
 		} else if ShouldReturnToHandOnResolve(item) {
@@ -2603,9 +2630,10 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":     "hand",
-					"reason": "buyback",
-					"rule":   "702.27a",
+					"to":       "hand",
+					"reason":   "buyback",
+					"rule":     "702.27a",
+					"stack_id": item.ID,
 				},
 			})
 		} else {
@@ -2633,8 +2661,9 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":   "graveyard",
-					"rule": "608.2g",
+					"to":       "graveyard",
+					"rule":     "608.2g",
+					"stack_id": item.ID,
 				},
 			})
 		}
