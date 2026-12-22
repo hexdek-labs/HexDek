@@ -41,14 +41,14 @@ func (trace *responseManaTrace) addDetails(details map[string]interface{}) {
 	details["attempted_source_applied"] = append([]bool{}, trace.attemptedApplied...)
 }
 
-func responseManaSourceNames(seat *Seat) []string {
+func responseManaSourceNames(gs *GameState, seat *Seat) []string {
 	names := []string{}
 	for _, permanent := range seat.Battlefield {
 		if permanent == nil || permanent.Card == nil || permanent.Tapped || permanent.PhasedOut {
 			continue
 		}
-		if permanent.IsLand() || (IsArtifactOnly(permanent) && !ArtifactHasDestructiveCost(permanent)) ||
-			(permanent.IsCreature() && !permanent.SummoningSick) {
+		pips, _ := responseArtifactMana(gs, seat, permanent)
+		if permanent.IsLand() || pips > 0 {
 			names = append(names, permanent.Card.DisplayName())
 		}
 	}

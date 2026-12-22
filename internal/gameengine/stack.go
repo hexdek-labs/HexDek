@@ -1488,7 +1488,7 @@ func fundResponseMana(gs *GameState, s *Seat, needed int, trace *responseManaTra
 		if s.ManaPool >= needed {
 			break
 		}
-		if p == nil || p.Tapped || !p.IsLand() {
+		if p == nil || p.Tapped || p.PhasedOut || !p.IsLand() {
 			continue
 		}
 		p.Tapped = true
@@ -1509,10 +1509,10 @@ func fundResponseMana(gs *GameState, s *Seat, needed int, trace *responseManaTra
 			if s.ManaPool >= needed {
 				break
 			}
-			if p == nil || p.Tapped {
+			if p == nil || p.Tapped || p.PhasedOut {
 				continue
 			}
-			if !IsArtifactOnly(p) || ArtifactHasDestructiveCost(p) {
+			if pips, _ := responseArtifactMana(gs, s, p); pips == 0 {
 				continue
 			}
 			if s.ManaPool == 0 && isSignet(p.Card.DisplayName()) {
@@ -1726,8 +1726,8 @@ func PriorityRound(gs *GameState) {
 			// Pay its cost; if broke, skip. CR §601.2f — cost statics
 			// apply to response casts exactly like main-phase casts.
 			cost := CalculateTotalCost(gs, resp.Card, seat)
+			var commanderFree bool
 			if isCounter {
-				var commanderFree bool
 				cost, commanderFree = ResponseCounterCost(gs, resp.Card, seat)
 				resp.Effect = respEffect
 				if commanderFree {
@@ -1743,11 +1743,12 @@ func PriorityRound(gs *GameState) {
 			// tapping out can't cover the cost.
 			manaTrace := responseManaTrace{before: *EnsureTypedPool(s)}
 			manaTrace.before.Restricted = append([]RestrictedMana(nil), manaTrace.before.Restricted...)
-			if s.ManaPool < cost {
-				manaTrace.sources = responseManaSourceNames(s)
-				manaTrace.estimate = AvailableColoredManaEstimate(gs, s)
+			if isCounter || s.ManaPool < cost {
+				manaTrace.sources = responseManaSourceNames(gs, s)
+				manaTrace.estimate = AvailableResponseManaEstimate(gs, s)
 			}
-			if !fundResponseMana(gs, s, cost, &manaTrace) {
+			canAfford := !isCounter || CanPayCounterResponse(manaTrace.estimate, resp.Card, cost, commanderFree)
+			if !canAfford || !fundResponseMana(gs, s, cost, &manaTrace) {
 				details := map[string]interface{}{
 					"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
 					"printed_mana_cost": resp.Card.ManaCostString,
@@ -1883,7 +1884,8 @@ func GetResponse(gs *GameState, defenderSeat int, incoming *StackItem) *StackIte
 	}
 
 	// Fallback: hardcoded counter-scan policy.
-	for i, c := range s.Hand {
+	estimate := AvailableResponseManaEstimate(gs, s)
+	for _, c := range s.Hand {
 		if c == nil {
 			continue
 		}
@@ -1895,8 +1897,8 @@ func GetResponse(gs *GameState, defenderSeat int, incoming *StackItem) *StackIte
 		// not the floating pool — a defender on an opponent's turn has an
 		// empty pool but can tap to respond. PriorityRound funds the actual
 		// payment via fundResponseMana once this card is chosen.
-		cost := manaCostOf(c)
-		if cost > AvailableManaEstimate(gs, s) {
+		cost, commanderFree := ResponseCounterCost(gs, c, defenderSeat)
+		if !CanPayCounterResponse(estimate, c, cost, commanderFree) {
 			continue
 		}
 		// Check that the counterspell's filter matches the incoming spell.
@@ -1909,7 +1911,6 @@ func GetResponse(gs *GameState, defenderSeat int, incoming *StackItem) *StackIte
 		// path left the card in hand AND on the stack, tripping
 		// CardIdentity on resolution (the Adric / Doctor's Companion
 		// pattern from Loki r43 game 170).
-		_ = i
 		return &StackItem{
 			Controller: defenderSeat,
 			Card:       c,

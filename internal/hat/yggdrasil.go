@@ -7311,10 +7311,13 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 			// Find an affordable counterspell and use it. Mirrors the
 			// counter-cast logic below at line ~6402.
 			seat := gs.Seats[seatIdx]
-			colored := gameengine.AvailableColoredManaEstimate(gs, seat)
+			colored := gameengine.AvailableResponseManaEstimate(gs, seat)
 			for _, c := range seat.Hand {
-				if c != nil && gameengine.CardHasCounterSpell(c) &&
-					gameengine.CanPayColoredCost(colored, c) {
+				if c != nil && gameengine.CardHasCounterSpell(c) {
+					cost, commanderFree := gameengine.ResponseCounterCost(gs, c, seatIdx)
+					if !gameengine.CanPayCounterResponse(colored, c, cost, commanderFree) {
+						continue
+					}
 					h.logf("SELF-TRIGGER-COUNTER seat=%d top=%v (self-harm via punisher)",
 						seatIdx, top.Kind)
 					// Emit a structured decision event so post-game
@@ -7382,7 +7385,7 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 	// greedy match against the card's printed pip cost. Falls through to
 	// the legacy generic-CMC check via Total when ManaCostString is empty
 	// (engine-minted cards / tests without printed costs still work).
-	colored := gameengine.AvailableColoredManaEstimate(gs, seat)
+	colored := gameengine.AvailableResponseManaEstimate(gs, seat)
 	// Among all affordable counterspells, pick the CHEAPEST sufficient one
 	// (by CMC, then name for determinism) rather than the first in hand
 	// order — so we don't burn a Cryptic Command when a plain Counterspell
@@ -7407,7 +7410,7 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 			continue
 		}
 		cmc, commanderFree := gameengine.ResponseCounterCost(gs, c, seatIdx)
-		if colored.Total() < cmc || (!commanderFree && !gameengine.CanPayColoredCost(colored, c)) {
+		if !gameengine.CanPayCounterResponse(colored, c, cmc, commanderFree) {
 			continue
 		}
 		if bestCounter == nil || cmc < bestCounterCMC ||
