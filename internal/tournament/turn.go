@@ -734,7 +734,7 @@ func firstActive(gs *gameengine.GameState) int {
 //     mulligan count.
 //  4. Repeat until keep or hand size = 0.
 //  5. On keep: put N cards from hand on bottom of library (N = number
-//     of mulligans taken). Hat picks which N cards via ChooseBottomCards.
+//     of mulligans taken, excluding the first free multiplayer mulligan).
 func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return
@@ -745,9 +745,13 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 	}
 
 	mulligansTaken := 0
-	const maxMulligans = 7 // can't mulligan more times than cards
+	freeMulligans := 0
+	if len(gs.Seats) > 2 {
+		freeMulligans = 1
+	}
+	maxMulligans := 7 + freeMulligans
 
-	for mulligansTaken < maxMulligans {
+	for {
 		// Draw 7.
 		drawN(gs, seatIdx, 7)
 
@@ -755,6 +759,11 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 			break
 		}
 
+		// With seven counted mulligans, the player must keep a hand of zero.
+		// Draw seven before bottoming so the library still gets the last shuffle.
+		if mulligansTaken == maxMulligans {
+			break
+		}
 		// Hat decides.
 		keep := true
 		if seat.Hat != nil {
@@ -789,9 +798,8 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 		}
 	}
 
-	// §103.5: put N cards on bottom (N = mulligansTaken).
-	if mulligansTaken > 0 && len(seat.Hand) > 0 {
-		bottomCount := mulligansTaken
+	// §103.5: the free multiplayer mulligan does not count toward bottoming.
+	if bottomCount := max(0, mulligansTaken-freeMulligans); bottomCount > 0 && len(seat.Hand) > 0 {
 		if bottomCount > len(seat.Hand) {
 			bottomCount = len(seat.Hand)
 		}
