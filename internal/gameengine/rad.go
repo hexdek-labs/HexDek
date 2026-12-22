@@ -1,7 +1,5 @@
 package gameengine
 
-import "strings"
-
 // Rad counter trigger — Fallout set mechanic (24 cards).
 //
 // CR (Radiation token): "At the beginning of your precombat main phase,
@@ -25,23 +23,15 @@ func FireRadCounterTriggers(gs *GameState) {
 		return
 	}
 
-	// Mill radCount cards (or whatever remains in library).
+	// Keep triggers from the mill pending until radiation has finished.
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	var milled []*Card
+	if results := MillBatch(gs, []int{i}, radCount, nil); len(results) != 0 {
+		milled = results[0].Cards
+	}
 	nonlandMilled := 0
-	cardsMilled := 0
-	for j := 0; j < radCount && len(s.Library) > 0; j++ {
-		card := s.Library[0]
-		MoveCard(gs, card, i, "library", "graveyard", "mill")
-		cardsMilled++
-		isLand := false
-		if card != nil {
-			for _, t := range card.Types {
-				if strings.ToLower(t) == "land" {
-					isLand = true
-					break
-				}
-			}
-		}
-		if !isLand {
+	for _, card := range milled {
+		if !CardHasTypeExact(card, "land") {
 			nonlandMilled++
 		}
 	}
@@ -62,7 +52,7 @@ func FireRadCounterTriggers(gs *GameState) {
 		Seat:   i,
 		Amount: radCount,
 		Details: map[string]interface{}{
-			"cards_milled":   cardsMilled,
+			"cards_milled":   len(milled),
 			"nonland_milled": nonlandMilled,
 			"rad_remaining":  s.Flags["rad_counters"],
 		},
