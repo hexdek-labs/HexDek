@@ -61,6 +61,10 @@ func MoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 }
 
 func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string, groupedMill bool, instruction *exileInstruction) MoveResult {
+	return moveCardWithEntries(gs, card, ownerSeat, fromZone, toZone, reason, groupedMill, instruction, nil)
+}
+
+func moveCardWithEntries(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string, groupedMill bool, instruction *exileInstruction, entries *battlefieldEntryBatch) MoveResult {
 	if gs == nil || card == nil {
 		return MoveResult{}
 	}
@@ -101,11 +105,21 @@ func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 		}
 	}
 	removeCardFromZone(gs, ownerSeat, card, fromZone)
-	dest := FireZoneChange(gs, nil, card, ownerSeat, fromZone, toZone)
+	dest := fireZoneChange(gs, nil, card, ownerSeat, fromZone, toZone, entries)
 	if dest == "" {
 		// A §614 replacement cancelled the zone change entirely.
 		return MoveResult{}
 	}
+	if entries != nil {
+		entries.notifications = append(entries.notifications, func() {
+			finishMoveCard(gs, card, ownerSeat, fromZone, dest, reason, groupedMill, instruction, entries.controller)
+		})
+		return MoveResult{FinalZone: dest}
+	}
+	return finishMoveCard(gs, card, ownerSeat, fromZone, dest, reason, groupedMill, instruction, ownerSeat)
+}
+
+func finishMoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, dest, reason string, groupedMill bool, instruction *exileInstruction, battlefieldSeat int) MoveResult {
 	if fromZone == "library" && dest == "hand" && reason == "draw" {
 		card.drawnIntoHandTurn = gs.Turn + 1
 	}
@@ -116,8 +130,8 @@ func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 	// fire so ETB observers see the land identity.
 	if dest == "battlefield" {
 		EnsureBattlefieldFrontFace(card)
-		if ownerSeat >= 0 && ownerSeat < len(gs.Seats) && gs.Seats[ownerSeat] != nil {
-			seat := gs.Seats[ownerSeat]
+		if battlefieldSeat >= 0 && battlefieldSeat < len(gs.Seats) && gs.Seats[battlefieldSeat] != nil {
+			seat := gs.Seats[battlefieldSeat]
 			if card != nil {
 				if cardIsCreatureType(card) {
 					seat.Turn.CreaturesEntered++
@@ -195,8 +209,8 @@ func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 		}
 	}
 	var perm *Permanent
-	if dest == "battlefield" && ownerSeat >= 0 && ownerSeat < len(gs.Seats) && gs.Seats[ownerSeat] != nil {
-		bf := gs.Seats[ownerSeat].Battlefield
+	if dest == "battlefield" && battlefieldSeat >= 0 && battlefieldSeat < len(gs.Seats) && gs.Seats[battlefieldSeat] != nil {
+		bf := gs.Seats[battlefieldSeat].Battlefield
 		for i := len(bf) - 1; i >= 0; i-- {
 			if bf[i] != nil && bf[i].Card == card {
 				perm = bf[i]

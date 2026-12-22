@@ -2941,6 +2941,10 @@ func isOwnerScopedZone(zone string) bool {
 // gain-control effects legitimately put cards on a non-owner's
 // battlefield (CR §110.2a controller may differ from owner).
 func (gs *GameState) moveToZone(seat int, c *Card, zone string) {
+	gs.moveToZoneWithEntries(seat, c, zone, nil)
+}
+
+func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entries *battlefieldEntryBatch) {
 	if c == nil {
 		return
 	}
@@ -3105,6 +3109,10 @@ func (gs *GameState) moveToZone(seat int, c *Card, zone string) {
 			Flags:         map[string]int{},
 		}
 		s.Battlefield = append(s.Battlefield, perm)
+		if entries != nil {
+			entries.permanents = append(entries.permanents, perm)
+			return
+		}
 		RegisterReplacementsForPermanent(gs, perm)
 		FirePermanentETBTriggers(gs, perm)
 	default:
