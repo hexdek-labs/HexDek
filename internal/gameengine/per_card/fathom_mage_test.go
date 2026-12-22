@@ -102,14 +102,23 @@ func TestFathomMage_EvolveAndOptionalDraw(t *testing.T) {
 			if got := len(gs.Seats[0].Hand); got != tc.draws {
 				t.Errorf("hand contains %d cards, want %d", got, tc.draws)
 			}
-			pushes := 0
+			var evolveID, drawID int
 			for _, ev := range gs.EventLog {
-				if ev.Kind == "stack_push" && ev.Source == "Fathom Mage" {
-					pushes++
+				if ev.Kind != "stack_push" || ev.Source != "Fathom Mage" {
+					continue
+				}
+				id, _ := ev.Details["stack_id"].(int)
+				if evolveID == 0 && id != 0 && ev.Details["triggering_stack_id"] == nil {
+					evolveID = id
+				} else if drawID == 0 && id != 0 && id != evolveID &&
+					ev.Details["triggering_stack_id"] == evolveID {
+					drawID = id
+				} else {
+					t.Fatalf("unexpected Fathom Mage stack item: %v", ev.Details)
 				}
 			}
-			if pushes != 1 {
-				t.Errorf("Fathom Mage pushed %d triggers, want 1", pushes)
+			if evolveID == 0 || drawID == 0 {
+				t.Fatalf("expected evolve and its child draw trigger, got stack IDs %d/%d", evolveID, drawID)
 			}
 		})
 	}

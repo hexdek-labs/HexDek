@@ -2880,6 +2880,7 @@ func (gs *GameState) removePermanent(p *Permanent) bool {
 		bf := gs.Seats[p.Controller].Battlefield
 		for i, q := range bf {
 			if q == p {
+				rememberEvolveDeparture(gs, p)
 				gs.Seats[p.Controller].Battlefield = append(bf[:i], bf[i+1:]...)
 				ceaseIfToken()
 				return true
@@ -2904,6 +2905,7 @@ func (gs *GameState) removePermanent(p *Permanent) bool {
 		}
 		for i, q := range s.Battlefield {
 			if q == p {
+				rememberEvolveDeparture(gs, p)
 				s.Battlefield = append(s.Battlefield[:i], s.Battlefield[i+1:]...)
 				ceaseIfToken()
 				return true
