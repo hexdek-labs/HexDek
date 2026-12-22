@@ -1726,14 +1726,19 @@ func tryPlayLand(gs *gameengine.GameState, seatIdx int) bool {
 	// "~ enters tapped" or "~ enters the battlefield tapped" as its own
 	// sentence, and conditional variants contain "unless" or "pay" which
 	// bypass this gate.
-	if containsType(chosen.Types, "etb_tapped") {
-		perm.Tapped = true
-	} else if oracleIndicatesETBTapped(chosen) {
+	entryPayment := gameengine.EntryLifePaymentCost(chosen) > 0
+	if !entryPayment && (containsType(chosen.Types, "etb_tapped") || oracleIndicatesETBTapped(chosen)) {
 		perm.Tapped = true
 	}
 
+	if entryPayment {
+		defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
+	}
 	seat.Battlefield = append(seat.Battlefield, perm)
 	setPlayedLand(gs, seatIdx)
+	if entryPayment {
+		gameengine.ApplyEntryLifePayment(gs, perm)
+	}
 	gs.LogEvent(gameengine.Event{
 		Kind:   "play_land",
 		Seat:   seatIdx,
