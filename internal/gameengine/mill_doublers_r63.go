@@ -48,3 +48,16 @@ func millDoubleFactor(gs *GameState, targetSeat int) int {
 	}
 	return factor
 }
+
+// millWithDoublers applies the mill count once for this player, then uses
+// the normal zone-change path for each card.
+func (gs *GameState) millWithDoublers(seat, count int) int {
+	n := count * millDoubleFactor(gs, seat)
+	milled := 0
+	for i := 0; i < n; i++ {
+		if _, ok := gs.millOne(seat); ok {
+			milled++
+		}
+	}
+	return milled
+}
