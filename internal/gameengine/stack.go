@@ -1504,6 +1504,7 @@ func fundResponseMana(gs *GameState, s *Seat, needed int, trace *responseManaTra
 	if s.ManaPool < needed {
 		snapshot := make([]*Permanent, len(s.Battlefield))
 		copy(snapshot, s.Battlefield)
+		var deferredSignets []*Permanent
 		for _, p := range snapshot {
 			if s.ManaPool >= needed {
 				break
@@ -1513,6 +1514,19 @@ func fundResponseMana(gs *GameState, s *Seat, needed int, trace *responseManaTra
 			}
 			if !IsArtifactOnly(p) || ArtifactHasDestructiveCost(p) {
 				continue
+			}
+			if s.ManaPool == 0 && isSignet(p.Card.DisplayName()) {
+				deferredSignets = append(deferredSignets, p)
+				continue
+			}
+			pips, applied := ApplyArtifactMana(gs, s, p)
+			trace.record(p.Card.DisplayName(), pips, applied)
+		}
+		// A later rock can supply the activation cost for a Signet that
+		// was unusable when the pool was still empty.
+		for _, p := range deferredSignets {
+			if s.ManaPool == 0 || s.ManaPool >= needed {
+				break
 			}
 			pips, applied := ApplyArtifactMana(gs, s, p)
 			trace.record(p.Card.DisplayName(), pips, applied)
