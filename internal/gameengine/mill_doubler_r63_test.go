@@ -76,3 +76,23 @@ func TestMillDoubler_NoBruvacUndoubled(t *testing.T) {
 		t.Fatalf("without a doubler, mill 3 → 3: graveyard=%d", got)
 	}
 }
+
+func TestMillDoubler_PhasedOutBruvacDoesNotDouble(t *testing.T) {
+	gs := newTestGame(t, 2)
+	bruvac := addTestPerm(gs, 0, "Bruvac the Grandiloquent", "creature", "legendary")
+	bruvac.PhasedOut = true
+	gs.Seats[1].Library = millLib(1, 8)
+	src := &Permanent{Card: &Card{Name: "Mind Sculpt"}, Controller: 0}
+	mill := &gameast.Mill{Count: *gameast.NumInt(2), Target: gameast.Filter{Base: "opponent"}}
+
+	resolveMill(gs, src, mill)
+	if got := len(gs.Seats[1].Graveyard); got != 2 {
+		t.Fatalf("mill with phased-out Bruvac moved %d cards, want 2", got)
+	}
+
+	bruvac.PhasedOut = false
+	resolveMill(gs, src, mill)
+	if got := len(gs.Seats[1].Graveyard); got != 6 {
+		t.Fatalf("after Bruvac phases in, total milled is %d, want 6", got)
+	}
+}

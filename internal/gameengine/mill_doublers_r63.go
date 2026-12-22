@@ -37,7 +37,7 @@ func millDoubleFactor(gs *GameState, targetSeat int) int {
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if p == nil || p.Card == nil || !isMillDoubler(p.Card) {
+			if p == nil || p.PhasedOut || p.Card == nil || !isMillDoubler(p.Card) {
 				continue
 			}
 			// Bruvac: doubles only the controller's opponents' mills.
