@@ -342,10 +342,8 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			} else {
 				drawTop(gs, active)
 			}
+			// FirePhaseTriggers dispatches draw_step_controller via its alias.
 			gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-			gameengine.FireCardTrigger(gs, "draw_step_controller", map[string]interface{}{
-				"active_seat": active,
-			})
 			gameengine.StateBasedActions(gs)
 			// Drain triggers from draw step (e.g., Orcish Bowmasters).
 			drainStack(gs)
