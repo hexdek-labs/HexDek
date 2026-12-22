@@ -64,21 +64,50 @@ func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		return
 	}
 
-	// Both selected modes are mandatory once chosen.
-	drawOne(gs, perm.Controller, "Black Market Connections")
-	gameengine.LoseLife(gs, perm.Controller, 2, "Black Market Connections")
-	gameengine.CreateTreasureToken(gs, perm.Controller)
-	gameengine.LoseLife(gs, perm.Controller, 1, "Black Market Connections")
-	// Create a 3/2 changeling if life > 10.
-	if seat.Life > 10 {
-		gameengine.CreateCreatureToken(gs, perm.Controller, "Shapeshifter",
-			[]string{"creature", "shapeshifter", "changeling"}, 3, 2)
-		gameengine.LoseLife(gs, perm.Controller, 3, "Black Market Connections")
+	modes := []string{"draw", "treasure"}
+	reason := "default_value"
+	if seat.Life > 13 {
+		modes = append(modes, "creature")
 	}
+	if policy, ok := seat.Hat.(interface {
+		ChooseBlackMarketModes(*gameengine.GameState, int) ([]string, string)
+	}); ok {
+		if choices, why := policy.ChooseBlackMarketModes(gs, activeSeat); len(choices) != 0 {
+			modes, reason = choices, why
+		}
+	}
+	seen := map[string]bool{}
+	lifePaid := 0
+	for _, mode := range modes {
+		if seen[mode] {
+			continue
+		}
+		seen[mode] = true
+		switch mode {
+		case "draw":
+			drawOne(gs, activeSeat, "Black Market Connections")
+			lifePaid += 2
+		case "treasure":
+			gameengine.CreateTreasureToken(gs, activeSeat)
+			lifePaid++
+		case "creature":
+			gameengine.CreateCreatureToken(gs, activeSeat, "Shapeshifter",
+				[]string{"creature", "shapeshifter", "changeling"}, 3, 2)
+			lifePaid += 3
+		}
+	}
+	if lifePaid == 0 {
+		gameengine.CreateTreasureToken(gs, activeSeat)
+		modes, reason, lifePaid = []string{"treasure"}, "required_mode", 1
+	}
+	gameengine.LoseLife(gs, activeSeat, lifePaid, "Black Market Connections")
 	emit(gs, "black_market_connections_trigger", "Black Market Connections", map[string]interface{}{
 		"seat":      perm.Controller,
 		"life_after": seat.Life,
 		"step":       gs.Step,
+		"modes":      modes,
+		"life_paid":  lifePaid,
+		"reason":     reason,
 	})
 }
 
