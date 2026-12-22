@@ -119,6 +119,19 @@ func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
 	if TriggerHook == nil || gs == nil {
 		return
 	}
+	if event == "counter_placed" {
+		target, _ := ctx["target_perm"].(*Permanent)
+		amount, _ := ctx["amount"].(int)
+		if target != nil && amount > 0 {
+			if target.Flags == nil {
+				target.Flags = map[string]int{}
+			}
+			const key = "last_counter_placement_turn"
+			turn := gs.Turn + 1 // turning a zero-based turn into a nonzero marker
+			ctx["first_counter_placement_this_turn"] = target.Flags[key] != turn
+			target.Flags[key] = turn
+		}
+	}
 	// CR §603.3b: per-card triggers fired off a single game event must be
 	// batched with their AST siblings rather than push-and-resolve one at a
 	// time. Open a batch frame around the dispatch so any PushTriggeredAbility
