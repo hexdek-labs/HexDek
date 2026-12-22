@@ -14,7 +14,14 @@ type MillResult struct {
 // both instructions. A "cards_milled" trigger event carries []MillResult in
 // ctx["results"] after all selected players have milled.
 func MillBatch(gs *GameState, seats []int, count int, src *Permanent) []MillResult {
-	if gs == nil || count <= 0 || len(seats) == 0 {
+	if count <= 0 {
+		return nil
+	}
+	return millBatchBySeat(gs, seats, func(int) int { return count }, src)
+}
+
+func millBatchBySeat(gs *GameState, seats []int, countForSeat func(int) int, src *Permanent) []MillResult {
+	if gs == nil || len(seats) == 0 {
 		return nil
 	}
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
@@ -27,6 +34,10 @@ func MillBatch(gs *GameState, seats []int, count int, src *Permanent) []MillResu
 	var plans []millPlan
 	for _, seat := range APNAPOrder(gs) {
 		if !slices.Contains(seats, seat) {
+			continue
+		}
+		count := countForSeat(seat)
+		if count <= 0 {
 			continue
 		}
 		ev := fireMillCountEvent(gs, seat, count, src)

@@ -563,6 +563,21 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		return &CastError{Reason: "grand_abolisher"}
 	}
 
+	mill := optionalHalfLibraryMill(collectSpellEffect(card))
+	optionalMill := cardHasType(card, "sorcery") && mill != nil
+	if optionalMill {
+		if targets == nil {
+			targets = announceOptionalPlayerTargets(gs, seatIdx, mill)
+		}
+		seen := make(map[int]bool, len(targets))
+		for _, target := range targets {
+			if target.Kind != TargetKindSeat || seen[target.Seat] {
+				return &CastError{Reason: "invalid_optional_mill_player_target"}
+			}
+			seen[target.Seat] = true
+		}
+	}
+
 	// CR §601.2c: targets are declared at announcement; illegal targets
 	// (hexproof, shroud, protection, off-battlefield) must abort the cast
 	// per §601.2e ("the game returns to the moment before the casting was

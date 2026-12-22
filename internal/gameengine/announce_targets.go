@@ -34,14 +34,80 @@ package gameengine
 // FireHeroicTriggers, and the populated-path §608.2b resolution gate —
 // operate on real data for AI-driven casts for the first time.
 //
-// CONSERVATIVE by design: only required SINGLE-target filters (quantifier
-// "" / "one") are announced. Multi-target ("n"/"up_to_n"), fan-out
-// ("each"), optional, and wrapper shapes keep the lazy resolution-time
-// path unchanged.
+// AnnounceTargets handles required single-target filters (quantifier
+// "" / "one"). The optional half-library mill sequence uses its own
+// announcement helper with the same player-target legality checks.
 
 import (
+	"reflect"
+	"slices"
+
 	"github.com/hexdek/hexdek/internal/gameast"
 )
+
+// optionalPlayerMill finds a player-targeted mill effect whose target count
+// may be zero. Conditional branches can share a single announcement when
+// both branches use the same target filter.
+func optionalPlayerMill(effect gameast.Effect) *gameast.Mill {
+	switch e := effect.(type) {
+	case *gameast.Mill:
+		if e != nil && e.Target.Targeted && e.Target.Base == "player" && e.Target.Quantifier == "any" {
+			return e
+		}
+	case *gameast.Conditional:
+		if e == nil {
+			return nil
+		}
+		thenMill, elseMill := optionalPlayerMill(e.Body), optionalPlayerMill(e.ElseBody)
+		if thenMill != nil && elseMill != nil && reflect.DeepEqual(thenMill.Target, elseMill.Target) {
+			return thenMill
+		}
+	}
+	return nil
+}
+
+func optionalHalfLibraryMill(effect gameast.Effect) *gameast.Mill {
+	sequence, ok := effect.(*gameast.Sequence)
+	if !ok || len(sequence.Items) != 2 {
+		return nil
+	}
+	mill, ok := sequence.Items[1].(*gameast.Mill)
+	if !ok || optionalPlayerMill(mill) == nil || !mill.Count.IsStr || mill.Count.Str != halfTargetLibraryRoundedDown {
+		return nil
+	}
+	return mill
+}
+
+func announceOptionalPlayerTargets(gs *GameState, controller int, effect *gameast.Mill) []Target {
+	pilot := gs.Seats[controller].Hat
+	if pilot == nil {
+		return nil
+	}
+	legal := legalSinglePlayerTargets(gs, effect.Target, controller)
+	var picked []Target
+	for len(legal) > 0 {
+		var choice Target
+		handled := false
+		if chooser, ok := pilot.(interface {
+			ChooseOptionalMillTarget(*GameState, int, *gameast.Mill, []Target) Target
+		}); ok {
+			choice = chooser.ChooseOptionalMillTarget(gs, controller, effect, legal)
+			handled = true
+		}
+		if !handled {
+			choice = pilot.ChooseTarget(gs, controller, effect.Target, legal)
+		}
+		index := slices.IndexFunc(legal, func(target Target) bool {
+			return choice.Kind == TargetKindSeat && target.Seat == choice.Seat
+		})
+		if index < 0 {
+			break
+		}
+		picked = append(picked, legal[index])
+		legal = slices.Delete(legal, index, index+1)
+	}
+	return picked
+}
 
 // announceTargetFilter extracts the filter AnnounceTargets should pick for.
 // It accepts everything the §608.2b fizzle gate recognizes

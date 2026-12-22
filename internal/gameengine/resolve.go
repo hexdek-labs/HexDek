@@ -1461,7 +1461,18 @@ func discardN(gs *GameState, seat, n int, policy string) int {
 	return moved
 }
 
+const halfTargetLibraryRoundedDown = "half_target_library_rounded_down"
+
 func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
+	if e.Count.IsStr && e.Count.Str == halfTargetLibraryRoundedDown {
+		// Use only the announced seats that survived the stack legality check.
+		seats := stackPlayerTargets(gs.announcedTargets)
+		results := millBatchBySeat(gs, seats, func(seat int) int {
+			return len(gs.Seats[seat].Library) / 2
+		}, src)
+		logMillResults(gs, src, results)
+		return
+	}
 	count, resolved := evalNumber(gs, src, &e.Count)
 	if !resolved {
 		count = 1
@@ -1502,7 +1513,11 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 			seats = append(seats, seat)
 		}
 	}
-	for _, result := range MillBatch(gs, seats, count, src) {
+	logMillResults(gs, src, MillBatch(gs, seats, count, src))
+}
+
+func logMillResults(gs *GameState, src *Permanent, results []MillResult) {
+	for _, result := range results {
 		gs.LogEvent(Event{
 			Kind:   "mill",
 			Seat:   controllerSeat(src),
