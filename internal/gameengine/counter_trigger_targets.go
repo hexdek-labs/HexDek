@@ -54,7 +54,12 @@ func chooseCreatureCounterTargets(gs *GameState, item *StackItem) []Target {
 	var chosen []Target
 	for len(legal) > 0 && len(chosen) < limit {
 		var preferred Target
-		if controller.Hat != nil {
+		if chooser, ok := controller.Hat.(interface {
+			ChooseCounterPayoffTarget(*GameState, int, *Permanent, []Target) Target
+		}); ok {
+			preferred = chooser.ChooseCounterPayoffTarget(gs, item.Controller, item.Source, legal)
+		}
+		if preferred.Kind != TargetKindPermanent && controller.Hat != nil {
 			preferred = controller.Hat.ChooseTarget(gs, item.Controller, effect.Target, legal)
 		}
 		pick := -1
