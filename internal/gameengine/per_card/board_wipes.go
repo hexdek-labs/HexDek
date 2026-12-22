@@ -332,55 +332,31 @@ func austereCommandResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 // the proper DestroyPermanent path (respects indestructible, fires
 // dies/LTB triggers). Returns the count destroyed.
 func destroyAllCreatures(gs *gameengine.GameState) int {
-	if gs == nil {
-		return 0
-	}
-	// Snapshot all creatures across all seats.
-	var creatures []*gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p != nil && p.IsCreature() {
-				creatures = append(creatures, p)
-			}
-		}
-	}
-	destroyed := 0
-	for _, p := range creatures {
-		if gameengine.DestroyPermanent(gs, p, nil) {
-			destroyed++
-		}
-	}
-	return destroyed
+	return destroyCreatureGroup(gs, true)
 }
 
-// destroyAllCreaturesNoRegen is the "They can't be regenerated" variant
-// used by Wrath of God / Damnation (a destruction that prevents regeneration shields per CR §701.19).
-// A regeneration shield does NOT save a creature from these; indestructible still does.
+// destroyAllCreaturesNoRegen is the "can't be regenerated" variant used by
+// Wrath of God and Damnation.
 func destroyAllCreaturesNoRegen(gs *gameengine.GameState) int {
+	return destroyCreatureGroup(gs, false)
+}
+
+func destroyCreatureGroup(gs *gameengine.GameState, allowRegen bool) int {
 	if gs == nil {
 		return 0
 	}
 	var creatures []*gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
+	for _, seat := range gs.Seats {
+		if seat == nil {
 			continue
 		}
-		for _, p := range s.Battlefield {
-			if p != nil && p.IsCreature() {
-				creatures = append(creatures, p)
+		for _, perm := range seat.Battlefield {
+			if perm != nil && perm.IsCreature() {
+				creatures = append(creatures, perm)
 			}
 		}
 	}
-	destroyed := 0
-	for _, p := range creatures {
-		if gameengine.DestroyPermanentNoRegen(gs, p, nil) {
-			destroyed++
-		}
-	}
-	return destroyed
+	return gameengine.DestroyPermanents(gs, creatures, nil, allowRegen)
 }
 
 // biggestCreatureToughness returns the highest toughness among all

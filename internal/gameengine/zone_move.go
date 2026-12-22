@@ -134,7 +134,7 @@ func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 	if dest == "exile" && ownerSeat >= 0 && ownerSeat < len(gs.Seats) && gs.Seats[ownerSeat] != nil {
 		gs.Seats[ownerSeat].Turn.ExiledCards++
 	}
-	fireZoneChangeTriggers(gs, nil, card, fromZone, dest, instruction)
+	fireZoneChangeTriggers(gs, nil, card, fromZone, dest, instruction, nil)
 
 	if fromZone == "graveyard" {
 		FireCardTrigger(gs, "graveyard_leave", map[string]interface{}{

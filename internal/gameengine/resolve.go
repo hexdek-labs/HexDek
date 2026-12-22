@@ -1706,21 +1706,13 @@ func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 	targets := PickTargetHarmful(gs, src, e.Target)
 	// r179 — success channel. No legal target, or an indestructible
 	// one, reports FAILURE.
-	anyDestroyed := false
-	for _, t := range targets {
-		if t.Kind != TargetKindPermanent || t.Permanent == nil {
-			continue
-		}
-		// Route through DestroyPermanent which checks indestructible,
-		// runs §614 replacement effects, and fires dies/LTB triggers.
-		// Its bool return is exactly the r179 success signal: false for
-		// an indestructible target, a regenerated one, or one a §614
-		// replacement saved.
-		if DestroyPermanent(gs, t.Permanent, src) {
-			anyDestroyed = true
+	var permanents []*Permanent
+	for _, target := range targets {
+		if target.Kind == TargetKindPermanent && target.Permanent != nil {
+			permanents = append(permanents, target.Permanent)
 		}
 	}
-	// r179 report-last: after dies/LTB triggers have unwound.
+	anyDestroyed := DestroyPermanents(gs, permanents, src, true) > 0
 	reportEffectOutcome(gs, anyDestroyed)
 }
 

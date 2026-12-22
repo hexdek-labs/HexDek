@@ -51,6 +51,10 @@ var (
 	// PlayerDamagePreventionEffectsHook supplies applicable per-card
 	// prevention effects without applying them or changing game state.
 	PlayerDamagePreventionEffectsHook func(gs *GameState, src *Permanent, targetSeat int) []PlayerDamagePrevention
+
+	// SnapshotCreatureDeathObserversHook captures card handlers that need the
+	// pre-instruction battlefield for simultaneous creature deaths.
+	SnapshotCreatureDeathObserversHook func(gs *GameState) CreatureDeathObserver
 )
 
 // PerCardOwnsActivated reports whether a per_card OnActivated handler is

@@ -1,9 +1,42 @@
 package per_card
 
 import (
+	"slices"
+
 	"github.com/hexdek/hexdek/internal/gameast"
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
+
+func init() {
+	gameengine.SnapshotCreatureDeathObserversHook = snapshotSyrKonradObservers
+}
+
+func snapshotSyrKonradObservers(gs *gameengine.GameState) gameengine.CreatureDeathObserver {
+	var sources []*gameengine.Permanent
+	name := normalizeName("Syr Konrad, the Grim")
+	for _, seat := range gs.Seats {
+		if seat == nil || seat.Lost || seat.LeftGame {
+			continue
+		}
+		for _, perm := range seat.Battlefield {
+			if perm != nil && perm.Card != nil &&
+				slices.Contains(lookupCandidates(perm.Card.DisplayName()), name) &&
+				syrKonradHasAbility(gs, perm) {
+				sources = append(sources, perm)
+			}
+		}
+	}
+	if len(sources) == 0 {
+		return func(*gameengine.GameState, *gameengine.Permanent) {}
+	}
+	return func(gs *gameengine.GameState, dying *gameengine.Permanent) {
+		for _, source := range sources {
+			if dying != source {
+				syrKonradPushDamage(gs, source)
+			}
+		}
+	}
+}
 
 func registerSyrKonrad(r *Registry) {
 	r.OnTriggerCollector("Syr Konrad, the Grim", "creature_dies", syrKonradCreatureDies)
@@ -12,8 +45,9 @@ func registerSyrKonrad(r *Registry) {
 }
 
 func syrKonradCreatureDies(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	lookback, _ := ctx["death_lookback"].(bool)
 	dying, _ := ctx["perm"].(*gameengine.Permanent)
-	if dying != nil && dying != perm {
+	if !lookback && dying != nil && dying != perm {
 		syrKonradQueueDamage(gs, perm)
 	}
 }
@@ -37,10 +71,17 @@ func syrKonradCardLeavesGraveyard(gs *gameengine.GameState, perm *gameengine.Per
 	}
 }
 
+func syrKonradHasAbility(gs *gameengine.GameState, perm *gameengine.Permanent) bool {
+	return !perm.PhasedOut && !gameengine.IsFaceDown(perm) && !gs.HasLostAllAbilities(perm)
+}
+
 func syrKonradQueueDamage(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if perm.PhasedOut || gameengine.IsFaceDown(perm) || gs.HasLostAllAbilities(perm) {
-		return
+	if syrKonradHasAbility(gs, perm) {
+		syrKonradPushDamage(gs, perm)
 	}
+}
+
+func syrKonradPushDamage(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	gameengine.PushTriggeredAbility(gs, perm, &gameast.Damage{
 		Amount: *gameast.NumInt(1),
 		Target: gameast.Filter{Base: "opponent", Quantifier: "each"},
