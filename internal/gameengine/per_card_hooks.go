@@ -47,6 +47,10 @@ var (
 	// does not double-apply on cards whose per_card handler already deals
 	// the rider itself (Ancient Tomb deals its own 2 damage).
 	HasActivatedHook func(cardName string) bool
+
+	// PlayerDamagePreventionEffectsHook supplies applicable per-card
+	// prevention effects without applying them or changing game state.
+	PlayerDamagePreventionEffectsHook func(gs *GameState, src *Permanent, targetSeat int) []PlayerDamagePrevention
 )
 
 // PerCardOwnsActivated reports whether a per_card OnActivated handler is
