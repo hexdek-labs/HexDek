@@ -39,18 +39,16 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 func reservedCyclingLand(gs *gameengine.GameState, seat *gameengine.Seat) *gameengine.Permanent {
 	if pilot, ok := seat.Hat.(interface {
 		ChooseEndStepCycling(*gameengine.GameState, int) *gameengine.Card
-	}); ok && pilot.ChooseEndStepCycling(gs, seat.Idx) != nil {
-		for _, land := range seat.Battlefield {
-			if land != nil && !land.Tapped && !land.PhasedOut && land.IsLand() &&
-				gameengine.LandCanProduceColor(land.Card, "U") {
-				return land
-			}
+	}); ok {
+		card := pilot.ChooseEndStepCycling(gs, seat.Idx)
+		if plan, payable := gameengine.PlanCyclingPayment(seat, card, true); payable && len(plan) > 0 {
+			return plan[0].Land
 		}
 	}
 	return nil
 }
 
-func tapPlannedSpellLands(gs *gameengine.GameState, seat *gameengine.Seat, plan []gameengine.SpellLandTap) bool {
+func tapPlannedManaLands(gs *gameengine.GameState, seat *gameengine.Seat, plan []gameengine.SpellLandTap) bool {
 	for _, tap := range plan {
 		observation := gs.Legality.BeginActivation(gs, seat.Idx, tap.Land, -1, nil)
 		if !gameengine.TapLandForColor(gs, seat, tap.Land, tap.Color) {

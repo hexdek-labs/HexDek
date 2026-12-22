@@ -32,63 +32,24 @@ import (
 // self → draw 1. Typecycling variant: search library for matching type
 // instead of drawing.
 
-// HasCycling returns true if the card has any cycling keyword (plain
-// or typecycling). Convenience wrapper around CyclingCost for callers
-// that only need a yes/no answer.
+// HasCycling reports whether the card has cycling or typecycling.
 func HasCycling(card *Card) bool {
-	_, ok := CyclingCost(card)
-	return ok
+	return cyclingKeyword(card) != nil
 }
 
-// CyclingCost extracts the cycling cost from a card's AST keywords.
-// Returns (cost, isCycling). If the keyword has args, args[0] is the
-// generic mana cost as a float64 (JSON number). Returns -1 cost if no
-// cycling keyword found.
+// CyclingCost reports the mana value and availability of a supported cycling cost.
 func CyclingCost(card *Card) (int, bool) {
-	if card == nil || card.AST == nil {
+	_, amount, _, ok := cyclingPayment(card)
+	if !ok {
 		return -1, false
 	}
-	for _, ab := range card.AST.Abilities {
-		kw, ok := ab.(*gameast.Keyword)
-		if !ok {
-			continue
-		}
-		name := strings.ToLower(strings.TrimSpace(kw.Name))
-		if name == "cycling" || strings.HasSuffix(name, "cycling") {
-			cost := 0
-			if len(kw.Args) > 0 {
-				switch v := kw.Args[0].(type) {
-				case float64:
-					cost = int(v)
-				case int:
-					cost = v
-				}
-			}
-			return cost, true
-		}
-	}
-	return -1, false
+	return amount, true
 }
 
-// TypecyclingType returns the land/card type for typecycling keywords
-// like "swampcycling", "islandcycling", "slivercycling". Returns ""
-// if this is plain cycling.
+// TypecyclingType returns the land or card type searched for by typecycling.
 func TypecyclingType(card *Card) string {
-	if card == nil || card.AST == nil {
-		return ""
-	}
-	for _, ab := range card.AST.Abilities {
-		kw, ok := ab.(*gameast.Keyword)
-		if !ok {
-			continue
-		}
-		name := strings.ToLower(strings.TrimSpace(kw.Name))
-		if name == "cycling" {
-			return ""
-		}
-		if strings.HasSuffix(name, "cycling") {
-			return strings.TrimSuffix(name, "cycling")
-		}
+	if kw := cyclingKeyword(card); kw != nil {
+		return cyclingSubtype(kw)
 	}
 	return ""
 }
@@ -126,18 +87,20 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 		return &CastError{Reason: "card not in hand"}
 	}
 
-	// Get cycling cost.
-	cost, hasCycling := CyclingCost(card)
+	mana, cost, typeSearch, hasCycling := cyclingPayment(card)
 	if !hasCycling {
-		return &CastError{Reason: "card does not have cycling"}
+		return &CastError{Reason: "card does not have a supported cycling cost"}
 	}
-
-	// Pay mana cost.
-	if seat.ManaPool < cost {
-		return &CastError{Reason: "insufficient_mana"}
+	pool := EnsureTypedPool(seat)
+	paid, ok := printedManaPayment(*pool, mana, cost, "cycling")
+	if !ok {
+		if pool.Total() < cost {
+			return &CastError{Reason: "insufficient_mana"}
+		}
+		return &CastError{Reason: "insufficient_colored_mana"}
 	}
-	seat.ManaPool -= cost
-	SyncManaAfterSpend(seat)
+	*pool = paid
+	seat.ManaPool = pool.Total()
 
 	// Discard the card (move from hand to graveyard).
 	DiscardCard(gs, card, seatIdx)
@@ -153,7 +116,6 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 	})
 
 	// Typecycling: search library for matching type.
-	typeSearch := TypecyclingType(card)
 	if typeSearch != "" {
 		found := searchLibraryForType(gs, seatIdx, typeSearch)
 		if found != nil {
@@ -169,19 +131,8 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 			})
 		}
 	} else {
-		// Plain cycling: draw a card.
-		if _, ok := gs.drawOne(seatIdx); ok {
-			gs.LogEvent(Event{
-				Kind:   "draw",
-				Seat:   seatIdx,
-				Target: seatIdx,
-				Source: card.DisplayName(),
-				Amount: 1,
-				Details: map[string]interface{}{
-					"reason": "cycling",
-				},
-			})
-		}
+		// Use the shared draw pipeline so cycling can feed draw triggers.
+		DrawN(gs, seatIdx, 1, &Permanent{Card: card, Controller: seatIdx})
 	}
 
 	// Fire "when you cycle" triggers on permanents.

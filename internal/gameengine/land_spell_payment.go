@@ -23,7 +23,18 @@ func FixedLandSpellCost(card *Card) bool {
 // PlanFixedLandSpellPayment finds the land activations needed for a fixed
 // printed cost. It neither activates mana abilities nor spends floating mana.
 func PlanFixedLandSpellPayment(seat *Seat, card *Card, cost int, lands []*Permanent, reserve *Permanent) ([]SpellLandTap, bool) {
-	if seat == nil || !FixedLandSpellCost(card) || cost < 0 {
+	if !FixedLandSpellCost(card) {
+		return nil, false
+	}
+	spendType := "noncreature"
+	if cardHasType(card, "creature") {
+		spendType = "creature"
+	}
+	return planFixedLandMana(seat, card.ManaCostString, cost, spendType, lands, reserve)
+}
+
+func planFixedLandMana(seat *Seat, mana string, cost int, spendType string, lands []*Permanent, reserve *Permanent) ([]SpellLandTap, bool) {
+	if seat == nil || cost < 0 {
 		return nil, false
 	}
 	pool := ColoredManaPool{}
@@ -33,13 +44,13 @@ func PlanFixedLandSpellPayment(seat *Seat, card *Card, cost int, lands []*Perman
 	if pool.Any != 0 || len(pool.Restricted) != 0 || seat.ManaPool > pool.Total() {
 		return nil, false
 	}
-	if _, ok := printedSpellPayment(pool, card, cost); ok {
+	if _, ok := printedManaPayment(pool, mana, cost, spendType); ok {
 		return nil, true
 	}
 
 	floating := [6]int{pool.W, pool.U, pool.B, pool.R, pool.G, pool.C}
 	var pips []int
-	for slot, required := range ParseCostRequirements(card.ManaCostString).Pure {
+	for slot, required := range ParseCostRequirements(mana).Pure {
 		for range max(0, required-floating[slot]) {
 			pips = append(pips, slot)
 		}
@@ -116,7 +127,7 @@ func PlanFixedLandSpellPayment(seat *Seat, card *Card, cost int, lands []*Perman
 	for _, tap := range plan {
 		pool.Add(tap.Color, 1)
 	}
-	if _, ok := printedSpellPayment(pool, card, cost); !ok {
+	if _, ok := printedManaPayment(pool, mana, cost, spendType); !ok {
 		return nil, false
 	}
 	return plan, true

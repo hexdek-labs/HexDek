@@ -547,6 +547,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// Angel, Teferi's Protection, "at end of turn" plays all happen here.
 	// APNAP — this is the highest-value non-active window: end-of-turn
 	// removal and "hold up removal, cast on their end step" (CR §405.3).
+	runEndStepCycling(gs)
 	runInstantPriorityAPNAP(gs, active)
 	if gs.CheckEnd() {
 		return
@@ -973,7 +974,7 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		}
 		if planLands {
 			plan, ok := plans[chosen]
-			if !ok || !tapPlannedSpellLands(gs, seat, plan) {
+			if !ok || !tapPlannedManaLands(gs, seat, plan) {
 				break
 			}
 		}
@@ -1231,9 +1232,16 @@ func tryEquipAll(gs *gameengine.GameState, seatIdx int) {
 // Sol Ring, Mana Crypt, Arcane Signet, Signets, Talismans, and all
 // other mana rocks contribute to the available pool.
 func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
+	var reserve *gameengine.Permanent
+	if gs.Active == seat.Idx && gs.Phase == "main" {
+		reserve = reservedCyclingLand(gs, seat)
+	}
 	// Pass 1: Tap lands.
 	for _, p := range seat.Battlefield {
 		if p == nil || !p.IsLand() || p.Tapped {
+			continue
+		}
+		if p == reserve {
 			continue
 		}
 		// Ride-along legality validator (r62 follow-up #1): a land tap is

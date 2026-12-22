@@ -14,18 +14,22 @@ func payPrintedSpellMana(seat *Seat, card *Card, cost int) bool {
 }
 
 func printedSpellPayment(pool ColoredManaPool, card *Card, cost int) (ColoredManaPool, bool) {
-	req := ParseCostRequirements(card.ManaCostString)
-	payment := pool
-	payment.Restricted = append([]RestrictedMana(nil), pool.Restricted...)
 	spellType := "noncreature"
 	if cardHasType(card, "creature") {
 		spellType = "creature"
 	}
+	return printedManaPayment(pool, card.ManaCostString, cost, spellType)
+}
+
+func printedManaPayment(pool ColoredManaPool, mana string, cost int, spendType string) (ColoredManaPool, bool) {
+	req := ParseCostRequirements(mana)
+	payment := pool
+	payment.Restricted = append([]RestrictedMana(nil), pool.Restricted...)
 	remaining := cost
 	colors := []string{"W", "U", "B", "R", "G", "C"}
 	for slot, count := range req.Pure {
 		for range count - req.Soft[slot] {
-			if remaining == 0 || PayColoredPip(&payment, colors[slot], spellType) == "" {
+			if remaining == 0 || PayColoredPip(&payment, colors[slot], spendType) == "" {
 				return ColoredManaPool{}, false
 			}
 			remaining--
@@ -34,7 +38,7 @@ func printedSpellPayment(pool ColoredManaPool, card *Card, cost int) (ColoredMan
 	for _, mask := range req.Hybrid {
 		paid := false
 		for slot, color := range colors[:5] {
-			if mask&(1<<slot) != 0 && PayColoredPip(&payment, color, spellType) != "" {
+			if mask&(1<<slot) != 0 && PayColoredPip(&payment, color, spendType) != "" {
 				paid = true
 				break
 			}
@@ -45,7 +49,7 @@ func printedSpellPayment(pool ColoredManaPool, card *Card, cost int) (ColoredMan
 		remaining--
 	}
 	for range remaining {
-		if debitGenericPip(&payment, spellType) == "" {
+		if debitGenericPip(&payment, spendType) == "" {
 			return ColoredManaPool{}, false
 		}
 	}
