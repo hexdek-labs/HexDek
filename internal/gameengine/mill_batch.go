@@ -4,8 +4,9 @@ import "slices"
 
 // MillResult contains the cards milled by one player during an instruction.
 type MillResult struct {
-	Seat  int
-	Cards []*Card
+	Seat      int
+	Cards     []*Card
+	Graveyard []*Card // Subset whose final destination was the graveyard.
 }
 
 // MillBatch resolves a single mill instruction for the affected seats.
@@ -51,13 +52,16 @@ func MillBatch(gs *GameState, seats []int, count int, src *Permanent) []MillResu
 			if card == nil || !slices.Contains(seat.Library, card) {
 				continue
 			}
-			dest := MoveCard(gs, card, plan.seat, "library", "graveyard", "mill").FinalZone
+			dest := moveCard(gs, card, plan.seat, "library", "graveyard", "mill", true).FinalZone
 			switch dest {
 			case "", "library", "library_top", "library_bottom":
 				continue
 			}
 			seat.Turn.Milled++
 			result.Cards = append(result.Cards, card)
+			if dest == "graveyard" {
+				result.Graveyard = append(result.Graveyard, card)
+			}
 			names = append(names, card.DisplayName())
 			if !CardHasTypeExact(card, "land") {
 				nonland++

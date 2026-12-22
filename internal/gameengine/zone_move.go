@@ -57,6 +57,10 @@ type MoveResult struct {
 // reason is a free-form log string (e.g. "mill", "discard", "surveil",
 // "cascade-exile") — recorded in the fired events for debug traceability.
 func MoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string) MoveResult {
+	return moveCard(gs, card, ownerSeat, fromZone, toZone, reason, false)
+}
+
+func moveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string, groupedMill bool) MoveResult {
 	if gs == nil || card == nil {
 		return MoveResult{}
 	}
@@ -159,11 +163,13 @@ func MoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 	// Used by Ketramose, Necrotic Ooze, Underworld Breach, Sidisi Brood
 	// Tyrant.
 	FireCardTrigger(gs, "zone_change", map[string]interface{}{
-		"seat":      ownerSeat,
-		"card":      card.DisplayName(),
-		"from_zone": fromZone,
-		"to_zone":   dest,
-		"source":    reason,
+		"seat":         ownerSeat,
+		"card":         card.DisplayName(),
+		"moved_card":   card,
+		"from_zone":    fromZone,
+		"to_zone":      dest,
+		"source":       reason,
+		"grouped_mill": groupedMill,
 	})
 
 	// CR Ixalan descend: a permanent card entering any graveyard — the
