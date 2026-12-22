@@ -4989,6 +4989,10 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 		return nil
 	}
 
+	if card := mothmanComboCast(gs, seatIdx, pool); card != nil {
+		return card
+	}
+
 	// Combo sequencer override: if a combo is executable this turn,
 	// skip normal evaluation and cast the next combo piece immediately.
 	// 3rd Eye: Entropy-gated combo — if an opponent with interactive
@@ -5557,6 +5561,10 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 		return nil
 	}
 	h.recordParentTier(h.classifyDecision(gs), gs.Turn)
+
+	if option := mothmanComboActivation(gs, seatIdx, options); option != nil {
+		return option
+	}
 
 	// Combo sequencer override: if a combo is executable and the next
 	// action matches an activation (already on battlefield), prefer it.
