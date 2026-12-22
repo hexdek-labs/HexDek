@@ -14,7 +14,9 @@ func AvailableResponseManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimat
 		}
 		if permanent.IsLand() {
 			mask, colorless := landProducedProfile(permanent.Card)
-			est.addSource(mask, colorless)
+			if mask != 0 || colorless {
+				est.addSource(mask, colorless)
+			}
 			continue
 		}
 		pips, color := responseArtifactMana(gs, seat, permanent)

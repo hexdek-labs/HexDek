@@ -192,8 +192,8 @@ func landProducedProfile(c *Card) (uint8, bool) {
 	}
 	mask := landProducedColorsMask(c)
 	ot := OracleTextLower(c)
-	tl := TypeLineLower(c)
-	colorless := strings.Contains(ot, "add {c}") || strings.Contains(tl, "wastes")
+	colorless := strings.Contains(ot, "add {c}") || strings.Contains(TypeLineLower(c), "wastes") ||
+		c.DisplayName() == "Wastes" || c.DisplayName() == "Scavenger Grounds"
 	return mask, colorless
 }
 
@@ -250,7 +250,9 @@ func landProducedColorsMask(c *Card) uint8 {
 	ot := OracleTextLower(c)
 	tl := TypeLineLower(c)
 	for _, lt := range engineLandColorTypes {
-		if strings.Contains(tl, lt.typeName) || strings.Contains(ot, lt.addNeedle) {
+		if cardHasType(c, lt.typeName) || strings.EqualFold(c.DisplayName(), lt.typeName) || (c.DisplayName() == "Bojuka Bog" && lt.bit == colorBitMaskB) ||
+			strings.Contains(tl, lt.typeName) || strings.Contains(ot, lt.addNeedle) ||
+			strings.Contains(ot, " or "+strings.TrimPrefix(lt.addNeedle, "add ")) {
 			mask |= lt.bit
 		}
 	}

@@ -919,8 +919,10 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		}
 	}
 
-	// Tap all mana sources (lands + artifacts) for mana.
-	tapAllManaSources(gs, seat)
+	planLands := canPlanMainPhaseLandCasts(gs, seat)
+	if !planLands {
+		tapAllManaSources(gs, seat)
+	}
 
 	if gs.CommanderFormat && seat.Hat != nil {
 		tryCastCommander(gs, seatIdx)
@@ -939,7 +941,21 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		if !seatCanAct(seat) {
 			return
 		}
-		castable := buildCastableList(gs, seatIdx)
+		var plans map[*gameengine.Card][]gameengine.SpellLandTap
+		var castable []*gameengine.Card
+		if planLands {
+			plans = make(map[*gameengine.Card][]gameengine.SpellLandTap)
+			reserve := reservedCyclingLand(gs, seat)
+			castable = buildCastableListWithPayment(gs, seatIdx, func(card *gameengine.Card, cost int) bool {
+				plan, ok := gameengine.PlanFixedLandSpellPayment(seat, card, cost, seat.Battlefield, reserve)
+				if ok {
+					plans[card] = plan
+				}
+				return ok
+			})
+		} else {
+			castable = buildCastableList(gs, seatIdx)
+		}
 		if len(castable) == 0 {
 			break
 		}
@@ -954,6 +970,12 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		// card, break out.
 		if chosen == lastFailed {
 			break
+		}
+		if planLands {
+			plan, ok := plans[chosen]
+			if !ok || !tapPlannedSpellLands(gs, seat, plan) {
+				break
+			}
 		}
 		// r127 — a flashback cast leaves the GRAVEYARD, so the "did the
 		// hand shrink" success test cannot see it. Route on the marker
@@ -995,8 +1017,12 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		if !seatCanAct(seat) {
 			return
 		}
-		// Re-tap any new mana sources that ETB'd from the spell.
-		tapAllManaSources(gs, seat)
+		// Continue planning when the next ordinary cast can still be funded
+		// from land. Fall back if a spell added a different source or mode.
+		planLands = planLands && canPlanMainPhaseLandCasts(gs, seat)
+		if !planLands {
+			tapAllManaSources(gs, seat)
+		}
 
 		// High-urgency commander bias: for decks where the commander IS the
 		// gameplan (Voltron, combo commanders, tribal lords), retry the
@@ -1012,6 +1038,11 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 				}
 			}
 		}
+	}
+
+	// Other main-phase actions still consume the established floating pool.
+	if planLands {
+		tapAllManaSources(gs, seat)
 	}
 
 	// Retry commander cast after the cast loop — ramp spells may have
@@ -1193,9 +1224,7 @@ func tryEquipAll(gs *gameengine.GameState, seatIdx int) {
 // tapAllManaSources taps every untapped land and mana artifact on the
 // seat's battlefield, crediting the appropriate mana pools.
 //
-// Lands: recognized basic land subtypes (Plains/Island/Swamp/Mountain/
-// Forest) use the typed ColoredManaPool via AddMana. Utility/colorless
-// lands without a recognized subtype also use AddMana with "any" color.
+// Lands use the engine's printed mana profile and typed pool.
 //
 // Artifacts: delegates to ApplyArtifactMana for each untapped, non-
 // destructive-cost artifact (skips Lion's Eye Diamond). This ensures
@@ -1214,18 +1243,12 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		// behaviorally via the window's mana crediting). Nil-receiver
 		// no-ops when the validator is off.
 		legalityObs := gs.Legality.BeginActivation(gs, seat.Idx, p, -1, nil)
-		p.Tapped = true
-		color := landSubtypeColor(p.Card)
-		if color != "" {
-			gameengine.AddMana(gs, seat, color, 1, p.Card.DisplayName())
-		} else {
-			// Utility/colorless lands: use AddMana with "any" so the mana
-			// flows through the typed pool (avoids legacy ManaPool drift).
-			gameengine.AddMana(gs, seat, "any", 1, p.Card.DisplayName())
-		}
-		if legalityObs != nil {
-			legalityObs.SetNoStackReason("mana_ability")
-			gs.Legality.FinishActivation(gs, legalityObs, nil)
+		if gameengine.TapLandForMana(gs, seat, p, nil) {
+			if legalityObs != nil {
+				gs.Legality.FinishActivation(gs, legalityObs, nil)
+			}
+		} else if legalityObs != nil {
+			gs.Legality.AbandonObservation(legalityObs)
 		}
 	}
 	// Pass 2: Tap mana artifacts. Work on a snapshot of the battlefield
@@ -1304,6 +1327,10 @@ func runSuspendPass(gs *gameengine.GameState, seatIdx int) {
 }
 
 func buildCastableList(gs *gameengine.GameState, seatIdx int) []*gameengine.Card {
+	return buildCastableListWithPayment(gs, seatIdx, nil)
+}
+
+func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan func(*gameengine.Card, int) bool) []*gameengine.Card {
 	seat := gs.Seats[seatIdx]
 	// r127 — an empty hand is NOT an empty set of castable spells. The
 	// graveyard can offer flashback (CR §702.34a), and this early return
@@ -1353,11 +1380,11 @@ func buildCastableList(gs *gameengine.GameState, seatIdx int) []*gameengine.Card
 		// quantity question stays with the `cost > availableMana` check
 		// below, which uses the REDUCED total; pips are not reduced, so
 		// they are read off the printed cost. See CanSupplyColoredPips.
-		if !gameengine.CanSupplyColoredPips(seat.Mana, c) {
+		if canPlan == nil && !gameengine.CanSupplyColoredPips(seat.Mana, c) {
 			continue
 		}
 		cost := gameengine.CalculateTotalCost(gs, c, seatIdx)
-		if cost > availableMana {
+		if (canPlan == nil && cost > availableMana) || (canPlan != nil && !canPlan(c, cost)) {
 			// Front face too expensive — try back face if MDFC.
 			if c.IsMDFC() && c.BackFaceCMC > 0 {
 				c.CastingBackFace = true

@@ -814,9 +814,16 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		seat.Hand = append(seat.Hand, card)
 		return &CastError{Reason: "insufficient_mana"}
 	}
-	seat.ManaPool -= cost
+	if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace {
+		if !payPrintedSpellMana(seat, card, cost) {
+			seat.Hand = append(seat.Hand, card)
+			return &CastError{Reason: "insufficient_colored_mana"}
+		}
+	} else {
+		seat.ManaPool -= cost
+		SyncManaAfterSpend(seat)
+	}
 	gs.LastCastManaSpent = cost // §702.191 Increment reads this in the cast-trigger observer
-	SyncManaAfterSpend(seat)
 
 	// CR §702.33 — cast-time optional additional cost (kicker / multikicker).
 	// AFTER the base + X cost is settled, the caster may choose to pay the
@@ -1470,7 +1477,7 @@ var typedSpellBodyEnabled = os.Getenv("HEXDEK_NO_TYPED_SPELL") == ""
 // pool, which on an opponent's turn is empty) in the same binary.
 var ResponseManaFundingEnabled = true
 
-func fundResponseMana(gs *GameState, s *Seat, needed int, trace *responseManaTrace) bool {
+func fundResponseMana(gs *GameState, s *Seat, needed int, spell *Card, trace *responseManaTrace) bool {
 	if s == nil {
 		return false
 	}
@@ -1491,13 +1498,9 @@ func fundResponseMana(gs *GameState, s *Seat, needed int, trace *responseManaTra
 		if p == nil || p.Tapped || p.PhasedOut || !p.IsLand() {
 			continue
 		}
-		p.Tapped = true
-		name := "land"
-		if p.Card != nil {
-			name = p.Card.DisplayName()
+		if TapLandForMana(gs, s, p, spell) {
+			trace.record(p.Card.DisplayName(), 1, true)
 		}
-		AddMana(gs, s, "any", 1, name)
-		trace.record(name, 1, true)
 	}
 	// Pass 2: mana artifacts (Sol Ring, Signets, …). Snapshot the slice so
 	// sacrifice-as-cost rocks that remove themselves don't corrupt iteration.
@@ -1748,7 +1751,7 @@ func PriorityRound(gs *GameState) {
 				manaTrace.estimate = AvailableResponseManaEstimate(gs, s)
 			}
 			canAfford := !isCounter || CanPayCounterResponse(manaTrace.estimate, resp.Card, cost, commanderFree)
-			if !canAfford || !fundResponseMana(gs, s, cost, &manaTrace) {
+			if !canAfford || !fundResponseMana(gs, s, cost, resp.Card, &manaTrace) {
 				details := map[string]interface{}{
 					"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
 					"printed_mana_cost": resp.Card.ManaCostString,
