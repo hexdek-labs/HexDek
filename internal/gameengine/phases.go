@@ -887,6 +887,10 @@ func UntapAll(gs *GameState, seatIdx int) {
 			sx.Flags = map[string]int{}
 		}
 		sx.Flags["miracle_draws_this_turn"] = 0
+		// End-step and spell observers check life lost during the current game turn.
+		sx.Turn.LifeLost = 0
+		delete(sx.Flags, "life_lost_this_turn")
+		delete(sx.Flags, "lost_life_this_turn")
 		// CR §702.76 (Prowl) / §702.173a (Freerunning) — both gate on "dealt
 		// combat damage to a player THIS TURN", tracked in TurnCounters
 		// .CombatDamageBy and this seat flag. Both are populated only for the
