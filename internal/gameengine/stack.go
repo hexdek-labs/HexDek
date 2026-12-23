@@ -1173,6 +1173,9 @@ func ManaCostContainsX(card *Card) bool {
 	if card == nil {
 		return false
 	}
+	if card.ManaCostString != "" {
+		return strings.Contains(strings.ToUpper(card.ManaCostString), "{X}")
+	}
 	// Check Types for test convention "cost:X" or "x_cost".
 	for _, t := range card.Types {
 		if t == "x_cost" || t == "cost:X" {
