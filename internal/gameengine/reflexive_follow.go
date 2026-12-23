@@ -68,7 +68,16 @@ func fireReflexiveFollower(gs *GameState, item *StackItem) {
 				"rule": "603.12",
 			},
 		})
-		PushTriggeredAbilityNode(gs, item.Source, next)
+		follower := PushTriggeredAbilityNode(gs, item.Source, next)
+		// "You may pay {X}. When you do, …X…": the follower resolves with
+		// the X that was paid (ResolveStackTop stamps gs.Flags["x"] from
+		// the item's ChosenX).
+		if x, ok := gs.Flags[flagReflexiveX]; ok {
+			if follower != nil {
+				follower.ChosenX = x
+			}
+			delete(gs.Flags, flagReflexiveX)
+		}
 		return
 	}
 }
@@ -100,4 +109,51 @@ func resolveEnergyPay(gs *GameState, src *Permanent, e *gameast.ModificationEffe
 	n := strings.Count(strings.ToLower(modArgString(e.Args, 0)), "{e}")
 	paid := n > 0 && GetEnergy(gs, seat) >= n && PayEnergy(gs, seat, n)
 	reportEffectOutcome(gs, paid)
+}
+
+// flagReflexiveX carries the X paid by may_pay_amount to its reflexive
+// follower.
+const flagReflexiveX = "_reflexive_x"
+
+// resolveMayPayAmount is "you may pay {X}" (may_pay_amount). Policy: pay
+// what the pool holds beyond the cheapest nonland spell still in hand, so
+// the payment never strands the next cast (Wildborn Preserver triggers on
+// every creature that enters). The follower ("when you do, …X…") reads
+// that X; paying 0 is not "doing it".
+func resolveMayPayAmount(gs *GameState, src *Permanent) {
+	seat := controllerSeat(src)
+	x := 0
+	if seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil {
+		s := gs.Seats[seat]
+		x = EnsureTypedPool(s).Total()
+		reserve := -1
+		for _, c := range s.Hand {
+			if c == nil || cardHasType(c, "land") {
+				continue
+			}
+			if mv := ManaCostOf(c); mv <= x && (reserve < 0 || mv < reserve) {
+				reserve = mv
+			}
+		}
+		if reserve > 0 {
+			x -= reserve
+		}
+		if x > 0 && !PayGenericCost(gs, s, x, "activated", "may_pay_x", sourceName(src)) {
+			x = 0
+		}
+	}
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	if x > 0 {
+		gs.Flags[flagReflexiveX] = x
+	}
+	gs.LogEvent(Event{
+		Kind:   "may_pay",
+		Seat:   seat,
+		Source: sourceName(src),
+		Amount: x,
+		Details: map[string]interface{}{"x": x},
+	})
+	reportEffectOutcome(gs, x > 0)
 }
