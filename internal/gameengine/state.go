@@ -1499,6 +1499,7 @@ func newSeat(idx int) *Seat {
 // CardAST and carries instance-specific metadata (owner, face-down flag,
 // etc.). The engine never mutates CardAST pointers.
 type Card struct {
+	drawnIntoHandTurn int
 	AST      *gameast.CardAST
 	Name     string // cached for tokens / copies that may diverge from AST.Name
 	Owner    int    // seat index of the owner (original owner, not controller)
@@ -2988,6 +2989,7 @@ func (gs *GameState) moveToZone(seat int, c *Card, zone string) {
 		if inSlice(s.Hand) {
 			return
 		}
+		c.drawnIntoHandTurn = 0
 		s.Hand = append(s.Hand, c)
 	case "graveyard":
 		if inSlice(s.Graveyard) {

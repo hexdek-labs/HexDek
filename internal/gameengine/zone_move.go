@@ -102,6 +102,9 @@ func MoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason
 		// A §614 replacement cancelled the zone change entirely.
 		return MoveResult{}
 	}
+	if fromZone == "library" && dest == "hand" && reason == "draw" {
+		card.drawnIntoHandTurn = gs.Turn + 1
+	}
 	// Ramp / recursion / "put onto the battlefield" effects bypass
 	// the cast path (tryPlayLand, resolvePermanentSpellETB), so an
 	// MDFC with a land back face would otherwise enter under its
