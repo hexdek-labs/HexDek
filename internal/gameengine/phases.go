@@ -882,51 +882,11 @@ func UntapAll(gs *GameState, seatIdx int) {
 	if seat == nil {
 		return
 	}
-	// Turn-start resets for per-turn seat flags. Placed at the top of
-	// UntapAll because the untap step is the first step of the turn
-	// (§502.1) — even when SkipUntapStep is set, this code path still
-	// runs, so the reset lands correctly regardless of Stasis-like
-	// effects. DescendedThisTurn is written by MoveCard in zone_move.go.
-	seat.Turn.Reset()
-	seat.DescendedThisTurn = false
-	// CR §702.94a — "the first card you've drawn this turn." Miracle's
-	// first-draw window is game-turn-scoped for EVERY player, not just the
-	// active one: a player who draws their first card of the current turn
-	// at instant speed during an opponent's turn still qualifies. The
-	// per-seat TurnCounters.Reset above only resets the active seat, so the
-	// dedicated miracle draw counter is zeroed for ALL seats here at the
-	// canonical turn-start hook (untap step, §502.1).
-	for _, sx := range gs.Seats {
-		if sx == nil {
-			continue
-		}
-		if sx.Flags == nil {
-			sx.Flags = map[string]int{}
-		}
-		sx.Flags["miracle_draws_this_turn"] = 0
-		// End-step and spell observers check life lost during the current game turn.
-		sx.Turn.LifeLost = 0
-		delete(sx.Flags, "life_lost_this_turn")
-		delete(sx.Flags, "lost_life_this_turn")
-		// CR §702.76 (Prowl) / §702.173a (Freerunning) — both gate on "dealt
-		// combat damage to a player THIS TURN", tracked in TurnCounters
-		// .CombatDamageBy and this seat flag. Both are populated only for the
-		// seat whose creatures attacked (always the active player), but
-		// Turn.Reset above clears ONLY the active seat — so a seat that
-		// attacked on its own turn kept a stale "dealt damage this turn"
-		// record through every intervening opponent's turn, wrongly leaving an
-		// instant-speed prowl/freerunning cast available on those turns (and
-		// the freerunning flag, a seat.Flag rather than a TurnCounter, was
-		// never reset at all). Both are game-turn-scoped facts → clear them for
-		// ALL seats at every turn start, same all-seats scope as the miracle
-		// window above. (Re-clearing the active seat is a harmless no-op.)
-		sx.Turn.CombatDamageBy = sx.Turn.CombatDamageBy[:0]
-		delete(sx.Flags, "creature_dealt_combat_damage_to_player")
-	}
-	// CR §701.4 — close the "beheld this turn" window. Behold registry
-	// is game-turn-scoped, not per-seat-scoped, so the active seat's
-	// untap step is the canonical reset point.
-	ClearBeholdRegistry(gs)
+	// Turn-start reset of every "this turn" tally, for EVERY seat, once per
+	// game turn. Placed at the top of UntapAll because the untap step is the
+	// first step of the turn (§502.1); this code path runs even when
+	// SkipUntapStep is set. See resetTurnTalliesAllSeats.
+	ResetTurnTallies(gs, seatIdx)
 	// Snapshot life total at turn start for Vecna-trilogy end-step checks
 	// and similar "life lost this turn" computations.
 	if seat.Flags == nil {

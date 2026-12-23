@@ -46,6 +46,7 @@ func IncrementCastCount(gs *GameState, seatIdx int) {
 		return
 	}
 	seat.SpellsCastThisTurn++
+	seat.spellsCastSinceOwnTurn++
 	seat.Turn.SpellsCast++
 	if seat.Flags == nil {
 		seat.Flags = map[string]int{}

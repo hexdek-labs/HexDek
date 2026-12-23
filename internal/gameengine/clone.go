@@ -140,6 +140,7 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 			LostByEffect:           s.LostByEffect,
 			SpellsCastThisTurn:     s.SpellsCastThisTurn,
 			SpellsCastLastTurn:     s.SpellsCastLastTurn,
+			spellsCastSinceOwnTurn: s.spellsCastSinceOwnTurn,
 			DescendedThisTurn:      s.DescendedThisTurn,
 			SkipUntapStep:          s.SkipUntapStep,
 			ControlledBy:           s.ControlledBy,
@@ -271,6 +272,7 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 		CurrentCombatRestriction:   gs.CurrentCombatRestriction,
 		SpellsCastThisTurn:         gs.SpellsCastThisTurn,
 		SpellsCastByActiveLastTurn: gs.SpellsCastByActiveLastTurn,
+		turnTalliesStamp:           gs.turnTalliesStamp,
 		DayNight:                   gs.DayNight,
 	}
 
