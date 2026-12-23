@@ -1,7 +1,7 @@
 # Seat-tracker plan (r185): turn / round / game / triggered scopes, plus combat, per-permanent, granted-ability and exile-permission lifetimes
 
 Status: PLAN + PROBE. No engine code changed. Probed on `origin/main` `9eb3bedc` (2026-12-23).
-Tracking issue: see the PR description. Defects filed from this probe: #1184 #1185 #1186 #1187 #1188 #1189 #1190 #1191 #1192 #1193 (related, filed earlier: #1179).
+Tracking issue: #1194. Defects filed from this probe: #1184 #1185 #1186 #1187 #1188 #1189 #1190 #1191 #1192 #1193 (related, filed earlier: #1179).
 
 ## TLDR for a non-dev
 
