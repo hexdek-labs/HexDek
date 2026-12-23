@@ -1302,7 +1302,43 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 			return eff
 		}
 	}
-	return nil
+	return bareStaticSpellBodyEffect(card)
+}
+
+// bareStaticSpellBodies lists the Modification kinds the parser stores as a
+// BARE top-level Static on an instant/sorcery (no typed_spell_effect
+// wrapper) that resolveModificationEffect implements as a one-shot. A
+// spell has no permanent for a static to live on, so without this the
+// spell resolved doing nothing (Flawless Maneuver, Unbreakable Formation,
+// Rootborn Defenses ...). Kept to an explicit allowlist: the same bare
+// shape also carries genuine casting statics (conditional_static "cast
+// without paying", additional_cost) that must never resolve as the body.
+var bareStaticSpellBodies = map[string]bool{
+	"creatures_gain_keyword_eot": true,
+	"cant_gain_life_typed":       true,
+}
+
+// bareStaticSpellBodyEffect builds the spell body from allowlisted bare
+// Static Modifications, in printed order. Returns nil when there are none.
+func bareStaticSpellBodyEffect(card *Card) gameast.Effect {
+	var items []gameast.Effect
+	for _, ab := range card.AST.Abilities {
+		s, ok := ab.(*gameast.Static)
+		if !ok || s.Modification == nil || !bareStaticSpellBodies[s.Modification.ModKind] {
+			continue
+		}
+		items = append(items, &gameast.ModificationEffect{
+			ModKind: s.Modification.ModKind,
+			Args:    s.Modification.Args,
+		})
+	}
+	switch len(items) {
+	case 0:
+		return nil
+	case 1:
+		return items[0]
+	}
+	return &gameast.Sequence{Items: items}
 }
 
 // isEmptyActivationCost reports whether c carries no real activation cost.

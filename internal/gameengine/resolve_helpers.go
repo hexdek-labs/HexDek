@@ -2872,6 +2872,89 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		})
 
 	// -----------------------------------------------------------------
+	// creatures_gain_keyword_eot (30 cards) — "creatures you control gain
+	// <kw>[, <kw>, and <kw>] until end of turn" (Flawless Maneuver,
+	// Akroma's Will, Unbreakable Formation, Leonardo, the Balance ...).
+	// Fell to the default (parser_gap, nothing granted). Every corpus use
+	// is "creatures you control"; the grant rides GrantedAbilities, which
+	// the cleanup sweep clears (until end of turn). Args that are not a
+	// plain grantable keyword ("that ability", "protection from ...") are
+	// skipped rather than guessed.
+	// -----------------------------------------------------------------
+	case "creatures_gain_keyword_eot":
+		ckSeat := controllerSeat(src)
+		var ckKws []string
+		for _, a := range e.Args {
+			if kw, ok := a.(string); ok {
+				kw = strings.ToLower(strings.TrimSpace(kw))
+				if grantableKeywordVocab[kw] {
+					ckKws = append(ckKws, kw)
+				}
+			}
+		}
+		ckGranted := 0
+		if ckSeat >= 0 && ckSeat < len(gs.Seats) && gs.Seats[ckSeat] != nil && len(ckKws) > 0 {
+			for _, p := range gs.Seats[ckSeat].Battlefield {
+				if p == nil || !gs.IsCreatureOf(p) {
+					continue
+				}
+				p.GrantedAbilities = append(p.GrantedAbilities, ckKws...)
+				ckGranted++
+			}
+			gs.InvalidateCharacteristicsCache()
+		}
+		gs.LogEvent(Event{
+			Kind:   "grant_ability",
+			Seat:   ckSeat,
+			Source: sourceName(src),
+			Amount: ckGranted,
+			Details: map[string]interface{}{
+				"keywords": ckKws,
+				"scope":    "creatures_you_control",
+				"duration": "until_end_of_turn",
+			},
+		})
+
+	// -----------------------------------------------------------------
+	// cant_gain_life_typed — "[your opponents | players] can't gain life
+	// this turn" (Roiling Vortex's {R} ability). Stamps a turn-keyed seat
+	// flag GainLife consults, so it expires on its own at end of turn.
+	// -----------------------------------------------------------------
+	case "cant_gain_life_typed":
+		cgSeat := controllerSeat(src)
+		cgWho := strings.ToLower(modArgString(e.Args, 0))
+		var cgSeats []int
+		for i, st := range gs.Seats {
+			if st == nil || st.Lost {
+				continue
+			}
+			switch {
+			case strings.HasPrefix(cgWho, "opponent"):
+				if i == cgSeat {
+					continue
+				}
+			case cgWho == "you":
+				if i != cgSeat {
+					continue
+				}
+			}
+			if st.Flags == nil {
+				st.Flags = map[string]int{}
+			}
+			st.Flags[flagCantGainLifeTurn] = gs.Turn + 1
+			cgSeats = append(cgSeats, i)
+		}
+		gs.LogEvent(Event{
+			Kind:   "cant_gain_life",
+			Seat:   cgSeat,
+			Source: sourceName(src),
+			Details: map[string]interface{}{
+				"seats":    cgSeats,
+				"duration": "this_turn",
+			},
+		})
+
+	// -----------------------------------------------------------------
 	// may_pay_generic (27) — "you may pay {N}" clause. Log as
 	// structured event; policy agent decides whether to pay.
 	// -----------------------------------------------------------------
