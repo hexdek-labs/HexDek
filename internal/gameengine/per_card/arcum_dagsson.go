@@ -35,6 +35,9 @@ import (
 // a free artifact tutor is strictly worse than the alternative.
 func registerArcumDagsson(r *Registry) {
 	r.OnActivated("Arcum Dagsson", arcumDagssonActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Arcum Dagsson")
 }
 
 func arcumDagssonActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -42,7 +45,7 @@ func arcumDagssonActivate(gs *gameengine.GameState, src *gameengine.Permanent, a
 	if gs == nil || src == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

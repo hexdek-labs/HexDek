@@ -30,6 +30,9 @@ func registerUrtetRemnantOfMemnarch(r *Registry) {
 	r.OnTrigger("Urtet, Remnant of Memnarch", "spell_cast", urtetMyrCast)
 	r.OnTrigger("Urtet, Remnant of Memnarch", "begin_combat_controller", urtetBeginCombat)
 	r.OnActivated("Urtet, Remnant of Memnarch", urtetActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Urtet, Remnant of Memnarch")
 }
 
 func urtetActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -44,7 +47,7 @@ func urtetActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityI
 		})
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
