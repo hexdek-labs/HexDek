@@ -3125,6 +3125,18 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 		})
 		return 0
 	}
+	// "<player> can't gain life this turn" (cant_gain_life_typed, Roiling
+	// Vortex): a turn-keyed stamp, so it lapses without a cleanup hook.
+	if s.Flags != nil && s.Flags[flagCantGainLifeTurn] == gs.Turn+1 {
+		gs.LogEvent(Event{
+			Kind:   "life_change_prevented",
+			Seat:   seat,
+			Source: source,
+			Amount: amount,
+			Details: map[string]interface{}{"reason": "cant_gain_life_this_turn"},
+		})
+		return 0
+	}
 	// §614 replacement chain (doublers / deltas / can't-gain / gain→loss).
 	// No would_gain_life ApplyFn re-enters GainLife (the gain→loss handler
 	// calls LoseLife), so this cannot recurse.
@@ -3156,6 +3168,10 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	})
 	return amount
 }
+
+// flagCantGainLifeTurn is the seat flag for "can't gain life this turn":
+// it holds gs.Turn+1 for the turn the restriction applies to.
+const flagCantGainLifeTurn = "cant_gain_life_turn"
 
 // LoseLife subtracts life, increments Turn.LifeLost, fires life_lost
 // trigger, and dual-writes legacy flags. Mirrors GainLife.
