@@ -1231,7 +1231,6 @@ func registerDefaults() {
 	// Batch #7 — portfolio staples: fetchlands, shocklands, tutors,
 	// utility lands, removal, fast mana, card advantage.
 	registerFetchlands(Global())
-	registerShocklands(Global())
 	registerDemonicTutor(Global())
 	registerVampiricTutor(Global())
 	registerMysticalTutor(Global())

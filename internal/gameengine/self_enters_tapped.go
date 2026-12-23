@@ -32,7 +32,7 @@ func ApplySelfEntersTapped(gs *GameState, perm *Permanent) {
 	}
 	// Already tapped (e.g. by etb_tapped_unless or another replacement) — no
 	// need to scan, and tapping twice is harmless anyway.
-	if perm.Tapped {
+	if perm.Tapped || perm.Flags["entry_life_choice_applied"] != 0 {
 		return
 	}
 	for _, ab := range perm.Card.AST.Abilities {

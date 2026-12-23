@@ -41,6 +41,9 @@ var (
 	TriggerHook    func(gs *GameState, event string, ctx map[string]interface{})
 	HasTriggerHook func(cardName, event string) bool
 	HasETBHook     func(cardName string) bool
+
+	// EntryLifePaymentHook supplies printed entry costs for name-only cards.
+	EntryLifePaymentHook func(card *Card) int
 	// HasActivatedHook reports whether a per_card OnActivated handler is
 	// registered for the card. The inline mana-ability path consults it so
 	// the generic AST rider pass (e.g. the pain-land self_damage downside)

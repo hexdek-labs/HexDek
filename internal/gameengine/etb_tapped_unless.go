@@ -29,11 +29,12 @@ import (
 // it should not have — the worst case is a parseable-later land entering
 // tapped (a minor symmetric tempo cost), never an illegal advantage.
 func ApplyEntersTappedUnless(gs *GameState, perm *Permanent) {
+	ApplyEntryLifePayment(gs, perm)
 	if gs == nil || perm == nil || perm.Card == nil || perm.Card.AST == nil {
 		return
 	}
 	// Face-down permanents have no abilities (CR §708.2).
-	if perm.Flags != nil && perm.Flags["face_down"] != 0 {
+	if perm.Flags["face_down"] != 0 || perm.Flags["entry_life_choice_applied"] != 0 {
 		return
 	}
 	for _, ab := range perm.Card.AST.Abilities {
