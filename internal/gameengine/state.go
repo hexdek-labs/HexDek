@@ -217,6 +217,10 @@ type GameState struct {
 	// cast_mode_r137.go, which filed exactly this gap.
 	resolvingItems []*StackItem
 
+	// pendingTriggerCtx is consumed by the next pushTriggeredAbility (see
+	// trigger_event_ctx.go).
+	pendingTriggerCtx *triggerEventCtx
+
 	// TokenMintEvents is the Phase 5 audit-trail buffer per
 	// docs/instanceid-system-v2-r60.md §6. Each FireCreateTokenEvent
 	// resolution appends one TokenMintEvent recording the §616
@@ -2699,6 +2703,13 @@ type StackItem struct {
 	// find the reflexive "when you do" follower (CR 603.12).
 	Trigger *gameast.Triggered
 
+	// Trigger-event context for "that player" / "that many" (set when the
+	// trigger was pushed by a dispatcher that knows its event, e.g. combat
+	// damage to a player). HasEventCtx false = unknown.
+	HasEventCtx bool
+	EventSeat   int
+	EventAmount int
+
 	// Kind discriminates the stack item type for resolution dispatch.
 	// Valid values:
 	//   ""            — legacy: spell (Card != nil, Source == nil) or
@@ -3172,7 +3183,8 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	})
 	// r63 phase-3b: AST "whenever you gain life" triggers — the alias
 	// mapped them to life_gained but only per_card handlers ever fired.
-	FireLifeGainedASTTriggers(gs, seat)
+	// The gained amount rides along for "that many" (trigger_event_ctx.go).
+	withTriggerEventCtx(gs, seat, amount, func() { FireLifeGainedASTTriggers(gs, seat) })
 	// Fire life_change trigger (positive amount = gain) for symmetry.
 	FireCardTrigger(gs, "life_change", map[string]interface{}{
 		"seat":   seat,

@@ -2705,6 +2705,24 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	case "choose_card_name_typed":
 		// "choose a [nonland] card name" — see chosen_card_name.go.
 		resolveChooseCardName(gs, src)
+	case "lose_half_life":
+		// "that player loses half their life, rounded up|down" — the
+		// damaged player comes from the trigger's event context.
+		if !resolveLoseHalfLife(gs, src, e) {
+			resolveModificationGap(gs, src, e)
+		}
+
+	case "counters_var_on_this":
+		// "put that many +1/+1 counters on this creature".
+		if !resolveCountersVarOnThis(gs, src) {
+			resolveModificationGap(gs, src, e)
+		}
+
+	case "energy_gain":
+		// "you get N {E}" / "you get that many {E}".
+		if !resolveEnergyGain(gs, src, e) {
+			resolveModificationGap(gs, src, e)
+		}
 
 	case "choose":
 		// "choose a color [other than X]" — see chosen_color.go. The other
