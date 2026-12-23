@@ -304,6 +304,15 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 	}
 
 	// Continuous effects.
+	if len(gs.Emblems) > 0 {
+		clone.Emblems = make([]*Emblem, len(gs.Emblems))
+		for i, em := range gs.Emblems {
+			if em != nil {
+				cp := *em
+				clone.Emblems[i] = &cp
+			}
+		}
+	}
 	if len(gs.ContinuousEffects) > 0 {
 		clone.ContinuousEffects = make([]*ContinuousEffect, len(gs.ContinuousEffects))
 		for i, ce := range gs.ContinuousEffects {

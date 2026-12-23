@@ -2751,6 +2751,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			resolveModificationGap(gs, src, e)
 		}
 
+	// emblem_typed — "you get an emblem with '…'" (CR 114). See emblems.go.
+	case "emblem_typed":
+		if !CreateEmblem(gs, controllerSeat(src), sourceName(src), modArgString(e.Args, 0)) {
+			resolveModificationGap(gs, src, e)
+		}
+
 	// -----------------------------------------------------------------
 	// attach_pronoun_to (49) — "attach it to target creature." Aura/
 	// equipment snap. Structural; log event.

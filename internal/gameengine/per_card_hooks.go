@@ -123,7 +123,13 @@ func PerCardOwnsTrigger(cardName string, events ...string) bool {
 //   - "perm":        *Permanent                — for ETB events
 //   - "amount":      int                       — for life/damage events
 func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
-	if TriggerHook == nil || gs == nil {
+	if gs == nil {
+		return
+	}
+	// Emblems (CR 114) have no permanent to hang a per_card handler on;
+	// their triggered abilities are dispatched from the same events.
+	fireEmblemTriggers(gs, event, ctx)
+	if TriggerHook == nil {
 		return
 	}
 	// CR §603.3b: per-card triggers fired off a single game event must be
