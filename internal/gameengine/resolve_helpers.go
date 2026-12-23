@@ -2702,6 +2702,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// CR 724.1 — see end_the_turn.go.
 		EndTheTurn(gs, controllerSeat(src), src)
 
+	case "choose_card_name_typed":
+		// "choose a [nonland] card name" — see chosen_card_name.go.
+		resolveChooseCardName(gs, src)
+
 	case "choose":
 		// "choose a color [other than X]" — see chosen_color.go. The other
 		// `choose` forms (faction / card type / number / direction) have no

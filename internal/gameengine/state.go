@@ -1988,6 +1988,10 @@ type Permanent struct {
 	// color" ability (the Baldur's Gate lands). Empty when none was made.
 	ChosenColor string
 
+	// ChosenName is the card name named by this permanent's "choose a card
+	// name" ability (Pithing Needle, Meddling Mage, ...). Empty when none.
+	ChosenName string
+
 	// LinkedExile holds cards this permanent has exiled "until it leaves"
 	// (CR §406.7). Oblivion Ring, Fiend Hunter, Knowledge Pool, Hostage
 	// Taker, etc. append here at ETB; the LTB handler iterates this to

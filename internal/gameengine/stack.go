@@ -516,6 +516,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		return &CastError{Reason: "grand_abolisher"}
 	}
 
+	// Meddling Mage / Nevermore / Gideon's Intervention — spells with the
+	// chosen name can't be cast (chosen_card_name.go).
+	if chosenNameBlocksCast(gs, seatIdx, card) {
+		return &CastError{Reason: "chosen_name"}
+	}
+
 	// CR §601.2c: targets are declared at announcement; illegal targets
 	// (hexproof, shroud, protection, off-battlefield) must abort the cast
 	// per §601.2e ("the game returns to the moment before the casting was
@@ -2951,6 +2957,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// chosen-type counter count (Banner of Kinship) and the chosen-type
 	// statics registered below see it (#1123).
 	ApplyAsEntersChooseCreatureType(gs, perm)
+	ApplyAsEntersChooseCardName(gs, perm)
 	ApplyStaticETBCounters(gs, perm)
 	// CR §614.1d — generic "enters tapped unless <condition>" static
 	// (checklands / fastlands / slowlands / life- and opponent-count lands).

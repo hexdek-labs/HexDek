@@ -1168,6 +1168,9 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 				// Gathering Stone): spells of the permanent's chosen
 				// creature type cost {N} less.
 				mods = appendChosenTypeCostReduce(mods, card, perm, seatIdx)
+				// Disruptor Flute — "spells with the chosen name cost {3}
+				// more" (chosen_card_name.go).
+				mods = appendChosenNameCostMods(mods, card, perm)
 			}
 
 			// Check for generic flags that per-card handlers may have set.

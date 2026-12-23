@@ -430,6 +430,12 @@ func StaxCheck(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int) Acti
 		return ActivationSuppression{Suppressed: true, Reason: "abilities_removed"}
 	}
 
+	// Pithing Needle / Phyrexian Revoker / Disruptor Flute — activated
+	// abilities of sources with the chosen name (chosen_card_name.go).
+	if chosenNameBlocksActivation(gs, perm, abilityIdx) {
+		return ActivationSuppression{Suppressed: true, Reason: "chosen_name"}
+	}
+
 	// CR §702.61a: split-second on the stack prevents activating
 	// non-mana abilities.
 	if !isMana && SplitSecondActive(gs) {

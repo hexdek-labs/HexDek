@@ -61,6 +61,7 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 
 			ChosenCreatureType: p.ChosenCreatureType,
 			ChosenColor:        p.ChosenColor,
+			ChosenName:         p.ChosenName,
 		}
 		if p.OriginalCard != nil {
 			cp.OriginalCard = cloneCard(p.OriginalCard)
