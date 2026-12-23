@@ -2623,6 +2623,11 @@ func registerDefaults() {
 	// Batch AL — copy / clone family stress-tested by the Loki 100K
 	// Naru Meha + Panharmonicon residual. Shares cloneVariantETB.
 	registerBatchALClonesR60(Global())
+
+	// #1123 — "of the chosen type" triggers reading
+	// Permanent.ChosenCreatureType (Chronicle of Victory, Vanquisher's
+	// Banner, Reflections of Littjara, Kindred Discovery).
+	registerChosenTypeTriggers1123(Global())
 }
 
 func init() {

@@ -501,3 +501,23 @@ func appendChosenTypeCostReduce(mods []CostModifier, card *Card, perm *Permanent
 	}
 	return mods
 }
+
+// CardIsCreatureType is the exported spell-side membership test for
+// "a spell of the chosen type" readers in per_card: printed creature
+// subtype (creature or kindred card) or changeling.
+func CardIsCreatureType(c *Card, creatureType string) bool {
+	return cardHasCreatureType(c, creatureType)
+}
+
+// PermanentIsCreatureType is the exported battlefield membership test,
+// layer-aware (a layer-4 grant such as Arcane Adaptation counts).
+func PermanentIsCreatureType(gs *GameState, perm *Permanent, creatureType string) bool {
+	if perm == nil || creatureType == "" {
+		return false
+	}
+	var chars *Characteristics
+	if gs != nil {
+		chars = GetEffectiveCharacteristics(gs, perm)
+	}
+	return permHasCreatureType(perm, chars, creatureType)
+}
