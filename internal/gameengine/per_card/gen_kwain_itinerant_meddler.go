@@ -26,6 +26,9 @@ import (
 //     (Lost / LeftGame) are skipped entirely.
 func registerKwainItinerantMeddler(r *Registry) {
 	r.OnActivated("Kwain, Itinerant Meddler", kwainItinerantMeddlerActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Kwain, Itinerant Meddler")
 }
 
 func kwainItinerantMeddlerActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -33,7 +36,7 @@ func kwainItinerantMeddlerActivate(gs *gameengine.GameState, src *gameengine.Per
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

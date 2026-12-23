@@ -51,16 +51,17 @@ var (
 	// handler declared that it fully implements the activated effects
 	// (Registry.OwnsActivatedEffect). The dispatcher then skips the AST
 	// effect after the hook so the ability is not applied twice.
-	HasActivatedOwnerHook func(cardName string) bool
+	HasActivatedOwnerHook func(cardName string, abilityIdx int) bool
 )
 
 // PerCardOwnsActivatedEffect reports whether the per_card handler owns the
-// card's activated-ability effects. Safe when the hook is nil.
-func PerCardOwnsActivatedEffect(cardName string) bool {
+// effect of the card's activated ability at abilityIdx. Safe when the hook
+// is nil.
+func PerCardOwnsActivatedEffect(cardName string, abilityIdx int) bool {
 	if HasActivatedOwnerHook == nil {
 		return false
 	}
-	return HasActivatedOwnerHook(cardName)
+	return HasActivatedOwnerHook(cardName, abilityIdx)
 }
 
 // PerCardOwnsActivated reports whether a per_card OnActivated handler is

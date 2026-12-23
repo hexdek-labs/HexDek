@@ -32,6 +32,9 @@ import (
 //     the audit can find it.
 func registerObekaBruteChronologistCustom(r *Registry) {
 	r.OnActivated("Obeka, Brute Chronologist", obekaEndTheTurn)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Obeka, Brute Chronologist")
 }
 
 func obekaEndTheTurn(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -39,7 +42,7 @@ func obekaEndTheTurn(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

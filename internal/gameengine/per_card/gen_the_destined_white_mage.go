@@ -28,6 +28,9 @@ import (
 func registerTheDestinedWhiteMage(r *Registry) {
 	r.OnTrigger("The Destined White Mage", "life_gained", theDestinedWhiteMageTrigger)
 	r.OnActivated("The Destined White Mage", theDestinedWhiteMageActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("The Destined White Mage")
 }
 
 func theDestinedWhiteMageTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -78,7 +81,7 @@ func theDestinedWhiteMageActivate(gs *gameengine.GameState, src *gameengine.Perm
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
@@ -87,7 +90,7 @@ func theDestinedWhiteMageActivate(gs *gameengine.GameState, src *gameengine.Perm
 	if seat == nil {
 		return
 	}
-	if seat.ManaPool < 1 {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && seat.ManaPool < 1 {
 		emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
 			"required":  1,
 			"available": seat.ManaPool,
@@ -120,8 +123,10 @@ func theDestinedWhiteMageActivate(gs *gameengine.GameState, src *gameengine.Perm
 		return
 	}
 
-	seat.ManaPool -= 1
-	gameengine.SyncManaAfterSpend(seat)
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		seat.ManaPool -= 1
+		gameengine.SyncManaAfterSpend(seat)
+	}
 	src.Tapped = true
 
 	if target.Flags == nil {

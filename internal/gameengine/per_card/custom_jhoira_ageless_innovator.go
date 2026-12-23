@@ -24,6 +24,9 @@ import (
 //     replacements, per-card hooks, observer triggers).
 func registerJhoiraAgelessInnovatorCustom(r *Registry) {
 	r.OnActivated("Jhoira, Ageless Innovator", jhoiraIngenuityActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Jhoira, Ageless Innovator")
 }
 
 func jhoiraIngenuityActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -31,7 +34,7 @@ func jhoiraIngenuityActivate(gs *gameengine.GameState, src *gameengine.Permanent
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

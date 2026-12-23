@@ -31,6 +31,9 @@ func registerBreOfClanStoutarm(r *Registry) {
 	r.OnTrigger("Bre of Clan Stoutarm", "life_gained", breTrackLifeGained)
 	r.OnTrigger("Bre of Clan Stoutarm", "end_step", breEndStep)
 	r.OnActivated("Bre of Clan Stoutarm", breActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Bre of Clan Stoutarm")
 }
 
 func breActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -38,7 +41,7 @@ func breActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

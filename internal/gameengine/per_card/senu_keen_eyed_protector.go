@@ -47,6 +47,13 @@ func senuActivate(gs *gameengine.GameState, src *gameengine.Permanent, idx int, 
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
+	// #1140 — on the live dispatcher path the costs ({T}, exile Senu) are
+	// paid and the AST Sequence ("you gain 2 life and scry 2") resolves the
+	// whole effect, scry included, which this handler cannot do. Running
+	// here too would gain the life twice, so defer entirely.
+	if dispatcherHandledActivationCosts(src, idx) {
+		return
+	}
 	if src.Tapped {
 		emitFail(gs, slug, "Senu, Keen-Eyed Protector", "already_tapped", nil)
 		return

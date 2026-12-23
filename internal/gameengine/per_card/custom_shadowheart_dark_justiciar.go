@@ -31,6 +31,9 @@ import (
 //     emitPartial.
 func registerShadowheartDarkJusticiarCustom(r *Registry) {
 	r.OnActivated("Shadowheart, Dark Justiciar", shadowheartSacDraw)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Shadowheart, Dark Justiciar")
 }
 
 func shadowheartSacDraw(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -38,7 +41,7 @@ func shadowheartSacDraw(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
@@ -46,7 +49,7 @@ func shadowheartSacDraw(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	if seat == nil {
 		return
 	}
-	if seat.ManaPool < 2 {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && seat.ManaPool < 2 {
 		emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
 			"required":  2,
 			"available": seat.ManaPool,
@@ -74,17 +77,29 @@ func shadowheartSacDraw(gs *gameengine.GameState, src *gameengine.Permanent, abi
 			victim = p
 		}
 	}
+	// Live dispatcher path: the sacrifice was the activation cost; use the
+	// creature it sacrificed (its power as it last existed).
+	if dispatcherHandledActivationCosts(src, abilityIdx) {
+		victim, _ = ctx["sacrificed_perm"].(*gameengine.Permanent)
+		if victim != nil {
+			bestPower = gs.PowerOf(victim)
+		}
+	}
 	if victim == nil {
 		emitFail(gs, slug, src.Card.DisplayName(), "no_creature_to_sacrifice", nil)
 		return
 	}
 
 	// Pay costs.
-	seat.ManaPool -= 2
-	gameengine.SyncManaAfterSpend(seat)
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		seat.ManaPool -= 2
+		gameengine.SyncManaAfterSpend(seat)
+	}
 	src.Tapped = true
 	victimName := victim.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, victim, "shadowheart_sac_cost")
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		gameengine.SacrificePermanent(gs, victim, "shadowheart_sac_cost")
+	}
 
 	// Effect — draw X cards (X = sacrificed creature's power, ≥0).
 	x := bestPower
