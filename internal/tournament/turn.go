@@ -549,9 +549,6 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	gs.Phase, gs.Step = "ending", "end"
 	gameengine.FireDelayedTriggers(gs, gs.Phase, gs.Step)
 	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-	gameengine.FireCardTrigger(gs, "end_step", map[string]interface{}{
-		"active_seat": active,
-	})
 	// CR §720.5 — the monarch draws at the beginning of THE MONARCH'S end step.
 	// FireMonarchEndStep self-gates on gs.Active (== active here), so it draws
 	// only on the monarch's own turn, not at every player's end step.
