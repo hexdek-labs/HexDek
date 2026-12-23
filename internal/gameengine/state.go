@@ -220,6 +220,9 @@ type GameState struct {
 	// pendingTriggerCtx is consumed by the next pushTriggeredAbility (see
 	// trigger_event_ctx.go).
 	pendingTriggerCtx *triggerEventCtx
+	// combatLifelink batches lifelink gains for the combat damage step in
+	// progress (combat_lifelink_batch.go). nil outside DealCombatDamageStep.
+	combatLifelink *combatLifelinkBatch
 
 	// TokenMintEvents is the Phase 5 audit-trail buffer per
 	// docs/instanceid-system-v2-r60.md §6. Each FireCreateTokenEvent
