@@ -34,6 +34,18 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 	if ast == nil || idx < 0 || idx >= len(ast.Abilities) {
 		return nil
 	}
+	// A modal header's following statics are its MODES, not a second
+	// sentence (modal_header.go chooses among them).
+	switch a := ast.Abilities[idx].(type) {
+	case *gameast.Triggered:
+		if isModalHeaderEffect(a.Effect) {
+			return nil
+		}
+	case *gameast.Activated:
+		if isModalHeaderEffect(a.Effect) {
+			return nil
+		}
+	}
 	var out []gameast.Effect
 	for j := idx + 1; j < len(ast.Abilities); j++ {
 		st, ok := ast.Abilities[j].(*gameast.Static)
