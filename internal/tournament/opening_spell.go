@@ -24,6 +24,19 @@ func tryCastOpeningSpell(gs *gameengine.GameState, seat *gameengine.Seat) bool {
 	if !payable {
 		return false
 	}
+	sources, colors := []string{}, []string{}
+	for _, tap := range plan {
+		sources = append(sources, tap.Land.Card.DisplayName())
+		colors = append(colors, tap.Color)
+	}
+	details := map[string]interface{}{
+		"sources": sources, "colors": colors, "floating_before": gameengine.EnsureTypedPool(seat).Total(),
+	}
+	if reserve != nil {
+		details["reserved_blue_source"] = reserve.Card.DisplayName()
+	}
+	gs.LogEvent(gameengine.Event{Kind: "opening_spell_payment", Seat: seat.Idx, Source: card.DisplayName(), Details: details})
+
 	for _, tap := range plan {
 		observation := gs.Legality.BeginActivation(gs, seat.Idx, tap.Land, -1, nil)
 		if !gameengine.TapLandForColor(gs, seat, tap.Land, tap.Color) {
