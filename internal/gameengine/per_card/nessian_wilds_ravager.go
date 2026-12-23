@@ -25,8 +25,8 @@ import (
 //     creature — they decline). emitPartial flags it.
 //   - On ETB, scan opposing battlefields for the highest-power creature
 //     and fight it: Nessian and the target each take damage equal to the
-//     other's power. Damage is marked via "damage_marked" counter
-//     (Ulrich Back-Fight precedent); SBAs clear lethals later.
+//     other's power, via gameengine.FightPermanents (#1136: this used
+//     to write an unread "damage_marked" counter, so no damage landed).
 func registerNessianWildsRavager(r *Registry) {
 	r.OnETB("Nessian Wilds Ravager", nessianWildsRavagerETB)
 	// This OnETB fully implements the printed self-ETB / as-enters
@@ -68,10 +68,10 @@ func nessianWildsRavagerETB(gs *gameengine.GameState, perm *gameengine.Permanent
 			"tribute_choice_unmodeled_assumed_not_paid")
 		return
 	}
-	nessianPower := perm.Power()
-	targetPower := target.Power()
-	target.AddCounter("damage_marked", nessianPower)
-	perm.AddCounter("damage_marked", targetPower)
+	nessianPower := gs.PowerOf(perm)
+	targetPower := gs.PowerOf(target)
+	// #1136 — real fight damage (was an unread "damage_marked" counter).
+	gameengine.FightPermanents(gs, perm, target, perm)
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":          perm.Controller,
 		"target":        target.Card.DisplayName(),

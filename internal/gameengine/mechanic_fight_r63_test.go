@@ -1,6 +1,6 @@
 package gameengine
 
-// r63 — FIGHT (CR §701.12) + one-sided bite audit. Fight/bite damage is dealt
+// r63 — FIGHT (CR §701.14) + one-sided bite audit. Fight/bite damage is dealt
 // BY the creature and is NOT combat damage, so it must route through the
 // noncombat-damage path (deals-damage triggers, replacement/prevention,
 // MarkedDamage for SBA) and apply the dealer's deathtouch and lifelink. The old

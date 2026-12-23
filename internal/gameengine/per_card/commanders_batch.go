@@ -1094,10 +1094,10 @@ func ulrichBackFight(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 	// Fight: Ulrich deals damage equal to its power to target, target
 	// deals damage equal to its power back.
-	ulrichPower := perm.Power()
-	targetPower := target.Power()
-	target.AddCounter("damage_marked", ulrichPower)
-	perm.AddCounter("damage_marked", targetPower)
+	ulrichPower := gs.PowerOf(perm)
+	targetPower := gs.PowerOf(target)
+	// #1136 — real fight damage (was an unread "damage_marked" counter).
+	gameengine.FightPermanents(gs, perm, target, perm)
 	emit(gs, "ulrich_fight", perm.Card.DisplayName(), map[string]interface{}{
 		"seat":         seat,
 		"target":       target.Card.DisplayName(),

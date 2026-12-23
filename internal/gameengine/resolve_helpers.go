@@ -395,7 +395,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// -----------------------------------------------------------------
 	// Fight each other — "those creatures fight each other." Delegate
 	// to the Fight effect handler which performs mutual damage exchange
-	// between two creatures (CR §701.12).
+	// between two creatures (CR §701.14).
 	// -----------------------------------------------------------------
 	case "fight_each_other":
 		ResolveEffect(gs, src, &gameast.Fight{})
