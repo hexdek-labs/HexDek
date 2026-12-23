@@ -217,3 +217,29 @@ func TestFryingPan_AbilityStripRemovesGrant(t *testing.T) {
 		t.Errorf("a creature that lost all abilities has no granted trigger; pumped to %d", p)
 	}
 }
+
+// The +X/+X is a continuous effect from a resolved ability, so it lasts until
+// end of turn on the creature it already pumped (CR 611.2a, 611.2c) even
+// after the Equipment moves away.
+func TestFryingPan_PumpPersistsOnOldHolderAfterEquipMoves(t *testing.T) {
+	b := newPanBoard(t)
+	gs := b.gs
+	h := b.pan.AttachedTo
+	gameengine.GainLife(gs, 0, 3, "test")
+	gameengine.DrainStack(gs)
+	before, _ := panPT(gs, h)
+	if before != 4 {
+		t.Fatalf("Halfling should be pumped to 4 before the move, got %d", before)
+	}
+	gs.Seats[0].ManaPool = 2
+	if !gameengine.ActivateEquip(gs, 0, b.pan, b.bear) {
+		t.Fatal("equip {2} failed")
+	}
+	gs.InvalidateCharacteristicsCache()
+	if p, _ := panPT(gs, h); p != 4 {
+		t.Errorf("pump must persist on the old holder after the move; got %d", p)
+	}
+	if p, _ := panPT(gs, b.bear); p != 2 {
+		t.Errorf("new holder must not inherit the old pump; got %d", p)
+	}
+}
