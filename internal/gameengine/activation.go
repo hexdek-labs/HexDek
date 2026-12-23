@@ -538,6 +538,21 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		return &CastError{Reason: "exhaust_already_used"}
 	}
 
+	// 0.6. "Activate only once each turn" (CR 602.5b), stamped per object.
+	if !ActivationLimitAllows(gs, perm, abilityIdx) {
+		gs.LogEvent(Event{
+			Kind:   "activation_limit_reached",
+			Seat:   seatIdx,
+			Source: perm.Card.DisplayName(),
+			Details: map[string]interface{}{
+				"ability_idx": abilityIdx,
+				"limit":       "once_each_turn",
+				"rule":        "602.5b",
+			},
+		})
+		return &CastError{Reason: "activation_limit_once_each_turn"}
+	}
+
 	// plannedSacrifice carries the activation cost's predicted sacrifice
 	// victim from the announcement-time pick (step 0.7, where it is
 	// excluded from the legal target set) to the payment site (step 2,
@@ -991,6 +1006,8 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		}
 		perm.Flags["loyalty_used_this_turn"] = 1
 	}
+	// 2.6. Costs are paid: consume the once-each-turn use.
+	markActivationLimitUsed(gs, perm, abilityIdx)
 
 	// 3. Determine mana ability status.
 	isMana := IsManaAbility(perm, abilityIdx)

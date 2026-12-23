@@ -2632,6 +2632,11 @@ func buildActivationOptions(gs *gameengine.GameState, seatIdx int, phase string)
 				continue
 			}
 
+			// "Activate only once each turn" (CR 602.5b): already used.
+			if !gameengine.ActivationLimitAllows(gs, perm, idx) {
+				continue
+			}
+
 			// Sorcery-speed timing restriction: only allowed during main
 			// phases when the stack is empty.
 			if act.TimingRestriction == "sorcery" {
