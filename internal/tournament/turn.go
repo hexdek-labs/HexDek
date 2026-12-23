@@ -547,8 +547,11 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// Angel, Teferi's Protection, "at end of turn" plays all happen here.
 	// APNAP — this is the highest-value non-active window: end-of-turn
 	// removal and "hold up removal, cast on their end step" (CR §405.3).
-	runEndStepCycling(gs)
 	runInstantPriorityAPNAP(gs, active)
+	if gs.CheckEnd() {
+		return
+	}
+	runEndStepCycling(gs)
 	if gs.CheckEnd() {
 		return
 	}
@@ -2240,7 +2243,7 @@ func hasAffordableInstantPlay(gs *gameengine.GameState, seatIdx int) bool {
 		if hasNoManaCost(c) {
 			continue
 		}
-		if !isInstantSpeed(c) {
+		if !isInstantSpeed(c) || (len(gs.Stack) == 0 && gameengine.CardHasCounterSpell(c)) {
 			continue
 		}
 		if gameengine.CalculateTotalCost(gs, c, seatIdx) <= potential {
