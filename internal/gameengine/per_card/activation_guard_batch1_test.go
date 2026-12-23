@@ -31,7 +31,12 @@ type guardFixture struct {
 
 func guardSetup(t *testing.T, name string, mana int, types ...string) guardFixture {
 	t.Helper()
-	corpus, err := astload.LoadReader(strings.NewReader(strings.TrimSpace(activationGuardRows)))
+	return guardSetupRows(t, activationGuardRows, name, mana, types...)
+}
+
+func guardSetupRows(t *testing.T, rows, name string, mana int, types ...string) guardFixture {
+	t.Helper()
+	corpus, err := astload.LoadReader(strings.NewReader(strings.TrimSpace(rows)))
 	if err != nil {
 		t.Fatal(err)
 	}

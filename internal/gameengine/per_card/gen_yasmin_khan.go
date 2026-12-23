@@ -27,6 +27,9 @@ import (
 //     plumbing.
 func registerYasminKhan(r *Registry) {
 	r.OnActivated("Yasmin Khan", yasminKhanActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Yasmin Khan")
 }
 
 func yasminKhanActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -34,7 +37,7 @@ func yasminKhanActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

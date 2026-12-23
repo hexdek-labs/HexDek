@@ -55,7 +55,9 @@ type Registry struct {
 	// OnActivated registrations without this mark keep the historical
 	// hook-then-AST behaviour (handlers that defer to the AST for some
 	// ability indices rely on it).
-	ownsActivatedEffect map[string]bool
+	// Value nil = every activated ability; otherwise the owned AST
+	// ability indices.
+	ownsActivatedEffect map[string]map[int]bool
 }
 
 // ETBHandler fires when a permanent with the registered name enters the
@@ -99,7 +101,7 @@ func newRegistry() *Registry {
 		onEminenceTrigger: map[string]map[string][]TriggerHandler{},
 		ownsETBTrigger:    map[string]bool{},
 
-		ownsActivatedEffect: map[string]bool{},
+		ownsActivatedEffect: map[string]map[int]bool{},
 	}
 }
 
@@ -972,25 +974,49 @@ func (r *Registry) OwnsETBTrigger(cardName string) {
 
 // OwnsActivatedEffect declares that cardName's OnActivated handler fully
 // implements its activated abilities' effects, so the dispatcher must NOT
-// also resolve the AST effect (which would apply it twice).
-func (r *Registry) OwnsActivatedEffect(cardName string) {
+// also resolve the AST effect (which would apply it twice). With no
+// indices it covers every activated ability; with indices, only those AST
+// ability indices (a handler that owns one ability and leaves another —
+// typically a plain mana ability — to the AST).
+func (r *Registry) OwnsActivatedEffect(cardName string, abilityIdx ...int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ownsActivatedEffect == nil {
-		r.ownsActivatedEffect = map[string]bool{}
+		r.ownsActivatedEffect = map[string]map[int]bool{}
 	}
-	r.ownsActivatedEffect[normalizeName(cardName)] = true
+	key := normalizeName(cardName)
+	if len(abilityIdx) == 0 {
+		r.ownsActivatedEffect[key] = nil
+	} else {
+		set, had := r.ownsActivatedEffect[key]
+		if had && set == nil {
+			bumpRegistryGeneration()
+			return // already owns everything
+		}
+		if set == nil {
+			set = map[int]bool{}
+		}
+		for _, i := range abilityIdx {
+			set[i] = true
+		}
+		r.ownsActivatedEffect[key] = set
+	}
 	bumpRegistryGeneration()
 }
 
-// OwnsActivated reports whether cardName declared activated-effect
-// ownership (same lookupCandidates resolution as dispatch).
-func OwnsActivated(cardName string) bool {
+// OwnsActivated reports whether cardName declared ownership of the
+// activated ability at abilityIdx (same lookupCandidates resolution as
+// dispatch).
+func OwnsActivated(cardName string, abilityIdx int) bool {
 	reg := Global()
 	reg.mu.RLock()
 	defer reg.mu.RUnlock()
 	for _, k := range lookupCandidates(cardName) {
-		if reg.ownsActivatedEffect[k] {
+		set, ok := reg.ownsActivatedEffect[k]
+		if !ok {
+			continue
+		}
+		if set == nil || set[abilityIdx] {
 			return true
 		}
 	}

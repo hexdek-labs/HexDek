@@ -27,6 +27,9 @@ import (
 func registerGoblinGoliath(r *Registry) {
 	r.OnETB("Goblin Goliath", goblinGoliathETB)
 	r.OnActivated("Goblin Goliath", goblinGoliathActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Goblin Goliath")
 }
 
 func goblinGoliathETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -65,7 +68,7 @@ func goblinGoliathActivate(gs *gameengine.GameState, src *gameengine.Permanent, 
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
