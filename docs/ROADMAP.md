@@ -44,7 +44,7 @@ Game results stay separate from the deck and its Freya analysis, but are linked 
 
 - **Close the learning loop on the live server**, so card pairs the sim discovers in real games actually reach Freya. **(also on the to-do list: [#1200](https://github.com/hexdek-labs/HexDek/issues/1200))**
 - **Keep a per-player play record for each game**: which cards each player cast and on which turn. This is what lets us answer questions like "does casting a fast mana rock early help that player win?". **(also on the to-do list: [#1213](https://github.com/hexdek-labs/HexDek/issues/1213))**
-- **Teach the AI to pilot fast-mana and combo decks.** Until it can, the sim undervalues those cards, and anything that learns card value from sim results learns it backwards. **(also on the to-do list: [#1209](https://github.com/hexdek-labs/HexDek/issues/1209))**
+- **Teach the AI to pilot fast-mana and combo decks.** Until it can, the sim may undervalue those cards, so we don't feed sim results into card or deck scores yet. **(also on the to-do list: [#1209](https://github.com/hexdek-labs/HexDek/issues/1209))**
 - **Per-deck card stats** that compare a card against similar decks without it, instead of a pooled number across every deck. **(also on the to-do list: [#1215](https://github.com/hexdek-labs/HexDek/issues/1215))**
 
 ## Per-player tracking ("this turn", "once each turn", "for as long as")

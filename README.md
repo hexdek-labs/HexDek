@@ -17,7 +17,7 @@ An open-source Magic: The Gathering Commander engine. Typed AST compiled from ev
 
 ### How we address updates
 
-Every change follows the same path: **issue → pull request → automated checks → merge.** Bugs and ideas start as [GitHub issues](https://github.com/hexdek-labs/HexDek/issues). A fix is made on its own branch and opened as a pull request, automated checks (builds, tests and a rules-correctness game run) must pass, and then it is merged. Merged fixes reach [hexdek.dev](https://hexdek.dev) with the next site update. Both human developers and AI coding agents contribute this way, and the rule is the same for both: if you spot a bug while working on something else, file a new issue for it instead of leaving it behind.
+Every change follows the same path: **issue → pull request → automated checks → merge.** Bugs and ideas start as [GitHub issues](https://github.com/hexdek-labs/HexDek/issues). A fix is made on its own branch and opened as a pull request, automated checks (builds, tests and a rules-correctness game run) must pass, and then it is merged. Both human developers and AI coding agents contribute this way, and the rule is the same for both: if you spot a bug while working on something else, file a new issue for it instead of leaving it behind.
 
 Anyone can file a bug or suggest an idea. To see what we're working on and where we're headed:
 

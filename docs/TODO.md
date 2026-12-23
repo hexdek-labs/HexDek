@@ -81,7 +81,6 @@ Freya is the deck analyzer: it works out a deck's archetype, combos, card roles 
 | What you would notice | Issue | Status |
 |---|---|---|
 | The Game Changers list is behind the official December update (10 cards added, 4 removed). We plan to generate it from Scryfall instead of typing it by hand. **(also on the roadmap)** | [#1102](https://github.com/hexdek-labs/HexDek/issues/1102) | blocked-on-date |
-| In the sim, stronger decks do worse: bracket 5 decks win far less than average, and more Game Changers and fast mana means a lower win rate. The likely cause is that the AI can't pilot fast combo decks well yet. **(also on the roadmap)** | [#1209](https://github.com/hexdek-labs/HexDek/issues/1209) | queued |
 | Every saved game has its end reason recorded as "unknown". | [#1210](https://github.com/hexdek-labs/HexDek/issues/1210) | queued |
 | Some card win-rate tables only count the games a card survived to be seen in, so their numbers are inflated; "average turn played" is never filled in. | [#1211](https://github.com/hexdek-labs/HexDek/issues/1211) | queued |
 | Card analytics credit every player with a card that any player played. | [#1214](https://github.com/hexdek-labs/HexDek/issues/1214) | queued |
