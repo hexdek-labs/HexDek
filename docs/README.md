@@ -18,6 +18,10 @@ artifacts named by round (`-r60`, `-r63`). The curated reference set:
 - **[THESIS-SNAPSHOT.md](THESIS-SNAPSHOT.md)** — what HexDek is and
   where the project stands: the perfect-accuracy thesis, the Judge, the
   learning loops, current scores.
+- **[deck-to-engine-flow-r185.md](deck-to-engine-flow-r185.md)** — the
+  current (2026-12-23) deck → Freya → engine → results flowchart, with
+  file:line refs, which Freya outputs reach the AI, known broken arrows,
+  the Freya fold-in map and target flow. Supersedes the next entry.
 - **[deck-lifecycle.md](deck-lifecycle.md)** — the flowchart of a
   deck's journey: import → Freya analysis → strategy profile → hat play
   → Heimdall analytics → Huginn/Muninn learning → back into analysis.

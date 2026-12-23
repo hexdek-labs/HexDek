@@ -1,5 +1,7 @@
 # HexDek System Map
 
+> **Superseded (2026-12-23)** by [deck-to-engine-flow-r185.md](deck-to-engine-flow-r185.md), which is verified against current main. This page is kept for history; several arrows below do not hold on the live server.
+
 A package-level architecture diagram of the HexDek engine, AI, and platform.
 All edges below were extracted from `import` blocks of the actual Go source
 files under `internal/` and `cmd/hexdek-freya/`. Sub-modules listed inside
