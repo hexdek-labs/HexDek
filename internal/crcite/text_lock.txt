@@ -496,6 +496,7 @@
 702.140e	f74724daabe4	Mutate
 702.141	c01ebaf02d41	Encore
 702.142	c4e43f2d01dc	Boast
+702.142a	6d103a3a4982	Boast
 702.143	e6443172a863	Foretell
 702.143a	3306a271d88e	Foretell
 702.144	5a2ee0f1cc3c	Demonstrate
@@ -573,6 +574,7 @@
 702.176	254f50fe03ea	Impending
 702.176a	c64414dfa4c5	Impending
 702.177	c8b6d0caf080	Exhaust
+702.177a	cbffb9ebb761	Exhaust
 702.178	e2d4da7ee6ee	Max Speed
 702.179	bb94092c4139	Start Your Engines!
 702.179d	7c35e263b598	Start Your Engines!

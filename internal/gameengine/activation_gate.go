@@ -1,9 +1,11 @@
 package gameengine
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/hexdek/hexdek/internal/astload"
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
@@ -52,6 +54,9 @@ func ActivatedOnceEachTurn(perm *Permanent, abilityIdx int) bool {
 	if strings.EqualFold(strings.TrimSpace(ab.TimingRestriction), "once_per_turn") || rawSaysOnceEachTurn(ab.Raw) {
 		return true
 	}
+	if isBoast(ab) {
+		return true
+	}
 	for j := abilityIdx + 1; j < len(abs); j++ {
 		switch n := abs[j].(type) {
 		case *gameast.Activated:
@@ -73,6 +78,9 @@ func ActivationLimitAllows(gs *GameState, perm *Permanent, abilityIdx int) bool 
 	if gs == nil || perm == nil || !ActivatedOnceEachTurn(perm, abilityIdx) {
 		return true
 	}
+	if IsBoastAbility(perm, abilityIdx) && !AttackedThisTurn(gs, perm) {
+		return false
+	}
 	return perm.Flags == nil || perm.Flags[onceEachTurnStampKey(abilityIdx)] != gs.Turn+1
 }
 
@@ -86,4 +94,65 @@ func markActivationLimitUsed(gs *GameState, perm *Permanent, abilityIdx int) {
 		perm.Flags = map[string]int{}
 	}
 	perm.Flags[onceEachTurnStampKey(abilityIdx)] = gs.Turn + 1
+}
+
+// Boast (#1187). CR 702.142a: "“Boast — [Cost]: [Effect]” means “[Cost]:
+// [Effect]. Activate only if this creature attacked this turn and only once
+// each turn.”" The exporter keeps the label in Cost.Extra ("boast - {4}{r}");
+// the loader lifts the mana (#1206) and leaves the label for this check.
+
+// activatedCostLabel returns the ability-word/keyword label of an activated
+// ability's cost ("boast", "exhaust", "domain"), or "".
+func activatedCostLabel(ab *gameast.Activated) string {
+	if ab == nil {
+		return ""
+	}
+	for _, e := range ab.Cost.Extra {
+		if label, _, ok := astload.LabelledCost(e); ok {
+			return label
+		}
+		// Non-mana labelled costs ("exhaust - waterbend {20}", "exhaust -
+		// pay six {e}") still carry the label.
+		if m := costLabelRE.FindStringSubmatch(strings.ToLower(strings.TrimSpace(e))); m != nil {
+			return m[1]
+		}
+	}
+	return ""
+}
+
+var costLabelRE = regexp.MustCompile(`^([a-z' ]+?) - `)
+
+func isBoast(ab *gameast.Activated) bool {
+	return ab != nil && (strings.EqualFold(strings.TrimSpace(ab.TimingRestriction), "boast") || activatedCostLabel(ab) == "boast")
+}
+
+// IsBoastAbility reports whether activated ability abilityIdx on perm is a
+// boast ability.
+func IsBoastAbility(perm *Permanent, abilityIdx int) bool {
+	if perm == nil || perm.Card == nil || perm.Card.AST == nil || abilityIdx < 0 || abilityIdx >= len(perm.Card.AST.Abilities) {
+		return false
+	}
+	ab, _ := perm.Card.AST.Abilities[abilityIdx].(*gameast.Activated)
+	return isBoast(ab)
+}
+
+const attackedTurnFlag = "_attacked_turn"
+
+// markAttackedThisTurn records that perm was declared as an attacker this
+// game turn (gs.Turn+1 stamp, so it expires on its own). A new object after
+// a zone change starts without it.
+func markAttackedThisTurn(gs *GameState, perm *Permanent) {
+	if gs == nil || perm == nil {
+		return
+	}
+	if perm.Flags == nil {
+		perm.Flags = map[string]int{}
+	}
+	perm.Flags[attackedTurnFlag] = gs.Turn + 1
+}
+
+// AttackedThisTurn reports whether perm was declared as an attacker during
+// the current game turn.
+func AttackedThisTurn(gs *GameState, perm *Permanent) bool {
+	return gs != nil && perm != nil && perm.Flags != nil && perm.Flags[attackedTurnFlag] == gs.Turn+1
 }
