@@ -1539,6 +1539,17 @@ func bareStaticSpellBodyEffect(card *Card) gameast.Effect {
 			ModKind: s.Modification.ModKind,
 			Args:    s.Modification.Args,
 		})
+		// Overrun: "get +3/+3 and gain trample until end of turn" — the
+		// keyword tail is a same-set, same-duration grant (#1191).
+		if s.Modification.ModKind == "anthem" {
+			if scope, kws, ok := anthemKeywordTail(s.Raw); ok && scope == "you_control" {
+				args := make([]interface{}, len(kws))
+				for i, kw := range kws {
+					args[i] = kw
+				}
+				items = append(items, &gameast.ModificationEffect{ModKind: "creatures_gain_keyword_eot", Args: args})
+			}
+		}
 	}
 	switch len(items) {
 	case 0:

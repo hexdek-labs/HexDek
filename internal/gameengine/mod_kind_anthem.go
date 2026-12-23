@@ -1,5 +1,7 @@
 package gameengine
 
+import "strings"
+
 // Generic "anthem" modification kind — mass power/toughness modification
 // (CR §613 P/T layer for statics; one-shot until-EOT pumps for spells).
 //
@@ -115,4 +117,20 @@ func registerGenericAnthemStatic(gs *GameState, p *Permanent, args []interface{}
 	pow, tough := extractPT(args, 1, 1)
 	pred := anthemPredicate(p.Controller, p, args)
 	registerAnthemPT(gs, p, pow, tough, "ast-generic-anthem", pred)
+}
+
+// anthemKeywordTail returns the keywords granted by an anthem's "and gain
+// <kw>" / "and have <kw>" tail ("creatures you control get +3/+3 and gain
+// trample until end of turn", "creatures you control get +1/+1 and have
+// flying and indestructible"). The exporter keeps only the P/T in the
+// anthem's args, so the keyword lived only in the raw text and was dropped
+// (#1191). Scope is the keyword-grant scaffold's ("you_control",
+// "other_you_control", "all").
+func anthemKeywordTail(raw string) (scope string, kws []string, ok bool) {
+	r := strings.ToLower(strings.TrimSpace(raw))
+	r = strings.TrimSuffix(strings.TrimSuffix(r, "."), " until end of turn")
+	if !strings.Contains(r, " and gain ") && !strings.Contains(r, " and have ") {
+		return "", nil, false
+	}
+	return detectKeywordGrantStatic(r)
 }
