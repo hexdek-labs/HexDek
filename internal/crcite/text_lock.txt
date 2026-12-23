@@ -87,6 +87,7 @@
 122.1h	7da8a7a6380e	A counter is a marker placed on an object or player that modifies its characteristics and/or interacts with a rule, ability, or effect. Counters are not objects and have no characteristics. Notably, a counter is not a token, and a token is not a counter. Counters with the same name or description are interchangeable.
 122.3	9e8bcb230b00	If a permanent has both a +1/+1 counter and a -1/-1 counter on it, N +1/+1 and N -1/-1 counters are removed from it as a state-based action, where N is the smaller of the number of +1/+1 and -1/-1 counters on it. See rule 704.
 122.4	bc0bf89adc74	If a permanent with an ability that says it can’t have more than N counters of a certain kind on it has more than N counters of that kind on it, all but N of those counters are removed from it as a state-based action. See rule 704.
+122.5	cc63ef41ceb1	If an effect says to “move” a counter, it means to remove that counter from the object it’s currently on and put it onto a second object. If either of these actions isn’t possible, it’s not possible to move a counter, and no counter is removed from or put onto anything. This may occur if the first and second objects are the same object; if the first object doesn’t have the appropriate kind of counter on it; if the second object can’t have counters put onto it; or if either object is no longer in the correct zone.
 122.6	6f4b35e0c66a	Some spells and abilities refer to counters being put on an object. This refers to putting counters on that object while it’s on the battlefield and also to an object that’s given counters as it enters the battlefield.
 201.3a	7f348689a49b	Some cards with different English names are treated as though they had the same English name. Pairs of cards with this property have names that are interchangeable.
 202.1a	a8b14fcf5b25	A card’s mana cost is indicated by mana symbols near the top of the card. (See rule 107.4.) On most cards, these symbols are printed in the upper right corner. Some cards from the Future Sight set have alternate frames in which the mana symbols appear to the left of the illustration.
@@ -308,7 +309,6 @@
 701.16	6b62f3e138a1	Investigate
 701.16a	4f3b7062eb4a	Investigate
 701.17	61d25dd6e8d6	Mill
-701.17b	4a50226ec91b	Mill
 701.18	297ee47335fe	Play
 701.18a	008fdfd891ea	Play
 701.18b	158d99f89f28	Play

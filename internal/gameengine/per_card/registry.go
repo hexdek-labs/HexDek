@@ -2628,6 +2628,9 @@ func registerDefaults() {
 	// Permanent.ChosenCreatureType (Chronicle of Victory, Vanquisher's
 	// Banner, Reflections of Littjara, Kindred Discovery).
 	registerChosenTypeTriggers1123(Global())
+
+	// Live gap list — The Ozolith (both printed triggers were inert).
+	registerTheOzolith(Global())
 }
 
 func init() {
