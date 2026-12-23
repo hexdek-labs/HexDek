@@ -71,6 +71,39 @@ func TestPrecombatRadiationOrder_BothOrders(t *testing.T) {
 	}
 }
 
+func TestPrecombatRadiationOrder_MothmanRecoversWindfall(t *testing.T) {
+	gs := gameengine.NewGameStateSeeded(4, 265102, nil)
+	gs.Active, gs.Turn, gs.Phase, gs.Step = 0, 22, "main", "precombat_main"
+	player := gs.Seats[0]
+	player.Life = 34
+	player.Flags["rad_counters"] = 1
+	player.CommanderNames = []string{"The Wise Mothman"}
+	pilot := hat.NewYggdrasilHatWithNoise(nil, 0, 0)
+	player.Hat = pilot
+	for range 3 {
+		player.Battlefield = append(player.Battlefield, &gameengine.Permanent{
+			Card: &gameengine.Card{Name: "Island", Types: []string{"land", "island"}},
+		})
+	}
+	player.Battlefield = append(player.Battlefield, &gameengine.Permanent{
+		Card: &gameengine.Card{Name: "Black Market Connections", Types: []string{"enchantment"}},
+	})
+	for i, count := range []int{7, 4, 6} {
+		for range count {
+			gs.Seats[i+1].Hand = append(gs.Seats[i+1].Hand, &gameengine.Card{Name: "Forest", Owner: i + 1})
+		}
+	}
+	greaves := &gameengine.Card{Name: "Lightning Greaves", Types: []string{"artifact"}}
+	windfall := &gameengine.Card{Name: "Windfall", Types: []string{"sorcery"}, CMC: 3, ManaCostString: "{2}{U}"}
+	player.Library = []*gameengine.Card{greaves, windfall}
+	pilot.RememberSylvanLibraryReturns(gs, 0, player.Library)
+
+	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
+	if !slices.Contains(player.Hand, windfall) || !slices.Contains(player.Graveyard, greaves) || player.Life != 31 {
+		t.Fatalf("pilot should mill Greaves and buy Windfall for two life: hand=%v life=%d", player.Hand, player.Life)
+	}
+}
+
 type firstMainBatchHat struct {
 	*radiationOrderHat
 	sources []string

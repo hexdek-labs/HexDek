@@ -89,6 +89,11 @@ func sylvanLibraryDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	for i := len(returned) - 1; i >= 0; i-- {
 		gameengine.MoveCard(gs, returned[i], seat, "hand", "library_top", "tuck-top")
 	}
+	if observer, ok := s.Hat.(interface {
+		RememberSylvanLibraryReturns(*gameengine.GameState, int, []*gameengine.Card)
+	}); ok {
+		observer.RememberSylvanLibraryReturns(gs, seat, returned)
+	}
 	emit(gs, slug, "Sylvan Library", map[string]interface{}{
 		"seat":           seat,
 		"drawn":          drawn,

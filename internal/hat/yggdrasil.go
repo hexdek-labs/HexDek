@@ -24,6 +24,8 @@ var _ gameengine.Hat = (*YggdrasilHat)(nil)
 
 // YggdrasilHat implements gameengine.Hat.
 type YggdrasilHat struct {
+	mothmanLibraryReturns sylvanLibraryReturns
+
 	Evaluator  *GameStateEvaluator
 	NeuralEval *NeuralEvaluator // optional neural position evaluator (Level 5)
 	MicroNet   *MicroNet        // optional per-deck micro neural net (Level 6)
@@ -9967,6 +9969,7 @@ func (h *YggdrasilHat) OrderTriggers(gs *gameengine.GameState, seatIdx int, trig
 	sort.SliceStable(triggers, func(i, j int) bool {
 		return h.triggerPriority(triggers[i]) < h.triggerPriority(triggers[j])
 	})
+	h.orderMothmanRadiation(gs, seatIdx, triggers)
 	return triggers
 }
 
@@ -10528,6 +10531,8 @@ func (h *YggdrasilHat) ObserveEvent(gs *gameengine.GameState, seatIdx int, event
 	if event == nil {
 		return
 	}
+
+	h.observeMothmanLibraryChange(gs, seatIdx, event)
 
 	// Deterministic noise seeding (r62): the constructors seed noiseRNG
 	// from the global rand, which made every targeting/selection decision

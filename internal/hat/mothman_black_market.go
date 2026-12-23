@@ -24,6 +24,9 @@ func (h *YggdrasilHat) ChooseBlackMarketModes(gs *gameengine.GameState, seat int
 	if player.Life-3 <= max(8, incoming) {
 		return []string{"treasure"}, "conserve_life"
 	}
+	if h.mothmanRadiationWindfall(gs, seat) {
+		return []string{"draw"}, "draw_windfall_after_radiation"
+	}
 	if player.Life-6 > max(14, incoming) {
 		return []string{"treasure", "draw", "creature"}, "life_buffer"
 	}
