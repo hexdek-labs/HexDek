@@ -319,6 +319,11 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		Kind:       "triggered",
 		Trigger:    trig,
 	}
+	if ctx := gs.pendingTriggerCtx; ctx != nil {
+		item.HasEventCtx = true
+		item.EventSeat = ctx.seat
+		item.EventAmount = ctx.amount
+	}
 	if interveningIf != nil {
 		item.CostMeta = map[string]interface{}{"intervening_if": interveningIf}
 	}

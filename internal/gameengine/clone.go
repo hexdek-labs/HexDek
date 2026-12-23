@@ -221,6 +221,10 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 			CastZone:     si.CastZone,
 			ChosenX:      si.ChosenX,
 			CleaveActive: si.CleaveActive,
+			Trigger:      si.Trigger,
+			HasEventCtx:  si.HasEventCtx,
+			EventSeat:    si.EventSeat,
+			EventAmount:  si.EventAmount,
 		}
 		// Targets.
 		if len(si.Targets) > 0 {

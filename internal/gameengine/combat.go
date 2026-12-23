@@ -2708,8 +2708,15 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 		if t.Effect != nil {
 			// Phase 5: damage triggers go on the stack (CR §603.3a). SBAs
 			// will fire between damage dealing and the trigger's resolution
-			// per CR §510.2 → §704.3.
-			PushTriggeredAbilityNode(gs, src, t)
+			// per CR §510.2 → §704.3. The damaged player and the amount ride
+			// along for "that player" / "that many" (trigger_event_ctx.go).
+			ctxSeat := -1
+			if targetKind == "player" {
+				ctxSeat = targetSeat
+			}
+			withTriggerEventCtx(gs, ctxSeat, amount, func() {
+				PushTriggeredAbilityNode(gs, src, t)
+			})
 		}
 	}
 	// Fire per-card trigger hooks for combat damage events so that
