@@ -875,23 +875,6 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	IncrementCastCount(gs, seatIdx)
 	RecordCast(gs, seatIdx, card, 0)
 
-	// Fire per-card triggers keyed on "spell cast" events. Rhystic Study,
-	// Mystic Remora, Aetherflux Reservoir, Displacer Kitten, Hullbreaker
-	// Horror all depend on these. We fire BEFORE pushing the stack item
-	// so the triggered abilities go onto the stack ABOVE the spell being
-	// cast — matching CR §603.3 ("the next time a player would receive
-	// priority...").
-	gs.Flags["_cast_chosen_x"] = chosenX
-	fireCastTriggers(gs, seatIdx, card)
-	delete(gs.Flags, "_cast_chosen_x")
-
-	// Bridge fire for cast-trigger observer permanents NOT yet wired into
-	// the per_card registry (Storm-Kiln Artist, Young Pyromancer, Birgi,
-	// Monastery Mentor, Runaway Steam-Kin, Niv-Mizzet Parun, Third Path
-	// Iconoclast). Real casts only; storm copies bypass. Long-term these
-	// should migrate to the per_card pipeline.
-	FireCastTriggerObservers(gs, card, seatIdx, false)
-
 	// Build stack item. For non-permanent spells (instants/sorceries) we
 	// pull the Effect off the AST's first Activated/Triggered or — more
 	// commonly — the collected spell effect. MVP: pick the first Damage/
@@ -1072,6 +1055,25 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			}
 		}
 	}
+
+	// CR §601.2i — the spell BECOMES CAST once announcement, targets and
+	// costs are complete, and "whenever you cast" abilities trigger then:
+	// with the spell already ON the stack (so "copy that spell" handlers —
+	// Riku, Krark, Mica, Reflections of Littjara, … — can find it, #1130),
+	// and with its targets known. The triggers are put on the stack above
+	// the spell (CR §603.3), so they still resolve first. These used to
+	// fire before PushStackItem, and the trigger batch drained them before
+	// the spell existed on the stack at all.
+	gs.Flags["_cast_chosen_x"] = chosenX
+	fireCastTriggers(gs, seatIdx, card)
+	delete(gs.Flags, "_cast_chosen_x")
+
+	// Bridge fire for cast-trigger observer permanents NOT yet wired into
+	// the per_card registry (Storm-Kiln Artist, Young Pyromancer, Birgi,
+	// Monastery Mentor, Runaway Steam-Kin, Niv-Mizzet Parun, Third Path
+	// Iconoclast). Real casts only; storm copies bypass. Long-term these
+	// should migrate to the per_card pipeline.
+	FireCastTriggerObservers(gs, card, seatIdx, false)
 
 	// CR §702.21 — Ward. "When this creature becomes the target of a
 	// spell or ability an opponent controls, counter it unless that
