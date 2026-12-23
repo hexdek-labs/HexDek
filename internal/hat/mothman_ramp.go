@@ -42,3 +42,22 @@ func (h *YggdrasilHat) ChooseEntryLifePayment(gs *gameengine.GameState, seat int
 	}
 	return false
 }
+
+// ChooseFarseekLand prefers a typed land that fixes both blue and green.
+// The resolver supplies only legal Farseek targets.
+func (h *YggdrasilHat) ChooseFarseekLand(gs *gameengine.GameState, seat int, legal []*gameengine.Card) *gameengine.Card {
+	if !isMothmanPilot(gs, seat) {
+		return nil
+	}
+	for _, land := range legal {
+		if land != nil && printedLandSubtype(land, "island") && printedLandSubtype(land, "forest") {
+			return land
+		}
+	}
+	for _, land := range legal {
+		if land != nil && printedLandSubtype(land, "island") && gameengine.LandCanProduceColor(land, "G") {
+			return land
+		}
+	}
+	return nil
+}

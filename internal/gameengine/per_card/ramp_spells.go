@@ -18,7 +18,7 @@ import (
 //   - Kodama's Reach     — same as Cultivate
 //   - Three Visits       — search Forest → battlefield (untapped)
 //   - Nature's Lore      — same as Three Visits
-//   - Farseek            — search non-Forest basic → battlefield tapped
+//   - Farseek            — search Plains, Island, Swamp, or Mountain → battlefield tapped
 //
 // All members shuffle the library after the search per CR §701.18b.
 
@@ -231,7 +231,28 @@ func farseekResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 	seat := item.Controller
-	found := tutorLandToDest(gs, seat, isNonForestBasic, "battlefield_tapped", "Farseek")
+	filter := isNonForestBasic
+	if seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil {
+		player := gs.Seats[seat]
+		if pilot, ok := player.Hat.(interface {
+			ChooseFarseekLand(*gameengine.GameState, int, []*gameengine.Card) *gameengine.Card
+		}); ok {
+			var legal []*gameengine.Card
+			for _, card := range player.Library {
+				if isNonForestBasic(card) {
+					legal = append(legal, card)
+				}
+			}
+			preferred := pilot.ChooseFarseekLand(gs, seat, legal)
+			for _, candidate := range legal {
+				if candidate == preferred {
+					filter = func(card *gameengine.Card) bool { return card == preferred }
+					break
+				}
+			}
+		}
+	}
+	found := tutorLandToDest(gs, seat, filter, "battlefield_tapped", "Farseek")
 	emit(gs, slug, "Farseek", map[string]interface{}{
 		"seat":  seat,
 		"found": found,
