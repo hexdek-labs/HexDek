@@ -5075,6 +5075,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// #1127 — variable-count mill ("half their library", "x cards, where x
+	// is …", "cards equal to …"). See residual_mill_count.go.
+	if resolveMillCountResidual(gs, src, raw) {
+		return true
+	}
+
 	// Until-EOT keyword grants ("<subject> gains <evergreen kw(s)> until end
 	// of turn") — Heroic Intervention / The Crowd Goes Wild / Dinosaur
 	// Stampede + the keyword-grant arms of modal Charms/Commands. See
