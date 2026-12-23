@@ -1367,6 +1367,13 @@ func promotableSpellBodyKind(kind string) bool {
 var bareStaticSpellBodies = map[string]bool{
 	"creatures_gain_keyword_eot": true,
 	"cant_gain_life_typed":       true,
+	// #1138 — the two largest resolvable buckets of the 1,206 bodiless
+	// spells: the one-shot "creatures [you control | all] get +X/+Y until
+	// end of turn" (applyAnthemSpellEffect; 100 spells) and parsed_tail
+	// effect text routed through resolveResidualByText (511 spells — an
+	// unmatched tail logs and does nothing, exactly as before).
+	"anthem":      true,
+	"parsed_tail": true,
 }
 
 // bareStaticSpellBodyEffect builds the spell body from allowlisted bare
