@@ -551,6 +551,14 @@ func choicePlayGrant(gs *GameState, src *Permanent, m []string) bool {
 	case "until the end of your next turn", "until the end of the next turn", "until your next end step":
 		duration = "until_end_of_next_turn"
 	}
+	return grantPlayOnCard(gs, src, seat, card, duration)
+}
+
+// grantPlayOnCard registers the impulse-play grant (play `card` from exile
+// for `duration`: "until_end_of_turn", "until_end_of_next_turn", or "" =
+// for as long as it remains exiled). Returns true iff the grant mutated
+// state.
+func grantPlayOnCard(gs *GameState, src *Permanent, seat int, card *Card, duration string) bool {
 	perm := &ZoneCastPermission{
 		Zone:              ZoneExile,
 		Keyword:           "impulse_play",

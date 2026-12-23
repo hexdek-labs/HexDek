@@ -2501,6 +2501,13 @@ func ResolveStackTop(gs *GameState) {
 		}
 		ResolveEffect(gs, src, item.Effect)
 		if item.Trigger != nil {
+			// The reflexive verdict is the FIRST sentence's; read it before
+			// the continuation sentences can overwrite the outcome slot.
+			outcome := PriorActionOutcome(gs.Flags[flagEffectOutcome])
+			if item.Source != nil && item.Source.Card != nil {
+				resolveContinuations(gs, item.Source, abilityIndex(item.Source.Card.AST, item.Trigger))
+			}
+			gs.Flags[flagEffectOutcome] = int(outcome)
 			fireReflexiveFollower(gs, item)
 		}
 	}

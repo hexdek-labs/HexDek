@@ -1130,6 +1130,11 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 			}
 		}
 		ResolveEffect(gs, src, item.Effect)
+		// Later sentences of the same ability, split off by the parser
+		// as typed_spell_effect Statics (continuation_statics.go).
+		if item.Source != nil {
+			resolveContinuations(gs, item.Source, item.AbilityIdx)
+		}
 	}
 
 	// Exhaust — mark the ability as permanently used if it's an exhaust
