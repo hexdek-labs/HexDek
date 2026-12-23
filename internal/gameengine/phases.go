@@ -148,6 +148,8 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 	}
 	if precombatMain {
 		FireCardTrigger(gs, "precombat_main_controller", ctx)
+		FireRadCounterTriggers(gs)
+		TickSagaChapters(gs, gs.Active)
 		return
 	}
 	switch step {

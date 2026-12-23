@@ -7,13 +7,27 @@ package gameengine
 // card milled this way, you lose 1 life and a rad counter."
 // Rad counters are removed per NONLAND card milled, not per total milled.
 
-// FireRadCounterTriggers processes the active player's rad counters at the
-// beginning of their precombat main phase.
+const radiationTriggerKey = "radiation_trigger"
+
+// IsRadiationTrigger identifies the source-less precombat-main ability.
+func IsRadiationTrigger(item *StackItem) bool {
+	return item != nil && item.CostMeta[radiationTriggerKey] == true
+}
+
+// FireRadCounterTriggers queues the active player's radiation ability.
 func FireRadCounterTriggers(gs *GameState) {
 	if gs == nil || gs.Active < 0 || gs.Active >= len(gs.Seats) {
 		return
 	}
-	i := gs.Active
+	seat := gs.Seats[gs.Active]
+	if seat == nil || seat.Lost || seat.LeftGame || seat.Flags["rad_counters"] <= 0 {
+		return
+	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	queueRadiationTrigger(gs)
+}
+
+func resolveRadiationTrigger(gs *GameState, i int) {
 	s := gs.Seats[i]
 	if s == nil || s.Lost || s.LeftGame {
 		return

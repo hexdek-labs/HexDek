@@ -204,6 +204,8 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 		name = item.Card.DisplayName()
 	} else if item.Source != nil {
 		name = item.Source.Card.DisplayName()
+	} else if IsRadiationTrigger(item) {
+		name = "Radiation"
 	}
 	// Stack trace: log push event for CR audit.
 	GlobalStackTrace.Log("push", name, item.Controller, len(gs.Stack), "spell_cast")
@@ -245,6 +247,17 @@ func stackPlayerTargets(targets []Target) []int {
 		}
 	}
 	return seats
+}
+
+// queueRadiationTrigger constructs the source-less rules ability in the stack engine.
+func queueRadiationTrigger(gs *GameState) {
+	collectTrigger(gs, &StackItem{
+		Controller: gs.Active,
+		Kind:       "triggered",
+		Ability:    NewAbilityInstance(gs, nil, gs.Active, "trig:radiation", currentMintEnablerID(gs), nil),
+		CostMeta:   map[string]interface{}{radiationTriggerKey: true},
+	})
+	gs.LogEvent(Event{Kind: "triggered_ability", Seat: gs.Active, Source: "Radiation"})
 }
 
 // PushTriggeredAbility creates a StackItem for a triggered ability and pushes
@@ -2245,6 +2258,8 @@ func ResolveStackTop(gs *GameState) {
 		name = item.Card.DisplayName()
 	} else if item.Source != nil {
 		name = item.Source.Card.DisplayName()
+	} else if IsRadiationTrigger(item) {
+		name = "Radiation"
 	}
 	// Stack trace: log resolution for CR audit. CR §608.2 covers both
 	// spells and triggered abilities, but the audit tool documents them
@@ -2434,6 +2449,12 @@ func ResolveStackTop(gs *GameState) {
 	// on the stack is the player who activated it."
 	if item.Kind == "activated" {
 		resolveActivatedAbility(gs, item)
+		return
+	}
+
+	if IsRadiationTrigger(item) {
+		resolveRadiationTrigger(gs, item.Controller)
+		StateBasedActions(gs)
 		return
 	}
 
@@ -3759,6 +3780,9 @@ func itemName(item *StackItem) string {
 	}
 	if item.Source != nil && item.Source.Card != nil {
 		return item.Source.Card.DisplayName()
+	}
+	if IsRadiationTrigger(item) {
+		return "Radiation"
 	}
 	return "<unknown>"
 }

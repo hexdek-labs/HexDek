@@ -48,7 +48,7 @@ func howlingMineUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 // ---------------------------------------------------------------------------
 
 func registerBlackMarketConnections(r *Registry) {
-	r.OnTrigger("Black Market Connections", "precombat_main_controller", blackMarketUpkeep)
+	r.OnTriggerCollector("Black Market Connections", "precombat_main_controller", blackMarketUpkeep)
 }
 
 func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -56,7 +56,7 @@ func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		return
 	}
 	activeSeat, _ := ctx["active_seat"].(int)
-	if activeSeat != perm.Controller {
+	if activeSeat != perm.Controller || perm.PhasedOut || gs.HasLostAllAbilities(perm) {
 		return
 	}
 	seat := gs.Seats[perm.Controller]
@@ -76,39 +76,48 @@ func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 			modes, reason = choices, why
 		}
 	}
-	seen := map[string]bool{}
-	lifePaid := 0
-	for _, mode := range modes {
-		if seen[mode] {
-			continue
-		}
-		seen[mode] = true
-		switch mode {
-		case "draw":
-			drawOne(gs, activeSeat, "Black Market Connections")
-			lifePaid += 2
-		case "treasure":
-			gameengine.CreateTreasureToken(gs, activeSeat)
-			lifePaid++
-		case "creature":
-			gameengine.CreateCreatureToken(gs, activeSeat, "Shapeshifter",
-				[]string{"creature", "shapeshifter", "changeling"}, 3, 2)
-			lifePaid += 3
+	// Save the modes as the ability goes on the stack. Resolve them in
+	// printed order, irrespective of the order the policy returned them.
+	announced := make([]string, 0, 3)
+	for _, mode := range []string{"treasure", "draw", "creature"} {
+		for _, choice := range modes {
+			if choice == mode {
+				announced = append(announced, mode)
+				break
+			}
 		}
 	}
-	if lifePaid == 0 {
-		gameengine.CreateTreasureToken(gs, activeSeat)
-		modes, reason, lifePaid = []string{"treasure"}, "required_mode", 1
+	if len(announced) == 0 {
+		announced, reason = []string{"treasure"}, "required_mode"
 	}
-	gameengine.LoseLife(gs, activeSeat, lifePaid, "Black Market Connections")
-	emit(gs, "black_market_connections_trigger", "Black Market Connections", map[string]interface{}{
-		"seat":      perm.Controller,
-		"life_after": seat.Life,
-		"step":       gs.Step,
-		"modes":      modes,
-		"life_paid":  lifePaid,
-		"reason":     reason,
-	})
+	gameengine.QueuePerCardTrigger(gs, perm, func(gs *gameengine.GameState, _ *gameengine.Permanent, _ map[string]interface{}) {
+		lifePaid := 0
+		for _, mode := range announced {
+			switch mode {
+			case "treasure":
+				gameengine.CreateTreasureToken(gs, activeSeat)
+				gameengine.LoseLife(gs, activeSeat, 1, "Black Market Connections")
+				lifePaid++
+			case "draw":
+				drawOne(gs, activeSeat, "Black Market Connections")
+				gameengine.LoseLife(gs, activeSeat, 2, "Black Market Connections")
+				lifePaid += 2
+			case "creature":
+				gameengine.CreateCreatureToken(gs, activeSeat, "Shapeshifter",
+					[]string{"creature", "shapeshifter", "changeling"}, 3, 2)
+				gameengine.LoseLife(gs, activeSeat, 3, "Black Market Connections")
+				lifePaid += 3
+			}
+		}
+		emit(gs, "black_market_connections_trigger", "Black Market Connections", map[string]interface{}{
+			"seat":       activeSeat,
+			"life_after": gs.Seats[activeSeat].Life,
+			"step":       gs.Step,
+			"modes":      announced,
+			"life_paid":  lifePaid,
+			"reason":     reason,
+		})
+	}, nil)
 }
 
 // ---------------------------------------------------------------------------
