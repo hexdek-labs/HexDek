@@ -34,6 +34,10 @@ import (
 //     fall back to a graceful partial emit.
 func registerOracleOfBones(r *Registry) {
 	r.OnETB("Oracle of Bones", oracleOfBonesETB)
+	// This OnETB fully implements the printed self-ETB / as-enters
+	// ability, which the generic AST path cannot resolve (parser_gap on
+	// every entry) — suppress the AST push.
+	r.OwnsETBTrigger("Oracle of Bones")
 }
 
 func oracleOfBonesETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

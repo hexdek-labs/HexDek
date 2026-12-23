@@ -30,6 +30,10 @@ import (
 //     single set lasts "for the rest of the game" by accident-of-design).
 func registerLifeOfTheParty(r *Registry) {
 	r.OnETB("Life of the Party", lifeOfThePartyETB)
+	// This OnETB fully implements the printed self-ETB / as-enters
+	// ability, which the generic AST path cannot resolve (parser_gap on
+	// every entry) — suppress the AST push.
+	r.OwnsETBTrigger("Life of the Party")
 	r.OnTrigger("Life of the Party", "creature_attacks", lifeOfThePartyOnAttack)
 }
 

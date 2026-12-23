@@ -24,6 +24,10 @@ import (
 //   - "upkeep_controller" gated on active_seat == controller: drawOne.
 func registerDoomsdayExcruciator(r *Registry) {
 	r.OnETB("Doomsday Excruciator", doomsdayExcruciatorETB)
+	// This OnETB fully implements the printed self-ETB / as-enters
+	// ability, which the generic AST path cannot resolve (parser_gap on
+	// every entry) — suppress the AST push.
+	r.OwnsETBTrigger("Doomsday Excruciator")
 	r.OnTrigger("Doomsday Excruciator", "upkeep_controller", doomsdayExcruciatorUpkeep)
 }
 
