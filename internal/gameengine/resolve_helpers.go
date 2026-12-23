@@ -2691,6 +2691,14 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// type." Stores the choice on the source permanent so "of the chosen
 	// type" readers can consult it (#1123). See chosen_creature_type.go.
 	// -----------------------------------------------------------------
+	case "pay_mana_typed":
+		// "you may pay {N}" — see reflexive_follow.go.
+		resolvePayManaTyped(gs, src, e)
+
+	case "energy_pay":
+		// "you may pay {E}{E}" — see reflexive_follow.go.
+		resolveEnergyPay(gs, src, e)
+
 	case "choose":
 		// "choose a color [other than X]" — see chosen_color.go. The other
 		// `choose` forms (faction / card type / number / direction) have no

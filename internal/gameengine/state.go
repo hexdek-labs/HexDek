@@ -2690,6 +2690,11 @@ type StackItem struct {
 	Targets    []Target       // resolved targets
 	Countered  bool
 
+	// Trigger is the AST Triggered node a triggered-ability item came
+	// from (nil for spells, activations and per_card triggers). Used to
+	// find the reflexive "when you do" follower (CR 603.12).
+	Trigger *gameast.Triggered
+
 	// Kind discriminates the stack item type for resolution dispatch.
 	// Valid values:
 	//   ""            — legacy: spell (Card != nil, Source == nil) or
