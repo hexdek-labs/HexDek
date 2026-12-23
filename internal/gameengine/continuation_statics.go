@@ -1,0 +1,85 @@
+package gameengine
+
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// continuation_statics.go — the later sentences of a triggered or
+// activated ability.
+//
+// The parser frequently splits a multi-sentence ability: the first
+// sentence becomes the Triggered/Activated node's effect, and each further
+// sentence becomes its OWN top-level Static whose modification is
+// typed_spell_effect:
+//
+//	Faerie Formation   Activated{… create a 1/1 Faerie}   Static{tse: Draw}
+//	Crowd of True Believers  Triggered{…}                  Static{tse: GainLife}
+//	Professional Face-Breaker Triggered{exile top card}    Static{tse: may_play_exiled}
+//
+// A Static on a permanent is only ever registered as a continuous effect,
+// and typed_spell_effect is not a continuous kind, so those sentences
+// never happened (~1,100 corpus nodes: draws, life gain, tutors, counters,
+// untaps, token makers, "you may play that card this turn" …). A spell
+// effect sentence printed on a permanent can only belong to one of its
+// triggered/activated abilities, so the run of typed_spell_effect Statics
+// that directly follows an ability is resolved as part of that ability.
+// Modal bullets ("• …") are not continuations (they are modes) and stop
+// the run, as does any other ability.
+
+// continuationEffects returns the effects of the typed_spell_effect
+// Statics directly following abilities[idx].
+func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
+	if ast == nil || idx < 0 || idx >= len(ast.Abilities) {
+		return nil
+	}
+	var out []gameast.Effect
+	for j := idx + 1; j < len(ast.Abilities); j++ {
+		st, ok := ast.Abilities[j].(*gameast.Static)
+		if !ok || st.Modification == nil || st.Modification.ModKind != "typed_spell_effect" ||
+			len(st.Modification.Args) == 0 || st.Condition != nil {
+			break
+		}
+		raw := strings.TrimSpace(st.Raw)
+		if strings.HasPrefix(raw, "•") || strings.HasPrefix(raw, "- ") {
+			break
+		}
+		switch a := st.Modification.Args[0].(type) {
+		case gameast.Effect:
+			out = append(out, a)
+		case *gameast.Modification:
+			if a != nil && a.ModKind != "" && promotableSpellBodyKind(a.ModKind) {
+				out = append(out, &gameast.ModificationEffect{ModKind: a.ModKind, Args: a.Args})
+			}
+		}
+	}
+	return out
+}
+
+// abilityIndex returns the index of ab in the card's AST, or -1.
+func abilityIndex(ast *gameast.CardAST, ab gameast.Ability) int {
+	if ast == nil || ab == nil {
+		return -1
+	}
+	for i, a := range ast.Abilities {
+		if a == ab {
+			return i
+		}
+	}
+	return -1
+}
+
+// resolveContinuations resolves the continuation sentences of the ability
+// at idx on src's card.
+func resolveContinuations(gs *GameState, src *Permanent, idx int) {
+	if gs == nil || src == nil || src.Card == nil {
+		return
+	}
+	for _, eff := range continuationEffects(src.Card.AST, idx) {
+		if gs.CheckEnd() {
+			return
+		}
+		ResolveEffect(gs, src, eff)
+	}
+}

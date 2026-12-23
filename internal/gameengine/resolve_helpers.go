@@ -2744,6 +2744,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			resolveModificationGap(gs, src, e)
 		}
 
+	// may_play_exiled / play_exiled_cards — "you may play that card this
+	// turn" after an exile clause. See may_play_exiled.go.
+	case "may_play_exiled", "play_exiled_cards":
+		if !resolveMayPlayExiled(gs, src, modArgString(e.Args, 0)) {
+			resolveModificationGap(gs, src, e)
+		}
+
 	// -----------------------------------------------------------------
 	// attach_pronoun_to (49) — "attach it to target creature." Aura/
 	// equipment snap. Structural; log event.
