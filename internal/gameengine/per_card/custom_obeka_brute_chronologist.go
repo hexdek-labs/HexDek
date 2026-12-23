@@ -48,35 +48,12 @@ func obekaEndTheTurn(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 	}
 	src.Tapped = true
 
-	// Exile (countersub) all stack items so the stack effectively empties
-	// when resolution next walks it.
-	exiledFromStack := 0
-	for _, item := range gs.Stack {
-		if item == nil || item.Countered {
-			continue
-		}
-		item.Countered = true
-		exiledFromStack++
-	}
-
-	// Mark the request — an honest end-the-turn loop short-circuit is a
-	// partial since the engine doesn't yet model "skip to cleanup" cleanly.
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["end_turn_requested"] = 1
-
-	gs.LogEvent(gameengine.Event{
-		Kind:   "end_turn",
-		Seat:   src.Controller,
-		Source: src.Card.DisplayName(),
-		Details: map[string]interface{}{
-			"exiled_from_stack": exiledFromStack,
-		},
-	})
-
-	emitPartial(gs, slug, src.Card.DisplayName(),
-		"phase machinery: cleanup-step jump + UEOT-effect expiration not modeled")
+	// "The player whose turn it is may end the turn" — CR 724.1 via the
+	// shared primitive (exile the stack, lose end-step delayed triggers,
+	// skip to cleanup). The old version set an "end_turn_requested" flag
+	// that nothing read, so the turn never actually ended.
+	exiledFromStack := len(gs.Stack)
+	gameengine.EndTheTurn(gs, gs.Active, src)
 
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":              src.Controller,
