@@ -1302,7 +1302,44 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 			return eff
 		}
 	}
+	// Second pass. The loader decodes a nested {"__ast_type__":
+	// "Modification"} inside Modification.Args as an ABILITY-side
+	// *gameast.Modification, not an Effect, so ~1,050 instants/sorceries
+	// whose typed body is a Modification (867 of them
+	// parsed_effect_residual: Traumatize, Mind Extraction, Collective
+	// Voyage ...) failed the assertion above and resolved with no effect at
+	// all. Promote the first such body to the effect-side
+	// ModificationEffect, exactly as the loader already does for a
+	// Modification at an effect position. Run only when no typed Effect
+	// body exists (first pass), so a spell that already resolved keeps its
+	// body; and skip cost / casting-permission statements the parser also
+	// files under typed_spell_effect (Thunderclap's alt_cost_sacrifice
+	// would otherwise resolve as "sacrifice a permanent").
+	for _, ab := range card.AST.Abilities {
+		s, ok := ab.(*gameast.Static)
+		if !ok || s.Modification == nil || len(s.Modification.Args) == 0 {
+			continue
+		}
+		if s.Modification.ModKind != "typed_spell_effect" && s.Modification.ModKind != "spell_effect" {
+			continue
+		}
+		m, ok := s.Modification.Args[0].(*gameast.Modification)
+		if !ok || m == nil || m.ModKind == "" || !promotableSpellBodyKind(m.ModKind) {
+			continue
+		}
+		return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
+	}
 	return bareStaticSpellBodyEffect(card)
+}
+
+// promotableSpellBodyKind rejects the cost / casting-permission statements
+// the parser files under typed_spell_effect alongside real spell bodies.
+func promotableSpellBodyKind(kind string) bool {
+	if strings.Contains(kind, "cost") || strings.HasPrefix(kind, "cast_") ||
+		strings.Contains(kind, "flash") || strings.Contains(kind, "timing") {
+		return false
+	}
+	return true
 }
 
 // bareStaticSpellBodies lists the Modification kinds the parser stores as a
