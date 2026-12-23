@@ -9851,7 +9851,9 @@ func (h *YggdrasilHat) ChooseDiscard(gs *gameengine.GameState, seatIdx int, hand
 		return nil
 	}
 	if n >= len(hand) {
-		return hand
+		// A copy, never the caller's slice: callers remove the chosen
+		// cards from that same hand while iterating the result.
+		return slices.Clone(hand)
 	}
 	type ranked struct {
 		card  *gameengine.Card
@@ -10205,7 +10207,10 @@ func (h *YggdrasilHat) ChooseBottomCards(gs *gameengine.GameState, seatIdx int, 
 		return nil
 	}
 	if count >= len(hand) {
-		return hand
+		// A copy, never the caller's slice: RunLondonMulligan removes the
+		// chosen cards from seat.Hand while iterating the result, and an
+		// aliased return duplicated cards into the library.
+		return slices.Clone(hand)
 	}
 	// Bottom the worst cards by an enriched heuristic. cardHeuristic
 	// alone misses the combo / value-engine / star / cuttable biases

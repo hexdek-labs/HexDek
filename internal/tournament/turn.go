@@ -822,14 +822,24 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 		}
 
 		// Remove chosen cards from hand and put on bottom.
+		//
+		// Snapshot the choice first: a hat may hand back seat.Hand itself
+		// (YggdrasilHat did when asked to bottom the whole hand). The
+		// in-place removal below shifts seat.Hand's backing array, so
+		// iterating an aliased toBottom skipped every other card and
+		// re-read the shifted tail — one card went to the bottom twice
+		// and its neighbour stayed in hand. Only a card actually taken
+		// out of the hand is put on the bottom, so a bad choice can
+		// never duplicate a card into the library.
+		toBottom = slices.Clone(toBottom)
 		for _, c := range toBottom {
 			for i, h := range seat.Hand {
 				if h == c {
 					seat.Hand = append(seat.Hand[:i], seat.Hand[i+1:]...)
+					seat.Library = append(seat.Library, c)
 					break
 				}
 			}
-			seat.Library = append(seat.Library, c)
 		}
 
 		gs.LogEvent(gameengine.Event{
