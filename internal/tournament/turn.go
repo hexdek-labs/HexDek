@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -140,14 +139,6 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		},
 	})
 
-	// Reset per-turn counters.
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["_trigger_fires_this_turn"] = 0
-	for i := range gs.Seats {
-		gs.Flags["draws_this_turn_seat_"+strconv.Itoa(i)] = 0
-	}
 
 	// turnEndingNow is a local helper that checks + consumes the
 	// "turn_ending_now" flag set by Sundial of the Infinite (or any
@@ -206,6 +197,12 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	gs.SpellsCastByActiveLastTurn = gs.SpellsCastThisTurn
 	gameengine.EvaluateDayNightAtTurnStart(gs)
 
+	// Reset every "this turn" tally for every seat (the engine's single
+	// reset site; UntapAll repeats the call as a no-op). After day/night,
+	// which reads last turn's gs.SpellsCastThisTurn; before the untap step,
+	// so nothing that happens during this turn is wiped.
+	gameengine.ResetTurnTallies(gs, active)
+
 	// =========================================================
 	// BEGINNING PHASE (§500-§504)
 	// =========================================================
@@ -241,23 +238,11 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		clearOneShotLandDrops(gs, active)
 		gs.PendingExtraCombats = nil
 		gs.CurrentCombatRestriction = ""
-		// §702.136 Raid — clear the attacked_this_turn flag from previous turn.
-		if seat.Flags != nil {
-			delete(seat.Flags, "attacked_this_turn")
-		}
 		// Snapshot life for end-step "life lost this turn" checks (Book of Vile Darkness).
 		if seat.Flags == nil {
 			seat.Flags = map[string]int{}
 		}
 		seat.Flags["life_at_turn_start"] = seat.Life
-		// CR §700.4 / §702.40 storm cast-count reset. Global counter wipes
-		// at every untap. Active seat's per-seat counter snapshots into
-		// SpellsCastLastTurn then zeros. Non-active seats keep accumulating
-		// (an instant they cast during an opponent's turn still counts
-		// toward their next Storm window until their own next untap).
-		gs.SpellsCastThisTurn = 0
-		seat.SpellsCastLastTurn = seat.SpellsCastThisTurn
-		seat.SpellsCastThisTurn = 0
 		if hook != nil {
 			hook(gs)
 		}

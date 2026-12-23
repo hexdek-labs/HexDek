@@ -520,6 +520,14 @@ type GameState struct {
 	// active and consumed by EvaluateDayNightAtTurnStart().
 	SpellsCastByActiveLastTurn int
 
+	// turnTalliesStamp is gs.Turn+1 for the game turn whose "this turn"
+	// tallies ResetTurnTallies last cleared (the +1 keeps the zero
+	// value from matching turn 0). It makes the reset happen exactly once
+	// per game turn: an extra turn gets a new gs.Turn and resets, while a
+	// second untap step inside the same turn (Sphinx of the Second Sun's
+	// extra beginning phase) does not wipe the turn's history.
+	turnTalliesStamp int
+
 	// PreventionShields is the §615 damage prevention shield registry.
 	// Populated by AddPreventionShield; consumed by PreventDamageToPlayer
 	// and PreventDamageToPermanent when damage would be dealt.
@@ -1379,9 +1387,9 @@ type Seat struct {
 	Turn TurnCounters
 
 	// SpellsCastThisTurn is the per-seat count of spells THIS seat has
-	// cast since its last untap. Resets at this seat's turn start, NOT
-	// at every untap — an instant this seat casts on opponents' turns
-	// still counts toward the seat's cast-count observability window.
+	// cast during the current game turn. Reset for EVERY seat at the start
+	// of every game turn (ResetTurnTallies): an instant a seat
+	// casts on an opponent's turn counts for that opponent's turn only.
 	// Used by Storm-Kiln Artist / Young Pyromancer / Birgi / Monastery
 	// Mentor / Niv-Mizzet Parun / Runaway Steam-Kin cast-trigger
 	// observers (the "whenever YOU cast…" cards).
@@ -1389,11 +1397,16 @@ type Seat struct {
 	// with existing per_card handlers during migration.
 	SpellsCastThisTurn int
 
-	// SpellsCastLastTurn is the previous-turn snapshot of
-	// SpellsCastThisTurn. Some cards read "if you cast a spell last
-	// turn…". Set by the untap step on this seat's own turn, before
-	// zeroing SpellsCastThisTurn.
+	// SpellsCastLastTurn is the number of spells this seat cast between
+	// its previous turn start and its latest turn start (its own turn plus
+	// any instants on opponents' turns). Snapshotted at this seat's own
+	// turn start from spellsCastSinceOwnTurn. Round scope, not turn scope.
 	SpellsCastLastTurn int
+
+	// spellsCastSinceOwnTurn accumulates casts since this seat's own last
+	// turn start; feeds SpellsCastLastTurn. SpellsCastThisTurn used to do
+	// this job, but it now resets every game turn for every seat.
+	spellsCastSinceOwnTurn int
 
 	// DescendedThisTurn is set to true the first time a permanent card
 	// enters this seat's graveyard this turn (Ixalan descend mechanic).
