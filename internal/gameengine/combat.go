@@ -2029,6 +2029,9 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 	if len(gs.Seats) == 0 {
 		return
 	}
+	// One lifelink source = one life-gain event for this damage step,
+	// however many recipients it hit (combat_lifelink_batch.go).
+	defer endCombatLifelinkBatch(gs, beginCombatLifelinkBatch(gs))
 	fallbackDefender := (gs.Active + 1) % len(gs.Seats)
 
 	// Phase A: attackers -> blockers or defending player.
@@ -2439,7 +2442,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	gs.Seats[seatIdx].Flags["damage_taken_this_turn"] = 1
 	gs.Seats[seatIdx].Turn.DamageReceived += amount
 	if keywordActive(gs, src, "lifelink") {
-		GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+		gainCombatLifelink(gs, src, amount)
 	}
 	// §702.165 — Toxic: in ADDITION to normal damage, the damaged player
 	// gets N poison counters. Unlike infect (which replaces damage with
@@ -2568,7 +2571,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 			},
 		})
 		if keywordActive(gs, src, "lifelink") {
-			GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+			gainCombatLifelink(gs, src, amount)
 		}
 		fireCombatDamageTriggers(gs, src, amount, "creature", target.Controller, target)
 		return
@@ -2580,7 +2583,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 		ApplyWitherDamageToCreature(gs, src, target, amount)
 		gs.InvalidateCharacteristicsCache() // -1/-1 counters change P/T
 		if keywordActive(gs, src, "lifelink") {
-			GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+			gainCombatLifelink(gs, src, amount)
 		}
 		fireCombatDamageTriggers(gs, src, amount, "creature", target.Controller, target)
 		return
@@ -2611,7 +2614,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 		},
 	})
 	if keywordActive(gs, src, "lifelink") {
-		GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+		gainCombatLifelink(gs, src, amount)
 	}
 	fireCombatDamageTriggers(gs, src, amount, "creature", target.Controller, target)
 }

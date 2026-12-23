@@ -1993,6 +1993,7 @@ func registerDefaults() {
 	registerAangAndKatara(Global())
 	registerAcademyManufactor(Global())
 	registerAerithGainsborough(Global())
+	registerFieldTestedFryingPan(Global())
 	registerAishaOfSparksAndSmoke(Global())
 	registerAnointedProcession(Global())
 	registerApheliaViperWhisperer(Global())
