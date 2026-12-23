@@ -74,6 +74,26 @@ func resolveConditionalEffect(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// The effect half didn't parse to a typed effect: try the residual
+	// text dispatcher (it owns most clause vocabulary). Only a handled
+	// residual counts as resolved — otherwise the gap stays visible.
+	if eff == nil && cond.Kind != "raw" {
+		if resolveResidualByText(gs, src, effText) {
+			gs.LogEvent(Event{
+				Kind:   "conditional_effect_fires",
+				Seat:   controllerSeat(src),
+				Source: sourceName(src),
+				Details: map[string]interface{}{
+					"condition": condText,
+					"effect":    effText,
+					"via":       "residual",
+				},
+			})
+			return true
+		}
+		return false
+	}
+
 	if eff != nil {
 		gs.LogEvent(Event{
 			Kind:   "conditional_effect_fires",
@@ -191,6 +211,12 @@ func parseConditionText(cond string) *gameast.Condition {
 	// "it wasn't cast" / "you didn't cast it" — inverse.
 	if reSelfNotCast.MatchString(cond) {
 		return &gameast.Condition{Kind: "self_was_not_cast"}
+	}
+
+	// "you gained life this turn" (Sproutback Trudge, Lunar Hatchling …):
+	// evalCondition already owns the gained_life_this_turn kind.
+	if cond == "you gained life this turn" || cond == "you've gained life this turn" {
+		return &gameast.Condition{Kind: "gained_life_this_turn"}
 	}
 
 	// Named control gates come before the generic ones: reYouControl's
@@ -334,6 +360,14 @@ var (
 func parseEffectText(eff string, src *Permanent) gameast.Effect {
 	eff = strings.TrimSpace(strings.ToLower(eff))
 
+	// "transform ~" / "transform this <permanent>" — Growing Rites of
+	// Itlimoc, Storm the Vault, the Ixalan flip-lands' end-step gates.
+	switch strings.TrimSuffix(eff, ".") {
+	case "transform ~", "transform it", "transform this creature", "transform this enchantment",
+		"transform this artifact", "transform this land", "transform this permanent":
+		return &gameast.ModificationEffect{ModKind: "transform_self"}
+	}
+
 	// Compound: "each opponent loses N life and you gain N life"
 	if m := reLoseGain.FindStringSubmatch(eff); m != nil {
 		loseN, _ := strconv.Atoi(m[1])
@@ -378,17 +412,25 @@ func parseEffectText(eff string, src *Permanent) gameast.Effect {
 		return &gameast.LoseLife{Amount: *gameast.NumInt(n)}
 	}
 
-	if rePutCounter.MatchString(eff) {
+	if loc := rePutCounter.FindStringSubmatchIndex(eff); loc != nil {
 		m := rePutCounter.FindStringSubmatch(eff)
 		n := 1
 		if m[1] != "" {
 			n, _ = strconv.Atoi(m[1])
 		}
-		return &gameast.CounterMod{
-			Op:          "put",
-			Count:       *gameast.NumInt(n),
-			CounterKind: m[2],
+		// The CounterMod below has no target filter, so it lands on the
+		// SOURCE. Only claim self-targeted wordings; "on each creature you
+		// control" / "on target creature" go to the residual dispatcher
+		// (they used to put the counters on the source instead).
+		switch strings.TrimSpace(strings.TrimSuffix(eff[loc[1]:], ".")) {
+		case "~", "it", "this creature", "this artifact", "this enchantment", "this permanent", "this land":
+			return &gameast.CounterMod{
+				Op:          "put",
+				Count:       *gameast.NumInt(n),
+				CounterKind: m[2],
+			}
 		}
+		return nil
 	}
 
 	if reCreateToken.MatchString(eff) && !strings.Contains(eff, "copies of") && !strings.Contains(eff, "copy of") {
