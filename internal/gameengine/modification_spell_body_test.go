@@ -30,22 +30,28 @@ func modBodyCorpus(t *testing.T) *astload.Corpus {
 func TestModificationSpellBody_TraumatizeMillsHalf(t *testing.T) {
 	corpus := modBodyCorpus(t)
 	gs := newFixtureGame(t)
-	for i := 0; i < 30; i++ {
+	for i := 0; i < 31; i++ {
 		gs.Seats[1].Library = append(gs.Seats[1].Library, &Card{Name: "Filler", Owner: 1})
 	}
 	ast, _ := corpus.Get("Traumatize")
 	card := &Card{Name: "Traumatize", AST: ast, Types: []string{"sorcery"}, Owner: 0, CMC: 5}
-	if _, ok := collectSpellEffect(card).(*gameast.ModificationEffect); !ok {
-		t.Fatalf("Traumatize spell body = %T, want the promoted ModificationEffect", collectSpellEffect(card))
+	effect := collectSpellEffect(card)
+	mill, ok := effect.(*gameast.Mill)
+	if !ok {
+		t.Fatalf("legacy Traumatize spell body = %T, want *gameast.Mill", effect)
+	}
+	if !mill.Target.Targeted || mill.Target.Base != "player" ||
+		!mill.Count.IsStr || mill.Count.Str != halfTargetLibraryRoundedDown {
+		t.Fatalf("legacy Traumatize must target a player and round down: %+v", mill)
 	}
 	gs.Seats[0].Hand = []*Card{card}
 	gs.Seats[0].ManaPool = 5
-	if err := CastSpell(gs, 0, card, nil); err != nil {
+	if err := CastSpell(gs, 0, card, []Target{{Kind: TargetKindSeat, Seat: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	DrainStack(gs)
-	if got := len(gs.Seats[1].Library); got != 15 {
-		t.Errorf("opponent library after Traumatize = %d, want 15", got)
+	if got := len(gs.Seats[1].Library); got != 16 {
+		t.Errorf("opponent library after Traumatize = %d, want 16", got)
 	}
 }
 

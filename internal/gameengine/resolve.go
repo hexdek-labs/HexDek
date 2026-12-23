@@ -1461,12 +1461,19 @@ func discardN(gs *GameState, seat, n int, policy string) int {
 
 const halfTargetLibraryRoundedDown = "half_target_library_rounded_down"
 
+// HalfTargetLibraryRoundedUp is a dynamic mill count for a locked player target.
+const HalfTargetLibraryRoundedUp = "half_target_library_rounded_up"
+
 func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
-	if e.Count.IsStr && e.Count.Str == halfTargetLibraryRoundedDown {
+	if e.Count.IsStr && (e.Count.Str == halfTargetLibraryRoundedDown || e.Count.Str == HalfTargetLibraryRoundedUp) {
 		// Use only the announced seats that survived the stack legality check.
 		seats := stackPlayerTargets(gs.announcedTargets)
 		results := millBatchBySeat(gs, seats, func(seat int) int {
-			return len(gs.Seats[seat].Library) / 2
+			librarySize := len(gs.Seats[seat].Library)
+			if e.Count.Str == HalfTargetLibraryRoundedUp {
+				return (librarySize + 1) / 2
+			}
+			return librarySize / 2
 		}, src)
 		logMillResults(gs, src, results)
 		return
