@@ -1,5 +1,11 @@
 package gameengine
 
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
 // mod_kind_static_buffs.go — generic handlers for static continuous
 // self-buff scaffold KINDS that previously fell through inert.
 //
@@ -29,6 +35,37 @@ func staticKindAllowedLayerless(kind string) bool {
 	default:
 		return false
 	}
+}
+
+// layerlessAnthemKinds are the P/T anthem kinds the exporter never
+// layer-tags and whose handlers read the exported args correctly (#1220).
+// The tribal kinds (other_yours_anthem, other_tribe_anthem,
+// tribe_global_pt, tri_tribe_anthem, tribe_*_have) are deliberately NOT
+// here: their exported args don't carry the tribe in the position the
+// handlers read, so opening the gate would buff the wrong creatures.
+var layerlessAnthemKinds = map[string]bool{
+	"anthem":                    true, // Glorious Anthem, Elesh Norn, Benalish Marshal
+	"token_anthem":              true, // Intangible Virtue, Illness in the Ranks
+	"other_creatures_global_pt": true, // Kaervek, the Spiteful
+}
+
+// staticAllowedLayerless reports whether a layer-less Static should still
+// be registered. A one-shot "until end of turn" effect the exporter filed
+// as a Static on a permanent (Black Panther, Bolg) must not become a
+// permanent anthem.
+func staticAllowedLayerless(st *gameast.Static) bool {
+	if st == nil || st.Modification == nil {
+		return false
+	}
+	kind := st.Modification.ModKind
+	if staticKindAllowedLayerless(kind) {
+		return true
+	}
+	if !layerlessAnthemKinds[kind] {
+		return false
+	}
+	raw := strings.ToLower(st.Raw)
+	return !strings.Contains(raw, "until end of turn") && !strings.Contains(raw, "this turn")
 }
 
 // registerSelfBuffStatic implements the `self_buff` kind: "this creature
