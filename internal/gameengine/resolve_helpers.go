@@ -1717,6 +1717,14 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			},
 		})
 
+	case "becomes_creature_subject":
+		// Self-animating artifacts with a printed N/M (keyrunes, totems,
+		// monuments, Firdoch Core, Guardian Idol). Copy / targeted /
+		// choose-a-type variants are not handled and keep the gap.
+		if !resolveBecomesCreatureSubject(gs, src, e) {
+			resolveModificationGap(gs, src, e)
+		}
+
 	case "animate_subject":
 		// CR §706 — manland animation carried as key/value arg pairs
 		// (Mutavault, Mishra's Factory, Inkmoth/Blinkmoth Nexus, Treetop
