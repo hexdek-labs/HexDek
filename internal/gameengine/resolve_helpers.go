@@ -2764,6 +2764,26 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			resolveModificationGap(gs, src, e)
 		}
 
+	// manifest_typed — "manifest the top [N] card(s) of your library"
+	// (Sultai Emissary, Mastery of the Unseen, Temur War Shaman …). Had no
+	// case; ApplyManifestTop is the CR 701.40 primitive.
+	case "manifest_typed":
+		n := 1
+		if len(e.Args) > 0 {
+			if v, ok := asIntLayer(e.Args[0]); ok && v > 0 {
+				n = v
+			}
+		}
+		ApplyManifestTop(gs, controllerSeat(src), n)
+
+	// swap_pt_typed — "switch [this creature's | target creature's] power
+	// and toughness until end of turn" (Aquamoeba, Merfolk Thaumaturgist,
+	// Twisted Image …). Routes through the existing 7e switch.
+	case "swap_pt_typed":
+		if !resolveSwapPTTyped(gs, src) {
+			resolveModificationGap(gs, src, e)
+		}
+
 	// -----------------------------------------------------------------
 	// attach_pronoun_to (49) — "attach it to target creature." Aura/
 	// equipment snap. Structural; log event.
