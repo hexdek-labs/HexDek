@@ -33,6 +33,9 @@ import (
 // shortcut every other per_card activated handler takes).
 func registerMagusOfTheWill(r *Registry) {
 	r.OnActivated("Magus of the Will", magusOfTheWillActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Magus of the Will")
 }
 
 func magusOfTheWillActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -52,7 +55,7 @@ func magusOfTheWillActivate(gs *gameengine.GameState, src *gameengine.Permanent,
 		return
 	}
 	// {T} legality (CR §602.1).
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", map[string]interface{}{
 			"seat": seatIdx,
 		})
@@ -67,7 +70,7 @@ func magusOfTheWillActivate(gs *gameengine.GameState, src *gameengine.Permanent,
 	// {2}{B} mana cost — represented as 3 generic against the seat's
 	// mana pool (engine doesn't model per-color pool granularity).
 	const manaCost = 3
-	if s.ManaPool < manaCost {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && s.ManaPool < manaCost {
 		emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
 			"seat":      seatIdx,
 			"have":      s.ManaPool,
@@ -75,14 +78,16 @@ func magusOfTheWillActivate(gs *gameengine.GameState, src *gameengine.Permanent,
 		})
 		return
 	}
-	s.ManaPool -= manaCost
-	gameengine.SyncManaAfterSpend(s)
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		s.ManaPool -= manaCost
+		gameengine.SyncManaAfterSpend(s)
+	}
 	src.Tapped = true
 	// Exile this creature — the third element of the activation cost.
 	// ExilePermanent handles the §614 would-be-exiled chain, dies/LTB
 	// triggers, commander redirect, and aura detach. Source=nil since
 	// the exiler is the cost itself, not another permanent.
-	if !gameengine.ExilePermanent(gs, src, nil) {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && !gameengine.ExilePermanent(gs, src, nil) {
 		emitFail(gs, slug, src.Card.DisplayName(), "self_exile_failed", map[string]interface{}{
 			"seat": seatIdx,
 		})

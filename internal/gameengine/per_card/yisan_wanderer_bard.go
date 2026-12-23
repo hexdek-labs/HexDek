@@ -30,6 +30,9 @@ import (
 //     so test fixtures with multiple-CMC creatures land deterministically.
 func registerYisanTheWandererBard(r *Registry) {
 	r.OnActivated("Yisan, the Wanderer Bard", yisanTheWandererBardActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Yisan, the Wanderer Bard")
 }
 
 func yisanTheWandererBardActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -40,7 +43,7 @@ func yisanTheWandererBardActivate(gs *gameengine.GameState, src *gameengine.Perm
 	if abilityIdx != 0 {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, "Yisan, the Wanderer Bard", "already_tapped", nil)
 		return
 	}
@@ -52,7 +55,7 @@ func yisanTheWandererBardActivate(gs *gameengine.GameState, src *gameengine.Perm
 	if s == nil || s.Lost {
 		return
 	}
-	if s.ManaPool < 3 {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && s.ManaPool < 3 {
 		emitFail(gs, slug, "Yisan, the Wanderer Bard", "insufficient_mana", map[string]interface{}{
 			"mana_pool": s.ManaPool,
 		})
@@ -60,8 +63,10 @@ func yisanTheWandererBardActivate(gs *gameengine.GameState, src *gameengine.Perm
 	}
 
 	// Pay cost.
-	s.ManaPool -= 3
-	gameengine.SyncManaAfterSpend(s)
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		s.ManaPool -= 3
+		gameengine.SyncManaAfterSpend(s)
+	}
 	src.Tapped = true
 
 	// Add a verse counter.

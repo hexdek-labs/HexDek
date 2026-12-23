@@ -39,6 +39,9 @@ import (
 func registerIsochronScepter(r *Registry) {
 	r.OnETB("Isochron Scepter", isochronScepterETB)
 	r.OnActivated("Isochron Scepter", isochronScepterActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Isochron Scepter")
 }
 
 var imprintedCards sync.Map
@@ -96,7 +99,7 @@ func isochronScepterActivate(gs *gameengine.GameState, src *gameengine.Permanent
 	if gs == nil || src == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

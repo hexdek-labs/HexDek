@@ -27,6 +27,9 @@ import (
 //     with reason.
 func registerRootwaterMatriarch(r *Registry) {
 	r.OnActivated("Rootwater Matriarch", rootwaterMatriarchActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Rootwater Matriarch")
 }
 
 func rootwaterMatriarchActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -34,7 +37,7 @@ func rootwaterMatriarchActivate(gs *gameengine.GameState, src *gameengine.Perman
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

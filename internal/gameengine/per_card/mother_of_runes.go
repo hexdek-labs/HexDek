@@ -36,6 +36,9 @@ import (
 //     the existing cleanup logic clears alongside GrantedAbilities.
 func registerMotherOfRunes(r *Registry) {
 	r.OnActivated("Mother of Runes", motherOfRunesActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Mother of Runes")
 }
 
 func motherOfRunesActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -46,7 +49,7 @@ func motherOfRunesActivate(gs *gameengine.GameState, src *gameengine.Permanent, 
 	if abilityIdx != 0 {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, "Mother of Runes", "already_tapped", nil)
 		return
 	}
