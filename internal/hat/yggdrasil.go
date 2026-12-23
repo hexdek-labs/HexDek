@@ -4763,6 +4763,10 @@ func (h *YggdrasilHat) ChooseLandToPlay(gs *gameengine.GameState, seatIdx int, l
 		return lands[0]
 	}
 
+	if land := mothmanOpeningLand(gs, seatIdx, lands, h.ChooseOpeningSpell(gs, seatIdx)); land != nil {
+		return land
+	}
+
 	seat := gs.Seats[seatIdx]
 
 	// Forward-looking color demand: scan spells in hand and tally color

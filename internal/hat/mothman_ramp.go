@@ -24,19 +24,20 @@ func (h *YggdrasilHat) ChooseEntryLifePayment(gs *gameengine.GameState, seat int
 	if player.Life <= 8 {
 		return false
 	}
-	estimate := gameengine.AvailableResponseManaEstimate(gs, player)
-	for _, card := range player.Hand {
-		if card == nil {
-			continue
-		}
-		switch card.DisplayName() {
-		case "Sylvan Library", "Farseek", "Nature's Lore", "Rampant Growth", "Black Market Connections":
-			// The as-enters handler sees the land in the estimate.
-			cost := gameengine.CalculateTotalCost(gs, card, seat)
-			if cost > 0 && estimate.Total() == cost &&
-				gameengine.CanPayCounterResponse(estimate, card, cost, false) {
-				return true
-			}
+	spell := h.ChooseOpeningSpell(gs, seat)
+	if spell == nil {
+		return false
+	}
+	if _, canPayWithout := gameengine.PlanOpeningLandPayment(gs, player, spell, player.Battlefield, land); canPayWithout {
+		return false
+	}
+	plan, canPay := gameengine.PlanOpeningLandPayment(gs, player, spell, player.Battlefield, nil)
+	if !canPay {
+		return false
+	}
+	for _, tap := range plan {
+		if tap.Land == land {
+			return true
 		}
 	}
 	return false
