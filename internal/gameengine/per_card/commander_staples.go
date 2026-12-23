@@ -280,14 +280,12 @@ func windfallResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			maxDiscarded = discarded
 		}
 	}
-	// Each player draws cards equal to the max.
+	// Draw through the shared pipeline so restrictions, replacements,
+	// empty libraries, and draw observers apply to the wheel.
+	source := &gameengine.Permanent{Card: item.Card, Controller: item.Controller}
 	for i, s := range gs.Seats {
-		if s == nil || s.Lost {
-			continue
-		}
-		for j := 0; j < maxDiscarded && len(s.Library) > 0; j++ {
-			card := s.Library[0]
-			gameengine.MoveCard(gs, card, i, "library", "hand", "draw")
+		if s != nil && !s.Lost && !s.LeftGame {
+			gameengine.DrawN(gs, i, maxDiscarded, source)
 		}
 	}
 	emit(gs, slug, "Windfall", map[string]interface{}{
