@@ -217,6 +217,10 @@ type GameState struct {
 	// cast_mode_r137.go, which filed exactly this gap.
 	resolvingItems []*StackItem
 
+	// pendingTriggerCtx is consumed by the next pushTriggeredAbility (see
+	// trigger_event_ctx.go).
+	pendingTriggerCtx *triggerEventCtx
+
 	// TokenMintEvents is the Phase 5 audit-trail buffer per
 	// docs/instanceid-system-v2-r60.md §6. Each FireCreateTokenEvent
 	// resolution appends one TokenMintEvent recording the §616
@@ -436,6 +440,10 @@ type GameState struct {
 	// RegisterDelayedTrigger; drained at phase/step boundaries by
 	// FireDelayedTriggers (turn.go). Mirrors Python game.delayed_triggers.
 	DelayedTriggers []*DelayedTrigger
+
+	// Emblems are the emblems in each player's command zone (CR 114). See
+	// emblems.go.
+	Emblems []*Emblem
 
 	// DelayedAbilityInstances is the InstanceID Phase 8 delayed-trigger
 	// pool per docs/instanceid-system-v2-r60.md §11. Parallel to
@@ -1977,6 +1985,21 @@ type Permanent struct {
 	FrontFaceName string
 	BackFaceName  string
 
+	// ChosenCreatureType is the lowercase creature type named for this
+	// permanent's "choose a creature type" ability (Cavern of Souls, Urza's
+	// Incubator, Patchwork Banner, ...). Empty when no choice was made.
+	// Set by SetChosenCreatureType; read by the chosen-type statics and
+	// cost reducers. A new object (blink, copy) makes its own choice.
+	ChosenCreatureType string
+
+	// ChosenColor is the WUBRG letter named by this permanent's "choose a
+	// color" ability (the Baldur's Gate lands). Empty when none was made.
+	ChosenColor string
+
+	// ChosenName is the card name named by this permanent's "choose a card
+	// name" ability (Pithing Needle, Meddling Mage, ...). Empty when none.
+	ChosenName string
+
 	// LinkedExile holds cards this permanent has exiled "until it leaves"
 	// (CR §406.7). Oblivion Ring, Fiend Hunter, Knowledge Pool, Hostage
 	// Taker, etc. append here at ETB; the LTB handler iterates this to
@@ -2679,6 +2702,18 @@ type StackItem struct {
 	Targets    []Target       // resolved targets
 	Countered  bool
 
+	// Trigger is the AST Triggered node a triggered-ability item came
+	// from (nil for spells, activations and per_card triggers). Used to
+	// find the reflexive "when you do" follower (CR 603.12).
+	Trigger *gameast.Triggered
+
+	// Trigger-event context for "that player" / "that many" (set when the
+	// trigger was pushed by a dispatcher that knows its event, e.g. combat
+	// damage to a player). HasEventCtx false = unknown.
+	HasEventCtx bool
+	EventSeat   int
+	EventAmount int
+
 	// Kind discriminates the stack item type for resolution dispatch.
 	// Valid values:
 	//   ""            — legacy: spell (Card != nil, Source == nil) or
@@ -3118,6 +3153,18 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 		})
 		return 0
 	}
+	// "<player> can't gain life this turn" (cant_gain_life_typed, Roiling
+	// Vortex): a turn-keyed stamp, so it lapses without a cleanup hook.
+	if s.Flags != nil && s.Flags[flagCantGainLifeTurn] == gs.Turn+1 {
+		gs.LogEvent(Event{
+			Kind:   "life_change_prevented",
+			Seat:   seat,
+			Source: source,
+			Amount: amount,
+			Details: map[string]interface{}{"reason": "cant_gain_life_this_turn"},
+		})
+		return 0
+	}
 	// §614 replacement chain (doublers / deltas / can't-gain / gain→loss).
 	// No would_gain_life ApplyFn re-enters GainLife (the gain→loss handler
 	// calls LoseLife), so this cannot recurse.
@@ -3140,7 +3187,8 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	})
 	// r63 phase-3b: AST "whenever you gain life" triggers — the alias
 	// mapped them to life_gained but only per_card handlers ever fired.
-	FireLifeGainedASTTriggers(gs, seat)
+	// The gained amount rides along for "that many" (trigger_event_ctx.go).
+	withTriggerEventCtx(gs, seat, amount, func() { FireLifeGainedASTTriggers(gs, seat) })
 	// Fire life_change trigger (positive amount = gain) for symmetry.
 	FireCardTrigger(gs, "life_change", map[string]interface{}{
 		"seat":   seat,
@@ -3149,6 +3197,10 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	})
 	return amount
 }
+
+// flagCantGainLifeTurn is the seat flag for "can't gain life this turn":
+// it holds gs.Turn+1 for the turn the restriction applies to.
+const flagCantGainLifeTurn = "cant_gain_life_turn"
 
 // LoseLife subtracts life, increments Turn.LifeLost, fires life_lost
 // trigger, and dual-writes legacy flags. Mirrors GainLife.

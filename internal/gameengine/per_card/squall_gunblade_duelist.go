@@ -28,6 +28,10 @@ import (
 //     defending player for Squall.Power().
 func registerSquallGunbladeDuelist(r *Registry) {
 	r.OnETB("Squall, Gunblade Duelist", squallGunbladeETB)
+	// This OnETB fully implements the printed self-ETB / as-enters
+	// ability, which the generic AST path cannot resolve (parser_gap on
+	// every entry) — suppress the AST push.
+	r.OwnsETBTrigger("Squall, Gunblade Duelist")
 	r.OnTrigger("Squall, Gunblade Duelist", "declare_attackers", squallGunbladeAttackers)
 }
 

@@ -17,6 +17,9 @@ import (
 //     expires and Mirage Mirror reverts to its printed characteristics.
 func registerMirageMirror(r *Registry) {
 	r.OnActivated("Mirage Mirror", mirageMirrorActivated)
+	// The handler does the whole copy; the AST becomes_creature_subject
+	// "copy" node cannot, and only flagged a parser gap (46,392 live obs).
+	r.OwnsActivatedEffect("Mirage Mirror")
 }
 
 func mirageMirrorActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -26,14 +29,14 @@ func mirageMirrorActivated(gs *gameengine.GameState, src *gameengine.Permanent, 
 	}
 	seat := src.Controller
 
-	// Pay {2}.
+	// Pay {2} — only when the dispatcher did not already charge the AST
+	// cost (ActivateAbility pays it before the hook; paying again here
+	// double-charged the ability and, at an exact budget, failed it).
 	s := gs.Seats[seat]
-	if s.ManaPool < 2 {
+	if !payDefensiveManaCost(src, s, abilityIdx, 2) {
 		emitFail(gs, slug, "Mirage Mirror", "insufficient_mana", nil)
 		return
 	}
-	s.ManaPool -= 2
-	gameengine.SyncManaAfterSpend(s)
 
 	// Find the best copy target -- highest-power creature, or any
 	// permanent if no creatures.

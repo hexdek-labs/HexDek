@@ -22,6 +22,9 @@ import (
 // activated-ability tap check.
 func registerCaptainSisay(r *Registry) {
 	r.OnActivated("Captain Sisay", captainSisayActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Captain Sisay")
 }
 
 func captainSisayActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -32,7 +35,7 @@ func captainSisayActivate(gs *gameengine.GameState, src *gameengine.Permanent, a
 	if abilityIdx != 0 {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, "Captain Sisay", "already_tapped", nil)
 		return
 	}

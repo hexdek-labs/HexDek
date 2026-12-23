@@ -34,6 +34,9 @@ import (
 //     Banana) over signets / mana rocks.
 func registerKiboUktabiPrince(r *Registry) {
 	r.OnActivated("Kibo, Uktabi Prince", kiboActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Kibo, Uktabi Prince")
 	r.OnTrigger("Kibo, Uktabi Prince", "permanent_ltb", kiboArtifactLTB)
 	r.OnTrigger("Kibo, Uktabi Prince", "creature_attacks", kiboAttackTrigger)
 	// Banana token's own activated ability — tap, sac, add {R}/{G}, gain 2.
@@ -48,7 +51,7 @@ func kiboActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityId
 	if abilityIdx != 0 {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
@@ -218,7 +221,7 @@ func bananaActivate(gs *gameengine.GameState, src *gameengine.Permanent, ability
 	if abilityIdx != 0 {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

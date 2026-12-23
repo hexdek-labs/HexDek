@@ -27,6 +27,9 @@ import (
 // learned them.
 func registerFelotharSteadfastCustom(r *Registry) {
 	r.OnActivated("Felothar the Steadfast", felotharSacDrawDiscard)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Felothar the Steadfast")
 }
 
 func felotharSacDrawDiscard(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -40,11 +43,11 @@ func felotharSacDrawDiscard(gs *gameengine.GameState, src *gameengine.Permanent,
 	}
 	// {3}, {T}, Sacrifice another creature — defensive cost gates for
 	// non-engine callers.
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
-	if seat.ManaPool < 3 {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && seat.ManaPool < 3 {
 		emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
 			"mana_pool": seat.ManaPool,
 		})
@@ -67,6 +70,11 @@ func felotharSacDrawDiscard(gs *gameengine.GameState, src *gameengine.Permanent,
 			bestDelta = delta
 		}
 	}
+	// Live dispatcher path: the "sacrifice another creature" cost was
+	// already paid; read the creature it sacrificed (last known info).
+	if dispatcherHandledActivationCosts(src, abilityIdx) {
+		sacrifice, _ = ctx["sacrificed_perm"].(*gameengine.Permanent)
+	}
 	if sacrifice == nil {
 		emitFail(gs, slug, src.Card.DisplayName(), "no_sacrifice_target", nil)
 		return
@@ -79,11 +87,15 @@ func felotharSacDrawDiscard(gs *gameengine.GameState, src *gameengine.Permanent,
 	if power < 0 {
 		power = 0
 	}
-	seat.ManaPool -= 3
-	gameengine.SyncManaAfterSpend(seat)
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		seat.ManaPool -= 3
+		gameengine.SyncManaAfterSpend(seat)
+	}
 	src.Tapped = true
 	// Sacrifice → graveyard.
-	gameengine.MoveCard(gs, sacrifice.Card, sacrifice.Controller, "battlefield", "graveyard", "felothar_sacrifice")
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		gameengine.MoveCard(gs, sacrifice.Card, sacrifice.Controller, "battlefield", "graveyard", "felothar_sacrifice")
+	}
 	// Draw cards == toughness.
 	drawn := 0
 	for i := 0; i < tough; i++ {

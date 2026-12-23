@@ -424,7 +424,8 @@ func coatOfArmsBonus(gs *gameengine.GameState, target *gameengine.Permanent) int
 // on Door of Destinies."
 // "Creatures you control of the chosen type get +1/+1 for each charge
 // counter on Door of Destinies."
-// Simplified: increment charge counters on cast.
+// The anthem is the generic anthem_chosen static (scales with charge
+// counters); this handler owns the chosen-type cast trigger.
 // ---------------------------------------------------------------------------
 
 func registerDoorOfDestinies(r *Registry) {
@@ -445,11 +446,11 @@ func doorOfDestiniesETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 }
 
 func doorOfDestiniesSpellCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	casterSeat, _ := ctx["caster_seat"].(int)
-	if casterSeat != perm.Controller {
+	// #1123 — only spells of the chosen type (was: every spell).
+	if chosenTypeOwnCast(perm, ctx) == nil {
 		return
 	}
-	perm.AddCounter("charge", 1)
+	gameengine.PutCountersTriggered(gs, perm, "charge", 1, perm)
 	emit(gs, "door_of_destinies_charge", "Door of Destinies", map[string]interface{}{
 		"seat":   perm.Controller,
 		"charge": perm.Counters["charge"],

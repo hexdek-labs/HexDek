@@ -30,6 +30,11 @@ import (
 //   - "If you cast it" guard mirrors the gating cyclone_summoner.go uses.
 func registerCracklingSpellslinger(r *Registry) {
 	r.OnETB("Crackling Spellslinger", cracklingSpellslingerETB)
+	// This OnETB fully implements the printed self-ETB trigger (an
+	// intervening-if the generic AST path parses to an unresolvable
+	// conditional_effect and flags as a parser gap) — suppress the AST
+	// push so the ability neither double-fires nor reports a false gap.
+	r.OwnsETBTrigger("Crackling Spellslinger")
 	r.OnTrigger("Crackling Spellslinger", "spell_cast", cracklingSpellslingerSpellCast)
 }
 

@@ -20,6 +20,9 @@ import (
 //     that the controller owns, and push a copy of it.
 func registerStrionicResonator(r *Registry) {
 	r.OnActivated("Strionic Resonator", strionicResonatorActivated)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Strionic Resonator")
 }
 
 func strionicResonatorActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -31,16 +34,18 @@ func strionicResonatorActivated(gs *gameengine.GameState, src *gameengine.Perman
 
 	// Pay {2} + tap.
 	s := gs.Seats[seat]
-	if s.ManaPool < 2 {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && s.ManaPool < 2 {
 		emitFail(gs, slug, "Strionic Resonator", "insufficient_mana", nil)
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, "Strionic Resonator", "already_tapped", nil)
 		return
 	}
-	s.ManaPool -= 2
-	gameengine.SyncManaAfterSpend(s)
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		s.ManaPool -= 2
+		gameengine.SyncManaAfterSpend(s)
+	}
 	src.Tapped = true
 
 	// Find the most recent triggered ability on the stack that we control.

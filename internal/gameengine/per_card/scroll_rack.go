@@ -14,14 +14,14 @@ import (
 //	any order.
 //
 // {2} Artifact. Premier hand-sculpting tool — swaps stuck cards (lands
-// or low-impact draws mid-game) for fresh draws from the top of the
+// or low-impact draws mid-game) for cards from the top of the
 // library. The swapped-out cards then queue up as the next N draws.
 //
 // Implementation:
 //   - OnActivated(ability 0): {1}, {T} mana-then-tap cost; pick N
 //     "worst" cards from hand using sylvanCardKeepScore as the cut
-//     heuristic (lands and 1-CMC cantrips go first); exile them; draw
-//     N from top of library; place the exiled N back on top.
+//     heuristic (lands and 1-CMC cantrips go first); exile them; put
+//     N from the top of the library into hand; place the exiled N back on top.
 //   - N is capped at min(handSize, librarySize, 4). The cap avoids
 //     emptying the hand and keeps the swap behavior conservative for
 //     fuzz / parity stability.
@@ -31,6 +31,9 @@ import (
 //     we exile are similar-quality so ordering is mostly cosmetic.
 func registerScrollRack(r *Registry) {
 	r.OnActivated("Scroll Rack", scrollRackActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Scroll Rack")
 }
 
 func scrollRackActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -41,7 +44,7 @@ func scrollRackActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	if abilityIdx != 0 {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, "Scroll Rack", "already_tapped", nil)
 		return
 	}
@@ -53,7 +56,7 @@ func scrollRackActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	if s == nil || s.Lost {
 		return
 	}
-	if s.ManaPool < 1 {
+	if !dispatcherHandledActivationCosts(src, abilityIdx) && s.ManaPool < 1 {
 		emitFail(gs, slug, "Scroll Rack", "insufficient_mana", nil)
 		return
 	}
@@ -63,8 +66,10 @@ func scrollRackActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	}
 
 	// Pay {1}, tap.
-	s.ManaPool -= 1
-	gameengine.SyncManaAfterSpend(s)
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		s.ManaPool -= 1
+		gameengine.SyncManaAfterSpend(s)
+	}
 	src.Tapped = true
 
 	// Pick N cards to exile. Cap conservatively at min(hand, library, 4).
@@ -123,12 +128,13 @@ func scrollRackActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 		gameengine.MoveCard(gs, c, seat, "hand", "exile", "scroll_rack_exile")
 	}
 
-	// Draw N from top of library.
-	drawn := []*gameengine.Card{}
-	for i := 0; i < len(picks); i++ {
-		c := drawOne(gs, seat, "Scroll Rack")
-		if c != nil {
-			drawn = append(drawn, c)
+	// Put the top cards into hand as zone changes. Draw effects do not apply.
+	count := min(len(picks), len(s.Library))
+	topCards := append([]*gameengine.Card(nil), s.Library[:count]...)
+	movedToHand := 0
+	for _, card := range topCards {
+		if gameengine.MoveCard(gs, card, seat, "library", "hand", "scroll_rack_to_hand").FinalZone == "hand" {
+			movedToHand++
 		}
 	}
 
@@ -151,9 +157,9 @@ func scrollRackActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	}
 
 	emit(gs, slug, "Scroll Rack", map[string]interface{}{
-		"seat":     seat,
-		"swapped":  len(picks),
-		"drew":     len(drawn),
-		"hand_now": len(s.Hand),
+		"seat":          seat,
+		"swapped":       len(picks),
+		"moved_to_hand": movedToHand,
+		"hand_now":      len(s.Hand),
 	})
 }

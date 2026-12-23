@@ -2576,24 +2576,24 @@ func resolveFight(gs *GameState, src *Permanent, e *gameast.Fight) {
 	if a == nil || b == nil {
 		return
 	}
-	// CR §701.12c: both fighters deal damage SIMULTANEOUSLY equal to their
+	// CR §701.14a: both fighters deal damage SIMULTANEOUSLY equal to their
 	// power. Capture both powers BEFORE dealing any damage so A killing or
 	// shrinking B doesn't change the damage B deals back (and vice versa).
-	// r84 — widening rule: §701.12c says "equal to its power", which is the
+	// r84 — widening rule: §701.14a says "equal to its power", which is the
 	// EFFECTIVE power, so an anthem or a layer-7b set-power effect has to
 	// count. a.Power() is layer-blind; a Humbled 1/1 was fighting for its
 	// printed 5.
 	aPow := gs.PowerOf(a)
 	bPow := gs.PowerOf(b)
 
-	// A always deals damage to B. The damage is dealt BY A (CR §701.12c, NOT
+	// A always deals damage to B. The damage is dealt BY A (CR §701.14a, NOT
 	// combat damage) so it routes through the canonical noncombat-damage path
 	// (replacement §614, prevention §615, MarkedDamage, deals-damage triggers)
 	// and applies A's deathtouch / lifelink. The old code raw-incremented
 	// MarkedDamage, silently skipping lifelink and every deals-damage trigger.
 	dealFightDamage(gs, a, b, aPow)
 
-	// B deals damage to A only for mutual fights (CR §701.12), not bites.
+	// B deals damage to A only for mutual fights (CR §701.14), not bites.
 	if !e.OneSided {
 		dealFightDamage(gs, b, a, bPow)
 	}
@@ -2611,6 +2611,32 @@ func resolveFight(gs *GameState, src *Permanent, e *gameast.Fight) {
 			"a_pow":  aPow,
 			"b_pow":  bPow,
 			"mutual": !e.OneSided,
+		},
+	})
+}
+
+// FightPermanents makes a and b fight (CR §701.14a): each deals damage equal
+// to its effective power to the other, simultaneously (both powers are read
+// before any damage), through the canonical noncombat-damage path with
+// deathtouch and lifelink. Per-card handlers that resolve a fight outside
+// the AST Fight effect must use this rather than marking damage by hand.
+func FightPermanents(gs *GameState, a, b *Permanent, src *Permanent) {
+	if gs == nil || a == nil || b == nil {
+		return
+	}
+	aPow := gs.PowerOf(a)
+	bPow := gs.PowerOf(b)
+	dealFightDamage(gs, a, b, aPow)
+	dealFightDamage(gs, b, a, bPow)
+	gs.LogEvent(Event{
+		Kind:   "fight",
+		Source: sourceName(src),
+		Details: map[string]interface{}{
+			"a":      a.Card.DisplayName(),
+			"b":      b.Card.DisplayName(),
+			"a_pow":  aPow,
+			"b_pow":  bPow,
+			"mutual": true,
 		},
 	})
 }

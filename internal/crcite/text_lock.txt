@@ -55,6 +55,7 @@
 112.1	cfa351ae40a7	A spell is a card on the stack. As the first step of being cast (see rule 601, “Casting Spells”), the card becomes a spell and is moved to the top of the stack from the zone it was in, which is usually its owner’s hand. (See rule 405, “Stack.”) A spell remains on the stack as a spell until it resolves (see rule 608, “Resolving Spells and Abilities”), is countered (see rule 701.6), or otherwise leaves the stack. For more information, see section 6, “Spells, Abilities, and Effects.”
 113.7a	6eafae30a8ed	The source of an ability is the object that generated it. The source of an activated ability on the stack is the object whose ability was activated. The source of a triggered ability (other than a delayed triggered ability) on the stack, or one that has triggered and is waiting to be put on the stack, is the object whose ability triggered. To determine the source of a delayed triggered ability, see rules 603.7d–f.
 113.9	46874043e754	Activated and triggered abilities on the stack aren’t spells, and therefore can’t be countered by anything that counters only spells. Activated and triggered abilities on the stack can be countered by effects that specifically counter abilities. Static abilities don’t use the stack and thus can’t be countered at all.
+114.1	de2b26725ded	Some effects put emblems into the command zone. An emblem is a marker used to represent an object that has one or more abilities, but usually no other characteristics.
 115.2	f2b40d410e31	Only permanents are legal targets for spells and abilities, unless a spell or ability (a) specifies that it can target an object in another zone or a player, or (b) targets an object that can’t exist on the battlefield, such as a spell or ability. See also rule 115.4.
 115.3	5e85b0a5d904	The same target can’t be chosen multiple times for any one instance of the word “target” on a spell or ability. If the spell or ability uses the word “target” in multiple places, the same object or player can be chosen once for each instance of the word “target” (as long as it fits the targeting criteria). This rule applies both when choosing targets for a spell or ability and when changing targets or choosing new targets for a spell or ability (see rule 115.7).
 115.4	a513f17204b1	Some spells and abilities that refer to damage require “any target,” “another target,” “two targets,” or similar rather than “target [something].” These targets may be creatures, players, planeswalkers, or battles. Other game objects, such as noncreature artifacts or spells, can’t be chosen.
@@ -87,6 +88,7 @@
 122.1h	7da8a7a6380e	A counter is a marker placed on an object or player that modifies its characteristics and/or interacts with a rule, ability, or effect. Counters are not objects and have no characteristics. Notably, a counter is not a token, and a token is not a counter. Counters with the same name or description are interchangeable.
 122.3	9e8bcb230b00	If a permanent has both a +1/+1 counter and a -1/-1 counter on it, N +1/+1 and N -1/-1 counters are removed from it as a state-based action, where N is the smaller of the number of +1/+1 and -1/-1 counters on it. See rule 704.
 122.4	bc0bf89adc74	If a permanent with an ability that says it can’t have more than N counters of a certain kind on it has more than N counters of that kind on it, all but N of those counters are removed from it as a state-based action. See rule 704.
+122.5	cc63ef41ceb1	If an effect says to “move” a counter, it means to remove that counter from the object it’s currently on and put it onto a second object. If either of these actions isn’t possible, it’s not possible to move a counter, and no counter is removed from or put onto anything. This may occur if the first and second objects are the same object; if the first object doesn’t have the appropriate kind of counter on it; if the second object can’t have counters put onto it; or if either object is no longer in the correct zone.
 122.6	6f4b35e0c66a	Some spells and abilities refer to counters being put on an object. This refers to putting counters on that object while it’s on the battlefield and also to an object that’s given counters as it enters the battlefield.
 201.3a	7f348689a49b	Some cards with different English names are treated as though they had the same English name. Pairs of cards with this property have names that are interchangeable.
 202.1a	a8b14fcf5b25	A card’s mana cost is indicated by mana symbols near the top of the card. (See rule 107.4.) On most cards, these symbols are printed in the upper right corner. Some cards from the Future Sight set have alternate frames in which the mana symbols appear to the left of the illustration.
@@ -300,7 +302,8 @@
 701.10	e5980a6bf24d	Double
 701.11	d6f7e2159682	Triple
 701.12	4404dd82802b	Exchange
-701.12c	972a60b50d81	Exchange
+701.14	7ae12489c665	Fight
+701.14a	6a73b687929d	Fight
 701.15	40acc58ad730	Goad
 701.15a	8cb1a41f73c3	Goad
 701.15b	530ba22937fb	Goad
@@ -308,7 +311,6 @@
 701.16	6b62f3e138a1	Investigate
 701.16a	4f3b7062eb4a	Investigate
 701.17	61d25dd6e8d6	Mill
-701.17b	4a50226ec91b	Mill
 701.18	297ee47335fe	Play
 701.18a	008fdfd891ea	Play
 701.18b	158d99f89f28	Play

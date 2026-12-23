@@ -49,6 +49,15 @@ type Registry struct {
 	// (replacement/static registration, e.g. the ETB-doubler family)
 	// and the AST trigger keeps firing.
 	ownsETBTrigger map[string]bool
+	// ownsActivatedEffect marks cards whose OnActivated handler FULLY
+	// IMPLEMENTS every non-cost part of the card's activated abilities —
+	// the dispatcher skips resolving the AST effect after the hook. Plain
+	// OnActivated registrations without this mark keep the historical
+	// hook-then-AST behaviour (handlers that defer to the AST for some
+	// ability indices rely on it).
+	// Value nil = every activated ability; otherwise the owned AST
+	// ability indices.
+	ownsActivatedEffect map[string]map[int]bool
 }
 
 // ETBHandler fires when a permanent with the registered name enters the
@@ -91,6 +100,8 @@ func newRegistry() *Registry {
 		onTrigger:         map[string]map[string][]TriggerHandler{},
 		onEminenceTrigger: map[string]map[string][]TriggerHandler{},
 		ownsETBTrigger:    map[string]bool{},
+
+		ownsActivatedEffect: map[string]map[int]bool{},
 	}
 }
 
@@ -961,6 +972,57 @@ func (r *Registry) OwnsETBTrigger(cardName string) {
 	bumpRegistryGeneration()
 }
 
+// OwnsActivatedEffect declares that cardName's OnActivated handler fully
+// implements its activated abilities' effects, so the dispatcher must NOT
+// also resolve the AST effect (which would apply it twice). With no
+// indices it covers every activated ability; with indices, only those AST
+// ability indices (a handler that owns one ability and leaves another —
+// typically a plain mana ability — to the AST).
+func (r *Registry) OwnsActivatedEffect(cardName string, abilityIdx ...int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ownsActivatedEffect == nil {
+		r.ownsActivatedEffect = map[string]map[int]bool{}
+	}
+	key := normalizeName(cardName)
+	if len(abilityIdx) == 0 {
+		r.ownsActivatedEffect[key] = nil
+	} else {
+		set, had := r.ownsActivatedEffect[key]
+		if had && set == nil {
+			bumpRegistryGeneration()
+			return // already owns everything
+		}
+		if set == nil {
+			set = map[int]bool{}
+		}
+		for _, i := range abilityIdx {
+			set[i] = true
+		}
+		r.ownsActivatedEffect[key] = set
+	}
+	bumpRegistryGeneration()
+}
+
+// OwnsActivated reports whether cardName declared ownership of the
+// activated ability at abilityIdx (same lookupCandidates resolution as
+// dispatch).
+func OwnsActivated(cardName string, abilityIdx int) bool {
+	reg := Global()
+	reg.mu.RLock()
+	defer reg.mu.RUnlock()
+	for _, k := range lookupCandidates(cardName) {
+		set, ok := reg.ownsActivatedEffect[k]
+		if !ok {
+			continue
+		}
+		if set == nil || set[abilityIdx] {
+			return true
+		}
+	}
+	return false
+}
+
 // OwnsETB reports whether cardName declared self-ETB ownership. Uses
 // the same lookupCandidates name resolution as dispatch so DFC full
 // names ("Front // Back") match front-face registrations.
@@ -1080,6 +1142,7 @@ func installEngineHooks() {
 	gameengine.HasTriggerHook = HasTrigger
 	gameengine.HasETBHook = OwnsETB
 	gameengine.HasActivatedHook = HasActivated
+	gameengine.HasActivatedOwnerHook = OwnsActivated
 }
 
 // registerDefaults is populated by handlers.go — the card-specific
@@ -1168,7 +1231,6 @@ func registerDefaults() {
 	// Batch #7 — portfolio staples: fetchlands, shocklands, tutors,
 	// utility lands, removal, fast mana, card advantage.
 	registerFetchlands(Global())
-	registerShocklands(Global())
 	registerDemonicTutor(Global())
 	registerVampiricTutor(Global())
 	registerMysticalTutor(Global())
@@ -2623,6 +2685,20 @@ func registerDefaults() {
 	// Batch AL — copy / clone family stress-tested by the Loki 100K
 	// Naru Meha + Panharmonicon residual. Shares cloneVariantETB.
 	registerBatchALClonesR60(Global())
+
+	// #1123 — "of the chosen type" triggers reading
+	// Permanent.ChosenCreatureType (Chronicle of Victory, Vanquisher's
+	// Banner, Reflections of Littjara, Kindred Discovery).
+	registerChosenTypeTriggers1123(Global())
+
+	// Live gap list — The Ozolith (both printed triggers were inert).
+	registerTheOzolith(Global())
+
+	// Live gap list — the five Fate Reforged Sieges (choose Khans or
+	// Dragons; both modes were inert).
+	registerSieges(Global())
+	// Live gap list — Ertai Resurrected's modal ETB (modal_header_typed).
+	registerErtaiResurrected(Global())
 }
 
 func init() {

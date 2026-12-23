@@ -25,6 +25,11 @@ import (
 //     so commander redirect and ZCT fire properly.
 func registerCycloneSummoner(r *Registry) {
 	r.OnETB("Cyclone Summoner", cycloneSummonerETB)
+	// This OnETB fully implements the printed self-ETB trigger (an
+	// intervening-if the generic AST path parses to an unresolvable
+	// conditional_effect and flags as a parser gap) — suppress the AST
+	// push so the ability neither double-fires nor reports a false gap.
+	r.OwnsETBTrigger("Cyclone Summoner")
 }
 
 func cycloneSummonerETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

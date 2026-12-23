@@ -21,6 +21,10 @@ import (
 //     Pantlaza's path.
 func registerGeologicalAppraiser(r *Registry) {
 	r.OnETB("Geological Appraiser", geologicalAppraiserETB)
+	// This OnETB fully implements the printed self-ETB / as-enters
+	// ability, which the generic AST path cannot resolve (parser_gap on
+	// every entry) — suppress the AST push.
+	r.OwnsETBTrigger("Geological Appraiser")
 }
 
 func geologicalAppraiserETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

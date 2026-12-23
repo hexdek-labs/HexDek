@@ -395,7 +395,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// -----------------------------------------------------------------
 	// Fight each other — "those creatures fight each other." Delegate
 	// to the Fight effect handler which performs mutual damage exchange
-	// between two creatures (CR §701.12).
+	// between two creatures (CR §701.14).
 	// -----------------------------------------------------------------
 	case "fight_each_other":
 		ResolveEffect(gs, src, &gameast.Fight{})
@@ -1717,6 +1717,14 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			},
 		})
 
+	case "becomes_creature_subject":
+		// Self-animating artifacts with a printed N/M (keyrunes, totems,
+		// monuments, Firdoch Core, Guardian Idol). Copy / targeted /
+		// choose-a-type variants are not handled and keep the gap.
+		if !resolveBecomesCreatureSubject(gs, src, e) {
+			resolveModificationGap(gs, src, e)
+		}
+
 	case "animate_subject":
 		// CR §706 — manland animation carried as key/value arg pairs
 		// (Mutavault, Mishra's Factory, Inkmoth/Blinkmoth Nexus, Treetop
@@ -2679,29 +2687,106 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		})
 
 	// -----------------------------------------------------------------
-	// choose_type (58) — "choose a creature type." Real handler
-	// analogous to choose_color: pick a random creature type from a
-	// representative set.
+	// choose_type / choose_creature_type_typed — "choose a creature
+	// type." Stores the choice on the source permanent so "of the chosen
+	// type" readers can consult it (#1123). See chosen_creature_type.go.
 	// -----------------------------------------------------------------
-	case "choose_type":
-		creatureTypes := []string{
-			"human", "elf", "goblin", "merfolk", "zombie",
-			"vampire", "dragon", "angel", "demon", "soldier",
-			"wizard", "cleric", "rogue", "warrior", "beast",
-			"elemental", "spirit", "knight", "cat", "bird",
+	case "pay_mana_typed":
+		// "you may pay {N}" — see reflexive_follow.go.
+		resolvePayManaTyped(gs, src, e)
+
+	case "energy_pay":
+		// "you may pay {E}{E}" — see reflexive_follow.go.
+		resolveEnergyPay(gs, src, e)
+	case "end_the_turn":
+		// CR 724.1 — see end_the_turn.go.
+		EndTheTurn(gs, controllerSeat(src), src)
+
+	case "choose_card_name_typed":
+		// "choose a [nonland] card name" — see chosen_card_name.go.
+		resolveChooseCardName(gs, src)
+	case "lose_half_life":
+		// "that player loses half their life, rounded up|down" — the
+		// damaged player comes from the trigger's event context.
+		if !resolveLoseHalfLife(gs, src, e) {
+			resolveModificationGap(gs, src, e)
 		}
-		chosen := creatureTypes[0]
-		if gs.Rng != nil {
-			chosen = creatureTypes[gs.Rng.Intn(len(creatureTypes))]
+
+	case "counters_var_on_this":
+		// "put that many +1/+1 counters on this creature".
+		if !resolveCountersVarOnThis(gs, src) {
+			resolveModificationGap(gs, src, e)
 		}
-		gs.LogEvent(Event{
-			Kind:   "choose_type",
-			Seat:   controllerSeat(src),
-			Source: sourceName(src),
-			Details: map[string]interface{}{
-				"chosen_type": chosen,
-			},
-		})
+
+	case "energy_gain":
+		// "you get N {E}" / "you get that many {E}".
+		if !resolveEnergyGain(gs, src, e) {
+			resolveModificationGap(gs, src, e)
+		}
+
+	case "choose":
+		// "choose a color [other than X]" — see chosen_color.go. The other
+		// `choose` forms (faction / card type / number / direction) have no
+		// reader yet and stay visible as gaps.
+		if strings.EqualFold(modArgString(e.Args, 0), "color") {
+			resolveChooseColor(gs, src)
+		} else {
+			resolveModificationGap(gs, src, e)
+		}
+
+	case "may_pay_amount":
+		// "you may pay {X}" — see reflexive_follow.go.
+		resolveMayPayAmount(gs, src)
+
+	case "choose_type", "choose_creature_type_typed":
+		resolveChooseCreatureType(gs, src)
+
+	// library_tuck — "put target card from a graveyard on the bottom of its
+	// owner's library". See library_tuck.go.
+	case "library_tuck":
+		if !resolveLibraryTuck(gs, src) {
+			resolveModificationGap(gs, src, e)
+		}
+
+	// may_play_exiled / play_exiled_cards — "you may play that card this
+	// turn" after an exile clause. See may_play_exiled.go.
+	case "may_play_exiled", "play_exiled_cards":
+		if !resolveMayPlayExiled(gs, src, modArgString(e.Args, 0)) {
+			resolveModificationGap(gs, src, e)
+		}
+
+	// emblem_typed — "you get an emblem with '…'" (CR 114). See emblems.go.
+	case "emblem_typed":
+		if !CreateEmblem(gs, controllerSeat(src), sourceName(src), modArgString(e.Args, 0)) {
+			resolveModificationGap(gs, src, e)
+		}
+
+	// modal_header_typed — "choose one / up to N —" with bulleted modes.
+	// See modal_header.go.
+	case "modal_header_typed":
+		if !resolveModalHeader(gs, src, e) {
+			resolveModificationGap(gs, src, e)
+		}
+
+	// manifest_typed — "manifest the top [N] card(s) of your library"
+	// (Sultai Emissary, Mastery of the Unseen, Temur War Shaman …). Had no
+	// case; ApplyManifestTop is the CR 701.40 primitive.
+	case "manifest_typed":
+		n := 1
+		if len(e.Args) > 0 {
+			if v, ok := asIntLayer(e.Args[0]); ok && v > 0 {
+				n = v
+			}
+		}
+		ApplyManifestTop(gs, controllerSeat(src), n)
+
+	// swap_pt_typed — "switch [this creature's | target creature's] power
+	// and toughness until end of turn" (Aquamoeba, Merfolk Thaumaturgist,
+	// Twisted Image …). Routes through the existing 7e switch.
+	case "swap_pt_typed":
+		if !resolveSwapPTTyped(gs, src) {
+			resolveModificationGap(gs, src, e)
+		}
 
 	// -----------------------------------------------------------------
 	// attach_pronoun_to (49) — "attach it to target creature." Aura/
@@ -2885,6 +2970,89 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			Details: map[string]interface{}{
 				"raw":      udeRaw,
 				"resolved": udeResolved,
+			},
+		})
+
+	// -----------------------------------------------------------------
+	// creatures_gain_keyword_eot (30 cards) — "creatures you control gain
+	// <kw>[, <kw>, and <kw>] until end of turn" (Flawless Maneuver,
+	// Akroma's Will, Unbreakable Formation, Leonardo, the Balance ...).
+	// Fell to the default (parser_gap, nothing granted). Every corpus use
+	// is "creatures you control"; the grant rides GrantedAbilities, which
+	// the cleanup sweep clears (until end of turn). Args that are not a
+	// plain grantable keyword ("that ability", "protection from ...") are
+	// skipped rather than guessed.
+	// -----------------------------------------------------------------
+	case "creatures_gain_keyword_eot":
+		ckSeat := controllerSeat(src)
+		var ckKws []string
+		for _, a := range e.Args {
+			if kw, ok := a.(string); ok {
+				kw = strings.ToLower(strings.TrimSpace(kw))
+				if grantableKeywordVocab[kw] {
+					ckKws = append(ckKws, kw)
+				}
+			}
+		}
+		ckGranted := 0
+		if ckSeat >= 0 && ckSeat < len(gs.Seats) && gs.Seats[ckSeat] != nil && len(ckKws) > 0 {
+			for _, p := range gs.Seats[ckSeat].Battlefield {
+				if p == nil || !gs.IsCreatureOf(p) {
+					continue
+				}
+				p.GrantedAbilities = append(p.GrantedAbilities, ckKws...)
+				ckGranted++
+			}
+			gs.InvalidateCharacteristicsCache()
+		}
+		gs.LogEvent(Event{
+			Kind:   "grant_ability",
+			Seat:   ckSeat,
+			Source: sourceName(src),
+			Amount: ckGranted,
+			Details: map[string]interface{}{
+				"keywords": ckKws,
+				"scope":    "creatures_you_control",
+				"duration": "until_end_of_turn",
+			},
+		})
+
+	// -----------------------------------------------------------------
+	// cant_gain_life_typed — "[your opponents | players] can't gain life
+	// this turn" (Roiling Vortex's {R} ability). Stamps a turn-keyed seat
+	// flag GainLife consults, so it expires on its own at end of turn.
+	// -----------------------------------------------------------------
+	case "cant_gain_life_typed":
+		cgSeat := controllerSeat(src)
+		cgWho := strings.ToLower(modArgString(e.Args, 0))
+		var cgSeats []int
+		for i, st := range gs.Seats {
+			if st == nil || st.Lost {
+				continue
+			}
+			switch {
+			case strings.HasPrefix(cgWho, "opponent"):
+				if i == cgSeat {
+					continue
+				}
+			case cgWho == "you":
+				if i != cgSeat {
+					continue
+				}
+			}
+			if st.Flags == nil {
+				st.Flags = map[string]int{}
+			}
+			st.Flags[flagCantGainLifeTurn] = gs.Turn + 1
+			cgSeats = append(cgSeats, i)
+		}
+		gs.LogEvent(Event{
+			Kind:   "cant_gain_life",
+			Seat:   cgSeat,
+			Source: sourceName(src),
+			Details: map[string]interface{}{
+				"seats":    cgSeats,
+				"duration": "this_turn",
 			},
 		})
 
@@ -5009,6 +5177,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// #1127 — variable-count mill ("half their library", "x cards, where x
+	// is …", "cards equal to …"). See residual_mill_count.go.
+	if resolveMillCountResidual(gs, src, raw) {
+		return true
+	}
+
 	// Until-EOT keyword grants ("<subject> gains <evergreen kw(s)> until end
 	// of turn") — Heroic Intervention / The Crowd Goes Wild / Dinosaur
 	// Stampede + the keyword-grant arms of modal Charms/Commands. See
@@ -5260,7 +5434,7 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	}
 
 	if reResEndTurn.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "end_turn", Seat: seat, Source: sourceName(src)})
+		EndTheTurn(gs, seat, src)
 		return true
 	}
 

@@ -28,6 +28,11 @@ import (
 //     printed text only shuffles "if you search").
 func registerClaimJumper(r *Registry) {
 	r.OnETB("Claim Jumper", claimJumperETB)
+	// This OnETB fully implements the printed self-ETB trigger (an
+	// intervening-if the generic AST path parses to an unresolvable
+	// conditional_effect and flags as a parser gap) — suppress the AST
+	// push so the ability neither double-fires nor reports a false gap.
+	r.OwnsETBTrigger("Claim Jumper")
 }
 
 func claimJumperETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

@@ -32,6 +32,9 @@ import (
 //     the audit can find it.
 func registerObekaBruteChronologistCustom(r *Registry) {
 	r.OnActivated("Obeka, Brute Chronologist", obekaEndTheTurn)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Obeka, Brute Chronologist")
 }
 
 func obekaEndTheTurn(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -39,41 +42,18 @@ func obekaEndTheTurn(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
 	src.Tapped = true
 
-	// Exile (countersub) all stack items so the stack effectively empties
-	// when resolution next walks it.
-	exiledFromStack := 0
-	for _, item := range gs.Stack {
-		if item == nil || item.Countered {
-			continue
-		}
-		item.Countered = true
-		exiledFromStack++
-	}
-
-	// Mark the request — an honest end-the-turn loop short-circuit is a
-	// partial since the engine doesn't yet model "skip to cleanup" cleanly.
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["end_turn_requested"] = 1
-
-	gs.LogEvent(gameengine.Event{
-		Kind:   "end_turn",
-		Seat:   src.Controller,
-		Source: src.Card.DisplayName(),
-		Details: map[string]interface{}{
-			"exiled_from_stack": exiledFromStack,
-		},
-	})
-
-	emitPartial(gs, slug, src.Card.DisplayName(),
-		"phase machinery: cleanup-step jump + UEOT-effect expiration not modeled")
+	// "The player whose turn it is may end the turn" — CR 724.1 via the
+	// shared primitive (exile the stack, lose end-step delayed triggers,
+	// skip to cleanup). The old version set an "end_turn_requested" flag
+	// that nothing read, so the turn never actually ended.
+	exiledFromStack := len(gs.Stack)
+	gameengine.EndTheTurn(gs, gs.Active, src)
 
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":              src.Controller,

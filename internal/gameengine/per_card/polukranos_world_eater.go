@@ -28,9 +28,8 @@ import (
 //     (one per opponent), up to X targets total. Sort by power desc so
 //     when X < #opponents, we hit the biggest threats first.
 //   - Each fight: Polukranos and the target each take damage equal to
-//     the other's power, marked via "damage_marked" counter so SBAs
-//     resolve lethals later (matches the Nessian Wilds Ravager pattern
-//     in this codebase). Polukranos may die after a single fight if
+//     the other's power, via gameengine.FightPermanents (#1136: this
+//     used to write an unread "damage_marked" counter). Polukranos may die after a single fight if
 //     the target's power >= 5 — that's the rules-correct outcome.
 //   - Hexproof / shroud target legality is engine-side; this handler
 //     trusts the activation passed legality at cast time.
@@ -99,12 +98,11 @@ func polukranosActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 		return
 	}
 
-	polukranosPower := src.Power()
+	polukranosPower := gs.PowerOf(src)
 	var targets []string
 	for _, p := range picks {
-		tgtPower := p.perm.Power()
-		p.perm.AddCounter("damage_marked", polukranosPower)
-		src.AddCounter("damage_marked", tgtPower)
+		// #1136 — real fight damage (was an unread "damage_marked" counter).
+		gameengine.FightPermanents(gs, src, p.perm, src)
 		targets = append(targets, p.perm.Card.DisplayName())
 	}
 	gs.InvalidateCharacteristicsCache()

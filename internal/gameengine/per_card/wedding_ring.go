@@ -30,6 +30,11 @@ import (
 //   - "during their turn" gates on gs.Active == drawer/gainer.
 func registerWeddingRing(r *Registry) {
 	r.OnETB("Wedding Ring", weddingRingETB)
+	// This OnETB fully implements the printed self-ETB trigger (an
+	// intervening-if the generic AST path parses to an unresolvable
+	// conditional_effect and flags as a parser gap) — suppress the AST
+	// push so the ability neither double-fires nor reports a false gap.
+	r.OwnsETBTrigger("Wedding Ring")
 	r.OnTrigger("Wedding Ring", "card_drawn", weddingRingCardDrawn)
 	r.OnTrigger("Wedding Ring", "life_gained", weddingRingLifeGained)
 }
