@@ -1517,6 +1517,10 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 			seats = append(seats, seat)
 		}
 	}
+	if e.Count.IsStr && e.Count.Str == RepeatMillTwoOnSharedNonlandColor {
+		resolveRepeatMillTwo(gs, src, seats)
+		return
+	}
 	logMillResults(gs, src, MillBatch(gs, seats, count, src))
 }
 
