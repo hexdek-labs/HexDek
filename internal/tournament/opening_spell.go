@@ -46,6 +46,7 @@ func tryCastOpeningSpell(gs *gameengine.GameState, seat *gameengine.Seat) bool {
 			return false
 		}
 		if observation != nil {
+			observation.SetNoStackReason("mana_ability")
 			gs.Legality.FinishActivation(gs, observation, nil)
 		}
 	}

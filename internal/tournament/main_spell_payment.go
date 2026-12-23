@@ -58,6 +58,10 @@ func tapPlannedManaLands(gs *gameengine.GameState, seat *gameengine.Seat, plan [
 			return false
 		}
 		if observation != nil {
+			// A land's mana ability resolves inline (CR 605.3a); declare it
+			// so the legality validator does not read the missing stack item
+			// as a denied response window.
+			observation.SetNoStackReason("mana_ability")
 			gs.Legality.FinishActivation(gs, observation, nil)
 		}
 	}

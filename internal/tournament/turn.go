@@ -1299,6 +1299,7 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		legalityObs := gs.Legality.BeginActivation(gs, seat.Idx, p, -1, nil)
 		if gameengine.TapLandForMana(gs, seat, p, nil) {
 			if legalityObs != nil {
+				legalityObs.SetNoStackReason("mana_ability")
 				gs.Legality.FinishActivation(gs, legalityObs, nil)
 			}
 		} else if legalityObs != nil {
