@@ -392,6 +392,16 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	if gs.CheckEnd() || seat.Lost {
 		return
 	}
+	// "At the beginning of each of your main phases" (Frontier Siege) —
+	// the precombat twin of postcombat_main_controller below.
+	gameengine.FireCardTrigger(gs, "precombat_main_controller", map[string]interface{}{
+		"active_seat": active,
+	})
+	gameengine.StateBasedActions(gs)
+	drainStack(gs)
+	if gs.CheckEnd() || seat.Lost {
+		return
+	}
 	// Paradigm — cast free copies of paradigm-exiled cards.
 	gameengine.ResolveParadigmCopies(gs, active)
 	if gs.CheckEnd() || seat.Lost {

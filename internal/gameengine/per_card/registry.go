@@ -2694,6 +2694,10 @@ func registerDefaults() {
 
 	// Live gap list — The Ozolith (both printed triggers were inert).
 	registerTheOzolith(Global())
+
+	// Live gap list — the five Fate Reforged Sieges (choose Khans or
+	// Dragons; both modes were inert).
+	registerSieges(Global())
 }
 
 func init() {
