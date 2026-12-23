@@ -35,6 +35,11 @@ import (
 //     (N = burden counters AFTER incrementing, per the "then" clause).
 func registerTheOneRing(r *Registry) {
 	r.OnETB("The One Ring", theOneRingETB)
+	// This OnETB fully implements the printed self-ETB trigger (an
+	// intervening-if the generic AST path parses to an unresolvable
+	// conditional_effect and flags as a parser gap) — suppress the AST
+	// push so the ability neither double-fires nor reports a false gap.
+	r.OwnsETBTrigger("The One Ring")
 	r.OnActivated("The One Ring", theOneRingActivated)
 	r.OnTrigger("The One Ring", "upkeep_controller", theOneRingUpkeep)
 }
