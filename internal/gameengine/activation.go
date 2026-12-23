@@ -49,6 +49,7 @@ import (
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
+	"github.com/hexdek/hexdek/internal/gameengine/per_card/specs"
 )
 
 // itoa is a tiny, allocation-free int-to-string conversion. Shared by
@@ -544,6 +545,60 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	// no sacrifice cost or no announce-time pick ran.
 	var plannedSacrifice *Permanent
 
+	activationRules := specs.ActivatedAbility(perm.Card.DisplayName(), abilityIdx)
+	if activationRules.SacrificeCreature {
+		if ab == nil {
+			ab = &gameast.Activated{}
+		}
+		activation := *ab
+		activation.Cost.Sacrifice = &gameast.Filter{Base: "creature", YouControl: true}
+		activation.Effect = nil // the per-card handler uses the paid sacrifice
+		ab = &activation
+	}
+	if activationRules.TargetPlayer {
+		filter := gameast.Filter{Base: "player", Targeted: true}
+		if targets == nil {
+			targets = AnnounceTargets(gs, perm, seatIdx, filter)
+		}
+		if len(targets) != 1 || !targetInLegalSet(targets[0], legalSinglePlayerTargets(gs, filter, seatIdx)) {
+			return &CastError{Reason: "no_legal_mill_target"}
+		}
+	}
+
+	var milledTarget milledActivationTarget
+	if rule := activationRules.MilledReturn; rule.CardType != "" {
+		legal := milledGraveyardTargets(gs, rule.CardType)
+		if targets == nil && len(legal) > 0 {
+			choice := legal[0]
+			if hat := gs.Seats[seatIdx].Hat; hat != nil {
+				filter := gameast.Filter{Base: rule.CardType, Targeted: true}
+				picked := hat.ChooseTarget(gs, seatIdx, filter, legal)
+				if targetInLegalSet(picked, legal) {
+					choice = picked
+				}
+			}
+			targets = []Target{choice}
+		}
+		if len(targets) != 1 || !targetInLegalSet(targets[0], legal) {
+			return &CastError{Reason: "no_legal_milled_graveyard_target"}
+		}
+		milledTarget = milledActivationTarget{rule: rule, timestamp: targets[0].Card.milledGraveyardStamp}
+	}
+
+	counterTargetsAnnounced := false
+	if ab != nil {
+		if _, _, ok := creatureCounterTargetBounds(ab.Effect); ok {
+			if ab.Cost.Sacrifice != nil {
+				plannedSacrifice = FindSacrificeTarget(gs, seatIdx, perm, ab.Cost.Sacrifice)
+			}
+			picked, err := planCreatureCounterTargets(gs, perm, seatIdx, ab.Effect, targets, plannedSacrifice)
+			if err != nil {
+				return err
+			}
+			targets, counterTargetsAnnounced = picked, true
+		}
+	}
+
 	// 0.7. Announcement-time target legality. CR §602.2b: targets for an
 	// activated ability are chosen as the ability is activated. §115.2 +
 	// the keyword targeting rules (§702.11 hexproof, §702.18 shroud,
@@ -559,7 +614,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		if err := ValidateTargetsAtAnnouncement(gs, seatIdx, srcCard, targets, nil); err != nil {
 			return err
 		}
-	} else if ab != nil {
+	} else if ab != nil && !counterTargetsAnnounced {
 		// Announcement-time pick (r62, replacing the r61 PR-3 discard-the-
 		// result probe). CR §601.2c / §602.2b: an ability that REQUIRES a
 		// target can't be activated unless a legal target exists — reject
@@ -680,6 +735,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	// the victim's characteristics at resolution, and before r63 the
 	// dispatcher dropped that information on the floor.
 	var paidSacrifice *Permanent
+	var sacrificedPower int
 	if ab != nil {
 		// Remove-counter cost (CR §602.1b) — "Remove N <kind> counters from
 		// this permanent: …". Enforced FIRST so an unaffordable activation
@@ -830,6 +886,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				}
 				return &CastError{Reason: "no_sacrifice_target"}
 			}
+			sacrificedPower = gs.PowerOf(victim)
 			SacrificePermanent(gs, victim, "activation_cost")
 			paidSacrifice = victim
 		}
@@ -1055,7 +1112,16 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		AbilityIdx: abilityIdx,
 	}
 	if paidSacrifice != nil {
-		item.CostMeta = map[string]interface{}{"sacrificed_perm": paidSacrifice}
+		item.CostMeta = map[string]interface{}{
+			"sacrificed_perm":  paidSacrifice,
+			"sacrificed_power": sacrificedPower,
+		}
+	}
+	if milledTarget.rule.CardType != "" {
+		if item.CostMeta == nil {
+			item.CostMeta = make(map[string]interface{})
+		}
+		item.CostMeta["milled_graveyard_target"] = milledTarget
 	}
 	// Mint an AB AbilityInstance for this stack item. Activated abilities
 	// have no triggering event so EnablerInstanceID stays empty per the
@@ -1063,7 +1129,15 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	// activated-ability index.
 	item.Ability = NewAbilityInstance(gs, perm, seatIdx,
 		fmt.Sprintf("act:%d", abilityIdx), "", nil)
+	if counterTargetsAnnounced {
+		markCreatureCounterTargets(item)
+	}
 	PushStackItem(gs, item)
+	if counterTargetsAnnounced {
+		for _, target := range item.Targets {
+			fireAnnouncedTargetedTrigger(gs, seatIdx, target)
+		}
+	}
 
 	// Ride-along legality validator: the activation is announced and on
 	// the stack with its costs paid. nil-receiver no-op when off.
@@ -1108,14 +1182,18 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 	if item.CostMeta != nil {
 		if v, ok := item.CostMeta["sacrificed_perm"]; ok && v != nil {
 			resolveCtx["sacrificed_perm"] = v
+			resolveCtx["sacrificed_power"] = item.CostMeta["sacrificed_power"]
 		}
 	}
 	InvokeActivatedHook(gs, item.Source, item.AbilityIdx, resolveCtx)
 
-	// If an AST effect is present, resolve it as well — unless the per_card
-	// handler declared it owns the effect (OwnsActivatedEffect), in which
-	// case resolving the AST too applies the ability twice.
-	if item.Effect != nil && !PerCardOwnsActivatedEffect(name, item.AbilityIdx) {
+	if target, ok := item.CostMeta["milled_graveyard_target"].(milledActivationTarget); ok {
+		if len(item.Targets) == 1 && targetInLegalSet(item.Targets[0], milledGraveyardTargets(gs, target.rule.CardType)) &&
+			target.timestamp == item.Targets[0].Card.milledGraveyardStamp {
+			returnGraveyardCardsUnderControl(gs, item.Controller, []*Card{item.Targets[0].Card},
+				target.rule.Destination, target.rule.Cause)
+		}
+	} else if item.Effect != nil && !PerCardOwnsActivatedEffect(name, item.AbilityIdx) {
 		src := item.Source
 		if src == nil && item.Card != nil {
 			// Mirror the spell-resolution synthetic-Permanent in

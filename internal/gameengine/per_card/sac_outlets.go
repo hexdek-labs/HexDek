@@ -194,38 +194,43 @@ func altarOfDementiaActivated(gs *gameengine.GameState, src *gameengine.Permanen
 		return
 	}
 	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
+	if controller, ok := ctx["controller"].(int); ok {
+		seat = controller
+	}
+	if gameengine.SeatHasLeftGame(gs, seat) {
 		return
 	}
-
-	victim := chooseSacVictim(gs, seat, src, ctx)
-	if victim == nil {
-		emitFail(gs, slug, "Altar of Dementia", "no_creature_to_sacrifice", nil)
-		return
-	}
-
-	power := victim.Power()
-	if power < 0 {
-		power = 0
-	}
-	victimName := victim.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, victim, "altar_of_dementia")
-
-	// Mill target player equal to creature's power.
-	// Target: use context target_seat if provided, otherwise pick an opponent.
 	targetSeat := pickTargetSeat(gs, seat, ctx)
-	milled := 0
-	for i := 0; i < power; i++ {
-		if targetSeat >= 0 && targetSeat < len(gs.Seats) && len(gs.Seats[targetSeat].Library) > 0 {
-			card := gs.Seats[targetSeat].Library[0]
-			gameengine.MoveCard(gs, card, targetSeat, "library", "graveyard", "mill")
-			milled++
+	if targets, ok := ctx["targets"].([]gameengine.Target); ok && len(targets) == 1 {
+		targetSeat, _ = targets[0].SeatTarget()
+	}
+	if gameengine.SeatHasLeftGame(gs, targetSeat) {
+		return
+	}
+
+	victim, paid := ctx["sacrificed_perm"].(*gameengine.Permanent)
+	power, _ := ctx["sacrificed_power"].(int)
+	if !paid || victim == nil {
+		// Direct hook callers supply an unpaid sacrifice.
+		victim = chooseSacVictim(gs, seat, src, ctx)
+		if victim == nil {
+			emitFail(gs, slug, "Altar of Dementia", "no_creature_to_sacrifice", nil)
+			return
 		}
+		power = gs.PowerOf(victim)
+		gameengine.SacrificePermanent(gs, victim, "altar_of_dementia")
+	}
+	source := *src
+	source.Controller = seat
+	results := gameengine.MillBatch(gs, []int{targetSeat}, max(power, 0), &source)
+	milled := 0
+	for _, result := range results {
+		milled += len(result.Cards)
 	}
 
 	emit(gs, slug, "Altar of Dementia", map[string]interface{}{
 		"seat":        seat,
-		"sacrificed":  victimName,
+		"sacrificed":  victim.Card.DisplayName(),
 		"power":       power,
 		"target_seat": targetSeat,
 		"milled":      milled,

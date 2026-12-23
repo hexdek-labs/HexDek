@@ -66,7 +66,7 @@ func TestRegistry_NoSameFnDuplicates_AnyMap(t *testing.T) {
 		for event, hs := range byEvent {
 			ptrs := make([]uintptr, len(hs))
 			for i, h := range hs {
-				ptrs[i] = reflect.ValueOf(h).Pointer()
+				ptrs[i] = reflect.ValueOf(h.handler).Pointer()
 			}
 			check("onTrigger:"+event, card, ptrs)
 		}

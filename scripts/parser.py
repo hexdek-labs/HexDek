@@ -641,6 +641,17 @@ def _counter_spell_plain(m):
 
 
 # ---- Removal ----
+@rule(r"^destroy all creatures, then any number of target players each mill half their library, rounded down(?:\.|$)")
+def _destroy_all_creatures_then_mill_half(m):
+    return Sequence(items=(
+        Destroy(target=Filter(base="creature", quantifier="all", targeted=False)),
+        Mill(
+            count="half_target_library_rounded_down",
+            target=Filter(base="player", quantifier="any", targeted=True),
+        ),
+    ))
+
+
 @rule(r"^destroy target ([^.]+?)(?:\.|$)")
 def _destroy(m):
     target = parse_filter("target " + m.group(1)) or TARGET_CREATURE

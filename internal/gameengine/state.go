@@ -24,6 +24,7 @@ package gameengine
 
 import (
 	"fmt"
+	"maps"
 	"math/rand"
 
 	"github.com/hexdek/hexdek/internal/astload"
@@ -967,6 +968,9 @@ const (
 // must not retain the *Event past the call (it may point at a stack
 // copy that is not stored anywhere).
 func (gs *GameState) LogEvent(ev Event) {
+	if gs.EventPolicy != EventLogNone {
+		gs.addResolutionEvidence(&ev)
+	}
 	gs.EventsLogged++
 	evPtr := &ev
 	switch gs.EventPolicy {
@@ -1001,6 +1005,41 @@ func (gs *GameState) LogEvent(ev Event) {
 			continue
 		}
 		s.Hat.ObserveEvent(gs, i, evPtr)
+	}
+}
+
+// currentResolution returns the innermost item whose resolution is in progress.
+func (gs *GameState) currentResolution() *StackItem {
+	if n := len(gs.resolvingItems); n > 0 {
+		return gs.resolvingItems[n-1]
+	}
+	return nil
+}
+
+// addResolutionEvidence records the enclosing stack frame without changing the
+// event's own source (which can name, for example, the card that was moved).
+func (gs *GameState) addResolutionEvidence(ev *Event) {
+	item := gs.currentResolution()
+	if item == nil || item.ID == 0 {
+		return
+	}
+	switch ev.Kind {
+	case "draw", "damage", "damage_prevented", "life_change", "counter_mod",
+		"mill", "mill_batch", "zone_change", "enter_battlefield", "reanimate",
+		"create_token", "destroy", "sacrifice", "exile", "discard",
+		"trigger_evaluated", "triggered_ability", "trigger_fires":
+		ev.Details = maps.Clone(ev.Details)
+		if ev.Details == nil {
+			ev.Details = make(map[string]interface{}, 2)
+		}
+		ev.Details["resolution_stack_id"] = item.ID
+		card := item.Card
+		if item.Source != nil && item.Source.Card != nil {
+			card = item.Source.Card
+		}
+		if card != nil {
+			ev.Details["resolution_source"] = card.DisplayName()
+		}
 	}
 }
 
@@ -1053,6 +1092,7 @@ type CastRecord struct {
 // directly. Per_card handlers read them instead of rolling their own flags.
 // Reset once per turn via Reset() in UntapAll.
 type TurnCounters struct {
+	CardsEnteredGraveyard int
 	LifeGained          int  // total life gained this turn (from GainLife)
 	LifeLost            int  // total life lost this turn (from LoseLife + combat damage)
 	DamageReceived      int  // total damage received this turn (combat + noncombat)
@@ -1510,6 +1550,9 @@ func newSeat(idx int) *Seat {
 // CardAST and carries instance-specific metadata (owner, face-down flag,
 // etc.). The engine never mutates CardAST pointers.
 type Card struct {
+	drawnIntoHandTurn int
+	milledIntoGraveyardTurn int
+	milledGraveyardStamp    int
 	AST      *gameast.CardAST
 	Name     string // cached for tokens / copies that may diverge from AST.Name
 	Owner    int    // seat index of the owner (original owner, not controller)
@@ -2705,6 +2748,10 @@ type StackItem struct {
 	Targets    []Target       // resolved targets
 	Countered  bool
 
+	// triggeringStackID identifies the resolution that caused a trigger to
+	// queue. The triggering item may have left the stack before this one is pushed.
+	triggeringStackID int
+
 	// Trigger is the AST Triggered node a triggered-ability item came
 	// from (nil for spells, activations and per_card triggers). Used to
 	// find the reflexive "when you do" follower (CR 603.12).
@@ -2871,6 +2918,7 @@ func (gs *GameState) removePermanent(p *Permanent) bool {
 		bf := gs.Seats[p.Controller].Battlefield
 		for i, q := range bf {
 			if q == p {
+				rememberEvolveDeparture(gs, p)
 				gs.Seats[p.Controller].Battlefield = append(bf[:i], bf[i+1:]...)
 				ceaseIfToken()
 				return true
@@ -2895,6 +2943,7 @@ func (gs *GameState) removePermanent(p *Permanent) bool {
 		}
 		for i, q := range s.Battlefield {
 			if q == p {
+				rememberEvolveDeparture(gs, p)
 				s.Battlefield = append(s.Battlefield[:i], s.Battlefield[i+1:]...)
 				ceaseIfToken()
 				return true
@@ -2935,6 +2984,10 @@ func isOwnerScopedZone(zone string) bool {
 // gain-control effects legitimately put cards on a non-owner's
 // battlefield (CR §110.2a controller may differ from owner).
 func (gs *GameState) moveToZone(seat int, c *Card, zone string) {
+	gs.moveToZoneWithEntries(seat, c, zone, nil)
+}
+
+func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entries *battlefieldEntryBatch) {
 	if c == nil {
 		return
 	}
@@ -2999,6 +3052,9 @@ func (gs *GameState) moveToZone(seat int, c *Card, zone string) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
+	if zone != "graveyard" {
+		c.milledIntoGraveyardTurn = 0
+	}
 	// CR §708.9 / §702.37: face-down cards are turned face-up when they
 	// move to any zone other than the battlefield. Clear the FaceDown flag.
 	// Cards entering the battlefield may remain face-down (Morph, Manifest).
@@ -3026,12 +3082,17 @@ func (gs *GameState) moveToZone(seat int, c *Card, zone string) {
 		if inSlice(s.Hand) {
 			return
 		}
+		c.drawnIntoHandTurn = 0
 		s.Hand = append(s.Hand, c)
 	case "graveyard":
 		if inSlice(s.Graveyard) {
 			return
 		}
+		c.milledIntoGraveyardTurn = 0
 		s.Graveyard = append(s.Graveyard, c)
+		if !cardHasType(c, "token") {
+			s.Turn.CardsEnteredGraveyard++
+		}
 	case "exile":
 		if inSlice(s.Exile) {
 			return
@@ -3098,6 +3159,10 @@ func (gs *GameState) moveToZone(seat int, c *Card, zone string) {
 			Flags:         map[string]int{},
 		}
 		s.Battlefield = append(s.Battlefield, perm)
+		if entries != nil {
+			entries.permanents = append(entries.permanents, perm)
+			return
+		}
 		RegisterReplacementsForPermanent(gs, perm)
 		FirePermanentETBTriggers(gs, perm)
 	default:
@@ -3333,6 +3398,12 @@ func (gs *GameState) drawOne(seat int) (*Card, bool) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return nil, false
 	}
+	// Consume this marker before moving the card. Zone-change and miracle
+	// callbacks can draw another card before this draw finishes.
+	isDrawStepDraw := gs.Flags["_suppress_first_draw_trigger_seat"] == seat+1
+	if isDrawStepDraw {
+		delete(gs.Flags, "_suppress_first_draw_trigger_seat")
+	}
 	s := gs.Seats[seat]
 	if len(s.Library) == 0 {
 		s.AttemptedEmptyDraw = true
@@ -3366,19 +3437,6 @@ func (gs *GameState) drawOne(seat int) (*Card, bool) {
 	// Sphinx drawing two in response to an opponent draw).
 	if gs.Flags == nil {
 		gs.Flags = map[string]int{}
-	}
-	// CR §614.6 "except the first one they draw in each of their draw
-	// steps" (Orcish Bowmasters, Notion Thief): the turn runner stamps
-	// gs.Flags["_suppress_first_draw_trigger_seat"] = seat+1 before the
-	// draw-step draw. Consume it HERE — the chokepoint every draw passes
-	// through and where card_drawn fires — and surface it in the trigger
-	// ctx. Pre-r62 the marker was consumed in FireDrawTriggerObservers,
-	// which turn-step draws never reach, so it leaked onto the seat's
-	// NEXT effect draw and suppressed the wrong trigger.
-	isDrawStepDraw := false
-	if v, ok := gs.Flags["_suppress_first_draw_trigger_seat"]; ok && v == seat+1 {
-		isDrawStepDraw = true
-		delete(gs.Flags, "_suppress_first_draw_trigger_seat")
 	}
 	gs.Flags["_card_drawn_depth"]++
 	if gs.Flags["_card_drawn_depth"] <= 8 {

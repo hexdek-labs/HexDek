@@ -2340,31 +2340,10 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	if amount <= 0 || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return
 	}
-	// §702.16d: protection prevents damage from sources of the
-	// protected quality. Check if the defending player has protection
-	// flags (e.g. from Teferi's Protection "protection from everything").
-	seat := gs.Seats[seatIdx]
-	if seat != nil && seat.Flags != nil {
-		if seat.Flags["protection_from_everything"] > 0 {
-			gs.LogEvent(Event{
-				Kind: "damage_prevented", Seat: src.Controller,
-				Target: seatIdx, Source: src.Card.DisplayName(),
-				Amount: amount,
-				Details: map[string]interface{}{
-					"reason": "protection_from_everything",
-				},
-			})
-			return
-		}
-	}
 	// §614 damage replacement (R54) — Torbran +2 to opponents,
 	// Lightning stagger doubling, Kuja Flare-Star doubling, Neriv
 	// ETB-this-turn doubling, Sokrates dialogue prevent-and-draw
-	// all funnel through here BEFORE the §615 prevention shield
-	// reduction. Per §616 the application order is replacement
-	// effects → prevention; the controller of the affected object
-	// picks an ordering among the replacements (approximated by
-	// registration order here).
+	// run in this pass before the shared player-prevention dispatcher.
 	if len(gs.DamageReplacements) > 0 && src != nil && src.Card != nil {
 		ctx := &DamageContext{
 			Source:     src,

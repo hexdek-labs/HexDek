@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"sort"
 	"strings"
 
@@ -24,6 +25,8 @@ var _ gameengine.Hat = (*YggdrasilHat)(nil)
 
 // YggdrasilHat implements gameengine.Hat.
 type YggdrasilHat struct {
+	mothmanLibraryReturns sylvanLibraryReturns
+
 	Evaluator  *GameStateEvaluator
 	NeuralEval *NeuralEvaluator // optional neural position evaluator (Level 5)
 	MicroNet   *MicroNet        // optional per-deck micro neural net (Level 6)
@@ -4763,6 +4766,25 @@ func (h *YggdrasilHat) ChooseLandToPlay(gs *gameengine.GameState, seatIdx int, l
 		return lands[0]
 	}
 
+	if mothmanWantsWindfall(gs, seatIdx) && mothmanBogHasGraveyard(gs, seatIdx) {
+		player := gs.Seats[seatIdx]
+		windfall := mothmanCardInHand(player, "Windfall")
+		bog := mothmanCardInHand(player, "Bojuka Bog")
+		if windfall != nil && bog != nil && slices.Contains(lands, bog) &&
+			gameengine.CanPayColoredCost(gameengine.AvailableResponseManaEstimate(gs, player), windfall) {
+			return bog
+		}
+	}
+
+	if spell := h.ChooseOpeningSpell(gs, seatIdx); spell != nil {
+		if land := mothmanOpeningLand(gs, seatIdx, lands, spell); land != nil {
+			h.emitDecisionEvent(gs, seatIdx, "opening_land", map[string]interface{}{
+				"spell": spell.DisplayName(), "land": land.DisplayName(), "reason": "opening_spell_and_color",
+			})
+			return land
+		}
+	}
+
 	seat := gs.Seats[seatIdx]
 
 	// Forward-looking color demand: scan spells in hand and tally color
@@ -4978,15 +5000,39 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 	h.recordParentTier(h.classifyDecision(gs), gs.Turn)
 	h.explorationFactor(gs, seatIdx)
 
+	var fallout *gameengine.Card
 	pool := make([]*gameengine.Card, 0, len(castable))
 	for _, c := range castable {
 		if c == nil || gameengine.CardHasCounterSpell(c) {
 			continue
 		}
+		if isMothmanPilot(gs, seatIdx) && c.DisplayName() == "Nuclear Fallout" {
+			left := gameengine.EnsureTypedPool(gs.Seats[seatIdx]).Total() - gameengine.CalculateTotalCost(gs, c, seatIdx)
+			if mothmanFalloutX(gs, seatIdx, left) == 0 {
+				continue
+			}
+			fallout = c
+		}
 		pool = append(pool, c)
 	}
 	if len(pool) == 0 {
 		return nil
+	}
+
+	if card := mothmanComboCast(gs, seatIdx, pool); card != nil {
+		return card
+	}
+
+	if card := mothmanWindfallCast(gs, seatIdx, pool); card != nil {
+		return card
+	}
+
+	if fallout != nil {
+		return fallout
+	}
+
+	if ramp := mothmanEarlyRamp(gs, seatIdx, pool); ramp != nil {
+		return ramp
 	}
 
 	// Combo sequencer override: if a combo is executable this turn,
@@ -5557,6 +5603,10 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 		return nil
 	}
 	h.recordParentTier(h.classifyDecision(gs), gs.Turn)
+
+	if option := mothmanComboActivation(gs, seatIdx, options); option != nil {
+		return option
+	}
 
 	// Combo sequencer override: if a combo is executable and the next
 	// action matches an activation (already on battlefield), prefer it.
@@ -7311,10 +7361,13 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 			// Find an affordable counterspell and use it. Mirrors the
 			// counter-cast logic below at line ~6402.
 			seat := gs.Seats[seatIdx]
-			colored := gameengine.AvailableColoredManaEstimate(gs, seat)
+			colored := gameengine.AvailableResponseManaEstimate(gs, seat)
 			for _, c := range seat.Hand {
-				if c != nil && gameengine.CardHasCounterSpell(c) &&
-					gameengine.CanPayColoredCost(colored, c) {
+				if c != nil && gameengine.CardHasCounterSpell(c) {
+					cost, commanderFree := gameengine.ResponseCounterCost(gs, c, seatIdx)
+					if !gameengine.CanPayCounterResponse(colored, c, cost, commanderFree) {
+						continue
+					}
 					h.logf("SELF-TRIGGER-COUNTER seat=%d top=%v (self-harm via punisher)",
 						seatIdx, top.Kind)
 					// Emit a structured decision event so post-game
@@ -7382,7 +7435,7 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 	// greedy match against the card's printed pip cost. Falls through to
 	// the legacy generic-CMC check via Total when ManaCostString is empty
 	// (engine-minted cards / tests without printed costs still work).
-	colored := gameengine.AvailableColoredManaEstimate(gs, seat)
+	colored := gameengine.AvailableResponseManaEstimate(gs, seat)
 	// Among all affordable counterspells, pick the CHEAPEST sufficient one
 	// (by CMC, then name for determinism) rather than the first in hand
 	// order — so we don't burn a Cryptic Command when a plain Counterspell
@@ -7406,10 +7459,10 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 		if !gameengine.CounterCanTarget(gameengine.CounterSpellEffectOf(c), top) {
 			continue
 		}
-		if !gameengine.CanPayColoredCost(colored, c) {
+		cmc, commanderFree := gameengine.ResponseCounterCost(gs, c, seatIdx)
+		if !gameengine.CanPayCounterResponse(colored, c, cmc, commanderFree) {
 			continue
 		}
-		cmc := gameengine.ManaCostOf(c)
 		if bestCounter == nil || cmc < bestCounterCMC ||
 			(cmc == bestCounterCMC && c.DisplayName() < bestCounter.DisplayName()) {
 			bestCounter = c
@@ -9931,6 +9984,7 @@ func (h *YggdrasilHat) OrderTriggers(gs *gameengine.GameState, seatIdx int, trig
 	sort.SliceStable(triggers, func(i, j int) bool {
 		return h.triggerPriority(triggers[i]) < h.triggerPriority(triggers[j])
 	})
+	h.orderMothmanRadiation(gs, seatIdx, triggers)
 	return triggers
 }
 
@@ -9977,6 +10031,9 @@ func (h *YggdrasilHat) triggerPriority(item *gameengine.StackItem) float64 {
 // -- Interface: ChooseX --
 
 func (h *YggdrasilHat) ChooseX(gs *gameengine.GameState, seatIdx int, card *gameengine.Card, availableMana int) int {
+	if card != nil && card.DisplayName() == "Nuclear Fallout" && isMothmanPilot(gs, seatIdx) {
+		return mothmanFalloutX(gs, seatIdx, availableMana)
+	}
 	if availableMana <= 0 {
 		return 0
 	}
@@ -10489,6 +10546,8 @@ func (h *YggdrasilHat) ObserveEvent(gs *gameengine.GameState, seatIdx int, event
 	if event == nil {
 		return
 	}
+
+	h.observeMothmanLibraryChange(gs, seatIdx, event)
 
 	// Deterministic noise seeding (r62): the constructors seed noiseRNG
 	// from the global rand, which made every targeting/selection decision

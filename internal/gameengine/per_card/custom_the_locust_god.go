@@ -41,6 +41,7 @@ func theLocustGodLootActivate(gs *gameengine.GameState, src *gameengine.Permanen
 	seat.ManaPool -= 4
 	gameengine.SyncManaAfterSpend(seat)
 
+	defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
 	drewName := ""
 	if drawn := drawOne(gs, src.Controller, src.Card.DisplayName()); drawn != nil {
 		drewName = drawn.DisplayName()

@@ -21,18 +21,32 @@ func millLib(seat, n int) []*Card {
 	return out
 }
 
-// millDoubleFactor: Bruvac doubles its controller's OPPONENTS, not the controller.
-func TestMillDoubler_FactorOpponentsOnly(t *testing.T) {
+// Bruvac doubles the mill count for opponents of its controller.
+func TestMillDoubler_CountOpponentsOnly(t *testing.T) {
 	gs := NewGameState(2, rand.New(rand.NewSource(1)), nil)
 	gs.Seats[0].Battlefield = []*Permanent{{
 		Card: &Card{Name: "Bruvac the Grandiloquent", Owner: 0, Types: []string{"creature", "legendary"}},
 		Controller: 0, Owner: 0, Counters: map[string]int{}, Flags: map[string]int{},
 	}}
-	if f := millDoubleFactor(gs, 1); f != 2 {
-		t.Fatalf("Bruvac should double its opponent's mill (seat 1): factor=%d, want 2", f)
+	if got := fireMillCountEvent(gs, 1, 1, nil).Count(); got != 2 {
+		t.Fatalf("Bruvac should double its opponent's mill (seat 1): count=%d, want 2", got)
 	}
-	if f := millDoubleFactor(gs, 0); f != 1 {
-		t.Fatalf("Bruvac must NOT double its controller's own mill (seat 0): factor=%d, want 1", f)
+	if got := fireMillCountEvent(gs, 0, 1, nil).Count(); got != 1 {
+		t.Fatalf("Bruvac must not double its controller's own mill (seat 0): count=%d, want 1", got)
+	}
+}
+
+func TestMillCountReplacement_RecordsAddEvenWhenCountDoubles(t *testing.T) {
+	gs := newTestGame(t, 2)
+	addTestPerm(gs, 0, "The Water Crystal", "artifact")
+
+	ev := fireMillCountEvent(gs, 1, 4, nil)
+	if ev.Count() != 8 || len(ev.AppliedChain) != 1 {
+		t.Fatalf("mill count=%d replacement chain=%v, want 8 with one replacement", ev.Count(), ev.AppliedChain)
+	}
+	ref := ev.AppliedChain[0]
+	if ref.Modification != ReplacementOpAdd || ref.CountBefore != 4 || ref.CountAfter != 8 {
+		t.Fatalf("replacement=%+v, want an addition from 4 to 8", ref)
 	}
 }
 
@@ -74,5 +88,25 @@ func TestMillDoubler_NoBruvacUndoubled(t *testing.T) {
 
 	if got := len(gs.Seats[1].Graveyard); got != 3 {
 		t.Fatalf("without a doubler, mill 3 → 3: graveyard=%d", got)
+	}
+}
+
+func TestMillDoubler_PhasedOutBruvacDoesNotDouble(t *testing.T) {
+	gs := newTestGame(t, 2)
+	bruvac := addTestPerm(gs, 0, "Bruvac the Grandiloquent", "creature", "legendary")
+	bruvac.PhasedOut = true
+	gs.Seats[1].Library = millLib(1, 8)
+	src := &Permanent{Card: &Card{Name: "Mind Sculpt"}, Controller: 0}
+	mill := &gameast.Mill{Count: *gameast.NumInt(2), Target: gameast.Filter{Base: "opponent"}}
+
+	resolveMill(gs, src, mill)
+	if got := len(gs.Seats[1].Graveyard); got != 2 {
+		t.Fatalf("mill with phased-out Bruvac moved %d cards, want 2", got)
+	}
+
+	bruvac.PhasedOut = false
+	resolveMill(gs, src, mill)
+	if got := len(gs.Seats[1].Graveyard); got != 6 {
+		t.Fatalf("after Bruvac phases in, total milled is %d, want 6", got)
 	}
 }

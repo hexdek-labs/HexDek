@@ -269,6 +269,10 @@ func registerCommanderZoneReplacement(gs *GameState, ownerSeat int, commanderNam
 // BEFORE calling FireZoneChange; this function places the card in the
 // final destination zone based on the post-replacement payload.
 func FireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, fromZone, toZone string) string {
+	return fireZoneChange(gs, perm, card, ownerSeat, fromZone, toZone, nil)
+}
+
+func fireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, fromZone, toZone string, entries *battlefieldEntryBatch) string {
 	if gs == nil || card == nil {
 		return toZone
 	}
@@ -359,7 +363,12 @@ func FireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, f
 	if perm != nil {
 		controllerSeat = perm.Controller
 	}
-	gs.moveToZone(ownerSeat, card, dest)
+	if entries != nil && (dest == "battlefield" || dest == "battlefield_tapped") {
+		controllerSeat = entries.controller
+		gs.moveToZoneWithEntries(controllerSeat, card, dest, entries)
+	} else {
+		gs.moveToZone(ownerSeat, card, dest)
+	}
 	// §613 cache: graveyard/battlefield/exile-counting CDAs (Mortivore,
 	// Tarmogoyf, Lhurgoyf, Lord of Extinction, Nighthowler) and battlefield-
 	// count anthems depend on these zones' contents. FireZoneChange is the

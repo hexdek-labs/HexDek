@@ -1,35 +1,11 @@
 package per_card
 
 import (
+	"slices"
+
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
-// registerSylvanLibrary wires up Sylvan Library.
-//
-// Oracle text:
-//
-//   At the beginning of your draw step, you may draw two additional
-//   cards. If you do, choose two cards in your hand drawn this turn.
-//   For each of those cards, pay 4 life or put the card on top of
-//   your library.
-//
-// GG enchantment. One of the best card-advantage enchantments in green.
-// In cEDH, pilots often pay 8 life to keep both extra draws (especially
-// at 40 life in commander).
-//
-// Per-card resolution:
-//   - OnTrigger "draw_step_controller": draw 2 extra cards.
-//   - Per-card decision: each drawn card is independently scored. A
-//     card is "keep-worthy" if its mana value ≥ 3 OR it's a known
-//     value engine / combo piece (heuristic: lands tuck unless we're
-//     mana-screwed; cheap cantrips also tuck). For each keep-worthy
-//     card we pay 4 life IF current life > 4 + safety_floor (default
-//     7 — leaves at least 3 life after paying). The other card goes
-//     to the top of the library.
-//
-// In commander (40 life) Sylvan often pays 8 to keep both because the
-// payoff is huge. In limited / mid-life situations the per-card path
-// keeps the threats and tucks the lands.
 func registerSylvanLibrary(r *Registry) {
 	r.OnTrigger("Sylvan Library", "draw_step_controller", sylvanLibraryDraw)
 }
@@ -70,68 +46,97 @@ func sylvanLibraryDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	}
 	s := gs.Seats[seat]
 
-	// Draw two additional cards.
-	var drawnCards []*gameengine.Card
-	for i := 0; i < 2; i++ {
-		c := drawOne(gs, seat, "Sylvan Library")
-		if c != nil {
-			drawnCards = append(drawnCards, c)
-		}
-	}
-	if len(drawnCards) == 0 {
-		emit(gs, slug, "Sylvan Library", map[string]interface{}{
-			"seat":  seat,
-			"drawn": 0,
-		})
+	if chooser, ok := s.Hat.(gameengine.OptionalDrawChooser); ok && !chooser.ChooseOptionalDraw(gs, seat, perm.Card) {
 		return
 	}
 
-	// Per-card decision: rank by sylvanCardKeepScore. The single best
-	// card is paid for if life is healthy. The single worst card is
-	// almost always tucked. The middle case (one keep-worthy + one
-	// tuckable) keeps just the bomb.
-	scored := make([]*gameengine.Card, len(drawnCards))
-	copy(scored, drawnCards)
-	// Sort descending by keep-score.
-	for i := 0; i < len(scored)-1; i++ {
-		for j := i + 1; j < len(scored); j++ {
-			if sylvanCardKeepScore(scored[j]) > sylvanCardKeepScore(scored[i]) {
-				scored[i], scored[j] = scored[j], scored[i]
-			}
-		}
+	// Replacement effects can leave fewer than two cards eligible, even
+	// when their controller elected to draw both additional cards.
+	drawn := gameengine.DrawN(gs, seat, 2, perm)
+	eligible := gs.CardsDrawnIntoHandThisTurn(seat)
+	if len(eligible) == 0 {
+		emit(gs, slug, "Sylvan Library", map[string]interface{}{"seat": seat, "drawn": drawn})
+		return
 	}
 
-	const safetyFloor = 7 // never drop below this paying for Sylvan
-	keep := []*gameengine.Card{}
-	tuck := []*gameengine.Card{}
-	remainingLife := s.Life
+	var choices []gameengine.SylvanLibraryChoice
+	if chooser, ok := s.Hat.(gameengine.SylvanLibraryChooser); ok {
+		choices = chooser.ChooseSylvanLibraryCards(gs, seat, slices.Clone(eligible))
+	}
+	if !validSylvanChoices(eligible, choices) {
+		choices = defaultSylvanChoices(s.Life, eligible)
+	}
+
+	var returned []*gameengine.Card
+	returnedNames := []string{}
+	decisions := []string{}
 	lifePaid := 0
-	for _, c := range scored {
-		if sylvanCardKeepScore(c) >= 2 && remainingLife-4 >= safetyFloor {
-			keep = append(keep, c)
-			remainingLife -= 4
+	for _, choice := range choices {
+		name := choice.Card.DisplayName()
+		if choice.PayLife && s.Life >= 4 && s.Flags["life_cant_change"] == 0 {
+			gameengine.LoseLife(gs, seat, 4, "Sylvan Library")
 			lifePaid += 4
+			decisions = append(decisions, name+": keep ("+choice.Reason+")")
 			continue
 		}
-		tuck = append(tuck, c)
+		if choice.PayLife {
+			choice.Reason = "cannot_pay_life"
+		}
+		returned = append(returned, choice.Card)
+		returnedNames = append(returnedNames, name)
+		decisions = append(decisions, name+": return ("+choice.Reason+")")
 	}
-
-	if lifePaid > 0 {
-		gameengine.LoseLife(gs, seat, lifePaid, "Sylvan Library")
+	for i := len(returned) - 1; i >= 0; i-- {
+		gameengine.MoveCard(gs, returned[i], seat, "hand", "library_top", "tuck-top")
 	}
-	// Tuck order: lowest-score card goes deepest (top of library is the
-	// LAST appended via "library_top" semantics — we MoveCard each one
-	// in reverse so the "best of the worst" is what we draw next turn).
-	for i := len(tuck) - 1; i >= 0; i-- {
-		gameengine.MoveCard(gs, tuck[i], seat, "hand", "library_top", "tuck-top")
+	if observer, ok := s.Hat.(interface {
+		RememberSylvanLibraryReturns(*gameengine.GameState, int, []*gameengine.Card)
+	}); ok {
+		observer.RememberSylvanLibraryReturns(gs, seat, returned)
 	}
 	emit(gs, slug, "Sylvan Library", map[string]interface{}{
-		"seat":      seat,
-		"drawn":     len(drawnCards),
-		"kept":      len(keep),
-		"returned":  len(tuck),
-		"life_paid": lifePaid,
-		"life_now":  gs.Seats[seat].Life,
+		"seat":           seat,
+		"drawn":          drawn,
+		"eligible":       len(eligible),
+		"kept":           len(eligible) - len(returned),
+		"returned":       len(returned),
+		"returned_cards": returnedNames,
+		"life_paid":      lifePaid,
+		"life_now":       s.Life,
+		"decisions":      decisions,
 	})
 	_ = gs.CheckEnd()
+}
+
+func validSylvanChoices(eligible []*gameengine.Card, choices []gameengine.SylvanLibraryChoice) bool {
+	if len(choices) != min(2, len(eligible)) {
+		return false
+	}
+	for _, choice := range choices {
+		if !slices.Contains(eligible, choice.Card) {
+			return false
+		}
+	}
+	return len(choices) < 2 || choices[0].Card != choices[1].Card
+}
+
+func defaultSylvanChoices(life int, eligible []*gameengine.Card) []gameengine.SylvanLibraryChoice {
+	slices.SortStableFunc(eligible, func(a, b *gameengine.Card) int {
+		return sylvanCardKeepScore(b) - sylvanCardKeepScore(a)
+	})
+	// Keep the highest-ranked cards outside the choice, at no life cost.
+	selected := eligible[max(0, len(eligible)-2):]
+	choices := make([]gameengine.SylvanLibraryChoice, 0, len(selected))
+	for _, card := range selected {
+		pay := sylvanCardKeepScore(card) >= 2
+		reason := "default_card_value"
+		if pay && life-4 < 7 {
+			pay, reason = false, "life_floor"
+		}
+		if pay {
+			life -= 4
+		}
+		choices = append(choices, gameengine.SylvanLibraryChoice{Card: card, PayLife: pay, Reason: reason})
+	}
+	return choices
 }

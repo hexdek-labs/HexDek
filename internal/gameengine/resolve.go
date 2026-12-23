@@ -970,23 +970,6 @@ func countControlledByType(gs *GameState, seat int, filter string) int {
 }
 
 // -----------------------------------------------------------------------------
-// Crime detection (OTJ §702.159)
-// -----------------------------------------------------------------------------
-
-// maybeFireCrime checks if any of the given targets belong to an opponent
-// of the source's controller. If so, it commits a crime once per
-// resolution (at most one crime fires regardless of how many
-// targets qualify). Delegates to FireCrimeIfTargetingOpponent in
-// keywords_crime.go, which centralizes the per-turn counter bookkeeping,
-// the "first crime each turn" gate, and the structured trigger fan-out.
-func maybeFireCrime(gs *GameState, src *Permanent, targets []Target) {
-	if gs == nil || src == nil || len(targets) == 0 {
-		return
-	}
-	FireCrimeIfTargetingOpponent(gs, src.Controller, sourceName(src), targets)
-}
-
-// -----------------------------------------------------------------------------
 // Leaf handlers
 // -----------------------------------------------------------------------------
 
@@ -1006,7 +989,6 @@ func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
 		}
 	}
-	maybeFireCrime(gs, src, targets)
 	if e.Divided && len(targets) > 1 {
 		// CR §601.2d: "distribute N damage among any number of targets".
 		// The caster divides the total damage among the targets at cast
@@ -1375,7 +1357,6 @@ func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
 		}
 	}
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. "Discard a card. If you do, draw a card"
 	// (Conspiracy Theorist, Akoum Flameseeker, Gristle Glutton, Kindle
 	// the Carnage) must report FAILURE from an empty hand.
@@ -1480,12 +1461,47 @@ func discardN(gs *GameState, seat, n int, policy string) int {
 	return moved
 }
 
+const halfTargetLibraryRoundedDown = "half_target_library_rounded_down"
+
 func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
-	count, _ := evalNumber(gs, src, &e.Count)
-	if count <= 0 {
+	if e.Count.IsStr && e.Count.Str == halfTargetLibraryRoundedDown {
+		// Use only the announced seats that survived the stack legality check.
+		seats := stackPlayerTargets(gs.announcedTargets)
+		results := millBatchBySeat(gs, seats, func(seat int) int {
+			return len(gs.Seats[seat].Library) / 2
+		}, src)
+		logMillResults(gs, src, results)
+		return
+	}
+	count, resolved := evalNumber(gs, src, &e.Count)
+	if !resolved {
 		count = 1
 	}
-	targets := PickTarget(gs, src, e.Target)
+	if count <= 0 {
+		return
+	}
+	if optionalPlayerMill(e) != nil {
+		// A declared empty list is legal. Use only the surviving stack targets.
+		seats := stackPlayerTargets(gs.announcedTargets)
+		logMillResults(gs, src, MillBatch(gs, seats, count, src))
+		return
+	}
+	var targets []Target
+	if n := len(gs.resolvingItems); n > 0 {
+		item := gs.resolvingItems[n-1]
+		if seat, locked := item.CostMeta[millTriggerSeatKey].(int); locked && item.Effect == e {
+			targets = []Target{{Kind: TargetKindSeat, Seat: seat}}
+			if src != nil && src.Controller != item.Controller {
+				// The trigger keeps its controller if its source changes hands.
+				source := *src
+				source.Controller = item.Controller
+				src = &source
+			}
+		}
+	}
+	if len(targets) == 0 {
+		targets = PickTarget(gs, src, e.Target)
+	}
 	// A REQUIRED "target player/opponent mills" with no legal target fizzles
 	// at the §608.2b resolution gate (stack.go ResolveStackTop) before
 	// reaching here, so it never manufactures a target. Untargeted mill
@@ -1497,28 +1513,23 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
 		}
 	}
+	seats := make([]int, 0, len(targets))
 	for _, t := range targets {
-		seat, ok := seatFromTarget(t)
-		if !ok {
-			continue
+		if seat, ok := seatFromTarget(t); ok {
+			seats = append(seats, seat)
 		}
-		// CR §614 mill doublers (Bruvac the Grandiloquent): if a doubler in
-		// play applies to this seat, the mill amount is replaced — a mill of N
-		// becomes a mill of 2N (so we do 2N single-card mills). Applied
-		// per-target since Bruvac only doubles its controller's OPPONENTS.
-		n := count * millDoubleFactor(gs, seat)
-		milled := 0
-		for i := 0; i < n; i++ {
-			if _, ok := gs.millOne(seat); ok {
-				milled++
-			}
-		}
+	}
+	logMillResults(gs, src, MillBatch(gs, seats, count, src))
+}
+
+func logMillResults(gs *GameState, src *Permanent, results []MillResult) {
+	for _, result := range results {
 		gs.LogEvent(Event{
 			Kind:   "mill",
 			Seat:   controllerSeat(src),
-			Target: seat,
+			Target: result.Seat,
 			Source: sourceName(src),
-			Amount: milled,
+			Amount: len(result.Cards),
 		})
 	}
 }
@@ -1714,24 +1725,15 @@ func resolveSetLife(gs *GameState, src *Permanent, e *gameast.SetLife) {
 
 func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 	targets := PickTargetHarmful(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. No legal target, or an indestructible
 	// one, reports FAILURE.
-	anyDestroyed := false
-	for _, t := range targets {
-		if t.Kind != TargetKindPermanent || t.Permanent == nil {
-			continue
-		}
-		// Route through DestroyPermanent which checks indestructible,
-		// runs §614 replacement effects, and fires dies/LTB triggers.
-		// Its bool return is exactly the r179 success signal: false for
-		// an indestructible target, a regenerated one, or one a §614
-		// replacement saved.
-		if DestroyPermanent(gs, t.Permanent, src) {
-			anyDestroyed = true
+	var permanents []*Permanent
+	for _, target := range targets {
+		if target.Kind == TargetKindPermanent && target.Permanent != nil {
+			permanents = append(permanents, target.Permanent)
 		}
 	}
-	// r179 report-last: after dies/LTB triggers have unwound.
+	anyDestroyed := DestroyPermanents(gs, permanents, src, true) > 0
 	reportEffectOutcome(gs, anyDestroyed)
 }
 
@@ -1811,9 +1813,11 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	isDelayedFlicker, delayedYourControl, delayedPlusOne := exileDelayedFlickerSpec(src)
 
 	targets := PickTargetHarmful(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel for the battlefield / player-targeted arms.
 	anyExiled := false
+	var instruction exileInstruction
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	defer func() { instruction.fire(gs) }()
 	for _, t := range targets {
 		switch t.Kind {
 		case TargetKindPermanent:
@@ -1843,7 +1847,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 				// Exile the target (canonical path — §614 replacements, LTB
 				// triggers, token cessation). A token ceases here and will not
 				// be found in exile at end step, so it correctly never returns.
-				if ExilePermanent(gs, t.Permanent, src) {
+				if exilePermanent(gs, t.Permanent, src, &instruction) {
 					anyExiled = true
 				}
 				if !wasToken {
@@ -1854,7 +1858,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			// Route through ExilePermanent which runs §614 replacement
 			// effects, commander redirect, and fires LTB triggers. Its
 			// bool return is the r179 success signal.
-			if ExilePermanent(gs, t.Permanent, src) {
+			if exilePermanent(gs, t.Permanent, src, &instruction) {
 				anyExiled = true
 			}
 		case TargetKindSeat:
@@ -1870,7 +1874,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			cards := make([]*Card, len(gs.Seats[seat].Graveyard))
 			copy(cards, gs.Seats[seat].Graveyard)
 			for _, c := range cards {
-				MoveCard(gs, c, seat, "graveyard", "exile", "exile-graveyard")
+				moveCard(gs, c, seat, "graveyard", "exile", "exile-graveyard", false, &instruction)
 			}
 			anyExiled = true
 			gs.LogEvent(Event{
@@ -1940,7 +1944,6 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// via PickTargetHarmful — finding #2). Filters restricted to "you
 	// control" still resolve within the own side.
 	targets := PickTargetHarmful(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. "Return up to one other target permanent
 	// you control to its owner's hand. If you do, ..." (Mirkwood
 	// Nurturer) reports FAILURE when nothing was returned.
@@ -2202,7 +2205,6 @@ func resolveTap(gs *GameState, src *Permanent, e *gameast.TapEffect) {
 	if len(targets) == 0 && src != nil {
 		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
 	}
-	maybeFireCrime(gs, src, targets)
 	// r179 — success channel. "Tap target untapped creature you control.
 	// If you do, ..." (Energy Tap, Spirit Flare) counts only a real
 	// untapped->tapped TRANSITION: landing on an already-tapped
@@ -2306,7 +2308,6 @@ func preferTapState(gs *GameState, src *Permanent, f gameast.Filter, targets []T
 
 func resolveGainControl(gs *GameState, src *Permanent, e *gameast.GainControl) {
 	targets := PickTarget(gs, src, e.Target)
-	maybeFireCrime(gs, src, targets)
 	newController := 0
 	if src != nil {
 		newController = src.Controller
@@ -3118,6 +3119,18 @@ func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility)
 }
 
 func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
+	var announced *StackItem
+	if n := len(gs.resolvingItems); n > 0 {
+		item := gs.resolvingItems[n-1]
+		if hasCreatureCounterTargets(item) && item.Effect == e {
+			announced = item
+			if src != nil && src.Controller != item.Controller {
+				source := *src
+				source.Controller = item.Controller
+				src = &source
+			}
+		}
+	}
 	count, _ := evalNumber(gs, src, &e.Count)
 	if count <= 0 {
 		count = 1
@@ -3125,6 +3138,12 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 	op := e.Op
 	if op == "" {
 		op = "put"
+	}
+	if op == "proliferate" {
+		seat := controllerSeat(src)
+		placed, _ := resolveProliferate(gs, seat)
+		reportEffectOutcome(gs, placed > 0)
+		return
 	}
 	targetFilter := e.Target
 	if op == "distribute" {
@@ -3142,14 +3161,16 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 			targetFilter = nf
 		}
 	}
-	targets := PickTarget(gs, src, targetFilter)
-	// Fallback: if no target found, apply to source permanent (self-targeting
-	// counter effects like "put a +1/+1 counter on this creature"). Skip the
-	// fallback when the source is no longer on the battlefield — a
-	// leaves-play distribute must not silently sink its counters into a dead
-	// source.
-	if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) {
-		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
+	var targets []Target
+	if announced != nil {
+		// An empty announced choice is valid and does nothing.
+		targets = announced.Targets
+	} else {
+		targets = PickTarget(gs, src, targetFilter)
+		// Keep the existing self-counter fallback for the lazy resolution path.
+		if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) {
+			targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
+		}
 	}
 	if op == "distribute" {
 		// The SPLIT is a player choice (§601.2d); greedy concentrates
@@ -3603,12 +3624,6 @@ func resolveCounterSpell(gs *GameState, src *Permanent, e *gameast.CounterSpell)
 	// side effects that can't be expressed in the AST. This function only
 	// runs for counterspells that DON'T have a per-card handler.
 	casterSeat := controllerSeat(src)
-
-	// Countering a spell always targets an opponent's spell — commit a
-	// crime. FireCommitsCrimeTriggers bumps the per-turn
-	// counter and runs the "first crime each turn" gate alongside the
-	// regular "crime" trigger fan-out.
-	FireCommitsCrimeTriggers(gs, casterSeat, sourceName(src), "countered_spell")
 
 	ResolveCounterSpellGeneric(gs, casterSeat, e)
 }

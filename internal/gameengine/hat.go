@@ -148,19 +148,9 @@ func AvailableManaEstimate(gs *GameState, seat *Seat) int {
 // 2 generic. Greedy single-color matching is sufficient for realistic
 // mana bases; full bipartite matching would be O(V*E) overkill.
 func AvailableColoredManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimate {
-	var est ColoredManaEstimate
+	est := floatingColoredManaEstimate(seat)
 	if seat == nil {
 		return est
-	}
-	EnsureTypedPool(seat)
-	if seat.Mana != nil {
-		est.Fixed[manaSlotW] += seat.Mana.W
-		est.Fixed[manaSlotU] += seat.Mana.U
-		est.Fixed[manaSlotB] += seat.Mana.B
-		est.Fixed[manaSlotR] += seat.Mana.R
-		est.Fixed[manaSlotG] += seat.Mana.G
-		est.Fixed[manaSlotC] += seat.Mana.C
-		est.Any += seat.Mana.Any
 	}
 	for _, p := range seat.Battlefield {
 		if p == nil || p.Tapped {
@@ -181,6 +171,17 @@ func AvailableColoredManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimate
 	return est
 }
 
+func floatingColoredManaEstimate(seat *Seat) ColoredManaEstimate {
+	if seat == nil {
+		return ColoredManaEstimate{}
+	}
+	mana := EnsureTypedPool(seat)
+	return ColoredManaEstimate{
+		Fixed: [6]int{mana.W, mana.U, mana.B, mana.R, mana.G, mana.C},
+		Any:   mana.Any,
+	}
+}
+
 // landProducedProfile returns (colorMask, producesColorless). Mask is
 // the bitmask of W/U/B/R/G the card can tap for; colorless is true when
 // the card can also produce {C} (Wastes, Eldrazi Temple) so the
@@ -191,8 +192,8 @@ func landProducedProfile(c *Card) (uint8, bool) {
 	}
 	mask := landProducedColorsMask(c)
 	ot := OracleTextLower(c)
-	tl := TypeLineLower(c)
-	colorless := strings.Contains(ot, "add {c}") || strings.Contains(tl, "wastes")
+	colorless := strings.Contains(ot, "add {c}") || strings.Contains(TypeLineLower(c), "wastes") ||
+		c.DisplayName() == "Wastes" || c.DisplayName() == "Scavenger Grounds"
 	return mask, colorless
 }
 
@@ -249,7 +250,9 @@ func landProducedColorsMask(c *Card) uint8 {
 	ot := OracleTextLower(c)
 	tl := TypeLineLower(c)
 	for _, lt := range engineLandColorTypes {
-		if strings.Contains(tl, lt.typeName) || strings.Contains(ot, lt.addNeedle) {
+		if cardHasType(c, lt.typeName) || strings.EqualFold(c.DisplayName(), lt.typeName) || (c.DisplayName() == "Bojuka Bog" && lt.bit == colorBitMaskB) ||
+			strings.Contains(tl, lt.typeName) || strings.Contains(ot, lt.addNeedle) ||
+			strings.Contains(ot, " or "+strings.TrimPrefix(lt.addNeedle, "add ")) {
 			mask |= lt.bit
 		}
 	}
@@ -312,7 +315,14 @@ func CanPayColoredCost(est ColoredManaEstimate, card *Card) bool {
 	if card == nil {
 		return true
 	}
-	cmc := manaCostOf(card)
+	return canPayColoredCost(est, card, manaCostOf(card))
+}
+
+// canPayColoredCost applies reductions or increases to the generic portion.
+func canPayColoredCost(est ColoredManaEstimate, card *Card, cmc int) bool {
+	if card == nil {
+		return true
+	}
 	if est.Total() < cmc {
 		return false
 	}
@@ -320,20 +330,16 @@ func CanPayColoredCost(est ColoredManaEstimate, card *Card) bool {
 		return true
 	}
 	req := ParseCostRequirements(card.ManaCostString)
+	printedTotal := manaCostOf(card)
 	if req.Generic == 0 {
-		// Cost string may be partial / X-only. Derive generic from CMC
-		// minus the sum of all colored pip slots (pure + hybrid).
-		coloredCount := req.Hybrid
-		_ = coloredCount
-		colored := 0
-		for _, v := range req.Pure {
-			colored += v
+		// Some fixtures carry a partial printed cost.
+		colored := len(req.Hybrid)
+		for _, count := range req.Pure {
+			colored += count
 		}
-		colored += len(req.Hybrid)
-		if cmc > colored {
-			req.Generic = cmc - colored
-		}
+		req.Generic = max(0, printedTotal-colored)
 	}
+	req.Generic = max(0, req.Generic+cmc-printedTotal)
 
 	// Work on a copy so callers can re-use the estimate.
 	fixed := est.Fixed

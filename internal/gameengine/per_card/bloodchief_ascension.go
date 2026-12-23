@@ -20,7 +20,7 @@ import (
 //     ["life_lost_this_turn"] (maintained by LoseLife / DealDamage). If any
 //     opponent crossed the 2-life threshold this turn, add a "quest"
 //     counter. Fires on every player's end step ("each end step").
-//   - OnTrigger("zone_change"): when a card lands in an opponent's
+//   - OnTrigger("zone_change"): consume the owner-aware notification when a card lands in an opponent's
 //     graveyard and the enchantment carries 3+ quest counters, drain 2
 //     life from that opponent and gain 2 for the controller. AI policy
 //     always opts in — the upside is monotone and the cost is zero.
@@ -88,14 +88,14 @@ func bloodchiefAscensionDrain(gs *gameengine.GameState, perm *gameengine.Permane
 	}
 
 	toZone, _ := ctx["to_zone"].(string)
-	if toZone != "graveyard" {
+	isToken, _ := ctx["is_token"].(bool)
+	if toZone != "graveyard" || isToken {
 		return
 	}
-	ownerSeat, _ := ctx["seat"].(int)
-	if ownerSeat == perm.Controller {
-		return
-	}
-	if ownerSeat < 0 || ownerSeat >= len(gs.Seats) {
+	// FireZoneChangeTriggers reports the owner for every graveyard arrival.
+	// MoveCard can also publish a generic notification for the same move.
+	ownerSeat, ok := ctx["owner_seat"].(int)
+	if !ok || ownerSeat == perm.Controller || ownerSeat < 0 || ownerSeat >= len(gs.Seats) {
 		return
 	}
 	os := gs.Seats[ownerSeat]

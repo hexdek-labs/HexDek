@@ -17,11 +17,8 @@ import (
 // mill-deck finisher running dead. Verified inert: no registered handler
 // for "Fractured Sanity".
 //
-// Implemented here (OnResolve): each opponent mills 14, via the canonical
-// per_card mill idiom (MoveCard library→graveyard per card, firing
-// zone-change triggers). The cycling-trigger "mill 4" mode is a separate
-// cast/cycle path, not the resolve body, and is left to the cycling
-// pipeline.
+// The spell mills each opponent in one instruction. The cycling ability
+// runs through the separate cycling pipeline.
 
 func init() {
 	registerFracturedSanity(Global())
@@ -44,41 +41,24 @@ func fracturedSanityResolve(gs *gameengine.GameState, item *gameengine.StackItem
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
+	source := &gameengine.Permanent{Card: item.Card, Controller: seat}
 	total := 0
-	for _, opp := range gs.Opponents(seat) {
-		total += millSeatN(gs, opp, 14, seat, slug)
+	for _, result := range gameengine.MillBatch(gs, gs.Opponents(seat), 14, source) {
+		total += len(result.Cards)
+		for _, card := range result.Cards {
+			gs.LogEvent(gameengine.Event{
+				Kind:    "mill",
+				Seat:    seat,
+				Target:  result.Seat,
+				Source:  slug,
+				Amount:  1,
+				Details: map[string]interface{}{"card": card.DisplayName()},
+			})
+		}
 	}
 	emit(gs, slug, "Fractured Sanity", map[string]interface{}{
 		"seat":         seat,
 		"total_milled": total,
 	})
 	_ = gs.CheckEnd()
-}
-
-// millSeatN mills up to n cards from the top of seat's library to its
-// graveyard, attributing the mill to controllerSeat for logging. Returns
-// the number actually milled (stops early on an empty library). Routed
-// through MoveCard so zone-change triggers fire.
-func millSeatN(gs *gameengine.GameState, seat, n, controllerSeat int, slug string) int {
-	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
-		return 0
-	}
-	milled := 0
-	for i := 0; i < n; i++ {
-		if len(gs.Seats[seat].Library) == 0 {
-			break
-		}
-		top := gs.Seats[seat].Library[0]
-		gameengine.MoveCard(gs, top, seat, "library", "graveyard", slug)
-		milled++
-		gs.LogEvent(gameengine.Event{
-			Kind:    "mill",
-			Seat:    controllerSeat,
-			Target:  seat,
-			Source:  slug,
-			Amount:  1,
-			Details: map[string]interface{}{"card": top.DisplayName()},
-		})
-	}
-	return milled
 }

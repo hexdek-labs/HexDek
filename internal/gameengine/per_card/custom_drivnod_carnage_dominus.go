@@ -95,10 +95,12 @@ func drivnodIndestructibleActivate(gs *gameengine.GameState, src *gameengine.Per
 	seat.ManaPool -= manaCost
 	gameengine.SyncManaAfterSpend(seat)
 	exiled := []string{}
-	for _, c := range picks {
-		gameengine.MoveCard(gs, c, src.Controller, "graveyard", "exile", "drivnod_exile_cost")
-		exiled = append(exiled, c.DisplayName())
-	}
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for _, c := range picks {
+			instruction.ExileCard(c, src.Controller, "graveyard", "drivnod_exile_cost")
+			exiled = append(exiled, c.DisplayName())
+		}
+	})
 	src.AddCounter("indestructible", 1)
 	// r92: a keyword counter is a layer-6 grant (CR 122.1b), and
 	// AddCounter is the raw primitive — it takes no gs and cannot

@@ -9,6 +9,7 @@ package gameengine
 // CR references throughout cite data/rules/MagicCompRules-20260819.txt.
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -444,6 +445,65 @@ func TestStack_ResolveCounteredItem(t *testing.T) {
 	}
 	if len(gs.Seats[0].Graveyard) != 1 {
 		t.Errorf("expected countered spell in graveyard")
+	}
+}
+
+func TestStack_TargetEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		seats   []int
+		late    bool
+		lost    bool
+		outcome string
+	}{
+		{name: "no targets", seats: []int{}, outcome: "resolve"},
+		{name: "two player targets", seats: []int{0, 1}, outcome: "resolve"},
+		{name: "target assigned after push", seats: []int{1}, late: true, outcome: "resolve"},
+		{name: "all targets illegal", seats: []int{1}, lost: true, outcome: "fizzle"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gs := newFixtureGame(t)
+			item := &StackItem{Card: &Card{Name: "Test spell", Owner: 0, Types: []string{"sorcery"}}}
+			var targets []Target
+			for _, seat := range tc.seats {
+				targets = append(targets, Target{Kind: TargetKindSeat, Seat: seat})
+			}
+			if !tc.late {
+				item.Targets = targets
+			}
+			PushStackItem(gs, item)
+			if tc.late {
+				item.Targets = targets
+			}
+			gs.Seats[1].Lost = tc.lost
+			ResolveStackTop(gs)
+
+			events := make(map[string]Event)
+			for _, event := range gs.EventLog {
+				if event.Source == item.Card.DisplayName() {
+					events[event.Kind] = event
+				}
+			}
+			for _, kind := range []string{"stack_push", "stack_resolve", tc.outcome} {
+				if got := events[kind].Details["stack_id"]; got != item.ID {
+					t.Errorf("%s stack ID = %v, want %d", kind, got, item.ID)
+				}
+			}
+			for _, kind := range []string{"stack_push", "stack_resolve"} {
+				want := tc.seats
+				if kind == "stack_push" && tc.late {
+					want = nil
+				}
+				details := events[kind].Details
+				got, ok := details["player_targets"].([]int)
+				if !ok || got == nil || !slices.Equal(got, want) {
+					t.Errorf("%s player targets = %#v, want %v", kind, got, want)
+				}
+				if got := details["target_count"]; got != len(want) {
+					t.Errorf("%s target count = %v, want %d", kind, got, len(want))
+				}
+			}
+		})
 	}
 }
 

@@ -125,7 +125,7 @@ func TestToxrillTheCorrosive_RegistryHandlerIsCustom(t *testing.T) {
 	r := Global()
 	k := normalizeName("Toxrill, the Corrosive")
 	for _, h := range r.onTrigger[k]["end_step"] {
-		h(gs, toxrill, map[string]interface{}{"active_seat": 1})
+		h.handler(gs, toxrill, map[string]interface{}{"active_seat": 1})
 	}
 
 	// The broken gen would have drawn a card (hand+1, library-1) AND

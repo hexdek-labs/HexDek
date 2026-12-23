@@ -164,32 +164,106 @@ func nextStackID(gs *GameState) int {
 // used by CastSpell, PushTriggeredAbility, and the response-casting code
 // path inside PriorityRound.
 func PushStackItem(gs *GameState, item *StackItem) *StackItem {
+	return pushStackItem(gs, item, true)
+}
+
+// A hand cast finishes announcing its targets after the provisional push.
+func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *StackItem {
 	if gs == nil || item == nil {
 		return item
 	}
 	if item.ID == 0 {
 		item.ID = nextStackID(gs)
 	}
+	announceCounters := false
+	if item.Kind == "triggered" && !hasCreatureCounterTargets(item) {
+		if _, _, ok := creatureCounterTargetBounds(item.Effect); ok {
+			targets, err := planCreatureCounterTargets(gs, item.Source, item.Controller, item.Effect, item.Targets)
+			if err != nil {
+				return nil
+			}
+			markCreatureCounterTargets(item)
+			item.Targets = targets
+			announceCounters = true
+		}
+	}
+	if item.Kind == "triggered" && item.Targets == nil {
+		if mill := optionalPlayerMill(item.Effect); mill != nil {
+			if gs.Seats[item.Controller].Hat == nil {
+				filter := mill.Target
+				filter.Base = "opponent"
+				item.Targets = legalSinglePlayerTargets(gs, filter, item.Controller)
+			} else {
+				item.Targets = announceOptionalPlayerTargets(gs, item.Controller, mill)
+			}
+		}
+	}
 	gs.Stack = append(gs.Stack, item)
+	if item.Kind == "triggered" && item.Targets == nil {
+		if filter, ok := announceTargetFilter(item); ok {
+			item.Targets = AnnounceTargets(gs, item.Source, item.Controller, filter)
+		}
+	}
+
 	name := ""
 	if item.Card != nil {
 		name = item.Card.DisplayName()
 	} else if item.Source != nil {
 		name = item.Source.Card.DisplayName()
+	} else if IsRadiationTrigger(item) {
+		name = "Radiation"
 	}
 	// Stack trace: log push event for CR audit.
 	GlobalStackTrace.Log("push", name, item.Controller, len(gs.Stack), "spell_cast")
+	details := map[string]interface{}{
+		"stack_id":       item.ID,
+		"stack_size":     len(gs.Stack),
+		"rule":           "608.1",
+		"target_count":   len(item.Targets),
+		"player_targets": stackPlayerTargets(item.Targets),
+	}
+	if item.triggeringStackID > 0 {
+		details["triggering_stack_id"] = item.triggeringStackID
+	}
 	gs.LogEvent(Event{
-		Kind:   "stack_push",
-		Seat:   item.Controller,
-		Source: name,
-		Details: map[string]interface{}{
-			"stack_id":   item.ID,
-			"stack_size": len(gs.Stack),
-			"rule":       "608.1",
-		},
+		Kind:    "stack_push",
+		Seat:    item.Controller,
+		Source:  name,
+		Details: details,
 	})
+	if announceCounters {
+		for _, target := range item.Targets {
+			fireAnnouncedTargetedTrigger(gs, item.Controller, target)
+		}
+		CheckWardOnTargeting(gs, item)
+	}
+	if announcementComplete {
+		queueAnnouncedCrime(gs, item)
+	}
 	return item
+}
+
+// stackPlayerTargets snapshots seat targets without retaining live game objects.
+// Keep the empty slice explicit in the tournament JSON.
+func stackPlayerTargets(targets []Target) []int {
+	seats := make([]int, 0, len(targets))
+	for _, target := range targets {
+		if seat, ok := target.SeatTarget(); ok {
+			seats = append(seats, seat)
+		}
+	}
+	return seats
+}
+
+// queueRadiationTrigger constructs the source-less rules ability in the stack engine.
+func queueRadiationTrigger(gs *GameState) {
+	collectTrigger(gs, &StackItem{
+		Controller: gs.Active,
+		Kind:       "triggered",
+		Ability:    NewAbilityInstance(gs, nil, gs.Active, "trig:radiation", currentMintEnablerID(gs), nil),
+		CostMeta:   map[string]interface{}{radiationTriggerKey: true},
+	})
+	gs.LogEvent(Event{Kind: "triggered_ability", Seat: gs.Active, Source: "Radiation"})
 }
 
 // PushTriggeredAbility creates a StackItem for a triggered ability and pushes
@@ -217,7 +291,7 @@ func PushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect) 
 // /tmp/fable-review/progression-triggers-r63.md), so this lights up as
 // the parser starts carrying the clause.
 func PushTriggeredAbilityWithIf(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition) *StackItem {
-	return pushTriggeredAbility(gs, src, effect, interveningIf, nil)
+	return pushTriggeredAbility(gs, src, effect, interveningIf, nil, nil)
 }
 
 // PushTriggeredAbilityNode is the node-aware form of the same chokepoint
@@ -237,12 +311,12 @@ func PushTriggeredAbilityNode(gs *GameState, src *Permanent, trig *gameast.Trigg
 	if trig == nil {
 		return nil
 	}
-	return pushTriggeredAbility(gs, src, trig.Effect, trig.InterveningIf, trig)
+	return pushTriggeredAbility(gs, src, trig.Effect, trig.InterveningIf, trig, nil)
 }
 
-// pushTriggeredAbility is the single implementation behind both entry
-// points. trig may be nil for callers that only hold an effect.
-func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered) *StackItem {
+// pushTriggeredAbility is the shared path for collecting or placing triggers.
+// trig may be nil for callers that only hold an effect.
+func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, costMeta map[string]interface{}) *StackItem {
 	if gs == nil || src == nil || effect == nil {
 		return nil
 	}
@@ -317,6 +391,7 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		Source:     src,
 		Effect:     effect,
 		Kind:       "triggered",
+		CostMeta:   costMeta,
 		Trigger:    trig,
 	}
 	if ctx := gs.pendingTriggerCtx; ctx != nil {
@@ -325,7 +400,10 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		item.EventAmount = ctx.amount
 	}
 	if interveningIf != nil {
-		item.CostMeta = map[string]interface{}{"intervening_if": interveningIf}
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta["intervening_if"] = interveningIf
 	}
 	if src.Card != nil {
 		// StackItem.Card is usually for spells, not triggers, but we point it
@@ -388,7 +466,9 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 
 	// Stack trace: log triggered ability push for CR audit.
 	GlobalStackTrace.Log("trigger_push", trigName, src.Controller, len(gs.Stack), "triggered_ability")
-	PushStackItem(gs, item)
+	if PushStackItem(gs, item) == nil {
+		return nil
+	}
 
 	if gs.Flags == nil {
 		gs.Flags = map[string]int{}
@@ -525,6 +605,45 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// chosen name can't be cast (chosen_card_name.go).
 	if chosenNameBlocksCast(gs, seatIdx, card) {
 		return &CastError{Reason: "chosen_name"}
+	}
+
+	if isPlayerAura(card) {
+		legal := playerAuraAttachmentChoices(gs)
+		if targets == nil {
+			targets = choosePlayerAuraAttachment(gs, seatIdx, true, legal)
+		}
+		if len(targets) != 1 || !targetInLegalSet(targets[0], legal) {
+			return &CastError{Reason: "no_legal_player_aura_target"}
+		}
+	}
+
+	eff := collectSpellEffect(card)
+	mill := optionalHalfLibraryMill(eff)
+	optionalMill := cardHasType(card, "sorcery") && mill != nil
+	if optionalMill {
+		if targets == nil {
+			targets = announceOptionalPlayerTargets(gs, seatIdx, mill)
+		}
+		seen := make(map[int]bool, len(targets))
+		for _, target := range targets {
+			if target.Kind != TargetKindSeat || seen[target.Seat] {
+				return &CastError{Reason: "invalid_optional_mill_player_target"}
+			}
+			seen[target.Seat] = true
+		}
+	}
+
+	_, _, counterTargetsAnnounced := creatureCounterTargetBounds(eff)
+	// Overload may turn targets into a fan-out effect. Keep its existing
+	// announcement path rather than asking for targets before that choice.
+	counterTargetsAnnounced = counterTargetsAnnounced && !HasOverload(card)
+	if counterTargetsAnnounced {
+		source := &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner}
+		picked, err := planCreatureCounterTargets(gs, source, seatIdx, eff, targets)
+		if err != nil {
+			return err
+		}
+		targets = picked
 	}
 
 	// CR §601.2c: targets are declared at announcement; illegal targets
@@ -729,9 +848,16 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		seat.Hand = append(seat.Hand, card)
 		return &CastError{Reason: "insufficient_mana"}
 	}
-	seat.ManaPool -= cost
+	if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace {
+		if !payPrintedSpellMana(seat, card, cost) {
+			seat.Hand = append(seat.Hand, card)
+			return &CastError{Reason: "insufficient_colored_mana"}
+		}
+	} else {
+		seat.ManaPool -= cost
+		SyncManaAfterSpend(seat)
+	}
 	gs.LastCastManaSpent = cost // §702.191 Increment reads this in the cast-trigger observer
-	SyncManaAfterSpend(seat)
 
 	// CR §702.33 — cast-time optional additional cost (kicker / multikicker).
 	// AFTER the base + X cost is settled, the caster may choose to pay the
@@ -880,7 +1006,6 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// commonly — the collected spell effect. MVP: pick the first Damage/
 	// CounterSpell/Draw/etc. from card.AST.Abilities by scanning for
 	// Activated-with-empty-cost (spell effect pattern).
-	eff := collectSpellEffect(card)
 	item := &StackItem{
 		Controller: seatIdx,
 		Card:       card,
@@ -912,7 +1037,15 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.CostMeta["buyback_cost"] = buybackCost
 		}
 	}
-	PushStackItem(gs, item)
+	if counterTargetsAnnounced {
+		markCreatureCounterTargets(item)
+	}
+	pushStackItem(gs, item, false)
+	if counterTargetsAnnounced {
+		for _, target := range item.Targets {
+			fireAnnouncedTargetedTrigger(gs, seatIdx, target)
+		}
+	}
 
 	// r62 — CR §601.2c announcement-time target selection. When the caller
 	// passed no targets (the turn runner and most AI paths), pick them NOW
@@ -927,7 +1060,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// rewrites "target" to "each" — there are no targets) and when no
 	// legal target exists (Targets stays empty; the r61 PR-3 lazy fizzle
 	// gate applies unchanged).
-	if len(item.Targets) == 0 && item.Effect != nil && altCostMeta["overloaded"] == nil {
+	if !counterTargetsAnnounced && len(item.Targets) == 0 && item.Effect != nil && altCostMeta["overloaded"] == nil {
 		if f, ok := announceTargetFilter(item); ok {
 			announceSrc := &Permanent{
 				Card:       card,
@@ -938,6 +1071,15 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.Targets = AnnounceTargets(gs, announceSrc, seatIdx, f)
 		}
 	}
+
+	if item.Targets == nil {
+		if counter := ExtractCounterSpellNode(item.Effect); counter != nil {
+			if target := findGenericCounterTarget(gs, seatIdx, counter.Target); target != nil {
+				item.Targets = []Target{{Kind: TargetKindStackItem, Stack: target}}
+			}
+		}
+	}
+	queueAnnouncedCrime(gs, item)
 
 	// Ride-along legality validator: the announcement is complete — the
 	// spell is on the stack with its targets and CostMeta stamped, and
@@ -1466,7 +1608,7 @@ var typedSpellBodyEnabled = os.Getenv("HEXDEK_NO_TYPED_SPELL") == ""
 // pool, which on an opponent's turn is empty) in the same binary.
 var ResponseManaFundingEnabled = true
 
-func fundResponseMana(gs *GameState, s *Seat, needed int) bool {
+func fundResponseMana(gs *GameState, s *Seat, needed int, spell *Card, trace *responseManaTrace) bool {
 	if s == nil {
 		return false
 	}
@@ -1484,32 +1626,44 @@ func fundResponseMana(gs *GameState, s *Seat, needed int) bool {
 		if s.ManaPool >= needed {
 			break
 		}
-		if p == nil || p.Tapped || !p.IsLand() {
+		if p == nil || p.Tapped || p.PhasedOut || !p.IsLand() {
 			continue
 		}
-		p.Tapped = true
-		name := "land"
-		if p.Card != nil {
-			name = p.Card.DisplayName()
+		if TapLandForMana(gs, s, p, spell) {
+			trace.record(p.Card.DisplayName(), 1, true)
 		}
-		AddMana(gs, s, "any", 1, name)
 	}
 	// Pass 2: mana artifacts (Sol Ring, Signets, …). Snapshot the slice so
 	// sacrifice-as-cost rocks that remove themselves don't corrupt iteration.
 	if s.ManaPool < needed {
 		snapshot := make([]*Permanent, len(s.Battlefield))
 		copy(snapshot, s.Battlefield)
+		var deferredSignets []*Permanent
 		for _, p := range snapshot {
 			if s.ManaPool >= needed {
 				break
 			}
-			if p == nil || p.Tapped {
+			if p == nil || p.Tapped || p.PhasedOut {
 				continue
 			}
-			if !IsArtifactOnly(p) || ArtifactHasDestructiveCost(p) {
+			if pips, _ := responseArtifactMana(gs, s, p); pips == 0 {
 				continue
 			}
-			ApplyArtifactMana(gs, s, p)
+			if s.ManaPool == 0 && isSignet(p.Card.DisplayName()) {
+				deferredSignets = append(deferredSignets, p)
+				continue
+			}
+			pips, applied := ApplyArtifactMana(gs, s, p)
+			trace.record(p.Card.DisplayName(), pips, applied)
+		}
+		// A later rock can supply the activation cost for a Signet that
+		// was unusable when the pool was still empty.
+		for _, p := range deferredSignets {
+			if s.ManaPool == 0 || s.ManaPool >= needed {
+				break
+			}
+			pips, applied := ApplyArtifactMana(gs, s, p)
+			trace.record(p.Card.DisplayName(), pips, applied)
 		}
 	}
 	return s.ManaPool >= needed
@@ -1539,13 +1693,23 @@ var responseTelemetryOn = false
 // SetResponseTelemetry toggles the diagnostic tally (measurement harness only).
 func SetResponseTelemetry(on bool) { responseTelemetryOn = on }
 
+// ResponseCounterCost returns the cost of the chosen response, including
+// taxes on the commander-free alternative for Fierce Guardianship.
+func ResponseCounterCost(gs *GameState, card *Card, seat int) (cost int, commanderFree bool) {
+	if card != nil && card.DisplayName() == "Fierce Guardianship" && ControlsCommander(gs, seat) {
+		return ApplyCostModifiers(0, ScanCostModifiers(gs, card, seat)), true
+	}
+	return CalculateTotalCost(gs, card, seat), false
+}
+
 func PriorityRound(gs *GameState) {
 	if gs == nil {
 		return
 	}
 	const maxDepth = 8
 	for depth := 0; depth < maxDepth; depth++ {
-		if len(gs.Stack) == 0 {
+		placeTriggersBeforePriority(gs)
+		if len(gs.Stack) == 0 || gs.Flags["ended"] == 1 {
 			return
 		}
 		top := gs.Stack[len(gs.Stack)-1]
@@ -1655,7 +1819,8 @@ func PriorityRound(gs *GameState) {
 			if respEffect == nil {
 				respEffect = counterSpellEffect(resp.Card)
 			}
-			if ExtractCounterSpellNode(respEffect) != nil {
+			isCounter := ExtractCounterSpellNode(respEffect) != nil
+			if isCounter {
 				if top.Countered || !CounterCanTarget(respEffect, top) {
 					gs.LogEvent(Event{
 						Kind: "response_rejected", Seat: seat,
@@ -1695,11 +1860,37 @@ func PriorityRound(gs *GameState) {
 			// Pay its cost; if broke, skip. CR §601.2f — cost statics
 			// apply to response casts exactly like main-phase casts.
 			cost := CalculateTotalCost(gs, resp.Card, seat)
+			var commanderFree bool
+			if isCounter {
+				cost, commanderFree = ResponseCounterCost(gs, resp.Card, seat)
+				resp.Effect = respEffect
+				if commanderFree {
+					if resp.CostMeta == nil {
+						resp.CostMeta = map[string]interface{}{}
+					}
+					resp.CostMeta["commander_free"] = true
+				}
+			}
 			// Tap the responder's own mana sources to fund the response if
 			// the pool is short (the usual case on an opponent's turn, where
 			// only the active player has floated mana). Skip only if even
 			// tapping out can't cover the cost.
-			if !fundResponseMana(gs, s, cost) {
+			manaTrace := responseManaTrace{before: *EnsureTypedPool(s)}
+			manaTrace.before.Restricted = append([]RestrictedMana(nil), manaTrace.before.Restricted...)
+			if isCounter || s.ManaPool < cost {
+				manaTrace.sources = responseManaSourceNames(gs, s)
+				manaTrace.estimate = AvailableResponseManaEstimate(gs, s)
+			}
+			canAfford := !isCounter || CanPayCounterResponse(manaTrace.estimate, resp.Card, cost, commanderFree)
+			if !canAfford || !fundResponseMana(gs, s, cost, resp.Card, &manaTrace) {
+				details := map[string]interface{}{
+					"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
+					"printed_mana_cost": resp.Card.ManaCostString,
+					"funding_enabled": ResponseManaFundingEnabled,
+					"target_stack_id": top.ID,
+				}
+				manaTrace.addDetails(details)
+				gs.LogEvent(Event{Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(), Details: details})
 				if responseTelemetryOn {
 					ResponseTelemetry.FundFail++
 				}
@@ -1728,6 +1919,7 @@ func PriorityRound(gs *GameState) {
 			}
 			s.ManaPool -= cost
 			SyncManaAfterSpend(s)
+			gs.LastCastManaSpent = cost
 			if cost > 0 {
 				gs.LogEvent(Event{
 					Kind:   "pay_mana",
@@ -1826,7 +2018,8 @@ func GetResponse(gs *GameState, defenderSeat int, incoming *StackItem) *StackIte
 	}
 
 	// Fallback: hardcoded counter-scan policy.
-	for i, c := range s.Hand {
+	estimate := AvailableResponseManaEstimate(gs, s)
+	for _, c := range s.Hand {
 		if c == nil {
 			continue
 		}
@@ -1838,8 +2031,8 @@ func GetResponse(gs *GameState, defenderSeat int, incoming *StackItem) *StackIte
 		// not the floating pool — a defender on an opponent's turn has an
 		// empty pool but can tap to respond. PriorityRound funds the actual
 		// payment via fundResponseMana once this card is chosen.
-		cost := manaCostOf(c)
-		if cost > AvailableManaEstimate(gs, s) {
+		cost, commanderFree := ResponseCounterCost(gs, c, defenderSeat)
+		if !CanPayCounterResponse(estimate, c, cost, commanderFree) {
 			continue
 		}
 		// Check that the counterspell's filter matches the incoming spell.
@@ -1852,7 +2045,6 @@ func GetResponse(gs *GameState, defenderSeat int, incoming *StackItem) *StackIte
 		// path left the card in hand AND on the stack, tripping
 		// CardIdentity on resolution (the Adric / Doctor's Companion
 		// pattern from Loki r43 game 170).
-		_ = i
 		return &StackItem{
 			Controller: defenderSeat,
 			Card:       c,
@@ -2173,7 +2365,11 @@ func cardPresentOffStack(gs *GameState, card *Card) bool {
 }
 
 func ResolveStackTop(gs *GameState) {
-	if gs == nil || len(gs.Stack) == 0 {
+	if gs == nil {
+		return
+	}
+	placeTriggersBeforePriority(gs)
+	if len(gs.Stack) == 0 {
 		return
 	}
 	if gs.Flags == nil {
@@ -2191,7 +2387,11 @@ func ResolveStackTop(gs *GameState) {
 		gs.Flags["_resolve_frame_depth"]--
 		// Outermost frame closed: any triggers that accumulated during this
 		// resolution now go on the stack and resolve.
-		if gs.Flags["_resolve_frame_depth"] == 0 && len(gs.pendingTriggers) > 0 && gs.Flags["ended"] != 1 {
+		if gs.Flags["_resolve_frame_depth"] == 0 && gs.triggerBatchDepth == 0 {
+			if gs.Flags["ended"] == 1 {
+				gs.pendingTriggers = nil
+				return
+			}
 			drainPendingTriggers(gs)
 		}
 	}()
@@ -2245,6 +2445,8 @@ func ResolveStackTop(gs *GameState) {
 		name = item.Card.DisplayName()
 	} else if item.Source != nil {
 		name = item.Source.Card.DisplayName()
+	} else if IsRadiationTrigger(item) {
+		name = "Radiation"
 	}
 	// Stack trace: log resolution for CR audit. CR §608.2 covers both
 	// spells and triggered abilities, but the audit tool documents them
@@ -2266,8 +2468,9 @@ func ResolveStackTop(gs *GameState) {
 						Kind: "trigger_fizzled", Seat: item.Controller, Target: -1,
 						Source: name,
 						Details: map[string]interface{}{
-							"reason": "intervening_if_false_at_resolution",
-							"rule":   "603.4",
+							"stack_id": item.ID,
+							"reason":   "intervening_if_false_at_resolution",
+							"rule":     "603.4",
 						},
 					})
 					return
@@ -2281,9 +2484,14 @@ func ResolveStackTop(gs *GameState) {
 		Seat:   item.Controller,
 		Source: name,
 		Details: map[string]interface{}{
+			"stack_id":   item.ID,
 			"countered":  item.Countered,
 			"stack_size": len(gs.Stack),
 			"rule":       "608.2",
+			// CastSpell can announce targets after the initial push. Capture
+			// the current targets before resolution removes illegal ones.
+			"target_count":   len(item.Targets),
+			"player_targets": stackPlayerTargets(item.Targets),
 		},
 	})
 
@@ -2311,6 +2519,7 @@ func ResolveStackTop(gs *GameState) {
 					"to":        toZone,
 					"countered": true,
 					"rule":      ruleTag,
+					"stack_id":  item.ID,
 				},
 			})
 		}
@@ -2329,8 +2538,9 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"rule":   "608.2b",
-					"reason": "all_targets_illegal",
+					"stack_id": item.ID,
+					"rule":     "608.2b",
+					"reason":   "all_targets_illegal",
 				},
 			})
 			// Countered on resolution — spell leaves the stack. Same
@@ -2373,8 +2583,9 @@ func ResolveStackTop(gs *GameState) {
 					Seat:   item.Controller,
 					Source: name,
 					Details: map[string]interface{}{
-						"rule":   "608.2b",
-						"reason": "no_legal_target",
+						"stack_id": item.ID,
+						"rule":     "608.2b",
+						"reason":   "no_legal_target",
 					},
 				})
 				// Countered on resolution — spell leaves the stack. Same
@@ -2425,6 +2636,12 @@ func ResolveStackTop(gs *GameState) {
 	// on the stack is the player who activated it."
 	if item.Kind == "activated" {
 		resolveActivatedAbility(gs, item)
+		return
+	}
+
+	if IsRadiationTrigger(item) {
+		resolveRadiationTrigger(gs, item.Controller)
+		StateBasedActions(gs)
 		return
 	}
 
@@ -2496,6 +2713,12 @@ func ResolveStackTop(gs *GameState) {
 		var src *Permanent
 		if item.Source != nil {
 			src = item.Source
+			if item.Kind == "triggered" && src.Controller != item.Controller && optionalPlayerMill(item.Effect) != nil {
+				// The ability keeps its controller if the source changes hands.
+				source := *src
+				source.Controller = item.Controller
+				src = &source
+			}
 		} else if item.Card != nil {
 			// For spell resolution we synthesize a transient Permanent as
 			// the source so existing resolve.go handlers (which all take
@@ -2568,9 +2791,10 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":     "already_relocated",
-					"rule":   "608.3a",
-					"reason": "card_left_stack_before_post_resolution_routing",
+					"to":       "already_relocated",
+					"rule":     "608.3a",
+					"reason":   "card_left_stack_before_post_resolution_routing",
+					"stack_id": item.ID,
 				},
 			})
 		} else if isPermanent {
@@ -2640,8 +2864,9 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":   "ceases_to_exist",
-					"rule": "707.10a",
+					"to":       "ceases_to_exist",
+					"rule":     "707.10a",
+					"stack_id": item.ID,
 				},
 			})
 			// Phase 4 census drop: §707.10 spell-copy InstanceID exits
@@ -2669,6 +2894,7 @@ func ResolveStackTop(gs *GameState) {
 					"reason":    "omen_shuffle_into_library",
 					"cast_zone": item.CastZone,
 					"rule":      "720.3d",
+					"stack_id":  item.ID,
 				},
 			})
 			gs.LogEvent(Event{
@@ -2706,6 +2932,7 @@ func ResolveStackTop(gs *GameState) {
 					"reason":    "zone_cast_exile_on_resolve",
 					"cast_zone": item.CastZone,
 					"rule":      exileOnResolveRule(item),
+					"stack_id":  item.ID,
 				},
 			})
 		} else if ShouldReturnToHandOnResolve(item) {
@@ -2720,9 +2947,10 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":     "hand",
-					"reason": "buyback",
-					"rule":   "702.27a",
+					"to":       "hand",
+					"reason":   "buyback",
+					"rule":     "702.27a",
+					"stack_id": item.ID,
 				},
 			})
 		} else {
@@ -2750,8 +2978,9 @@ func ResolveStackTop(gs *GameState) {
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
-					"to":   "graveyard",
-					"rule": "608.2g",
+					"to":       "graveyard",
+					"rule":     "608.2g",
+					"stack_id": item.ID,
 				},
 			})
 		}
@@ -2969,7 +3198,11 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// as a permanent spell, it must be attached to a legal object. Infer the
 	// target type from the card's oracle text / TypeLine and attach to a
 	// valid own permanent. Without this, SBA §704.5m destroys unattached auras.
-	if perm.IsAura() {
+	if isPlayerAura(card) {
+		if len(item.Targets) == 1 && item.Targets[0].Kind == TargetKindSeat {
+			attachAuraToPlayer(gs, perm, item.Targets[0].Seat)
+		}
+	} else if perm.IsAura() {
 		attachAuraOnETB(gs, perm)
 	}
 
@@ -3754,6 +3987,9 @@ func itemName(item *StackItem) string {
 	}
 	if item.Source != nil && item.Source.Card != nil {
 		return item.Source.Card.DisplayName()
+	}
+	if IsRadiationTrigger(item) {
+		return "Radiation"
 	}
 	return "<unknown>"
 }

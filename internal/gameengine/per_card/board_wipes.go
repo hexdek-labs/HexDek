@@ -241,41 +241,46 @@ func farewellResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	exiledPerms := 0
 	exiledGY := 0
 
-	// Phase 1: Collect all permanents to exile (artifacts + creatures + enchantments).
-	var toExile []*gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil {
+	// The printed modes resolve in order and each is a separate instruction.
+	for _, matches := range []func(*gameengine.Permanent) bool{
+		(*gameengine.Permanent).IsArtifact,
+		(*gameengine.Permanent).IsCreature,
+		(*gameengine.Permanent).IsEnchantment,
+	} {
+		var victims []*gameengine.Permanent
+		for _, seat := range gs.Seats {
+			if seat == nil {
 				continue
 			}
-			if p.IsCreature() || p.IsArtifact() || p.IsEnchantment() {
-				toExile = append(toExile, p)
+			for _, perm := range seat.Battlefield {
+				if perm != nil && matches(perm) {
+					victims = append(victims, perm)
+				}
 			}
 		}
-	}
-
-	// Exile permanents. Use ExilePermanent for proper zone-change handling.
-	for _, p := range toExile {
-		if gameengine.ExilePermanent(gs, p, nil) {
-			exiledPerms++
-		}
+		gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+			for _, perm := range victims {
+				if instruction.ExilePermanent(perm, nil) {
+					exiledPerms++
+				}
+			}
+		})
 	}
 
 	// Phase 2: Exile all graveyards.
-	for seatIdx, s := range gs.Seats {
-		if s == nil {
-			continue
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for seatIdx, s := range gs.Seats {
+			if s == nil {
+				continue
+			}
+			gyCards := append([]*gameengine.Card(nil), s.Graveyard...)
+			for _, c := range gyCards {
+				if instruction.ExileCard(c, seatIdx, "graveyard", "exile-from-graveyard").FinalZone == "exile" {
+					exiledGY++
+				}
+			}
 		}
-		exiledGY += len(s.Graveyard)
-		gyCards := append([]*gameengine.Card(nil), s.Graveyard...)
-		s.Graveyard = nil
-		for _, c := range gyCards {
-			gameengine.MoveCard(gs, c, seatIdx, "graveyard", "exile", "exile-from-graveyard")
-		}
-	}
+	})
 
 	emit(gs, slug, "Farewell", map[string]interface{}{
 		"seat":            item.Controller,
@@ -327,55 +332,31 @@ func austereCommandResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 // the proper DestroyPermanent path (respects indestructible, fires
 // dies/LTB triggers). Returns the count destroyed.
 func destroyAllCreatures(gs *gameengine.GameState) int {
-	if gs == nil {
-		return 0
-	}
-	// Snapshot all creatures across all seats.
-	var creatures []*gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p != nil && p.IsCreature() {
-				creatures = append(creatures, p)
-			}
-		}
-	}
-	destroyed := 0
-	for _, p := range creatures {
-		if gameengine.DestroyPermanent(gs, p, nil) {
-			destroyed++
-		}
-	}
-	return destroyed
+	return destroyCreatureGroup(gs, true)
 }
 
-// destroyAllCreaturesNoRegen is the "They can't be regenerated" variant
-// used by Wrath of God / Damnation (a destruction that prevents regeneration shields per CR §701.19).
-// A regeneration shield does NOT save a creature from these; indestructible still does.
+// destroyAllCreaturesNoRegen is the "can't be regenerated" variant used by
+// Wrath of God and Damnation.
 func destroyAllCreaturesNoRegen(gs *gameengine.GameState) int {
+	return destroyCreatureGroup(gs, false)
+}
+
+func destroyCreatureGroup(gs *gameengine.GameState, allowRegen bool) int {
 	if gs == nil {
 		return 0
 	}
 	var creatures []*gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
+	for _, seat := range gs.Seats {
+		if seat == nil {
 			continue
 		}
-		for _, p := range s.Battlefield {
-			if p != nil && p.IsCreature() {
-				creatures = append(creatures, p)
+		for _, perm := range seat.Battlefield {
+			if perm != nil && perm.IsCreature() {
+				creatures = append(creatures, perm)
 			}
 		}
 	}
-	destroyed := 0
-	for _, p := range creatures {
-		if gameengine.DestroyPermanentNoRegen(gs, p, nil) {
-			destroyed++
-		}
-	}
-	return destroyed
+	return gameengine.DestroyPermanents(gs, creatures, nil, allowRegen)
 }
 
 // biggestCreatureToughness returns the highest toughness among all
