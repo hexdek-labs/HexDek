@@ -74,6 +74,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 		card.Name = row.Name
 	}
 	postProcessFightOneSided(card)
+	postProcessLabelledCosts(card)
 	return card, d.warnings, nil
 }
 
