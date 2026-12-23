@@ -1,19 +1,27 @@
 package gameengine
 
-import "github.com/hexdek/hexdek/internal/gameast"
+import (
+	"slices"
 
-// Presence opts this stack item into creature target selection. The bool is
-// true once that choice is made, including a choice of zero targets.
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
 const creatureCounterTargetKey = "creature_counter_targets_chosen"
 
 func hasCreatureCounterTargets(item *StackItem) bool {
-	_, ok := item.CostMeta[creatureCounterTargetKey].(bool)
-	return ok
+	chosen, _ := item.CostMeta[creatureCounterTargetKey].(bool)
+	return chosen
+}
+
+func markCreatureCounterTargets(item *StackItem) {
+	if item.CostMeta == nil {
+		item.CostMeta = make(map[string]interface{})
+	}
+	item.CostMeta[creatureCounterTargetKey] = true
 }
 
 // PushCreatureCounterTrigger queues a trigger that puts one +1/+1 counter
-// on each of up to limit target creatures. Targets are chosen when the
-// pending trigger is placed on the stack.
+// on each of up to limit target creatures.
 func PushCreatureCounterTrigger(gs *GameState, src *Permanent, limit int) *StackItem {
 	if limit <= 0 {
 		return nil
@@ -24,59 +32,108 @@ func PushCreatureCounterTrigger(gs *GameState, src *Permanent, limit int) *Stack
 		CounterKind: "+1/+1",
 		Target:      gameast.Filter{Base: "creature", Targeted: true, Quantifier: "up_to_n", Count: gameast.NumInt(limit)},
 	}
-	return pushTriggeredAbility(gs, src, effect, nil, nil, map[string]interface{}{creatureCounterTargetKey: false})
+	return PushTriggeredAbility(gs, src, effect)
 }
 
-func chooseCreatureCounterTargets(gs *GameState, item *StackItem) []Target {
-	effect, ok := item.Effect.(*gameast.CounterMod)
-	if !ok || effect.Target.Count == nil || item.Controller < 0 || item.Controller >= len(gs.Seats) {
-		return nil
+// creatureCounterTargetBounds covers direct +1/+1 additions to targeted
+// creatures. Distribution, wrappers and computed target counts keep their
+// current resolution paths.
+func creatureCounterTargetBounds(effect gameast.Effect) (minTargets, maxTargets int, ok bool) {
+	counter, ok := effect.(*gameast.CounterMod)
+	if !ok || counter == nil || counter.CounterKind != "+1/+1" ||
+		(counter.Op != "" && counter.Op != "put") ||
+		!counter.Target.Targeted || normalizeBase(counter.Target.Base) != "creature" {
+		return 0, 0, false
 	}
-	controller := gs.Seats[item.Controller]
-	if controller == nil || controller.Lost || controller.LeftGame {
-		return nil
-	}
-	limit, _ := effect.Target.Count.IntVal()
-	var legal []Target
-	for _, seat := range gs.Seats {
-		if seat == nil || seat.Lost || seat.LeftGame {
-			continue
+	switch counter.Target.Quantifier {
+	case "", "one":
+		return 1, 1, true
+	case "n", "up_to_n":
+		if counter.Target.Count == nil {
+			return 0, 0, false
 		}
-		for _, perm := range seat.Battlefield {
-			if perm == nil || perm.PhasedOut || !gs.IsCreatureOf(perm) ||
-				!CanBeTargetedByCombat(gs, perm, item.Controller, stackItemSourceCard(item)) {
-				continue
+		n, ok := counter.Target.Count.IntVal()
+		if !ok || n <= 0 {
+			return 0, 0, false
+		}
+		if counter.Target.Quantifier == "up_to_n" {
+			return 0, n, true
+		}
+		return n, n, true
+	}
+	return 0, 0, false
+}
+
+// planCreatureCounterTargets shares announcement-time selection across spells,
+// activations and triggers. A nil selection requests a choice from the pilot;
+// an explicit empty slice declines optional targets.
+func planCreatureCounterTargets(gs *GameState, src *Permanent, controller int, effect gameast.Effect, selected []Target, exclude ...*Permanent) ([]Target, error) {
+	minTargets, maxTargets, _ := creatureCounterTargetBounds(effect)
+	filter := effect.(*gameast.CounterMod).Target
+	// Use the shared legality checks for protection and printed filters,
+	// then check creature status against the current continuous effects.
+	creatures := filter
+	creatures.Base = "permanent"
+	legal := dropExcludedTargets(legalSinglePermanentTargets(gs, creatures, controller, src), exclude)
+	legal = slices.DeleteFunc(legal, func(target Target) bool {
+		return !gs.IsCreatureOf(target.Permanent) || SeatHasLeftGame(gs, target.Seat)
+	})
+	if len(legal) < minTargets {
+		return nil, &CastError{Reason: "no_legal_counter_target"}
+	}
+	if selected != nil {
+		if len(selected) < minTargets || len(selected) > maxTargets {
+			return nil, &CastError{Reason: "invalid_counter_target_count"}
+		}
+		for _, target := range selected {
+			index := counterTargetIndex(target, legal)
+			if index < 0 {
+				return nil, &CastError{Reason: "invalid_counter_target"}
 			}
-			legal = append(legal, Target{Kind: TargetKindPermanent, Permanent: perm, Seat: perm.Controller})
+			legal = slices.Delete(legal, index, index+1)
 		}
+		return selected, nil
 	}
 
-	var chosen []Target
-	for len(legal) > 0 && len(chosen) < limit {
+	pilot := gs.Seats[controller].Hat
+	for len(selected) < maxTargets && len(legal) > 0 {
+		allowStop := len(selected) >= minTargets
 		var preferred Target
-		if chooser, ok := controller.Hat.(interface {
-			ChooseCounterPayoffTarget(*GameState, int, *Permanent, []Target) Target
+		handled := false
+		if chooser, ok := pilot.(interface {
+			ChooseEffectTarget(*GameState, int, gameast.Effect, []Target, bool) (Target, bool)
 		}); ok {
-			preferred = chooser.ChooseCounterPayoffTarget(gs, item.Controller, item.Source, legal)
+			preferred, handled = chooser.ChooseEffectTarget(gs, controller, effect, legal, allowStop)
 		}
-		if preferred.Kind != TargetKindPermanent && controller.Hat != nil {
-			preferred = controller.Hat.ChooseTarget(gs, item.Controller, effect.Target, legal)
-		}
-		pick := -1
-		for i, target := range legal {
-			if preferred.Kind == TargetKindPermanent && preferred.Permanent == target.Permanent {
-				pick = i
-				break
-			}
-			if pick == -1 && target.Permanent.Controller == item.Controller {
-				pick = i
-			}
-		}
-		if pick == -1 {
+		if handled && preferred.Kind == TargetKindNone && allowStop {
 			break
 		}
-		chosen = append(chosen, legal[pick])
-		legal = append(legal[:pick], legal[pick+1:]...)
+		if !handled && pilot != nil {
+			preferred = pilot.ChooseTarget(gs, controller, filter, legal)
+		}
+		index := counterTargetIndex(preferred, legal)
+		if index < 0 {
+			index = slices.IndexFunc(legal, func(target Target) bool {
+				return target.Permanent.Controller == controller
+			})
+			if index < 0 {
+				if allowStop {
+					break
+				}
+				index = 0
+			}
+		}
+		selected = append(selected, legal[index])
+		legal = slices.Delete(legal, index, index+1)
 	}
-	return chosen
+	return selected, nil
+}
+
+func counterTargetIndex(picked Target, legal []Target) int {
+	if picked.Kind != TargetKindPermanent || picked.Permanent == nil {
+		return -1
+	}
+	return slices.IndexFunc(legal, func(target Target) bool {
+		return target.Permanent == picked.Permanent
+	})
 }

@@ -175,11 +175,17 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	if item.ID == 0 {
 		item.ID = nextStackID(gs)
 	}
-	chosen, targeted := item.CostMeta[creatureCounterTargetKey].(bool)
-	announceCounters := targeted && !chosen
-	if announceCounters {
-		item.CostMeta[creatureCounterTargetKey] = true
-		item.Targets = chooseCreatureCounterTargets(gs, item)
+	announceCounters := false
+	if item.Kind == "triggered" && !hasCreatureCounterTargets(item) {
+		if _, _, ok := creatureCounterTargetBounds(item.Effect); ok {
+			targets, err := planCreatureCounterTargets(gs, item.Source, item.Controller, item.Effect, item.Targets)
+			if err != nil {
+				return nil
+			}
+			markCreatureCounterTargets(item)
+			item.Targets = targets
+			announceCounters = true
+		}
 	}
 	if item.Kind == "triggered" && item.Targets == nil {
 		if mill := optionalPlayerMill(item.Effect); mill != nil {
@@ -454,7 +460,9 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 
 	// Stack trace: log triggered ability push for CR audit.
 	GlobalStackTrace.Log("trigger_push", trigName, src.Controller, len(gs.Stack), "triggered_ability")
-	PushStackItem(gs, item)
+	if PushStackItem(gs, item) == nil {
+		return nil
+	}
 
 	if gs.Flags == nil {
 		gs.Flags = map[string]int{}
@@ -597,7 +605,8 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
-	mill := optionalHalfLibraryMill(collectSpellEffect(card))
+	eff := collectSpellEffect(card)
+	mill := optionalHalfLibraryMill(eff)
 	optionalMill := cardHasType(card, "sorcery") && mill != nil
 	if optionalMill {
 		if targets == nil {
@@ -610,6 +619,19 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			}
 			seen[target.Seat] = true
 		}
+	}
+
+	_, _, counterTargetsAnnounced := creatureCounterTargetBounds(eff)
+	// Overload may turn targets into a fan-out effect. Keep its existing
+	// announcement path rather than asking for targets before that choice.
+	counterTargetsAnnounced = counterTargetsAnnounced && !HasOverload(card)
+	if counterTargetsAnnounced {
+		source := &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner}
+		picked, err := planCreatureCounterTargets(gs, source, seatIdx, eff, targets)
+		if err != nil {
+			return err
+		}
+		targets = picked
 	}
 
 	// CR §601.2c: targets are declared at announcement; illegal targets
@@ -989,7 +1011,6 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// commonly — the collected spell effect. MVP: pick the first Damage/
 	// CounterSpell/Draw/etc. from card.AST.Abilities by scanning for
 	// Activated-with-empty-cost (spell effect pattern).
-	eff := collectSpellEffect(card)
 	item := &StackItem{
 		Controller: seatIdx,
 		Card:       card,
@@ -1021,7 +1042,15 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.CostMeta["buyback_cost"] = buybackCost
 		}
 	}
+	if counterTargetsAnnounced {
+		markCreatureCounterTargets(item)
+	}
 	pushStackItem(gs, item, false)
+	if counterTargetsAnnounced {
+		for _, target := range item.Targets {
+			fireAnnouncedTargetedTrigger(gs, seatIdx, target)
+		}
+	}
 
 	// r62 — CR §601.2c announcement-time target selection. When the caller
 	// passed no targets (the turn runner and most AI paths), pick them NOW
@@ -1036,7 +1065,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// rewrites "target" to "each" — there are no targets) and when no
 	// legal target exists (Targets stays empty; the r61 PR-3 lazy fizzle
 	// gate applies unchanged).
-	if len(item.Targets) == 0 && item.Effect != nil && altCostMeta["overloaded"] == nil {
+	if !counterTargetsAnnounced && len(item.Targets) == 0 && item.Effect != nil && altCostMeta["overloaded"] == nil {
 		if f, ok := announceTargetFilter(item); ok {
 			announceSrc := &Permanent{
 				Card:       card,

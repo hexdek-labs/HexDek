@@ -579,6 +579,20 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		milledTarget = milledActivationTarget{rule: rule, timestamp: targets[0].Card.milledGraveyardStamp}
 	}
 
+	counterTargetsAnnounced := false
+	if ab != nil {
+		if _, _, ok := creatureCounterTargetBounds(ab.Effect); ok {
+			if ab.Cost.Sacrifice != nil {
+				plannedSacrifice = FindSacrificeTarget(gs, seatIdx, perm, ab.Cost.Sacrifice)
+			}
+			picked, err := planCreatureCounterTargets(gs, perm, seatIdx, ab.Effect, targets, plannedSacrifice)
+			if err != nil {
+				return err
+			}
+			targets, counterTargetsAnnounced = picked, true
+		}
+	}
+
 	// 0.7. Announcement-time target legality. CR §602.2b: targets for an
 	// activated ability are chosen as the ability is activated. §115.2 +
 	// the keyword targeting rules (§702.11 hexproof, §702.18 shroud,
@@ -594,7 +608,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		if err := ValidateTargetsAtAnnouncement(gs, seatIdx, srcCard, targets, nil); err != nil {
 			return err
 		}
-	} else if ab != nil {
+	} else if ab != nil && !counterTargetsAnnounced {
 		// Announcement-time pick (r62, replacing the r61 PR-3 discard-the-
 		// result probe). CR §601.2c / §602.2b: an ability that REQUIRES a
 		// target can't be activated unless a legal target exists — reject
@@ -1109,7 +1123,15 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	// activated-ability index.
 	item.Ability = NewAbilityInstance(gs, perm, seatIdx,
 		fmt.Sprintf("act:%d", abilityIdx), "", nil)
+	if counterTargetsAnnounced {
+		markCreatureCounterTargets(item)
+	}
 	PushStackItem(gs, item)
+	if counterTargetsAnnounced {
+		for _, target := range item.Targets {
+			fireAnnouncedTargetedTrigger(gs, seatIdx, target)
+		}
+	}
 
 	// Ride-along legality validator: the activation is announced and on
 	// the stack with its costs paid. nil-receiver no-op when off.
