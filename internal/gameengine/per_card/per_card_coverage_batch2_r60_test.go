@@ -304,20 +304,19 @@ func TestPerCardCoverageBatch2_ArcumDagsson_FailsWithNoArtifactCreatureTarget(t 
 
 func TestPerCardCoverageBatch2_Anowon_MillsOnRogueCombatDamage(t *testing.T) {
 	gs := newGame(t, 2)
-	addPerm(gs, 0, "Anowon, the Ruin Thief", "creature", "legendary", "vampire", "rogue")
+	gs.Active, gs.Phase, gs.Step = 0, "combat", "combat_damage"
+	anowon := addPerm(gs, 0, "Anowon, the Ruin Thief", "creature", "legendary", "vampire", "rogue")
+	anowon.Card.BasePower, anowon.Card.BaseToughness = 2, 4
 	// A Rogue creature on the battlefield dealing the damage.
-	addPerm(gs, 0, "Goblin Rogue", "creature", "goblin", "rogue")
+	rogue := addPerm(gs, 0, "Goblin Rogue", "creature", "goblin", "rogue")
+	rogue.Card.TypeLine = "Creature — Goblin Rogue"
+	rogue.Card.BasePower, rogue.Card.BaseToughness = 3, 3
 	// Defender library: 3 cards including one creature so the draw rider fires.
 	addLibrary(gs, 1, "Plains", "Goblin Guide", "Island")
 	gs.Seats[1].Library[1].Types = []string{"creature"}
 	addLibrary(gs, 0, "DrawTarget") // for the rider draw
 
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat":   0,
-		"source_card":   "Goblin Rogue",
-		"defender_seat": 1,
-		"amount":        3,
-	})
+	gameengine.DealCombatDamageStep(gs, []*gameengine.Permanent{rogue}, nil, false)
 
 	if len(gs.Seats[1].Graveyard) != 3 {
 		t.Errorf("expected 3 milled cards, got %d", len(gs.Seats[1].Graveyard))
@@ -330,17 +329,21 @@ func TestPerCardCoverageBatch2_Anowon_MillsOnRogueCombatDamage(t *testing.T) {
 
 func TestPerCardCoverageBatch2_Anowon_DoesNotMillOnNonRogueDamage(t *testing.T) {
 	gs := newGame(t, 2)
-	addPerm(gs, 0, "Anowon, the Ruin Thief", "creature", "legendary", "vampire", "rogue")
+	gs.Active, gs.Phase, gs.Step = 0, "combat", "combat_damage"
+	anowon := addPerm(gs, 0, "Anowon, the Ruin Thief", "creature", "legendary", "vampire", "rogue")
+	anowon.Card.BasePower, anowon.Card.BaseToughness = 2, 4
 	// Non-Rogue source on battlefield.
-	addPerm(gs, 0, "Grizzly Bears", "creature", "bear")
+	bear := addPerm(gs, 0, "Grizzly Bears", "creature", "bear")
+	bear.Card.TypeLine = "Creature — Bear"
+	bear.Card.BasePower, bear.Card.BaseToughness = 2, 2
 	addLibrary(gs, 1, "A", "B", "C")
 
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat":   0,
-		"source_card":   "Grizzly Bears",
-		"defender_seat": 1,
-		"amount":        3,
-	})
+	lifeBefore := gs.Seats[1].Life
+	gameengine.DealCombatDamageStep(gs, []*gameengine.Permanent{bear}, nil, false)
+
+	if got := lifeBefore - gs.Seats[1].Life; got != 2 {
+		t.Fatalf("expected Bear to deal 2 combat damage, got %d", got)
+	}
 
 	if len(gs.Seats[1].Graveyard) != 0 {
 		t.Errorf("non-Rogue source should not mill, got %d", len(gs.Seats[1].Graveyard))

@@ -1,6 +1,7 @@
 package per_card
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameengine"
@@ -20,14 +21,11 @@ import (
 //     Static P/T buff applied via applyTribalBuff for the existing Rogues
 //     on the battlefield at ETB time. Rogues entering after ETB are not
 //     retroactively buffed (static continuous layer not fully modeled).
-//   - OnTrigger "combat_damage_player": fires whenever any creature
-//     controlled by Anowon's controller deals combat damage to a player.
-//     If the source creature is a Rogue, the damaged player mills X cards
-//     (where X = damage amount). If any milled card has type "creature",
-//     Anowon's controller draws a card.
+//   - Collect one trigger per player damaged by one or more Rogues in
+//     a combat damage step.
 func registerAnowonTheRuinThief(r *Registry) {
 	r.OnETB("Anowon, the Ruin Thief", anowonTheRuinThiefETB)
-	r.OnTrigger("Anowon, the Ruin Thief", "combat_damage_player", anowonTheRuinThiefCombatDamage)
+	r.OnTriggerCollector("Anowon, the Ruin Thief", "combat_damage_players_step", anowonTheRuinThiefCollectCombatDamage)
 }
 
 func anowonTheRuinThiefETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -45,81 +43,41 @@ func anowonTheRuinThiefETB(gs *gameengine.GameState, perm *gameengine.Permanent)
 	})
 }
 
-func anowonTheRuinThiefCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+func anowonTheRuinThiefCollectCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	hits, _ := ctx["hits"].([]gameengine.CombatPlayerHit)
+	damageByDefender := make(map[int]int)
+	for _, hit := range hits {
+		if hit.SourceSeat != perm.Controller {
+			continue
+		}
+		if slices.ContainsFunc(hit.Subtypes, func(subtype string) bool {
+			return strings.EqualFold(subtype, "rogue")
+		}) {
+			damageByDefender[hit.DefenderSeat] += hit.Amount
+		}
+	}
+	// Iterate seats in turn order to give deterministic trigger collection.
+	for _, defender := range gameengine.APNAPOrder(gs) {
+		if amount := damageByDefender[defender]; amount > 0 {
+			gameengine.QueuePerCardTrigger(gs, perm, anowonTheRuinThiefResolveMill, map[string]interface{}{
+				"defender_seat": defender,
+				"amount":        amount,
+			})
+		}
+	}
+}
+
+func anowonTheRuinThiefResolveMill(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	const slug = "anowon_ruin_thief_mill"
-	if gs == nil || perm == nil || ctx == nil {
-		return
-	}
-
-	sourceSeat, _ := ctx["source_seat"].(int)
-	sourceName, _ := ctx["source_card"].(string)
-	defenderSeat, _ := ctx["defender_seat"].(int)
-	amount, _ := ctx["amount"].(int)
-
-	// Only fires when the source creature is controlled by Anowon's controller.
-	if sourceSeat != perm.Controller {
-		return
-	}
-	if amount <= 0 {
-		return
-	}
-	if defenderSeat < 0 || defenderSeat >= len(gs.Seats) {
-		return
-	}
-
-	// Check that the source creature is a Rogue.
-	isRogue := false
-	for _, p := range gs.Seats[sourceSeat].Battlefield {
-		if p == nil || p.Card == nil {
-			continue
-		}
-		if p.Card.DisplayName() != sourceName {
-			continue
-		}
-		// Check Card.Types first; fall back to TypeLine.
-		for _, t := range p.Card.Types {
-			if strings.EqualFold(t, "rogue") {
-				isRogue = true
-				break
-			}
-		}
-		if !isRogue && strings.Contains(strings.ToLower(p.Card.TypeLine), "rogue") {
-			isRogue = true
-		}
-		break
-	}
-	if !isRogue {
-		return
-	}
-
-	defender := gs.Seats[defenderSeat]
-	if defender == nil {
-		return
-	}
-
-	// Mill X cards from the defender's library (X = damage amount).
+	defenderSeat := ctx["defender_seat"].(int)
+	amount := ctx["amount"].(int)
+	// Count the cards moved by one replacement-aware mill instruction.
 	milled := 0
 	creatureMilled := false
-	for i := 0; i < amount; i++ {
-		if len(defender.Library) == 0 {
-			break
-		}
-		top := defender.Library[0]
-		gameengine.MoveCard(gs, top, defenderSeat, "library", "graveyard", "anowon_mill")
-		milled++
-		gs.LogEvent(gameengine.Event{
-			Kind:   "mill",
-			Seat:   perm.Controller,
-			Target: defenderSeat,
-			Source: perm.Card.DisplayName(),
-			Amount: 1,
-			Details: map[string]interface{}{
-				"card":   top.DisplayName(),
-				"reason": slug,
-			},
-		})
-		if cardHasType(top, "creature") {
-			creatureMilled = true
+	for _, result := range gameengine.MillBatch(gs, []int{defenderSeat}, amount, perm) {
+		milled += len(result.Cards)
+		for _, card := range result.Cards {
+			creatureMilled = creatureMilled || cardHasType(card, "creature")
 		}
 	}
 
@@ -132,7 +90,6 @@ func anowonTheRuinThiefCombatDamage(gs *gameengine.GameState, perm *gameengine.P
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":            perm.Controller,
-		"source_card":     sourceName,
 		"defender_seat":   defenderSeat,
 		"damage":          amount,
 		"milled":          milled,
