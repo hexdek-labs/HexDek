@@ -966,7 +966,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			manaCtx["sacrificed_perm"] = paidSacrifice
 		}
 		InvokeActivatedHook(gs, perm, abilityIdx, manaCtx)
-		if eff != nil {
+		if eff != nil && !PerCardOwnsActivatedEffect(perm.Card.DisplayName()) {
 			ResolveEffect(gs, perm, eff)
 		}
 		// Apply any rider the parser split off into a standalone Static
@@ -1106,8 +1106,10 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 	}
 	InvokeActivatedHook(gs, item.Source, item.AbilityIdx, resolveCtx)
 
-	// If an AST effect is present, resolve it as well.
-	if item.Effect != nil {
+	// If an AST effect is present, resolve it as well — unless the per_card
+	// handler declared it owns the effect (OwnsActivatedEffect), in which
+	// case resolving the AST too applies the ability twice.
+	if item.Effect != nil && !PerCardOwnsActivatedEffect(name) {
 		src := item.Source
 		if src == nil && item.Card != nil {
 			// Mirror the spell-resolution synthetic-Permanent in

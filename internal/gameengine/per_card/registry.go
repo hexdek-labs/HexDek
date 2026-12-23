@@ -49,6 +49,13 @@ type Registry struct {
 	// (replacement/static registration, e.g. the ETB-doubler family)
 	// and the AST trigger keeps firing.
 	ownsETBTrigger map[string]bool
+	// ownsActivatedEffect marks cards whose OnActivated handler FULLY
+	// IMPLEMENTS every non-cost part of the card's activated abilities —
+	// the dispatcher skips resolving the AST effect after the hook. Plain
+	// OnActivated registrations without this mark keep the historical
+	// hook-then-AST behaviour (handlers that defer to the AST for some
+	// ability indices rely on it).
+	ownsActivatedEffect map[string]bool
 }
 
 // ETBHandler fires when a permanent with the registered name enters the
@@ -91,6 +98,8 @@ func newRegistry() *Registry {
 		onTrigger:         map[string]map[string][]TriggerHandler{},
 		onEminenceTrigger: map[string]map[string][]TriggerHandler{},
 		ownsETBTrigger:    map[string]bool{},
+
+		ownsActivatedEffect: map[string]bool{},
 	}
 }
 
@@ -961,6 +970,33 @@ func (r *Registry) OwnsETBTrigger(cardName string) {
 	bumpRegistryGeneration()
 }
 
+// OwnsActivatedEffect declares that cardName's OnActivated handler fully
+// implements its activated abilities' effects, so the dispatcher must NOT
+// also resolve the AST effect (which would apply it twice).
+func (r *Registry) OwnsActivatedEffect(cardName string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ownsActivatedEffect == nil {
+		r.ownsActivatedEffect = map[string]bool{}
+	}
+	r.ownsActivatedEffect[normalizeName(cardName)] = true
+	bumpRegistryGeneration()
+}
+
+// OwnsActivated reports whether cardName declared activated-effect
+// ownership (same lookupCandidates resolution as dispatch).
+func OwnsActivated(cardName string) bool {
+	reg := Global()
+	reg.mu.RLock()
+	defer reg.mu.RUnlock()
+	for _, k := range lookupCandidates(cardName) {
+		if reg.ownsActivatedEffect[k] {
+			return true
+		}
+	}
+	return false
+}
+
 // OwnsETB reports whether cardName declared self-ETB ownership. Uses
 // the same lookupCandidates name resolution as dispatch so DFC full
 // names ("Front // Back") match front-face registrations.
@@ -1080,6 +1116,7 @@ func installEngineHooks() {
 	gameengine.HasTriggerHook = HasTrigger
 	gameengine.HasETBHook = OwnsETB
 	gameengine.HasActivatedHook = HasActivated
+	gameengine.HasActivatedOwnerHook = OwnsActivated
 }
 
 // registerDefaults is populated by handlers.go — the card-specific
