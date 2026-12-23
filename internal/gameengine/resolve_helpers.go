@@ -2698,6 +2698,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	case "energy_pay":
 		// "you may pay {E}{E}" — see reflexive_follow.go.
 		resolveEnergyPay(gs, src, e)
+	case "end_the_turn":
+		// CR 724.1 — see end_the_turn.go.
+		EndTheTurn(gs, controllerSeat(src), src)
 
 	case "choose":
 		// "choose a color [other than X]" — see chosen_color.go. The other
@@ -5358,7 +5361,7 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	}
 
 	if reResEndTurn.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "end_turn", Seat: seat, Source: sourceName(src)})
+		EndTheTurn(gs, seat, src)
 		return true
 	}
 

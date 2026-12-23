@@ -59,13 +59,13 @@ func TestPhenax_NoUntappedCreatureFails(t *testing.T) {
 // Obeka — end the turn
 // ---------------------------------------------------------------------
 
-func TestObeka_TapsAndCountersStack(t *testing.T) {
+func TestObeka_TapsAndEndsTheTurn(t *testing.T) {
 	gs := newGame(t, 2)
 	obeka := addPerm(gs, 0, "Obeka, Brute Chronologist", "creature")
+	spellA := &gameengine.Card{Name: "Spell A", Owner: 1}
 	gs.Stack = []*gameengine.StackItem{
-		{Card: &gameengine.Card{Name: "Spell A"}, Controller: 1},
-		{Card: &gameengine.Card{Name: "Spell B"}, Controller: 0},
-		{Card: &gameengine.Card{Name: "Already Countered"}, Controller: 1, Countered: true},
+		{Card: spellA, Controller: 1},
+		{Card: &gameengine.Card{Name: "Spell B", Owner: 0}, Controller: 0},
 	}
 
 	obekaEndTheTurn(gs, obeka, 0, nil)
@@ -73,17 +73,25 @@ func TestObeka_TapsAndCountersStack(t *testing.T) {
 	if !obeka.Tapped {
 		t.Errorf("Obeka should be tapped")
 	}
-	if !gs.Stack[0].Countered || !gs.Stack[1].Countered {
-		t.Errorf("expected uncountered stack items to be countered, got %+v", gs.Stack)
+	// CR 724.1b — every object on the stack is exiled. (This replaced an
+	// "end_turn_requested" flag that nothing read: the turn never ended.)
+	if len(gs.Stack) != 0 {
+		t.Errorf("stack should be emptied, %d items remain", len(gs.Stack))
 	}
-	if gs.Flags["end_turn_requested"] != 1 {
-		t.Errorf("end_turn_requested flag not set")
+	exiled := false
+	for _, c := range gs.Seats[1].Exile {
+		if c == spellA {
+			exiled = true
+		}
 	}
-	if hasEvent(gs, "end_turn") < 1 {
-		t.Errorf("expected end_turn event")
+	if !exiled {
+		t.Errorf("the opposing spell should be in exile")
 	}
-	if hasEvent(gs, "per_card_partial") < 1 {
-		t.Errorf("expected per_card_partial flagging missing phase machinery")
+	if gs.Flags["turn_ending_now"] != 1 {
+		t.Errorf("turn_ending_now flag not set (the driver skips to cleanup on it)")
+	}
+	if hasEvent(gs, "end_turn_now") < 1 {
+		t.Errorf("expected end_turn_now event")
 	}
 }
 
