@@ -2737,6 +2737,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	case "choose_type", "choose_creature_type_typed":
 		resolveChooseCreatureType(gs, src)
 
+	// library_tuck — "put target card from a graveyard on the bottom of its
+	// owner's library". See library_tuck.go.
+	case "library_tuck":
+		if !resolveLibraryTuck(gs, src) {
+			resolveModificationGap(gs, src, e)
+		}
+
 	// -----------------------------------------------------------------
 	// attach_pronoun_to (49) — "attach it to target creature." Aura/
 	// equipment snap. Structural; log event.
