@@ -33,6 +33,10 @@ import (
 //     grant — it gates whether Phenax himself is a creature.
 func registerPhenaxGodOfDeceptionCustom(r *Registry) {
 	r.OnActivated("Phenax, God of Deception", phenaxGrantedMill)
+	// #1127 — the AST residual "target player mills x cards, where x is
+	// this creature's toughness" now resolves; this handler already mills
+	// (from the best creature), so the AST half must not mill again.
+	r.OwnsActivatedEffect("Phenax, God of Deception")
 }
 
 func phenaxGrantedMill(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
