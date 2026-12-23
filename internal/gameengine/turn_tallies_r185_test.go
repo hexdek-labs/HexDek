@@ -76,9 +76,9 @@ func TestTurnTallies_WaitingSeatResetsAtEveryGameTurn(t *testing.T) {
 
 	// An instant seat 2 casts on seat 1's turn is its FIRST spell this turn.
 	IncrementCastCount(gs, 2)
-	if s2.Turn.SpellsCast != 1 || s2.SpellsCastThisTurn != 1 || s2.Flags["spells_cast_this_turn"] != 1 {
-		t.Fatalf("instant on seat 1's turn: Turn.SpellsCast=%d SpellsCastThisTurn=%d flag=%d, want 1/1/1",
-			s2.Turn.SpellsCast, s2.SpellsCastThisTurn, s2.Flags["spells_cast_this_turn"])
+	if s2.Turn.SpellsCast != 1 || s2.SpellsCastThisTurn != 1 {
+		t.Fatalf("instant on seat 1's turn: Turn.SpellsCast=%d SpellsCastThisTurn=%d, want 1/1",
+			s2.Turn.SpellsCast, s2.SpellsCastThisTurn)
 	}
 	// Expend: 4 mana spent on seat 1's turn crosses expend 4 from zero.
 	if total := TrackManaSpentThisTurn(gs, 2, 4); total != 4 {
@@ -206,11 +206,38 @@ func TestTurnTallies_DrawOrdinalRestartsEachTurn(t *testing.T) {
 	for turn := 1; turn <= 3; turn++ {
 		beginTurn(gs, turn, (turn-1)%4)
 		DrawCards(gs, 0, 2, nil)
-		ords = append(ords, gs.Seats[0].Flags["cards_drawn_this_turn"])
+		ords = append(ords, gs.Seats[0].Turn.CardsDrawn)
 	}
 	for i, n := range ords {
 		if n != 2 {
-			t.Fatalf("turn %d: seat 0 cards_drawn_this_turn = %d after 2 draws, want 2 (all: %v)", i+1, n, ords)
+			t.Fatalf("turn %d: seat 0 cards drawn this turn = %d after 2 draws, want 2 (all: %v)", i+1, n, ords)
 		}
+	}
+}
+
+// gs.TurnDeaths is the game-wide "creatures died this turn" roll-up: every
+// creature, any controller, reset each game turn. "Died under your control"
+// stays per seat.
+func TestTurnTallies_TurnDeathsRollup(t *testing.T) {
+	gs := newTallyGame4P(t)
+	beginTurn(gs, 1, 0)
+	src := addCreature(gs, 0, "Priest of the Crossing", 1, 1)
+	for _, seat := range []int{0, 2, 3} {
+		if !DestroyPermanent(gs, addCreature(gs, seat, "Grizzly Bears", 2, 2), nil) {
+			t.Fatalf("setup: death on seat %d failed", seat)
+		}
+	}
+	if gs.TurnDeaths != 3 {
+		t.Fatalf("gs.TurnDeaths = %d after three deaths, want 3", gs.TurnDeaths)
+	}
+	if n, ok := whereXCount(gs, src, "x is the number of creatures that died this turn"); !ok || n != 3 {
+		t.Fatalf("plain 'creatures that died this turn' X = %d (%v), want 3", n, ok)
+	}
+	if n, ok := whereXCount(gs, src, "x is the number of creatures that died under your control this turn"); !ok || n != 1 {
+		t.Fatalf("'died under your control this turn' X = %d (%v), want 1", n, ok)
+	}
+	beginTurn(gs, 2, 1)
+	if gs.TurnDeaths != 0 {
+		t.Fatalf("gs.TurnDeaths = %d on the next turn, want 0", gs.TurnDeaths)
 	}
 }

@@ -94,13 +94,15 @@ func whereXCount(gs *GameState, src *Permanent, low string) (int, bool) {
 
 	// Priest of the Crossing — "creatures that died under your control this
 	// turn" (and the plain "creatures died this turn" phrasing).
-	case strings.Contains(low, "died under your control this turn"),
-		strings.Contains(low, "creatures that died this turn"),
-		strings.Contains(low, "creatures died this turn"):
+	case strings.Contains(low, "died under your control this turn"):
 		if seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil {
 			return mult * gs.Seats[seat].Turn.CreaturesDied, true
 		}
 		return 0, true
+	case strings.Contains(low, "creatures that died this turn"),
+		strings.Contains(low, "creatures died this turn"):
+		// Plain phrasing counts every creature that died, any controller.
+		return mult * gs.TurnDeaths, true
 
 	// Siegfried, Famed Swordsman — "twice the number of creature cards in
 	// your graveyard" (computed live, after the preceding mill).

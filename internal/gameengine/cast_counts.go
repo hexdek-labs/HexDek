@@ -48,10 +48,6 @@ func IncrementCastCount(gs *GameState, seatIdx int) {
 	seat.SpellsCastThisTurn++
 	seat.spellsCastSinceOwnTurn++
 	seat.Turn.SpellsCast++
-	if seat.Flags == nil {
-		seat.Flags = map[string]int{}
-	}
-	seat.Flags["spells_cast_this_turn"] = seat.Turn.SpellsCast
 }
 
 // RecordCast appends a CastRecord to the seat's TurnCounters. Called

@@ -29,7 +29,7 @@ import (
 //
 // Implementation:
 //   - Lifelink + extort: AST keyword pipeline.
-//   - "postcombat_main_controller": if seat.Flags["life_gained_this_turn"]
+//   - "postcombat_main_controller": if seat.Turn.LifeGained
 //     >= 3, transform Sorin.
 //   - Back-face activated abilities (loyalty pipeline pays cost):
 //       0 (+2): Create Food.

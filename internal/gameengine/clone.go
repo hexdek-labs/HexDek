@@ -273,6 +273,7 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 		SpellsCastThisTurn:         gs.SpellsCastThisTurn,
 		SpellsCastByActiveLastTurn: gs.SpellsCastByActiveLastTurn,
 		turnTalliesStamp:           gs.turnTalliesStamp,
+		TurnDeaths:                 gs.TurnDeaths,
 		DayNight:                   gs.DayNight,
 	}
 

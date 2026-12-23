@@ -339,7 +339,7 @@ func TestWillScionEra3_StampsDiscountFromLifeGained(t *testing.T) {
 	if gs.Seats[0].Flags == nil {
 		gs.Seats[0].Flags = map[string]int{}
 	}
-	gs.Seats[0].Flags["life_gained_this_turn"] = 7
+	gs.Seats[0].Turn.LifeGained = 7
 
 	willScionEra3Activate(gs, will, 0, nil)
 

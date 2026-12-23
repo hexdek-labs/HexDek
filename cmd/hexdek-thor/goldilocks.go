@@ -1096,6 +1096,7 @@ func setupForEffect(gs *gameengine.GameState, oc *oracleCard, info *effectInfo) 
 		}
 		gs.Flags["seat_0_attacked_this_turn"] = 1
 		gs.Flags["creature_died_this_turn"] = 1
+		gs.TurnDeaths++ // canonical morbid tally
 		gs.Seats[0].Flags["attacked_this_turn"] = 1
 		// Tap opponent creatures for "doesn't untap" effects (Choke,
 		// Back to Basics, etc.) and set attacking flags for combat
@@ -1166,6 +1167,7 @@ func setupForEffect(gs *gameengine.GameState, oc *oracleCard, info *effectInfo) 
 		}
 		gs.Flags["seat_0_attacked_this_turn"] = 1
 		gs.Flags["creature_died_this_turn"] = 1
+		gs.TurnDeaths++ // canonical morbid tally
 		gs.Seats[0].Flags["attacked_this_turn"] = 1
 		for seat := 1; seat < len(gs.Seats); seat++ {
 			for _, p := range gs.Seats[seat].Battlefield {
@@ -1286,6 +1288,7 @@ func setupForEffect(gs *gameengine.GameState, oc *oracleCard, info *effectInfo) 
 			gs.Flags = map[string]int{}
 		}
 		gs.Flags["creature_died_this_turn"] = 1 // morbid (legacy flag)
+		gs.TurnDeaths++ // canonical morbid tally
 		gs.Seats[0].Turn.CreaturesDied = 1      // morbid (TurnCounters)
 		gs.Seats[0].Turn.PermanentsLeft = 1     // disappear / void
 		gs.Flags["permanent_left_bf"] = 1       // disappear / void (legacy)
@@ -1499,6 +1502,7 @@ func setupCondition(gs *gameengine.GameState, cond *gameast.Condition) {
 			gs.Flags = map[string]int{}
 		}
 		gs.Flags["creature_died_this_turn"] = 1
+		gs.TurnDeaths++ // canonical morbid tally
 
 	case "ferocious":
 		// Put a 4+ power creature on battlefield.

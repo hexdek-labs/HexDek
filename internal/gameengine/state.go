@@ -528,6 +528,13 @@ type GameState struct {
 	// extra beginning phase) does not wipe the turn's history.
 	turnTalliesStamp int
 
+	// TurnDeaths counts creatures that died this game turn, all seats
+	// together ("if a creature died this turn", morbid, Mahadi, Feast of
+	// the Victorious Dead). Reset with the other turn tallies by
+	// ResetTurnTallies. Per-seat Turn.CreaturesDied is the "died under
+	// your control" count.
+	TurnDeaths int
+
 	// PreventionShields is the §615 damage prevention shield registry.
 	// Populated by AddPreventionShield; consumed by PreventDamageToPlayer
 	// and PreventDamageToPermanent when damage would be dealt.
@@ -1098,7 +1105,7 @@ type CastRecord struct {
 // TurnCounters holds all per-turn counters for a single seat. Core engine
 // functions (GainLife, drawOne, SacrificePermanent, etc.) increment these
 // directly. Per_card handlers read them instead of rolling their own flags.
-// Reset once per turn via Reset() in UntapAll.
+// Reset for EVERY seat once per game turn by ResetTurnTallies.
 type TurnCounters struct {
 	CardsEnteredGraveyard int
 	LifeGained          int  // total life gained this turn (from GainLife)
@@ -3260,7 +3267,6 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	if s.Flags == nil {
 		s.Flags = map[string]int{}
 	}
-	s.Flags["life_gained_this_turn"] += amount
 	FireCardTrigger(gs, "life_gained", map[string]interface{}{
 		"seat":   seat,
 		"amount": amount,
@@ -3428,7 +3434,6 @@ func (gs *GameState) drawOne(seat int) (*Card, bool) {
 	if s.Flags == nil {
 		s.Flags = map[string]int{}
 	}
-	s.Flags["cards_drawn_this_turn"]++
 
 	// CR §702.94a/b — Miracle. The dedicated miracle counter is reset to 0
 	// for every seat at each turn start (UntapAll), so == 1 here means this
@@ -3457,7 +3462,7 @@ func (gs *GameState) drawOne(seat int) (*Card, bool) {
 			"seat":              seat,
 			"drawer_seat":       seat,
 			"card":              c.DisplayName(),
-			"nth_this_turn":     s.Flags["cards_drawn_this_turn"],
+			"nth_this_turn":     s.Turn.CardsDrawn,
 			"source":            "draw",
 			"is_draw_step_draw": isDrawStepDraw,
 		})

@@ -5750,6 +5750,7 @@ func applyConditionScaffolding(gs *gameengine.GameState, cond *gameast.Condition
 			gs.Flags = map[string]int{}
 		}
 		gs.Flags["creature_died_this_turn"] = 1
+		gs.TurnDeaths++ // canonical morbid tally
 		if len(gs.Seats) > 0 && gs.Seats[0] != nil {
 			gs.Seats[0].Turn.CreaturesDied++
 			gs.Seats[0].Turn.PermanentsLeft++
@@ -6219,6 +6220,7 @@ func applyConditionScaffolding(gs *gameengine.GameState, cond *gameast.Condition
 					gs.Flags = map[string]int{}
 				}
 				gs.Flags["creature_died_this_turn"] = 1
+				gs.TurnDeaths++ // canonical morbid tally
 				seat.Graveyard = append(seat.Graveyard, &gameengine.Card{
 					Name:          "Prior Death",
 					Owner:         0,

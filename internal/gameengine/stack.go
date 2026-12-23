@@ -3753,6 +3753,11 @@ func fireCastTriggersFromZone(gs *GameState, casterSeat int, card *Card, fromZon
 		"is_creature": cardHasType(card, "creature"),
 		"cast_zone":   fromZone,
 	}
+	// The caster's spells cast this game turn, including this one ("your
+	// second spell each turn", The Council of Four's Knight half).
+	if casterSeat >= 0 && casterSeat < len(gs.Seats) && gs.Seats[casterSeat] != nil {
+		ctx["casts_this_turn"] = gs.Seats[casterSeat].Turn.SpellsCast
+	}
 	// CR §603.3b: all of the "spell was cast" family events fan out from a
 	// single cast — wrap them in one batch so per-card triggers from spell_cast
 	// don't resolve before noncreature_spell_cast / creature_spell_cast /

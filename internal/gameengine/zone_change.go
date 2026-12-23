@@ -156,7 +156,8 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 			gs.Flags = map[string]int{}
 		}
 		if perm.IsCreature() {
-			gs.Flags["creature_died_this_turn"]++
+			gs.TurnDeaths++
+			gs.Flags["creature_died_this_turn"]++ // mirror for named-var scaling
 		}
 		gs.Flags["permanents_to_graveyard_this_turn"]++
 		// Ixalan descend: a permanent card entering a graveyard counts as
@@ -357,10 +358,11 @@ func sacrificePermanentImpl(gs *GameState, perm *Permanent, source *Permanent, r
 		gs.Seats[perm.Controller].Turn.PermanentsLeft++
 		if destZone == "graveyard" && perm.IsCreature() {
 			gs.Seats[perm.Controller].Turn.CreaturesDied++
+			gs.TurnDeaths++
 			if gs.Flags == nil {
 				gs.Flags = map[string]int{}
 			}
-			gs.Flags["creature_died_this_turn"]++
+			gs.Flags["creature_died_this_turn"]++ // mirror for named-var scaling
 		}
 		if destZone == "graveyard" {
 			if gs.Flags == nil {

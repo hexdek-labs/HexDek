@@ -17,13 +17,9 @@ import (
 //
 // Implementation:
 //   - end_step gated on active_seat == controller.
-//   - "Died this turn" = controller's seat.Turn.CreaturesDied (the
-//     engine increments this on §704 death moves; see zone_change.go).
-//     Note: the printed text says "creatures died this turn" globally,
-//     not just under the controller — but the engine's per-seat counter
-//     only tracks deaths attributable to that seat (zone_change.go
-//     bumps the owner's TurnCounters). Close enough for most cases;
-//     emitPartial flags the over-narrow scope.
+//   - "Died this turn" = gs.TurnDeaths: every creature that died this
+//     game turn, whoever controlled it (zone_change.go bumps it on both
+//     death paths; reset at turn start).
 //   - GainLife(N) for the life half.
 //   - Distribute N +1/+1 counters: Hat policy — stack all N on the
 //     single highest-power non-token creature we control (best chance
@@ -46,7 +42,7 @@ func feastOfTheVictoriousDeadEndStep(gs *gameengine.GameState, perm *gameengine.
 	if seat == nil || seat.Lost {
 		return
 	}
-	n := seat.Turn.CreaturesDied
+	n := gs.TurnDeaths
 	if n <= 0 {
 		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 			"seat":      perm.Controller,
@@ -78,6 +74,4 @@ func feastOfTheVictoriousDeadEndStep(gs *gameengine.GameState, perm *gameengine.
 		"counters":   n,
 		"target":     target,
 	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"global_creatures_died_proxy_uses_controller_only_counter")
 }
