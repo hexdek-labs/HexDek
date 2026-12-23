@@ -23,6 +23,15 @@ func (h *YggdrasilHat) ChooseOpeningSpell(gs *gameengine.GameState, seat int) *g
 	return mothmanEarlyRamp(gs, seat, hand)
 }
 
+// ReserveOpeningMana keeps land choices open through the opening draw.
+// With Library already online, wait to see its cards before making a play.
+func (h *YggdrasilHat) ReserveOpeningMana(gs *gameengine.GameState, seat int) bool {
+	if !isMothmanPilot(gs, seat) || gs.Turn > 3*len(gs.Seats) {
+		return false
+	}
+	return h.ChooseOpeningSpell(gs, seat) != nil || mothmanPermanent(gs, seat, "Sylvan Library") != nil
+}
+
 func mothmanOpeningLand(gs *gameengine.GameState, seat int, lands []*gameengine.Card, spell *gameengine.Card) *gameengine.Card {
 	if spell == nil {
 		return nil

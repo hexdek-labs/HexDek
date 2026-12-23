@@ -920,6 +920,10 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		}
 	}
 
+	if precombat && tryCastOpeningSpell(gs, seat) && (gs.CheckEnd() || !seatCanAct(seat)) {
+		return
+	}
+
 	planLands := canPlanMainPhaseLandCasts(gs, seat)
 	if !planLands {
 		tapAllManaSources(gs, seat)
@@ -2129,6 +2133,16 @@ func runInstantPriority(gs *gameengine.GameState, seatIdx int) bool {
 	seat := gs.Seats[seatIdx]
 	if !seatCanAct(seat) || seat.Hat == nil {
 		return false
+	}
+
+	// Defer discretionary pre-main actions when the pilot has a planned
+	// opening play. Reactive priority on an opponent's spell is separate.
+	if gs.Active == seatIdx && gs.Phase == "beginning" {
+		if policy, ok := seat.Hat.(interface {
+			ReserveOpeningMana(*gameengine.GameState, int) bool
+		}); ok && policy.ReserveOpeningMana(gs, seatIdx) {
+			return false
+		}
 	}
 
 	// Lazy mana-tap: only tap the whole mana base if the hat plausibly has
