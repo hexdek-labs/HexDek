@@ -1,5 +1,7 @@
 # The Life of a Deck — HexDek submission lifecycle
 
+> **Superseded (2026-12-23)** by [deck-to-engine-flow-r185.md](deck-to-engine-flow-r185.md), which is verified against current main. This page is kept for history; several arrows below do not hold on the live server.
+
 *What sees a deck, when, and where. Code-grounded trace, 2026-06-12. Source line refs are into `internal/hexapi/handler.go`, `showmatch.go`, `cmd/hexdek-freya`, `internal/huginn` unless noted.*
 
 ## Flowchart (mermaid)
