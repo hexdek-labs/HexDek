@@ -2734,6 +2734,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			resolveModificationGap(gs, src, e)
 		}
 
+	case "may_pay_amount":
+		// "you may pay {X}" — see reflexive_follow.go.
+		resolveMayPayAmount(gs, src)
+
 	case "choose_type", "choose_creature_type_typed":
 		resolveChooseCreatureType(gs, src)
 
