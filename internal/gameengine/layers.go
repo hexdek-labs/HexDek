@@ -2726,6 +2726,12 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 			maybeRegisterKeywordGrantStatic(gs, p, st.Raw)
 			continue
 		}
+		// Chosen-creature-type statics (anthem_chosen, chosen_type_added,
+		// "creatures of the chosen type have fear", ...) — mostly
+		// layer-less in the dataset, so handled ahead of the gate (#1123).
+		if registerChosenTypeStatic(gs, p, st) {
+			continue
+		}
 		// The parser leaves `layer` empty for some static buff kinds we
 		// handle explicitly (self_buff …); let those through the gate.
 		if st.Modification.Layer == "" && !staticKindAllowedLayerless(st.Modification.ModKind) {

@@ -124,6 +124,10 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	// rather than the stack-cast path in resolvePermanentSpellETB.
 	if !faceDown {
 		attachPlayerAuraEnteringWithoutCast(gs, perm)
+		// "As this enters, choose a creature type" — made before the
+		// statics register and before any ETB trigger reads it (#1123).
+		ApplyAsEntersChooseCreatureType(gs, perm)
+		ApplyAsEntersChooseCardName(gs, perm)
 		ApplyStaticETBCounters(gs, perm)
 		// CR §614.1d — generic "enters tapped unless <condition>" static
 		// (checklands / fastlands / slowlands / life- and opponent-count

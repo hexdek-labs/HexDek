@@ -39,18 +39,19 @@ func TestPolukranos_FightsHighestPowerPerOpponent(t *testing.T) {
 	// Activate with X = 3 (would fight all opponents' picks if available).
 	gameengine.InvokeActivatedHook(gs, polu, 0, map[string]interface{}{"x": 3})
 
-	// Polukranos took (6 + 2) = 8 damage marked.
-	if got := polu.Counters["damage_marked"]; got != 8 {
-		t.Errorf("Polukranos should have 8 damage_marked (6 from fatty + 2 from smol), got %d", got)
+	// Polukranos took (6 + 2) = 8 damage. #1136: real MarkedDamage, not the
+	// unread "damage_marked" counter this test used to pin.
+	if got := polu.MarkedDamage; got != 8 {
+		t.Errorf("Polukranos should have 8 marked damage (6 from fatty + 2 from smol), got %d", got)
 	}
 	// Fatty took 5, Smol took 5, bear took 0 (not picked).
-	if got := fatty.Counters["damage_marked"]; got != 5 {
-		t.Errorf("Fatty should have 5 damage_marked, got %d", got)
+	if got := fatty.MarkedDamage; got != 5 {
+		t.Errorf("Fatty should have 5 marked damage, got %d", got)
 	}
-	if got := smol.Counters["damage_marked"]; got != 5 {
-		t.Errorf("Smol should have 5 damage_marked, got %d", got)
+	if got := smol.MarkedDamage; got != 5 {
+		t.Errorf("Smol should have 5 marked damage, got %d", got)
 	}
-	if got := bear.Counters["damage_marked"]; got != 0 {
+	if got := bear.MarkedDamage; got != 0 {
 		t.Errorf("Bear (lower-power than Fatty on same seat) should NOT have been fought, got %d damage", got)
 	}
 }
@@ -75,7 +76,7 @@ func TestPolukranos_XLimitsTargetCount(t *testing.T) {
 	fought := 0
 	for seat := 1; seat <= 3; seat++ {
 		for _, p := range gs.Seats[seat].Battlefield {
-			if p != nil && p.Counters["damage_marked"] > 0 {
+			if p != nil && p.MarkedDamage > 0 {
 				fought++
 			}
 		}

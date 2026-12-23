@@ -21,6 +21,9 @@ import (
 func registerMaryReadAndAnneBonny(r *Registry) {
 	r.OnTrigger("Mary Read and Anne Bonny", "card_discarded", maryAndAnneDiscard)
 	r.OnActivated("Mary Read and Anne Bonny", maryAndAnneActivated)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Mary Read and Anne Bonny")
 }
 
 func maryAndAnneIsTriggerType(c *gameengine.Card) bool {
@@ -64,7 +67,7 @@ func maryAndAnneActivated(gs *gameengine.GameState, src *gameengine.Permanent, a
 	if gs == nil || src == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

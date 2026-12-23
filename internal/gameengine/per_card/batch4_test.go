@@ -107,7 +107,7 @@ func TestShockland_WateryGrave_PayLifeUntapped(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Seats[0].Life = 20
 	wg := addPerm(gs, 0, "Watery Grave", "land", "island", "swamp")
-	gameengine.InvokeETBHook(gs, wg)
+	gameengine.FirePermanentETBTriggers(gs, wg)
 
 	// At 20 life, the heuristic pays 2 life.
 	if gs.Seats[0].Life != 18 {
@@ -122,7 +122,7 @@ func TestShockland_LowLife_EntersTapped(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Seats[0].Life = 4
 	wg := addPerm(gs, 0, "Watery Grave", "land", "island", "swamp")
-	gameengine.InvokeETBHook(gs, wg)
+	gameengine.FirePermanentETBTriggers(gs, wg)
 
 	// At 4 life, the heuristic doesn't pay.
 	if gs.Seats[0].Life != 4 {

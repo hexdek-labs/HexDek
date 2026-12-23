@@ -16,7 +16,7 @@ import (
 // Two widenings past the keyword axis, both under the standing rule that a
 // layer-blind read in the same function is migrated when it enforces a rule:
 //
-//   resolveFight     a.Power()      -> gs.PowerOf(a)      CR §701.12c
+//   resolveFight     a.Power()      -> gs.PowerOf(a)      CR §701.14a
 //   matchesAttacker  atk.Power()    -> gs.PowerOf(atk)
 //   matchesAttacker  atk.IsCreature -> gs.IsCreatureOf    (TYPE axis — see
 //                                                          the site comment)
@@ -81,7 +81,7 @@ func TestKeywordMigrationR84_FightLifelinkGrantAndStrip(t *testing.T) {
 	}
 }
 
-// §701.12c — a fight deals damage equal to EFFECTIVE power. Driven through
+// §701.14a — a fight deals damage equal to EFFECTIVE power. Driven through
 // ResolveEffect/resolveFight, which is where the power is actually read;
 // calling dealFightDamage with a number computed in the test would prove
 // nothing about the migration (it passed pre-migration when written that

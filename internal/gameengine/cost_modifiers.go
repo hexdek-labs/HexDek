@@ -1088,6 +1088,22 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 					}
 				}
 
+			case "Monastery Siege":
+				// Dragons — "Spells your opponents cast that target you or a
+				// permanent you control cost {2} more to cast." The spell's
+				// targets are chosen after its cost is locked in this
+				// pipeline, so approximate "targets you or yours" as any
+				// opposing spell with "target" in its text. Khans mode adds
+				// no cost modifier (per_card/sieges_khans_dragons.go).
+				if isOpponent && perm.Flags != nil && perm.Flags[SiegeDragonsFlag] == 1 &&
+					strings.Contains(OracleTextLower(card), "target") {
+					mods = append(mods, CostModifier{
+						Kind:   CostModIncrease,
+						Amount: 2,
+						Source: name,
+					})
+				}
+
 			case "Morophon, the Boundless":
 				// "As Morophon enters, choose a creature type. Spells of the
 				// chosen type you cast cost {W}{U}{B}{R}{G} less to cast.
@@ -1148,6 +1164,13 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 				// Goblin Electromancer, …) are never double-counted. See
 				// scaffold_colored_cost_reduce_r63.go.
 				mods = appendColoredCostReduce(mods, card, perm, seatIdx)
+				// #1123 — `cost_reduction_chosen` (Urza's Incubator,
+				// Gathering Stone): spells of the permanent's chosen
+				// creature type cost {N} less.
+				mods = appendChosenTypeCostReduce(mods, card, perm, seatIdx)
+				// Disruptor Flute — "spells with the chosen name cost {3}
+				// more" (chosen_card_name.go).
+				mods = appendChosenNameCostMods(mods, card, perm)
 			}
 
 			// Check for generic flags that per-card handlers may have set.
@@ -1321,6 +1344,11 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 
 	return mods
 }
+
+// SiegeDragonsFlag is the Permanent.Flags key the Fate Reforged Sieges set
+// when their "choose Khans or Dragons" picks Dragons (per_card owns the
+// choice; this file reads it for Monastery Siege's cost increase).
+const SiegeDragonsFlag = "siege_mode_dragons"
 
 // cardHasType checks if the Card's Types slice contains the given type (case-insensitive).
 func cardHasType(card *Card, typeName string) bool {

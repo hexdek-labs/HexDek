@@ -27,6 +27,9 @@ import (
 func registerAtemsisAllSeeing(r *Registry) {
 	r.OnTrigger("Atemsis, All-Seeing", "combat_damage_player", atemsisCombatDamage)
 	r.OnActivated("Atemsis, All-Seeing", atemsisActivate)
+	// #1140 — handler implements the activated ability; the live
+	// dispatcher pre-pays its costs. Do not also resolve the AST.
+	r.OwnsActivatedEffect("Atemsis, All-Seeing")
 }
 
 func atemsisCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -93,7 +96,7 @@ func atemsisActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}

@@ -392,6 +392,12 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		Effect:     effect,
 		Kind:       "triggered",
 		CostMeta:   costMeta,
+		Trigger:    trig,
+	}
+	if ctx := gs.pendingTriggerCtx; ctx != nil {
+		item.HasEventCtx = true
+		item.EventSeat = ctx.seat
+		item.EventAmount = ctx.amount
 	}
 	if interveningIf != nil {
 		if item.CostMeta == nil {
@@ -593,6 +599,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// Abolisher-controller's turn.
 	if seatIdx != gs.Active && grandAbolisherBlocksCast(gs, seatIdx) {
 		return &CastError{Reason: "grand_abolisher"}
+	}
+
+	// Meddling Mage / Nevermore / Gideon's Intervention — spells with the
+	// chosen name can't be cast (chosen_card_name.go).
+	if chosenNameBlocksCast(gs, seatIdx, card) {
+		return &CastError{Reason: "chosen_name"}
 	}
 
 	if isPlayerAura(card) {
@@ -989,23 +1001,6 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	IncrementCastCount(gs, seatIdx)
 	RecordCast(gs, seatIdx, card, 0)
 
-	// Fire per-card triggers keyed on "spell cast" events. Rhystic Study,
-	// Mystic Remora, Aetherflux Reservoir, Displacer Kitten, Hullbreaker
-	// Horror all depend on these. We fire BEFORE pushing the stack item
-	// so the triggered abilities go onto the stack ABOVE the spell being
-	// cast — matching CR §603.3 ("the next time a player would receive
-	// priority...").
-	gs.Flags["_cast_chosen_x"] = chosenX
-	fireCastTriggers(gs, seatIdx, card)
-	delete(gs.Flags, "_cast_chosen_x")
-
-	// Bridge fire for cast-trigger observer permanents NOT yet wired into
-	// the per_card registry (Storm-Kiln Artist, Young Pyromancer, Birgi,
-	// Monastery Mentor, Runaway Steam-Kin, Niv-Mizzet Parun, Third Path
-	// Iconoclast). Real casts only; storm copies bypass. Long-term these
-	// should migrate to the per_card pipeline.
-	FireCastTriggerObservers(gs, card, seatIdx, false)
-
 	// Build stack item. For non-permanent spells (instants/sorceries) we
 	// pull the Effect off the AST's first Activated/Triggered or — more
 	// commonly — the collected spell effect. MVP: pick the first Damage/
@@ -1203,6 +1198,25 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
+	// CR §601.2i — the spell BECOMES CAST once announcement, targets and
+	// costs are complete, and "whenever you cast" abilities trigger then:
+	// with the spell already ON the stack (so "copy that spell" handlers —
+	// Riku, Krark, Mica, Reflections of Littjara, … — can find it, #1130),
+	// and with its targets known. The triggers are put on the stack above
+	// the spell (CR §603.3), so they still resolve first. These used to
+	// fire before PushStackItem, and the trigger batch drained them before
+	// the spell existed on the stack at all.
+	gs.Flags["_cast_chosen_x"] = chosenX
+	fireCastTriggers(gs, seatIdx, card)
+	delete(gs.Flags, "_cast_chosen_x")
+
+	// Bridge fire for cast-trigger observer permanents NOT yet wired into
+	// the per_card registry (Storm-Kiln Artist, Young Pyromancer, Birgi,
+	// Monastery Mentor, Runaway Steam-Kin, Niv-Mizzet Parun, Third Path
+	// Iconoclast). Real casts only; storm copies bypass. Long-term these
+	// should migrate to the per_card pipeline.
+	FireCastTriggerObservers(gs, card, seatIdx, false)
+
 	// CR §702.21 — Ward. "When this creature becomes the target of a
 	// spell or ability an opponent controls, counter it unless that
 	// player pays {cost}." Check each target for ward and apply.
@@ -1301,6 +1315,9 @@ func ManaCostContainsX(card *Card) bool {
 	if card == nil {
 		return false
 	}
+	if card.ManaCostString != "" {
+		return strings.Contains(strings.ToUpper(card.ManaCostString), "{X}")
+	}
 	// Check Types for test convention "cost:X" or "x_cost".
 	for _, t := range card.Types {
 		if t == "x_cost" || t == "cost:X" {
@@ -1331,6 +1348,11 @@ func ManaCostContainsX(card *Card) bool {
 func manaCostOf(card *Card) int {
 	if card == nil {
 		return 0
+	}
+	// The corpus supplies the spell's printed cost and mana value. An
+	// activated ability's cost belongs to the permanent, not the spell.
+	if card.ManaCostString != "" && card.CMC > 0 {
+		return card.CMC
 	}
 	for _, t := range card.Types {
 		if strings.HasPrefix(t, "cost:") {
@@ -1444,7 +1466,87 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 			return eff
 		}
 	}
-	return nil
+	// Second pass. The loader decodes a nested {"__ast_type__":
+	// "Modification"} inside Modification.Args as an ABILITY-side
+	// *gameast.Modification, not an Effect, so ~1,050 instants/sorceries
+	// whose typed body is a Modification (867 of them
+	// parsed_effect_residual: Traumatize, Mind Extraction, Collective
+	// Voyage ...) failed the assertion above and resolved with no effect at
+	// all. Promote the first such body to the effect-side
+	// ModificationEffect, exactly as the loader already does for a
+	// Modification at an effect position. Run only when no typed Effect
+	// body exists (first pass), so a spell that already resolved keeps its
+	// body; and skip cost / casting-permission statements the parser also
+	// files under typed_spell_effect (Thunderclap's alt_cost_sacrifice
+	// would otherwise resolve as "sacrifice a permanent").
+	for _, ab := range card.AST.Abilities {
+		s, ok := ab.(*gameast.Static)
+		if !ok || s.Modification == nil || len(s.Modification.Args) == 0 {
+			continue
+		}
+		if s.Modification.ModKind != "typed_spell_effect" && s.Modification.ModKind != "spell_effect" {
+			continue
+		}
+		m, ok := s.Modification.Args[0].(*gameast.Modification)
+		if !ok || m == nil || m.ModKind == "" || !promotableSpellBodyKind(m.ModKind) {
+			continue
+		}
+		return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
+	}
+	return bareStaticSpellBodyEffect(card)
+}
+
+// promotableSpellBodyKind rejects the cost / casting-permission statements
+// the parser files under typed_spell_effect alongside real spell bodies.
+func promotableSpellBodyKind(kind string) bool {
+	if strings.Contains(kind, "cost") || strings.HasPrefix(kind, "cast_") ||
+		strings.Contains(kind, "flash") || strings.Contains(kind, "timing") {
+		return false
+	}
+	return true
+}
+
+// bareStaticSpellBodies lists the Modification kinds the parser stores as a
+// BARE top-level Static on an instant/sorcery (no typed_spell_effect
+// wrapper) that resolveModificationEffect implements as a one-shot. A
+// spell has no permanent for a static to live on, so without this the
+// spell resolved doing nothing (Flawless Maneuver, Unbreakable Formation,
+// Rootborn Defenses ...). Kept to an explicit allowlist: the same bare
+// shape also carries genuine casting statics (conditional_static "cast
+// without paying", additional_cost) that must never resolve as the body.
+var bareStaticSpellBodies = map[string]bool{
+	"creatures_gain_keyword_eot": true,
+	"cant_gain_life_typed":       true,
+	// #1138 — the two largest resolvable buckets of the 1,206 bodiless
+	// spells: the one-shot "creatures [you control | all] get +X/+Y until
+	// end of turn" (applyAnthemSpellEffect; 100 spells) and parsed_tail
+	// effect text routed through resolveResidualByText (511 spells — an
+	// unmatched tail logs and does nothing, exactly as before).
+	"anthem":      true,
+	"parsed_tail": true,
+}
+
+// bareStaticSpellBodyEffect builds the spell body from allowlisted bare
+// Static Modifications, in printed order. Returns nil when there are none.
+func bareStaticSpellBodyEffect(card *Card) gameast.Effect {
+	var items []gameast.Effect
+	for _, ab := range card.AST.Abilities {
+		s, ok := ab.(*gameast.Static)
+		if !ok || s.Modification == nil || !bareStaticSpellBodies[s.Modification.ModKind] {
+			continue
+		}
+		items = append(items, &gameast.ModificationEffect{
+			ModKind: s.Modification.ModKind,
+			Args:    s.Modification.Args,
+		})
+	}
+	switch len(items) {
+	case 0:
+		return nil
+	case 1:
+		return items[0]
+	}
+	return &gameast.Sequence{Items: items}
 }
 
 // isEmptyActivationCost reports whether c carries no real activation cost.
@@ -2632,7 +2734,22 @@ func ResolveStackTop(gs *GameState) {
 				Flags:      map[string]int{},
 			}
 		}
+		if item.Trigger != nil {
+			// Reflexive follower (CR 603.12): clear the outcome slot so
+			// only THIS effect's self-verdict is read afterwards.
+			clearEffectOutcome(gs)
+		}
 		ResolveEffect(gs, src, item.Effect)
+		if item.Trigger != nil {
+			// The reflexive verdict is the FIRST sentence's; read it before
+			// the continuation sentences can overwrite the outcome slot.
+			outcome := PriorActionOutcome(gs.Flags[flagEffectOutcome])
+			if item.Source != nil && item.Source.Card != nil {
+				resolveContinuations(gs, item.Source, abilityIndex(item.Source.Card.AST, item.Trigger))
+			}
+			gs.Flags[flagEffectOutcome] = int(outcome)
+			fireReflexiveFollower(gs, item)
+		}
 	}
 
 	if isSpell && item.Card != nil {
@@ -3098,6 +3215,11 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// ETB +1/+1 counter to be playable). Must run BEFORE the ETB trigger
 	// fan-out so observer triggers (Mentor of the Meek, Hardened Scales,
 	// etc.) see the entering perm in its final counter state.
+	// "As this enters, choose a creature type" is made first so a
+	// chosen-type counter count (Banner of Kinship) and the chosen-type
+	// statics registered below see it (#1123).
+	ApplyAsEntersChooseCreatureType(gs, perm)
+	ApplyAsEntersChooseCardName(gs, perm)
 	ApplyStaticETBCounters(gs, perm)
 	// CR §614.1d — generic "enters tapped unless <condition>" static
 	// (checklands / fastlands / slowlands / life- and opponent-count lands).

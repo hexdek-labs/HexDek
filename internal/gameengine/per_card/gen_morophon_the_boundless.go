@@ -41,10 +41,17 @@ func morophonChooseAndApply(gs *gameengine.GameState, perm *gameengine.Permanent
 	if seat == nil {
 		return
 	}
-	tribe := pickFavoriteCreatureType(seat)
+	// #1123 — the engine's as-enters chooser (ApplyAsEntersChooseCreatureType)
+	// may already have named a type for this permanent; honor it so the
+	// anthem, the cost reduction and every generic chosen-type reader agree.
+	tribe := perm.ChosenCreatureType
+	if tribe == "" {
+		tribe = pickFavoriteCreatureType(seat)
+	}
 	if tribe == "" {
 		tribe = "human"
 	}
+	perm.ChosenCreatureType = tribe
 	if perm.Flags == nil {
 		perm.Flags = map[string]int{}
 	}

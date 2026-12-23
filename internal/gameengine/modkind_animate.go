@@ -169,3 +169,123 @@ func parseAnimatePT(s string) (int, int, bool) {
 	}
 	return pow, tough, true
 }
+
+// resolveBecomesCreatureSubject handles the parser's
+// `becomes_creature_subject` shape for the SELF-animating artifacts:
+//
+//	{4}: this artifact becomes a 4/4 artifact creature until end of turn
+//	    → [["type","artifact creature"],["pt","4/4"]]          (Firdoch Core)
+//	{W}{U}: this artifact becomes a 2/2 white and blue bird artifact
+//	    creature with flying until end of turn                  (Azorius Keyrune)
+//
+// The node carries no subject; the self-animations are exactly the ones
+// with a concrete printed "N/M" P/T. Targeted animations ("target artifact
+// becomes an artifact creature with power and toughness each equal to its
+// mana value" — Karn, Sydri, Tezzeret), "becomes the creature type of your
+// choice" (Mistform) and "becomes a copy of …" (Mirage Mirror) carry no
+// P/T and are left unhandled (they stay visible as gaps). Returns true when
+// it animated src.
+func resolveBecomesCreatureSubject(gs *GameState, src *Permanent, e *gameast.ModificationEffect) bool {
+	if gs == nil || src == nil || src.Card == nil || e == nil {
+		return false
+	}
+	fields := map[string]string{}
+	for _, a := range e.Args {
+		pair, ok := a.([]interface{})
+		if !ok || len(pair) != 2 {
+			continue
+		}
+		k, _ := pair[0].(string)
+		v, _ := pair[1].(string)
+		fields[strings.ToLower(strings.TrimSpace(k))] = strings.ToLower(strings.TrimSpace(v))
+	}
+	pow, tough, ok := parseAnimatePT(fields["pt"])
+	if !ok {
+		return false
+	}
+	typeText := fields["type"]
+	desc := typeText
+	if i := strings.Index(desc, " until "); i >= 0 {
+		desc = desc[:i]
+	}
+	kwText := ""
+	if i := strings.Index(desc, " with "); i >= 0 {
+		kwText = desc[i+len(" with "):]
+		desc = desc[:i]
+	}
+	// Card types + creature subtypes from "<colors> <subtypes> artifact
+	// creature". Colors and connectives are dropped.
+	skip := map[string]bool{"white": true, "blue": true, "black": true, "red": true,
+		"green": true, "colorless": true, "and": true, "a": true, "an": true, "creature": true}
+	var types []string
+	for _, w := range strings.Fields(desc) {
+		if !skip[w] {
+			types = append(types, w)
+		}
+	}
+	applyAnimateUntilEOT(gs, src, pow, tough, types)
+	// "with flying and first strike" — until-EOT grants (GrantedAbilities
+	// is cleared by the cleanup sweep, like the animation itself).
+	var kws []string
+	if kwText != "" {
+		for _, part := range strings.Split(strings.ReplaceAll(kwText, " and ", ","), ",") {
+			if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] {
+				kws = append(kws, kw)
+			}
+		}
+	}
+	src.GrantedAbilities = append(src.GrantedAbilities, kws...)
+	// Dimir Keyrune: "... until end of turn and can't be blocked this turn".
+	if strings.Contains(typeText, "can't be blocked this turn") {
+		kws = append(kws, "unblockable")
+		src.GrantedAbilities = append(src.GrantedAbilities, "unblockable")
+	}
+	gs.InvalidateCharacteristicsCache()
+	gs.LogEvent(Event{
+		Kind:   "animate",
+		Seat:   controllerSeat(src),
+		Source: sourceName(src),
+		Details: map[string]interface{}{
+			"power":     pow,
+			"toughness": tough,
+			"types":     types,
+			"keywords":  kws,
+			"shape":     "becomes_creature_subject",
+		},
+	})
+	return true
+}
+
+// resolveModificationGap records an unhandled Modification exactly as
+// resolveModificationEffect's default arm does (modification_effect event,
+// parser_gap flag on the source, parser_gap event), for cases that handle
+// SOME shapes of a kind and must keep the rest visible.
+func resolveModificationGap(gs *GameState, src *Permanent, e *gameast.ModificationEffect) {
+	if gs == nil || e == nil {
+		return
+	}
+	gs.LogEvent(Event{
+		Kind:   "modification_effect",
+		Seat:   controllerSeat(src),
+		Source: sourceName(src),
+		Details: map[string]interface{}{
+			"mod_kind": e.ModKind,
+			"args":     e.Args,
+		},
+	})
+	if src != nil {
+		if src.Flags == nil {
+			src.Flags = map[string]int{}
+		}
+		src.Flags["parser_gap"]++
+	}
+	gs.LogEvent(Event{
+		Kind:   "parser_gap",
+		Seat:   controllerSeat(src),
+		Source: sourceName(src),
+		Details: map[string]interface{}{
+			"snippet": e.ModKind,
+			"reason":  "unhandled_modification_effect",
+		},
+	})
+}

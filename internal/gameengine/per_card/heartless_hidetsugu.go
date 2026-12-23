@@ -34,6 +34,9 @@ import (
 //     seats to avoid double-fire log noise.
 func registerHeartlessHidetsugu(r *Registry) {
 	r.OnActivated("Heartless Hidetsugu", heartlessHidetsuguActivate)
+	// #1140 — the handler implements the whole activated ability and the
+	// live dispatcher pre-pays its costs; do not also resolve the AST.
+	r.OwnsActivatedEffect("Heartless Hidetsugu")
 }
 
 func heartlessHidetsuguActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -44,7 +47,7 @@ func heartlessHidetsuguActivate(gs *gameengine.GameState, src *gameengine.Perman
 	if abilityIdx != 0 {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, "Heartless Hidetsugu", "already_tapped", nil)
 		return
 	}

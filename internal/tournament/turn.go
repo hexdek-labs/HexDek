@@ -268,9 +268,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		gs.InvalidateCharacteristicsCache()
 		gameengine.FireDelayedTriggers(gs, gs.Phase, gs.Step)
 		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-		gameengine.FireCardTrigger(gs, "upkeep_controller", map[string]interface{}{
-			"active_seat": active,
-		})
+		// FirePhaseTriggers (just above) already fans out the per_card
+		// "upkeep" handlers, which share the canonical event with
+		// "upkeep_controller"; firing it again here ran every such handler
+		// twice per step (The One Ring drained double, Nekusar drew two).
 		// CR §702.62a/§702.63a/§702.32a — at the beginning of the active player's
 		// upkeep, count down the time-counter family: suspend (remove a time
 		// counter from each suspended card, casting it for free at zero) and
@@ -382,6 +383,15 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	if gs.CheckEnd() || seat.Lost {
 		return
 	}
+	// "At the beginning of each of your main phases" (Frontier Siege) and
+	// "your precombat main phase" (Black Market Connections) handlers are
+	// dispatched by FirePhaseTriggers above, batched with the rad-counter
+	// trigger; firing precombat_main_controller again here ran them twice.
+	gameengine.StateBasedActions(gs)
+	drainStack(gs)
+	if gs.CheckEnd() || seat.Lost {
+		return
+	}
 	// Paradigm — cast free copies of paradigm-exiled cards.
 	gameengine.ResolveParadigmCopies(gs, active)
 	if gs.CheckEnd() || seat.Lost {
@@ -431,9 +441,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 					},
 				})
 				gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-				gameengine.FireCardTrigger(gs, "upkeep_controller", map[string]interface{}{
-					"active_seat": active,
-				})
+				// FirePhaseTriggers (just above) already fans out the per_card
+				// "upkeep" handlers, which share the canonical event with
+				// "upkeep_controller"; firing it again here ran every such handler
+				// twice per step (The One Ring drained double, Nekusar drew two).
 				gameengine.StateBasedActions(gs)
 				drainStack(gs)
 			}
@@ -497,9 +508,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 
 		gs.Phase, gs.Step = "beginning", "upkeep"
 		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-		gameengine.FireCardTrigger(gs, "upkeep_controller", map[string]interface{}{
-			"active_seat": active,
-		})
+		// FirePhaseTriggers (just above) already fans out the per_card
+		// "upkeep" handlers, which share the canonical event with
+		// "upkeep_controller"; firing it again here ran every such handler
+		// twice per step (The One Ring drained double, Nekusar drew two).
 		gameengine.StateBasedActions(gs)
 		drainStack(gs)
 		if gs.CheckEnd() || seat.Lost {
@@ -527,9 +539,6 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	gs.Phase, gs.Step = "ending", "end"
 	gameengine.FireDelayedTriggers(gs, gs.Phase, gs.Step)
 	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-	gameengine.FireCardTrigger(gs, "end_step", map[string]interface{}{
-		"active_seat": active,
-	})
 	// CR §720.5 — the monarch draws at the beginning of THE MONARCH'S end step.
 	// FireMonarchEndStep self-gates on gs.Active (== active here), so it draws
 	// only on the monarch's own turn, not at every player's end step.
@@ -730,7 +739,7 @@ func firstActive(gs *gameengine.GameState) int {
 //     mulligan count.
 //  4. Repeat until keep or hand size = 0.
 //  5. On keep: put N cards from hand on bottom of library (N = number
-//     of mulligans taken). Hat picks which N cards via ChooseBottomCards.
+//     of mulligans taken, excluding the first free multiplayer mulligan).
 func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return
@@ -741,9 +750,13 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 	}
 
 	mulligansTaken := 0
-	const maxMulligans = 7 // can't mulligan more times than cards
+	freeMulligans := 0
+	if len(gs.Seats) > 2 {
+		freeMulligans = 1
+	}
+	maxMulligans := 7 + freeMulligans
 
-	for mulligansTaken < maxMulligans {
+	for {
 		// Draw 7.
 		drawN(gs, seatIdx, 7)
 
@@ -751,6 +764,11 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 			break
 		}
 
+		// With seven counted mulligans, the player must keep a hand of zero.
+		// Draw seven before bottoming so the library still gets the last shuffle.
+		if mulligansTaken == maxMulligans {
+			break
+		}
 		// Hat decides.
 		keep := true
 		if seat.Hat != nil {
@@ -785,9 +803,8 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 		}
 	}
 
-	// §103.5: put N cards on bottom (N = mulligansTaken).
-	if mulligansTaken > 0 && len(seat.Hand) > 0 {
-		bottomCount := mulligansTaken
+	// §103.5: the free multiplayer mulligan does not count toward bottoming.
+	if bottomCount := max(0, mulligansTaken-freeMulligans); bottomCount > 0 && len(seat.Hand) > 0 {
 		if bottomCount > len(seat.Hand) {
 			bottomCount = len(seat.Hand)
 		}
@@ -1749,14 +1766,19 @@ func tryPlayLand(gs *gameengine.GameState, seatIdx int) bool {
 	// "~ enters tapped" or "~ enters the battlefield tapped" as its own
 	// sentence, and conditional variants contain "unless" or "pay" which
 	// bypass this gate.
-	if containsType(chosen.Types, "etb_tapped") {
-		perm.Tapped = true
-	} else if oracleIndicatesETBTapped(chosen) {
+	entryPayment := gameengine.EntryLifePaymentCost(chosen) > 0
+	if !entryPayment && (containsType(chosen.Types, "etb_tapped") || oracleIndicatesETBTapped(chosen)) {
 		perm.Tapped = true
 	}
 
+	if entryPayment {
+		defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
+	}
 	seat.Battlefield = append(seat.Battlefield, perm)
 	setPlayedLand(gs, seatIdx)
+	if entryPayment {
+		gameengine.ApplyEntryLifePayment(gs, perm)
+	}
 	gs.LogEvent(gameengine.Event{
 		Kind:   "play_land",
 		Seat:   seatIdx,

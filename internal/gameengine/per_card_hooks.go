@@ -41,6 +41,9 @@ var (
 	TriggerHook    func(gs *GameState, event string, ctx map[string]interface{})
 	HasTriggerHook func(cardName, event string) bool
 	HasETBHook     func(cardName string) bool
+
+	// EntryLifePaymentHook supplies printed entry costs for name-only cards.
+	EntryLifePaymentHook func(card *Card) int
 	// HasActivatedHook reports whether a per_card OnActivated handler is
 	// registered for the card. The inline mana-ability path consults it so
 	// the generic AST rider pass (e.g. the pain-land self_damage downside)
@@ -55,7 +58,22 @@ var (
 	// SnapshotCreatureDeathObserversHook captures card handlers that need the
 	// pre-instruction battlefield for simultaneous creature deaths.
 	SnapshotCreatureDeathObserversHook func(gs *GameState) CreatureDeathObserver
+	// HasActivatedOwnerHook reports whether the card's per_card OnActivated
+	// handler declared that it fully implements the activated effects
+	// (Registry.OwnsActivatedEffect). The dispatcher then skips the AST
+	// effect after the hook so the ability is not applied twice.
+	HasActivatedOwnerHook func(cardName string, abilityIdx int) bool
 )
+
+// PerCardOwnsActivatedEffect reports whether the per_card handler owns the
+// effect of the card's activated ability at abilityIdx. Safe when the hook
+// is nil.
+func PerCardOwnsActivatedEffect(cardName string, abilityIdx int) bool {
+	if HasActivatedOwnerHook == nil {
+		return false
+	}
+	return HasActivatedOwnerHook(cardName, abilityIdx)
+}
 
 // PerCardOwnsActivated reports whether a per_card OnActivated handler is
 // registered for the card. Safe to call when HasActivatedHook is nil.
@@ -116,7 +134,13 @@ func PerCardOwnsTrigger(cardName string, events ...string) bool {
 //   - "perm":        *Permanent                — for ETB events
 //   - "amount":      int                       — for life/damage events
 func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
-	if TriggerHook == nil || gs == nil {
+	if gs == nil {
+		return
+	}
+	// Emblems (CR 114) have no permanent to hang a per_card handler on;
+	// their triggered abilities are dispatched from the same events.
+	fireEmblemTriggers(gs, event, ctx)
+	if TriggerHook == nil {
 		return
 	}
 	if event == "counter_placed" {

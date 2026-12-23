@@ -431,6 +431,12 @@ func StaxCheck(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int) Acti
 		return ActivationSuppression{Suppressed: true, Reason: "abilities_removed"}
 	}
 
+	// Pithing Needle / Phyrexian Revoker / Disruptor Flute — activated
+	// abilities of sources with the chosen name (chosen_card_name.go).
+	if chosenNameBlocksActivation(gs, perm, abilityIdx) {
+		return ActivationSuppression{Suppressed: true, Reason: "chosen_name"}
+	}
+
 	// CR §702.61a: split-second on the stack prevents activating
 	// non-mana abilities.
 	if !isMana && SplitSecondActive(gs) {
@@ -1023,7 +1029,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			manaCtx["sacrificed_perm"] = paidSacrifice
 		}
 		InvokeActivatedHook(gs, perm, abilityIdx, manaCtx)
-		if eff != nil {
+		if eff != nil && !PerCardOwnsActivatedEffect(perm.Card.DisplayName(), abilityIdx) {
 			ResolveEffect(gs, perm, eff)
 		}
 		// Apply any rider the parser split off into a standalone Static
@@ -1187,7 +1193,7 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 			returnGraveyardCardsUnderControl(gs, item.Controller, []*Card{item.Targets[0].Card},
 				target.rule.Destination, target.rule.Cause)
 		}
-	} else if item.Effect != nil {
+	} else if item.Effect != nil && !PerCardOwnsActivatedEffect(name, item.AbilityIdx) {
 		src := item.Source
 		if src == nil && item.Card != nil {
 			// Mirror the spell-resolution synthetic-Permanent in
@@ -1202,6 +1208,11 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 			}
 		}
 		ResolveEffect(gs, src, item.Effect)
+		// Later sentences of the same ability, split off by the parser
+		// as typed_spell_effect Statics (continuation_statics.go).
+		if item.Source != nil {
+			resolveContinuations(gs, item.Source, item.AbilityIdx)
+		}
 	}
 
 	// Exhaust — mark the ability as permanently used if it's an exhaust

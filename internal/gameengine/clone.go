@@ -58,6 +58,10 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 			BackFaceAST:   p.BackFaceAST,  // read-only
 			FrontFaceName: p.FrontFaceName,
 			BackFaceName:  p.BackFaceName,
+
+			ChosenCreatureType: p.ChosenCreatureType,
+			ChosenColor:        p.ChosenColor,
+			ChosenName:         p.ChosenName,
 		}
 		if p.OriginalCard != nil {
 			cp.OriginalCard = cloneCard(p.OriginalCard)
@@ -217,6 +221,10 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 			CastZone:     si.CastZone,
 			ChosenX:      si.ChosenX,
 			CleaveActive: si.CleaveActive,
+			Trigger:      si.Trigger,
+			HasEventCtx:  si.HasEventCtx,
+			EventSeat:    si.EventSeat,
+			EventAmount:  si.EventAmount,
 		}
 		// Targets.
 		if len(si.Targets) > 0 {
@@ -296,6 +304,15 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 	}
 
 	// Continuous effects.
+	if len(gs.Emblems) > 0 {
+		clone.Emblems = make([]*Emblem, len(gs.Emblems))
+		for i, em := range gs.Emblems {
+			if em != nil {
+				cp := *em
+				clone.Emblems[i] = &cp
+			}
+		}
+	}
 	if len(gs.ContinuousEffects) > 0 {
 		clone.ContinuousEffects = make([]*ContinuousEffect, len(gs.ContinuousEffects))
 		for i, ce := range gs.ContinuousEffects {

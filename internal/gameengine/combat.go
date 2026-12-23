@@ -513,6 +513,16 @@ func fireBeginningOfCombatTriggers(gs *GameState, activeSeat int) {
 			if scope == "your" && p.Controller != activeSeat {
 				continue
 			}
+			// Judge r63 double-fire gate, missing at this site: per_card
+			// owns this card's begin-combat trigger (an OnTrigger on
+			// combat_begin, fired by CombatPhase right after this walk) —
+			// pushing the AST effect too resolved it twice (Sam, Loyal
+			// Attendant made two Food a combat; Rosa, Resolute White Mage
+			// put two counters). Same gate as the upkeep/end-step
+			// (phases.go) and self-ETB (etb_dispatch.go) sites.
+			if PerCardOwnsTrigger(p.Card.DisplayName(), "combat_begin") {
+				continue
+			}
 			gs.LogEvent(Event{
 				Kind: "trigger_fires", Seat: p.Controller,
 				Source: p.Card.DisplayName(),
@@ -2677,8 +2687,15 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 		if t.Effect != nil {
 			// Phase 5: damage triggers go on the stack (CR §603.3a). SBAs
 			// will fire between damage dealing and the trigger's resolution
-			// per CR §510.2 → §704.3.
-			PushTriggeredAbilityNode(gs, src, t)
+			// per CR §510.2 → §704.3. The damaged player and the amount ride
+			// along for "that player" / "that many" (trigger_event_ctx.go).
+			ctxSeat := -1
+			if targetKind == "player" {
+				ctxSeat = targetSeat
+			}
+			withTriggerEventCtx(gs, ctxSeat, amount, func() {
+				PushTriggeredAbilityNode(gs, src, t)
+			})
 		}
 	}
 	// Fire per-card trigger hooks for combat damage events so that
