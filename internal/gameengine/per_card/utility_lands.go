@@ -337,6 +337,13 @@ func reliquaryTowerETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 
 func registerAncientTomb(r *Registry) {
 	r.OnActivated("Ancient Tomb", ancientTombActivated)
+	// #1140 — on the live path the dispatcher pays {T} and this handler
+	// used to abort, so only the AST {C}{C} resolved and the "deals 2
+	// damage to you" rider (skipped for per_card-owned mana abilities) never
+	// happened: Ancient Tomb was a free Sol Ring land. The handler now runs
+	// and owns the effect (mana + damage); the AST AddMana must not add a
+	// second {C}{C}.
+	r.OwnsActivatedEffect("Ancient Tomb", 0)
 }
 
 func ancientTombActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -344,7 +351,7 @@ func ancientTombActivated(gs *gameengine.GameState, src *gameengine.Permanent, a
 	if gs == nil || src == nil {
 		return
 	}
-	if src.Tapped {
+	if src.Tapped && !dispatcherHandledActivationCosts(src, abilityIdx) {
 		emitFail(gs, slug, "Ancient Tomb", "already_tapped", nil)
 		return
 	}
