@@ -6,6 +6,26 @@ An open-source Magic: The Gathering Commander engine. Typed AST compiled from ev
 
 ---
 
+## HexDek goals
+
+1. **Play Commander by the real rules.** Every card should do what its Oracle text says, for every player at the table, not just the one whose turn it is.
+2. **Cover every printed card.** New sets get supported after each card data and Comprehensive Rules refresh. Digital-only Alchemy cards are out of scope unless they were also printed physically.
+3. **An AI that pilots your deck the way you would**, including fast-mana and combo decks.
+4. **Freya as the single front door for your decks:** upload, analysis, editing and stats in one place, re-analyzed whenever the deck changes.
+5. **Learn from every game.** Results from the simulator flow back into deck analysis, linked to the exact version of the deck that played.
+6. **Free and open.** MIT licensed, no ads, no paywalls.
+
+### How we address updates
+
+Every change follows the same path: **issue → pull request → automated checks → merge.** Bugs and ideas start as [GitHub issues](https://github.com/hexdek-labs/HexDek/issues). A fix is made on its own branch and opened as a pull request, automated checks (builds, tests and a rules-correctness game run) must pass, and then it is merged. Merged fixes reach [hexdek.dev](https://hexdek.dev) with the next site update. Both human developers and AI coding agents contribute this way, and the rule is the same for both: if you spot a bug while working on something else, file a new issue for it instead of leaving it behind.
+
+Anyone can file a bug or suggest an idea. To see what we're working on and where we're headed:
+
+- **[To do and active loose ends](docs/TODO.md):** known problems and work in flight, with a status for each.
+- **[Roadmap](docs/ROADMAP.md):** goals, planned expansions, and things we've found but not planned yet.
+
+---
+
 ## What HexDek does
 
 HexDek parses every printed Magic card into a typed abstract syntax tree, then runs full Commander games against that AST — complete with the stack, priority, combat, triggers, replacement effects, and state-based actions. An AI system called **Yggdrasil** plays each deck with political awareness: threat assessment, grudge tracking, alliance evaluation, and budget-controlled search depth.
@@ -187,6 +207,8 @@ HexDek is open source but opinionated. We handle the development — the engine 
 - **Donate** — no ads, no paywalls. Costs are transparent at [hexdek.dev/donations](https://hexdek.dev/donations)
 
 **Want to write code?** If you're a strong Go developer and this system speaks to you, reach out. We'll add you to the Discord, walk through the architecture, and get you set up with our dev process. We don't do drive-by PRs, but we're happy to onboard people who want to go deep.
+
+Once you're onboarded, the flow is the one described in [How we address updates](#how-we-address-updates): pick up an open issue (the [to-do list](docs/TODO.md) is a good place to start), open a pull request for it, and file a new issue for any bug you run into along the way. Regular contributors can be invited to the developer channel on our Discord.
 
 New contributors: read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. It's a 30-minute tour.
 
