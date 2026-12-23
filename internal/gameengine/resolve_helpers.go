@@ -2757,6 +2757,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			resolveModificationGap(gs, src, e)
 		}
 
+	// modal_header_typed — "choose one / up to N —" with bulleted modes.
+	// See modal_header.go.
+	case "modal_header_typed":
+		if !resolveModalHeader(gs, src, e) {
+			resolveModificationGap(gs, src, e)
+		}
+
 	// -----------------------------------------------------------------
 	// attach_pronoun_to (49) — "attach it to target creature." Aura/
 	// equipment snap. Structural; log event.
