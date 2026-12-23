@@ -33,6 +33,11 @@ import (
 //     emitPartial.
 func registerAcererakTheArchlichETB(r *Registry) {
 	r.OnETB("Acererak the Archlich", acererakTheArchlichETB)
+	// This OnETB fully implements the printed self-ETB trigger (an
+	// intervening-if the generic AST path parses to an unresolvable
+	// conditional_effect and flags as a parser gap) — suppress the AST
+	// push so the ability neither double-fires nor reports a false gap.
+	r.OwnsETBTrigger("Acererak the Archlich")
 }
 
 func acererakTheArchlichETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
