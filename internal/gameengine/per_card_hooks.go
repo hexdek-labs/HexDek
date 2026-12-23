@@ -50,6 +50,14 @@ var (
 	// does not double-apply on cards whose per_card handler already deals
 	// the rider itself (Ancient Tomb deals its own 2 damage).
 	HasActivatedHook func(cardName string) bool
+
+	// PlayerDamagePreventionEffectsHook supplies applicable per-card
+	// prevention effects without applying them or changing game state.
+	PlayerDamagePreventionEffectsHook func(gs *GameState, src *Permanent, targetSeat int) []PlayerDamagePrevention
+
+	// SnapshotCreatureDeathObserversHook captures card handlers that need the
+	// pre-instruction battlefield for simultaneous creature deaths.
+	SnapshotCreatureDeathObserversHook func(gs *GameState) CreatureDeathObserver
 	// HasActivatedOwnerHook reports whether the card's per_card OnActivated
 	// handler declared that it fully implements the activated effects
 	// (Registry.OwnsActivatedEffect). The dispatcher then skips the AST
@@ -134,6 +142,19 @@ func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
 	fireEmblemTriggers(gs, event, ctx)
 	if TriggerHook == nil {
 		return
+	}
+	if event == "counter_placed" {
+		target, _ := ctx["target_perm"].(*Permanent)
+		amount, _ := ctx["amount"].(int)
+		if target != nil && amount > 0 {
+			if target.Flags == nil {
+				target.Flags = map[string]int{}
+			}
+			const key = "last_counter_placement_turn"
+			turn := gs.Turn + 1 // turning a zero-based turn into a nonzero marker
+			ctx["first_counter_placement_this_turn"] = target.Flags[key] != turn
+			target.Flags[key] = turn
+		}
 	}
 	// CR §603.3b: per-card triggers fired off a single game event must be
 	// batched with their AST siblings rather than push-and-resolve one at a

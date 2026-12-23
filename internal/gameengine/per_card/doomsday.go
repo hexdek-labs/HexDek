@@ -74,14 +74,16 @@ func doomsdayResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	// Route each "rest" card through MoveCard with the correct origin
 	// zone (library if it came from the first libLen slots of pool,
 	// graveyard otherwise). Index offset = pickedCount.
-	for i, c := range rest {
-		origIdx := pickedCount + i
-		fromZone := "library"
-		if origIdx >= libLen {
-			fromZone = "graveyard"
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for i, c := range rest {
+			origIdx := pickedCount + i
+			fromZone := "library"
+			if origIdx >= libLen {
+				fromZone = "graveyard"
+			}
+			instruction.ExileCard(c, seat, fromZone, "effect")
 		}
-		gameengine.MoveCard(gs, c, seat, fromZone, "exile", "effect")
-	}
+	})
 	// Route each picked card through MoveCard so graveyard-origin picks
 	// fire §614 replacements and leaves-graveyard triggers. Library-origin
 	// picks are a library→library_bottom move (semantically a reorder;

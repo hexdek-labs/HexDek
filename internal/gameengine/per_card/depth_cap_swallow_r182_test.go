@@ -12,14 +12,14 @@ import (
 // in internal/gameengine cannot tell (r163's lesson — a control that
 // deletes the call site must go red somewhere).
 
-// r182recursor registers a handler on evt that re-fires evt once,
-// records every nesting depth at which its body actually ran, and
-// unregisters itself at test end.
+// r182recursor registers a collector that calls fireTrigger recursively.
+// It records the synchronous dispatch depth before each recursive call.
+// Stack-based handlers wait for the resolving item to finish instead.
 func r182recursor(t *testing.T, gs *gameengine.GameState, name, evt string) *[]int {
 	t.Helper()
 	ran := &[]int{}
 	r := Global()
-	r.OnTrigger(name, evt, func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
+	r.OnTriggerCollector(name, evt, func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
 		*ran = append(*ran, g.Flags["trigger_depth"])
 		fireTrigger(g, evt, map[string]interface{}{"seat": 0})
 	})
@@ -29,10 +29,6 @@ func r182recursor(t *testing.T, gs *gameengine.GameState, name, evt string) *[]i
 		r.mu.Unlock()
 	})
 	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, &gameengine.Permanent{
-		// 2/2 and not a bare 0/0: a toughness-0 creature is destroyed
-		// by SBAs during the first cascade's inline resolution, which
-		// leaves the battlefield empty and makes a second cascade
-		// silently dispatch nothing.
 		Card: &gameengine.Card{Name: name, Types: []string{"creature"},
 			BasePower: 2, BaseToughness: 2},
 		Controller: 0,
@@ -100,10 +96,7 @@ func TestR182_CapTruncatesAtExactlyTheSamePoint(t *testing.T) {
 }
 
 // TestR182_FireTriggerFeedsTheSwallowCounters proves the production
-// call sites exist — both of them. It deliberately does NOT assert how
-// many dispatches the engine's own inline resolution generates beyond
-// what this scenario pins; it asserts the RELATIONSHIPS that make the
-// new columns mean something.
+// call sites exist and that their counts agree at each scope.
 //
 // Two separate TOP-LEVEL cascades, each swallowing one dispatch at
 // depth 9:

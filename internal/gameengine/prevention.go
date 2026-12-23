@@ -23,7 +23,10 @@ package gameengine
 // Integration: called from applyDamage (resolve.go) and
 // applyCombatDamageToPlayer / applyCombatDamageToCreature (combat.go).
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // PreventionShield represents a "prevent the next N damage" effect.
 // Stored on Seat.Flags or Permanent.Flags as a structured shield.
@@ -73,9 +76,16 @@ type PreventionShield struct {
 	CreatedTurn int
 }
 
-// PreventDamageToPlayer checks all prevention shields and protection
-// effects on the target seat. Returns the actual damage to deal after
-// prevention. Modifies shields in place (decrementing amounts).
+// PlayerDamagePrevention describes a static effect that can prevent all the
+// remaining damage to a player and perform an additional action afterward.
+type PlayerDamagePrevention struct {
+	Source      *Permanent
+	AfterDamage func(*GameState, int)
+}
+
+// PreventDamageToPlayer offers eligible prevention effects to the affected
+// player through the replacement dispatcher. After each application only
+// effects that can still prevent damage remain applicable.
 func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Permanent) int {
 	if gs == nil || amount <= 0 || targetSeat < 0 || targetSeat >= len(gs.Seats) {
 		return amount
@@ -85,101 +95,102 @@ func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Perma
 		return amount
 	}
 
-	// Check seat-level protection flags (Teferi's Protection, etc.).
-	if seat.Flags != nil {
-		// "protection_from_everything" already handled in combat.go's
-		// applyCombatDamageToPlayer. For non-combat damage, check here too.
-		if seat.Flags["protection_from_everything"] > 0 {
-			gs.LogEvent(Event{
-				Kind:   "damage_prevented",
-				Seat:   targetSeat,
-				Source: permanentName(src),
-				Amount: amount,
-				Details: map[string]interface{}{
-					"reason": "protection_from_everything",
-					"rule":   "702.16d",
-				},
-			})
-			return 0
+	const eventType = "would_prevent_player_damage"
+	var effects []*ReplacementEffect
+	add := func(id string, source *Permanent, apply func(*GameState, *ReplEvent)) {
+		effect := &ReplacementEffect{
+			HandlerID:      id,
+			EventType:      eventType,
+			ControllerSeat: targetSeat,
+			Category:       CategoryOther,
+			SourcePerm:     source,
+			Applies:        func(_ *GameState, event *ReplEvent) bool { return event.Count() > 0 },
+			ApplyFn:        apply,
 		}
-		// "prevent_all_damage" — blanket prevention on player.
-		if seat.Flags["prevent_all_damage"] > 0 {
-			gs.LogEvent(Event{
-				Kind:   "damage_prevented",
-				Seat:   targetSeat,
-				Source: permanentName(src),
-				Amount: amount,
-				Details: map[string]interface{}{
-					"reason": "prevent_all_damage",
-					"rule":   "615.1",
-				},
-			})
-			return 0
+		if source != nil {
+			effect.ControllerSeat = source.Controller
+			effect.Timestamp = source.Timestamp
 		}
+		effects = append(effects, effect)
+	}
+	addFullPrevention := func(reason, rule string) {
+		add(reason, nil, func(gs *GameState, event *ReplEvent) {
+			gs.LogEvent(Event{
+				Kind: "damage_prevented", Seat: targetSeat, Source: permanentName(src),
+				Amount: event.Count(), Details: map[string]interface{}{"reason": reason, "rule": rule},
+			})
+			event.SetCount(0)
+		})
 	}
 
-	// Walk prevention shields on GameState.
-	remaining := amount
+	if seat.Flags["protection_from_everything"] > 0 {
+		addFullPrevention("protection_from_everything", "702.16d")
+	}
+	if seat.Flags["prevent_all_damage"] > 0 {
+		addFullPrevention("prevent_all_damage", "615.1")
+	}
 	for i := range gs.PreventionShields {
 		shield := &gs.PreventionShields[i]
-		if shield.Consumed || remaining <= 0 {
+		if shield.Consumed || shield.TargetSeat != targetSeat || shield.TargetPerm != nil {
 			continue
 		}
-		// Must match target.
-		if shield.TargetSeat != targetSeat || shield.TargetPerm != nil {
+		if shield.SourceFilter != "" && shield.SourceFilter != "all" && !sourceMatchesFilter(src, shield.SourceFilter) {
 			continue
 		}
-		// Source filter check.
-		if shield.SourceFilter != "" && shield.SourceFilter != "all" {
-			if !sourceMatchesFilter(src, shield.SourceFilter) {
-				continue
+		if shield.Amount == 0 {
+			shield.Consumed = shield.OneShot
+			continue
+		}
+		add(fmt.Sprintf("player_prevention_shield:%d", i), nil, func(gs *GameState, event *ReplEvent) {
+			prevented := event.Count()
+			details := map[string]interface{}{"shield_source": shield.SourceCard, "rule": "615.1"}
+			if shield.Amount > 0 {
+				prevented = min(prevented, shield.Amount)
+				shield.Amount -= prevented
+				shield.Consumed = shield.Amount == 0 && shield.OneShot
+				details["shield_remaining"] = shield.Amount
 			}
-		}
-		// Apply prevention.
-		if shield.Amount < 0 {
-			// Infinite prevention — prevent all.
-			prevented := remaining
-			remaining = 0
+			event.SetCount(event.Count() - prevented)
 			gs.LogEvent(Event{
-				Kind:   "damage_prevented",
-				Seat:   targetSeat,
-				Source: permanentName(src),
-				Amount: prevented,
-				Details: map[string]interface{}{
-					"shield_source": shield.SourceCard,
-					"rule":          "615.1",
-				},
+				Kind: "damage_prevented", Seat: targetSeat, Source: permanentName(src),
+				Amount: prevented, Details: details,
 			})
-		} else {
-			prevented := shield.Amount
-			if prevented > remaining {
-				prevented = remaining
-			}
-			shield.Amount -= prevented
-			remaining -= prevented
-			if shield.Amount <= 0 && shield.OneShot {
-				shield.Consumed = true
-			}
-			if prevented > 0 {
-				gs.LogEvent(Event{
-					Kind:   "damage_prevented",
-					Seat:   targetSeat,
-					Source: permanentName(src),
-					Amount: prevented,
-					Details: map[string]interface{}{
-						"shield_source":    shield.SourceCard,
-						"shield_remaining": shield.Amount,
-						"rule":             "615.1",
-					},
-				})
-			}
-		}
+		})
 	}
 
-	// Clean up consumed shields.
+	var afterDamage func(*GameState, int)
+	var prevented int
+	if src != nil && PlayerDamagePreventionEffectsHook != nil {
+		for i, prevention := range PlayerDamagePreventionEffectsHook(gs, src, targetSeat) {
+			if prevention.Source == nil {
+				continue
+			}
+			add(fmt.Sprintf("player_prevention:%s:%d", permanentName(prevention.Source), i), prevention.Source,
+				func(gs *GameState, event *ReplEvent) {
+					prevented = event.Count()
+					afterDamage = prevention.AfterDamage
+					event.SetCount(0)
+					gs.LogEvent(Event{
+						Kind: "damage_prevented", Seat: targetSeat,
+						Source: permanentName(prevention.Source), Amount: prevented,
+					})
+				})
+		}
+	}
+	if len(effects) == 0 {
+		cleanupShields(gs)
+		return amount
+	}
+	event := NewReplEvent(eventType)
+	event.Source, event.TargetSeat = src, targetSeat
+	event.SetCount(amount)
+	event.localEffects = effects
+	FireEvent(gs, event)
 	cleanupShields(gs)
-
-	return remaining
+	if afterDamage != nil {
+		afterDamage(gs, prevented)
+	}
+	return event.Count()
 }
 
 // PreventDamageToPermanent checks all prevention shields on the target

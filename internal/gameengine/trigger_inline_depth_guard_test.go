@@ -1,94 +1,98 @@
 package gameengine
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-// TestPerCardInlineResolveDepthGuard pins the recursion-depth guard in
-// PushPerCardTrigger. A handler that re-entrantly pushes another per-card
-// trigger from inside its own resolution models the sba704_5z crash
-// family: StateBasedActions → destroy → FireCardTrigger →
-// PushPerCardTrigger → ResolveStackTop → handler → (re-grant) →
-// StateBasedActions → … Each cycle nests a fresh Go frame, so without a
-// depth bound the process dies of stack overflow (fatal, not
-// recover()-able) long before maxTriggerFiresPerTurn trips.
-//
-// The guard must end the game as a draw at maxPerCardInlineResolveDepth —
-// a single degenerate game must never crash the server.
-func TestPerCardInlineResolveDepthGuard(t *testing.T) {
+func TestPerCardTriggersWaitForResolutionAndStackInAPNAPOrder(t *testing.T) {
 	gs := newTestGameState(4)
 	gs.Active = 0
 	gs.Phase = "precombat_main"
-
-	card := &Card{
-		Name: "Synthetic Role Loop", Types: []string{"enchantment"},
-		CMC: 1, Owner: 0,
+	source := func(name string, seat int) *Permanent {
+		perm := &Permanent{
+			Card:       &Card{Name: name, Types: []string{"enchantment"}, Owner: seat},
+			Controller: seat,
+			Owner:      seat,
+			Counters:   map[string]int{},
+			Flags:      map[string]int{},
+		}
+		gs.Seats[seat].Battlefield = append(gs.Seats[seat].Battlefield, perm)
+		return perm
 	}
+	parent := source("Parent", 0)
+	active := source("Active", 0)
+	opponent := source("Opponent", 1)
+	nested := source("Nested", 1)
+
+	var order []string
+	record := func(gs *GameState, perm *Permanent, ctx map[string]interface{}) {
+		order = append(order, perm.Card.Name)
+	}
+	PushPerCardTrigger(gs, parent, func(gs *GameState, _ *Permanent, _ map[string]interface{}) {
+		PushPerCardTrigger(gs, opponent, func(gs *GameState, perm *Permanent, ctx map[string]interface{}) {
+			record(gs, perm, ctx)
+			PushPerCardTrigger(gs, nested, record, nil)
+		}, nil)
+		ctx := map[string]interface{}{"value": "at trigger time"}
+		PushPerCardTrigger(gs, active, func(gs *GameState, perm *Permanent, ctx map[string]interface{}) {
+			record(gs, perm, ctx)
+			if ctx["value"] != "at trigger time" {
+				t.Errorf("queued trigger context changed: %v", ctx)
+			}
+		}, ctx)
+		ctx["value"] = "after trigger time"
+		if len(gs.Stack) != 0 || len(order) != 0 {
+			t.Errorf("triggers reached the stack or resolved during parent: %v", order)
+		}
+		order = append(order, "parent finished")
+	}, nil)
+	if want := []string{"parent finished", "Opponent", "Nested", "Active"}; !slices.Equal(order, want) {
+		t.Errorf("resolution order = %v, want %v", order, want)
+	}
+	if len(gs.pendingTriggers) != 0 || len(gs.Stack) != 0 {
+		t.Error("trigger cascade left pending triggers or stack items")
+	}
+}
+
+func TestPerCardDeferredTriggerLoopEndsWithoutRecursiveResolution(t *testing.T) {
+	gs := newTestGameState(4)
+	gs.Active = 0
+	gs.Phase = "precombat_main"
+	const fireCap = 40
+	gs.Flags["_rollout_trigger_cap"] = fireCap
+
 	perm := &Permanent{
-		Card: card, Controller: 0, Owner: 0,
-		Counters: map[string]int{}, Flags: map[string]int{},
+		Card:     &Card{Name: "Synthetic Loop", Types: []string{"enchantment"}},
+		Counters: map[string]int{},
+		Flags:    map[string]int{},
 	}
 	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, perm)
 
 	fires := 0
-	var loop func(gs *GameState, p *Permanent, ctx map[string]interface{})
-	loop = func(gs *GameState, p *Permanent, ctx map[string]interface{}) {
-		fires++
-		if fires > 10*maxPerCardInlineResolveDepth {
-			t.Fatalf("re-entrant loop ran %d times without hitting the depth guard", fires)
+	running := false
+	var loop func(*GameState, *Permanent, map[string]interface{})
+	loop = func(gs *GameState, perm *Permanent, _ map[string]interface{}) {
+		if running {
+			t.Fatal("per-card handler resolved recursively")
 		}
-		PushPerCardTrigger(gs, p, loop, nil)
+		running = true
+		defer func() { running = false }()
+		fires++
+		PushPerCardTrigger(gs, perm, loop, nil)
 	}
 
-	// Without the guard this recurses until the goroutine stack
-	// overflows (or, two orders of magnitude later, trigger_loop_cap).
 	PushPerCardTrigger(gs, perm, loop, nil)
 
-	if gs.Flags["ended"] != 1 {
-		t.Fatal("game did not end after depth guard should have tripped")
+	if fires != fireCap || gs.Flags["game_draw"] != 1 || gs.Flags["ended"] != 1 {
+		t.Errorf("fires = %d, game_draw = %d, ended = %d, want %d/1/1",
+			fires, gs.Flags["game_draw"], gs.Flags["ended"], fireCap)
 	}
-	for i, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		if !s.Lost {
-			t.Errorf("seat %d not marked Lost; depth-cap abort must draw the game", i)
-		}
+	if len(gs.Stack) != 0 || len(gs.pendingTriggers) != 0 {
+		t.Error("trigger loop left pending triggers or stack items")
 	}
-	if len(gs.Stack) != 0 {
-		t.Errorf("stack not cleared on depth-cap abort: %d items remain", len(gs.Stack))
-	}
-
-	// It must be the DEPTH guard that fired, not the per-turn COUNT cap:
-	// the count cap (1000/turn) only trips after enough nested cycles to
-	// overflow the real production stack.
-	if gs.Flags["_trigger_fires_this_turn"] > maxPerCardInlineResolveDepth+5 {
-		t.Errorf("trigger count reached %d — count cap territory; depth guard did not bound the nesting",
-			gs.Flags["_trigger_fires_this_turn"])
-	}
-	sawAnomaly := false
-	sawDepthDraw := false
-	for _, ev := range gs.EventLog {
-		if ev.Kind == "loop_anomaly" {
-			if r, _ := ev.Details["reason"].(string); r == "percard_inline_depth_cap" {
-				sawAnomaly = true
-			}
-		}
-		if ev.Kind == "game_draw" {
-			if r, _ := ev.Details["reason"].(string); r == "percard_inline_depth_cap" {
-				sawDepthDraw = true
-			}
-		}
-	}
-	if !sawAnomaly {
-		t.Error("no loop_anomaly event with reason=percard_inline_depth_cap logged")
-	}
-	if !sawDepthDraw {
-		t.Error("no game_draw event with reason=percard_inline_depth_cap logged")
-	}
-
-	// The defer-decrement chain must unwind cleanly so a (hypothetical)
-	// later trigger on a fresh game state starts at depth 0.
-	if d := gs.Flags["_percard_inline_depth"]; d != 0 {
-		t.Errorf("_percard_inline_depth = %d after unwind; want 0", d)
+	if gs.Flags["_percard_inline_depth"] != 0 || gs.Flags["_draining_pending_triggers"] != 0 {
+		t.Error("trigger loop left active resolution guards")
 	}
 }
 

@@ -189,6 +189,12 @@ func TestFireCrime_TargetingCardInOpponentGraveyardCommitsCrime(t *testing.T) {
 		t.Fatal("§700.13: targeting a card in an opponent's graveyard must be a crime")
 	}
 
+	exiled := target
+	exiled.Zone = "exile"
+	if IsCrimeTarget(gs, 0, exiled) {
+		t.Fatal("targeting a card in exile does not commit a crime")
+	}
+
 	fired := FireCrimeIfTargetingOpponent(gs, 0, "Surgical Extraction", []Target{target})
 	if !fired {
 		t.Fatal("FireCrimeIfTargetingOpponent must fire for opp graveyard card")
@@ -369,19 +375,94 @@ func TestFireCrime_EmitsStructuredEvent(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Integration: maybeFireCrime (resolve.go) routes through the new surface
+// Integration: crime timing at stack announcement
 // ---------------------------------------------------------------------------
 
-func TestMaybeFireCrime_DelegatesToCanonicalSurface(t *testing.T) {
+func TestStackCrime_WatchersWaitAboveAnnouncedAbility(t *testing.T) {
 	gs := newCrimeGame(t)
-	caster := addBattlefield(gs, 0, "Caster", 0, 0, "creature")
+	addBattlefieldWithAST(gs, 0, "Crime Watcher", 2, 2, crimeWatcherAST(), "creature")
 	enemy := addBattlefield(gs, 1, "Enemy", 2, 2, "creature")
+	life := gs.Seats[0].Life
+	ability := PushStackItem(gs, &StackItem{
+		Kind: "activated", Controller: 0,
+		Targets: []Target{{Kind: TargetKindPermanent, Permanent: enemy}},
+	})
 
+	if got := SeatCrimeCountThisTurn(gs, 0); got != 1 || gs.Seats[0].Life != life {
+		t.Fatalf("want one crime and no resolved watcher yet; got crimes=%d life=%d", got, gs.Seats[0].Life)
+	}
+	ResolveStackTop(gs)
+	if gs.Seats[0].Life != life+3 || len(gs.Stack) != 1 || gs.Stack[0] != ability {
+		t.Fatal("the crime watcher must resolve above the ability that committed the crime")
+	}
+}
+
+func TestStackCrime_CounteredSpellStillCounts(t *testing.T) {
+	gs := newCrimeGame(t)
+	enemy := addBattlefield(gs, 1, "Enemy", 2, 2, "creature")
 	targets := []Target{{Kind: TargetKindPermanent, Permanent: enemy}}
-	maybeFireCrime(gs, caster, targets)
+	item := PushStackItem(gs, &StackItem{Card: &Card{Name: "Removal"}, Controller: 0, Targets: targets})
+	if got := SeatCrimeCountThisTurn(gs, 0); got != 1 {
+		t.Fatalf("crimes at announcement = %d, want 1", got)
+	}
+	PushStackItem(gs, &StackItem{Card: item.Card, Controller: 0, Targets: targets, IsCopy: true})
+	item.Countered = true
+	DrainStack(gs)
+	if got := SeatCrimeCountThisTurn(gs, 0); got != 1 {
+		t.Fatalf("crimes after the copy and counter = %d, want 1", got)
+	}
+}
 
-	if SeatCrimeCountThisTurn(gs, 0) != 1 {
-		t.Fatal("maybeFireCrime should bump the canonical CommittedCrimes counter")
+func TestStackCrime_OnlyTargetedCastsCommitCrimes(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		effect     gameast.Effect
+		wantCrimes int
+	}{
+		{
+			name: "destroy all creatures",
+			effect: &gameast.Destroy{
+				Target: gameast.Filter{Base: "creature", Quantifier: "all"},
+			},
+		},
+		{
+			name: "destroy target creature",
+			effect: &gameast.Destroy{
+				Target: gameast.Filter{Base: "creature", Targeted: true},
+			},
+			wantCrimes: 1,
+		},
+		{
+			name: "damage each opponent",
+			effect: &gameast.Damage{
+				Amount: *gameast.NumInt(1),
+				Target: gameast.EachOpponent(),
+			},
+		},
+		{
+			name: "damage target opponent",
+			effect: &gameast.Damage{
+				Amount: *gameast.NumInt(1),
+				Target: gameast.TargetOpponent(),
+			},
+			wantCrimes: 1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gs := newCrimeGame(t)
+			addBattlefield(gs, 1, "Enemy creature", 2, 2, "creature")
+			card := addHandCardWithEffect(gs, 0, "Test spell", 1, tc.effect, "sorcery")
+			card.CMC, card.ManaCostString = 1, "{1}"
+			gs.Phase, gs.Step = "main", "precombat_main"
+			AddMana(gs, gs.Seats[0], "C", 1, "fixture")
+			if err := CastSpell(gs, 0, card, nil); err != nil {
+				t.Fatalf("cast: %v", err)
+			}
+
+			if got := countEvents(gs, "commit_crime"); got != tc.wantCrimes {
+				t.Errorf("commit_crime events: got %d, want %d", got, tc.wantCrimes)
+			}
+		})
 	}
 }
 

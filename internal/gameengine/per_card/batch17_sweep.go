@@ -43,12 +43,12 @@ func howlingMineUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 // ---------------------------------------------------------------------------
 // Black Market Connections — "At the beginning of your precombat main
 // phase, choose one or more — draw a card (lose 2 life), create a
-// Treasure (lose 2 life), create a 3/2 changeling (lose 3 life)."
+// Treasure (lose 1 life), create a 3/2 changeling (lose 3 life)."
 // Greedy: always pick draw + treasure. Skip changeling below 10 life.
 // ---------------------------------------------------------------------------
 
 func registerBlackMarketConnections(r *Registry) {
-	r.OnTrigger("Black Market Connections", "upkeep_controller", blackMarketUpkeep)
+	r.OnTriggerCollector("Black Market Connections", "precombat_main_controller", blackMarketUpkeep)
 }
 
 func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -56,7 +56,7 @@ func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		return
 	}
 	activeSeat, _ := ctx["active_seat"].(int)
-	if activeSeat != perm.Controller {
+	if activeSeat != perm.Controller || perm.PhasedOut || gs.HasLostAllAbilities(perm) {
 		return
 	}
 	seat := gs.Seats[perm.Controller]
@@ -64,25 +64,60 @@ func blackMarketUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		return
 	}
 
-	// Draw a card, lose 2 life.
-	if len(seat.Library) > 0 {
-		card := seat.Library[0]
-		gameengine.MoveCard(gs, card, perm.Controller, "library", "hand", "draw")
-		gameengine.LoseLife(gs, perm.Controller, 2, "Black Market Connections")
+	modes := []string{"draw", "treasure"}
+	reason := "default_value"
+	if seat.Life > 13 {
+		modes = append(modes, "creature")
 	}
-	// Create a Treasure, lose 2 life.
-	gameengine.CreateTreasureToken(gs, perm.Controller)
-	gameengine.LoseLife(gs, perm.Controller, 2, "Black Market Connections")
-	// Create a 3/2 changeling if life > 10.
-	if seat.Life > 10 {
-		gameengine.CreateCreatureToken(gs, perm.Controller, "Shapeshifter",
-			[]string{"creature", "shapeshifter", "changeling"}, 3, 2)
-		gameengine.LoseLife(gs, perm.Controller, 3, "Black Market Connections")
+	if policy, ok := seat.Hat.(interface {
+		ChooseBlackMarketModes(*gameengine.GameState, int) ([]string, string)
+	}); ok {
+		if choices, why := policy.ChooseBlackMarketModes(gs, activeSeat); len(choices) != 0 {
+			modes, reason = choices, why
+		}
 	}
-	emit(gs, "black_market_connections_trigger", "Black Market Connections", map[string]interface{}{
-		"seat":      perm.Controller,
-		"life_after": seat.Life,
-	})
+	// Save the modes as the ability goes on the stack. Resolve them in
+	// printed order, irrespective of the order the policy returned them.
+	announced := make([]string, 0, 3)
+	for _, mode := range []string{"treasure", "draw", "creature"} {
+		for _, choice := range modes {
+			if choice == mode {
+				announced = append(announced, mode)
+				break
+			}
+		}
+	}
+	if len(announced) == 0 {
+		announced, reason = []string{"treasure"}, "required_mode"
+	}
+	gameengine.QueuePerCardTrigger(gs, perm, func(gs *gameengine.GameState, _ *gameengine.Permanent, _ map[string]interface{}) {
+		lifePaid := 0
+		for _, mode := range announced {
+			switch mode {
+			case "treasure":
+				gameengine.CreateTreasureToken(gs, activeSeat)
+				gameengine.LoseLife(gs, activeSeat, 1, "Black Market Connections")
+				lifePaid++
+			case "draw":
+				drawOne(gs, activeSeat, "Black Market Connections")
+				gameengine.LoseLife(gs, activeSeat, 2, "Black Market Connections")
+				lifePaid += 2
+			case "creature":
+				gameengine.CreateCreatureToken(gs, activeSeat, "Shapeshifter",
+					[]string{"creature", "shapeshifter", "changeling"}, 3, 2)
+				gameengine.LoseLife(gs, activeSeat, 3, "Black Market Connections")
+				lifePaid += 3
+			}
+		}
+		emit(gs, "black_market_connections_trigger", "Black Market Connections", map[string]interface{}{
+			"seat":       activeSeat,
+			"life_after": gs.Seats[activeSeat].Life,
+			"step":       gs.Step,
+			"modes":      announced,
+			"life_paid":  lifePaid,
+			"reason":     reason,
+		})
+	}, nil)
 }
 
 // ---------------------------------------------------------------------------

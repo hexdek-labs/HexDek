@@ -123,6 +123,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	// reanimate / token-mint paths that enter via FirePermanentETBTriggers
 	// rather than the stack-cast path in resolvePermanentSpellETB.
 	if !faceDown {
+		attachPlayerAuraEnteringWithoutCast(gs, perm)
 		// "As this enters, choose a creature type" — made before the
 		// statics register and before any ETB trigger reads it (#1123).
 		ApplyAsEntersChooseCreatureType(gs, perm)

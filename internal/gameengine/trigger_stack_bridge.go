@@ -1,5 +1,7 @@
 package gameengine
 
+import "maps"
+
 // trigger_stack_bridge.go — Bridge between per-card Go-function trigger
 // handlers and the stack system.
 //
@@ -38,10 +40,19 @@ const maxPerCardInlineResolveDepth = 25
 
 // PushPerCardTrigger pushes a per-card trigger handler onto the stack as
 // a proper triggered ability per CR section 603.3, then opens a priority
-// round and resolves (mirroring PushTriggeredAbility's auto-resolve
-// pattern so that triggers still fire inline for callers that expect
-// immediate resolution).
+// round and resolves. Triggers that fire during another item's resolution
+// instead join the pending queue until the enclosing resolution finishes.
 func PushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}) {
+	pushPerCardTrigger(gs, perm, handler, ctx, false)
+}
+
+// QueuePerCardTrigger lets an OnTriggerCollector add a Go handler to the
+// current trigger batch. The batch orders it with other simultaneous triggers.
+func QueuePerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}) {
+	pushPerCardTrigger(gs, perm, handler, ctx, true)
+}
+
+func pushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}, joinBatch bool) {
 	if gs == nil || perm == nil || handler == nil {
 		return
 	}
@@ -147,6 +158,11 @@ func PushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState,
 		return
 	}
 
+	trigger := &TriggerHandlerStackItem{
+		HandlerFunc: handler,
+		SourcePerm:  perm,
+		Ctx:         ctx,
+	}
 	item := &StackItem{
 		Card:       perm.Card,
 		Controller: perm.Controller,
@@ -154,12 +170,15 @@ func PushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState,
 		Source:     perm,
 		CostMeta: map[string]interface{}{
 			"per_card_trigger": true,
-			"trigger_handler": &TriggerHandlerStackItem{
-				HandlerFunc: handler,
-				SourcePerm:  perm,
-				Ctx:         ctx,
-			},
+			"trigger_handler":  trigger,
 		},
+	}
+
+	if gs.Flags["_resolve_frame_depth"] > 0 || (joinBatch && gs.triggerBatchDepth > 0) {
+		trigger.Ctx = maps.Clone(ctx)
+		collectTrigger(gs, item)
+		logPerCardTrigger(gs, item, cardName)
+		return
 	}
 
 	// Stack trace: log triggered ability push for CR audit.
@@ -167,22 +186,24 @@ func PushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState,
 
 	PushStackItem(gs, item)
 
+	logPerCardTrigger(gs, item, cardName)
+
+	// Outside a resolution frame, preserve the existing priority and
+	// auto-resolution path.
+	PriorityRound(gs)
+	if len(gs.Stack) > 0 && gs.Stack[len(gs.Stack)-1] == item {
+		ResolveStackTop(gs)
+	}
+}
+
+func logPerCardTrigger(gs *GameState, item *StackItem, cardName string) {
 	gs.LogEvent(Event{
 		Kind:   "triggered_ability",
-		Seat:   perm.Controller,
+		Seat:   item.Controller,
 		Source: cardName,
 		Details: map[string]interface{}{
 			"rule": "603.3",
 			"via":  "per_card_trigger",
 		},
 	})
-
-	// Per CR section 117.3a priority opens on triggers — open a priority
-	// round then resolve. This matches PushTriggeredAbility's inline
-	// resolve pattern so callers that fire triggers mid-SBA or mid-
-	// zone-change see effects resolve before control returns.
-	PriorityRound(gs)
-	if len(gs.Stack) > 0 && gs.Stack[len(gs.Stack)-1] == item {
-		ResolveStackTop(gs)
-	}
 }

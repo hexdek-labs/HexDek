@@ -66,13 +66,16 @@ func rakdosCharmResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	if target >= 0 {
 		snapshot := append([]*gameengine.Card(nil), gs.Seats[target].Graveyard...)
 		exiled := 0
-		for _, c := range snapshot {
-			if c == nil {
-				continue
+		gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+			for _, c := range snapshot {
+				if c == nil {
+					continue
+				}
+				if instruction.ExileCard(c, target, "graveyard", "Rakdos Charm").FinalZone == "exile" {
+					exiled++
+				}
 			}
-			gameengine.MoveCard(gs, c, target, "graveyard", "exile", "Rakdos Charm")
-			exiled++
-		}
+		})
 		emit(gs, slug, "Rakdos Charm", map[string]interface{}{
 			"seat": seat, "mode": "exile_graveyard", "target": target, "exiled": exiled,
 		})

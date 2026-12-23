@@ -52,6 +52,24 @@ func TestEachOpponentMill_OnlyOpponents(t *testing.T) {
 	}
 }
 
+func TestEachPlayerMill_AppliesBruvacToOpponents(t *testing.T) {
+	gs := newTestGame(t, 4)
+	for seat := range gs.Seats {
+		stockLibrary(gs, seat, 6)
+	}
+	addTestPerm(gs, 0, "Bruvac the Grandiloquent", "creature", "legendary")
+	src := &Permanent{Card: &Card{Name: "Chill of Foreboding"}, Controller: 0}
+
+	if !resolveResidualByText(gs, src, "each player mills two cards") {
+		t.Fatal("expected the each-player mill tail to be recognized")
+	}
+	for seat, wantMilled := range []int{2, 4, 4, 4} {
+		if got := len(gs.Seats[seat].Graveyard); got != wantMilled {
+			t.Errorf("seat %d milled %d, want %d", seat, got, wantMilled)
+		}
+	}
+}
+
 func TestEachPlayerMill_ConditionalSkipped(t *testing.T) {
 	gs := newTestGame(t, 2)
 	stockLibrary(gs, 0, 5)

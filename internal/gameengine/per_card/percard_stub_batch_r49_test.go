@@ -171,6 +171,9 @@ func TestMorophon_DoesNotDiscountOffTribe(t *testing.T) {
 func TestTheLocustGod_LootDrawsAndDiscards(t *testing.T) {
 	gs := newGame(t, 2)
 	locust := addPerm(gs, 0, "The Locust God", "creature", "legendary", "god")
+	// The draw trigger now reaches state-based actions during this test.
+	locust.Card.BasePower = 4
+	locust.Card.BaseToughness = 4
 	gs.Seats[0].ManaPool = 4
 	// Library has one card; hand has two (one land + one nonland).
 	addLibrary(gs, 0, "Drawn Card")
@@ -194,11 +197,22 @@ func TestTheLocustGod_LootDrawsAndDiscards(t *testing.T) {
 	if !foundDrawn {
 		t.Errorf("expected Drawn Card in hand after loot draw; hand=%v", handNames(gs.Seats[0].Hand))
 	}
-	// Discard should have hit the lowest-CMC nonland (Llanowar Elves, CMC=0).
-	if len(gs.Seats[0].Graveyard) != 1 {
-		t.Errorf("expected 1 discard in graveyard, got %d", len(gs.Seats[0].Graveyard))
-	} else if gs.Seats[0].Graveyard[0].DisplayName() == "Mountain" {
-		t.Errorf("loot should prefer discarding nonland; discarded Mountain instead")
+	// The lowest-CMC nonland should be the sole discard.
+	graveyard := gs.Seats[0].Graveyard
+	if len(graveyard) != 1 || graveyard[0].DisplayName() != "Llanowar Elves" {
+		t.Errorf("expected only Llanowar Elves in graveyard, got %v", handNames(graveyard))
+	}
+	if !gameengine.IsEffectivelyOnBattlefield(gs, locust) {
+		t.Error("The Locust God should remain on the battlefield")
+	}
+	insects := 0
+	for _, perm := range gs.Seats[0].Battlefield {
+		if perm != nil && perm.Card != nil && perm.Card.DisplayName() == "Insect" {
+			insects++
+		}
+	}
+	if insects != 1 {
+		t.Errorf("expected one Insect from the draw trigger, got %d", insects)
 	}
 }
 

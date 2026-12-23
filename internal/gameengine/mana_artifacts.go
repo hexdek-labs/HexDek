@@ -74,8 +74,18 @@ func ArtifactManaPotential(p *Permanent) int {
 	if p == nil || p.Card == nil {
 		return 0
 	}
-	name := p.Card.DisplayName()
-	tl := p.Card.TypeLine
+	if amount := knownArtifactManaPotential(p.Card); amount != 0 {
+		return amount
+	}
+	// The general estimate also covers artifacts evaluated by other paths.
+	return 1
+}
+
+// knownArtifactManaPotential covers the rocks implemented by ApplyArtifactMana.
+// A Signet's value is net of its one-mana activation cost.
+func knownArtifactManaPotential(card *Card) int {
+	name := card.DisplayName()
+	tl := card.TypeLine
 	switch {
 	case containsLower(tl, "treasure"), name == "Treasure Token":
 		return 1
@@ -99,13 +109,11 @@ func ArtifactManaPotential(p *Permanent) int {
 		return 3
 	case name == "Lion's Eye Diamond":
 		return 3
+	case name == "Fellwar Stone", name == "Arcane Signet", name == "Chromatic Lantern", name == "Commander's Sphere",
+		isSignet(name), isTalisman(name), isMox(name), name == "Mox Amber", name == "Chrome Mox":
+		return 1
 	}
-	// Generic signet / Talisman / Mox / etc.: approximate 1 pip — the
-	// real pip count comes from the AST; an ordinary signet taps for 2
-	// (Signet: "{T}: Add two mana of any one color."). For MVP we
-	// return 1 as the conservative baseline; if the AST carries a
-	// mana-add activated ability we defer to it in ApplyArtifactMana.
-	return 1
+	return 0
 }
 
 // ApplyArtifactMana taps the artifact for mana, crediting the seat's

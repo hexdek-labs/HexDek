@@ -1,7 +1,6 @@
 package gameengine
 
-// draw_n.go — DrawN, the single exported "draw N cards for a seat"
-// primitive.
+// DrawN draws cards for a seat and returns the number actually drawn.
 //
 // WHY THIS EXISTS
 //
@@ -40,14 +39,35 @@ package gameengine
 // IncrementDrawCount / FireDrawTriggerObservers) and therefore the same
 // semantics.
 func DrawN(gs *GameState, seat, n int, src *Permanent) int {
+	return len(DrawCards(gs, seat, n, src))
+}
+
+// DrawCards returns the identities of the cards drawn through the same
+// replacement, bookkeeping, and trigger path as DrawN. Callers resolving
+// a multi-step effect own any trigger batching around that effect.
+func DrawCards(gs *GameState, seat, n int, src *Permanent) []*Card {
+	return drawCards(gs, seat, n, src, false)
+}
+
+// DrawForTurn handles the normal draw-step draw. It shares the draw pipeline
+// with spells and abilities and preserves the per-card draw-step log.
+func DrawForTurn(gs *GameState, seat int) {
+	if gs == nil {
+		return
+	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	drawCards(gs, seat, 1, nil, true)
+}
+
+func drawCards(gs *GameState, seat, n int, src *Permanent, drawStep bool) []*Card {
 	if gs == nil || n <= 0 {
-		return 0
+		return nil
 	}
 	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
-		return 0
+		return nil
 	}
 
-	drawn := 0
+	var drawn []*Card
 	for i := 0; i < n; i++ {
 		// CR §702.52 — dredge replaces this would-draw if the player chooses.
 		// A replaced draw is NOT a draw: skip drawOne + IncrementDrawCount.
@@ -63,25 +83,45 @@ func DrawN(gs *GameState, seat, n int, src *Permanent) int {
 			continue
 		}
 		for k := 0; k < modifiedCount; k++ {
-			if _, ok := gs.drawOne(seat); ok {
-				drawn++
+			if drawStep && k == 0 {
+				if gs.Flags == nil {
+					gs.Flags = map[string]int{}
+				}
+				gs.Flags["_suppress_first_draw_trigger_seat"] = seat + 1
+			}
+			if card, ok := gs.drawOne(seat); ok {
+				drawn = append(drawn, card)
 				IncrementDrawCount(gs, seat)
+				if drawStep {
+					gs.LogEvent(Event{
+						Kind:   "draw",
+						Seat:   seat,
+						Source: card.DisplayName(),
+						Amount: 1,
+						Details: map[string]interface{}{
+							"rule":      "504.1",
+							"hand_size": len(gs.Seats[seat].Hand),
+						},
+					})
+				}
 			}
 		}
 	}
 
-	gs.LogEvent(Event{
-		Kind:   "draw",
-		Seat:   controllerSeat(src),
-		Target: seat,
-		Source: sourceName(src),
-		Amount: drawn,
-	})
+	if !drawStep {
+		gs.LogEvent(Event{
+			Kind:   "draw",
+			Seat:   controllerSeat(src),
+			Target: seat,
+			Source: sourceName(src),
+			Amount: len(drawn),
+		})
+	}
 	// Fire draw-trigger observers (Smothering Tithe, Orcish Bowmasters)
 	// for the batch — mirrors resolveDraw / Python
 	// _fire_draw_trigger_observers.
-	if drawn > 0 {
-		FireDrawTriggerObservers(gs, seat, drawn, false)
+	if len(drawn) > 0 {
+		FireDrawTriggerObservers(gs, seat, len(drawn), false)
 	}
 	return drawn
 }

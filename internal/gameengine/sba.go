@@ -95,10 +95,7 @@ func StateBasedActions(gs *GameState) bool {
 		}
 
 		// Creature / planeswalker death SBAs (§704.5f–§704.5i).
-		if sba704_5f(gs) {
-			changed = true
-		}
-		if sba704_5g(gs) {
+		if applyCreatureDeathSBAs(gs) {
 			changed = true
 		}
 		// Per CR §704.3 every SBA that mutates state in this pass must
@@ -116,9 +113,6 @@ func StateBasedActions(gs *GameState) bool {
 		// destroyed creature, a Saga sacrificing because its chapter
 		// ability finally left the stack). Capture the result of every
 		// helper so the loop matches CR §704.3 semantics.
-		if sba704_5h(gs) {
-			changed = true
-		}
 		if sba704_5i(gs) {
 			changed = true
 		}
@@ -689,136 +683,72 @@ func removeCopiesFromZone(gs *GameState, zone *[]*Card) int {
 	return removed
 }
 
-// -----------------------------------------------------------------------------
-// §704.5f — creature toughness ≤ 0 → graveyard.
-// -----------------------------------------------------------------------------
+// Creature-death SBAs are selected from the same battlefield before any
+// creature leaves. Changes caused by those deaths are checked on the next pass.
+type creatureDeathRules uint8
 
-// sba704_5f: "If a creature has toughness 0 or less, it's put into its
-// owner's graveyard. Regeneration can't replace this event."
-// (CR §704.5f, rules file line 5463.)
-func sba704_5f(gs *GameState) bool {
-	changed := false
-	// r63 PROGRESSION-dimension finding: simultaneous deaths in one SBA
-	// sweep fired their triggered abilities INLINE in sweep order, so
-	// the ACTIVE player's trigger resolved FIRST — CR §603.3b requires
-	// batching: active player's triggers stack first and resolve LAST.
-	// The batch frame collects every trigger fired during the sweep and
-	// EndTriggerBatch orders them APNAP via OrderTriggersAPNAP.
-	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		// Snapshot the battlefield: destroyPerm mutates it.
-		for _, p := range snapshotBattlefield(s) {
-			if p.PhasedOut {
-				continue // §702.26 — phased-out permanents don't exist
-			}
-			// Phase 8: layer-aware creature query. Opalescence-granted
-			// creatures with toughness 0 die here via §704.5f.
-			if !gs.IsCreatureOf(p) {
-				continue
-			}
-			if gs.ToughnessOf(p) <= 0 {
-				destroyPermSBA(gs, p, "toughness_zero_or_less", "704.5f")
-				changed = true
-			}
-		}
-	}
-	return changed
+const (
+	zeroToughness creatureDeathRules = 1 << iota
+	lethalDamage
+	deathtouchDamage
+)
+
+func applyCreatureDeathSBAs(gs *GameState) bool {
+	return applyCreatureDeathRules(gs, zeroToughness|lethalDamage|deathtouchDamage)
 }
 
-// -----------------------------------------------------------------------------
-// §704.5g — creature lethal damage → destroy (regen ok, indestructible skips).
-// -----------------------------------------------------------------------------
+func sba704_5f(gs *GameState) bool { return applyCreatureDeathRules(gs, zeroToughness) }
+func sba704_5g(gs *GameState) bool { return applyCreatureDeathRules(gs, lethalDamage) }
+func sba704_5h(gs *GameState) bool { return applyCreatureDeathRules(gs, deathtouchDamage) }
 
-// sba704_5g: "If a creature has toughness greater than 0, it has damage
-// marked on it, and the total damage marked on it is greater than or equal
-// to its toughness, that creature has been dealt lethal damage and is
-// destroyed." (CR §704.5g, rules file line 5465; §702.12b for indestructible.)
-func sba704_5g(gs *GameState) bool {
-	changed := false
-	// §603.3b batch — see sba704_5f (r63 PROGRESSION finding).
-	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
-	for _, s := range gs.Seats {
-		if s == nil {
+func applyCreatureDeathRules(gs *GameState, rules creatureDeathRules) bool {
+	type death struct {
+		perm   *Permanent
+		reason string
+		rule   string
+	}
+	var victims []death
+	for _, seat := range gs.Seats {
+		if seat == nil {
 			continue
 		}
-		for _, p := range snapshotBattlefield(s) {
-			if p.PhasedOut {
-				continue // §702.26 — phased-out permanents don't exist
-			}
-			// Phase 8: layer-aware creature + toughness queries.
-			if !gs.IsCreatureOf(p) {
+		for _, perm := range seat.Battlefield {
+			if perm == nil || perm.PhasedOut || !gs.IsCreatureOf(perm) {
 				continue
 			}
-			t := gs.ToughnessOf(p)
-			if t > 0 && p.MarkedDamage >= t {
-				// r179 — layer-aware; see indestructible_layer_r179.go.
-				if isIndestructible(gs, p) {
-					continue // §702.12b
-				}
-				destroyPermSBA(gs, p, "lethal_damage", "704.5g")
-				changed = true
+			toughness := gs.ToughnessOf(perm)
+			deathtouched := perm.Flags["deathtouch_damaged"] > 0
+			if rules&deathtouchDamage != 0 && deathtouched {
+				delete(perm.Flags, "deathtouch_damaged")
+			}
+			if rules&zeroToughness != 0 && toughness <= 0 {
+				victims = append(victims, death{perm, "toughness_zero_or_less", "704.5f"})
+				continue
+			}
+			if toughness <= 0 || perm.MarkedDamage <= 0 {
+				continue
+			}
+			lethal := rules&lethalDamage != 0 && perm.MarkedDamage >= toughness
+			touched := rules&deathtouchDamage != 0 && deathtouched
+			if (!lethal && !touched) || isIndestructible(gs, perm) {
+				continue
+			}
+			if lethal {
+				victims = append(victims, death{perm, "lethal_damage", "704.5g"})
+			} else {
+				victims = append(victims, death{perm, "deathtouch_damage", "704.5h"})
 			}
 		}
 	}
-	return changed
-}
-
-// -----------------------------------------------------------------------------
-// §704.5h — deathtouch damage kill.
-// -----------------------------------------------------------------------------
-
-// sba704_5h: "If a creature has toughness greater than 0, and it's been
-// dealt damage by a source with deathtouch since the last time state-based
-// actions were checked, that creature is destroyed." (CR §704.5h, rules
-// file line 5467.)
-//
-// Implemented: checks the Permanent.Flags["deathtouch_damaged"] flag, which
-// is set by combat damage assignment (applyCombatDamageToCreature) when the
-// source has deathtouch. The flag is consumed (cleared) by this SBA check
-// so it fires once per damage event.
-func sba704_5h(gs *GameState) bool {
-	changed := false
-	// §603.3b batch — see sba704_5f (r63 PROGRESSION finding).
-	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range snapshotBattlefield(s) {
-			if !gs.IsCreatureOf(p) {
-				continue
-			}
-			if p.PhasedOut {
-				continue
-			}
-			if p.Flags == nil {
-				continue
-			}
-			if p.Flags["deathtouch_damaged"] <= 0 {
-				continue
-			}
-			// Clear the flag so we don't double-fire.
-			delete(p.Flags, "deathtouch_damaged")
-			t := gs.ToughnessOf(p)
-			if t <= 0 {
-				continue // §704.5f already handles this.
-			}
-			if p.MarkedDamage <= 0 {
-				continue // no actual damage on the creature
-			}
-			// §704.5h — any nonzero damage from a deathtouch source is lethal.
-			// r179 — layer-aware; see indestructible_layer_r179.go.
-			if isIndestructible(gs, p) {
-				continue // §702.12b
-			}
-			destroyPermSBA(gs, p, "deathtouch_damage", "704.5h")
-			changed = true
-		}
+	if len(victims) == 0 {
+		return false
 	}
-	return changed
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	observer := snapshotCreatureDeathObservers(gs)
+	for _, victim := range victims {
+		destroyPermSBAWithObserver(gs, victim.perm, victim.reason, victim.rule, observer)
+	}
+	return true
 }
 
 // -----------------------------------------------------------------------------
@@ -1059,6 +989,14 @@ func sba704_5m(gs *GameState) bool {
 				continue
 			}
 			if p.PhasedOut {
+				continue
+			}
+			if isPlayerAura(p.Card) {
+				if _, ok := EnchantedPlayer(gs, p); ok {
+					continue
+				}
+				destroyPermSBA(gs, p, "aura_illegal_attach", "704.5m")
+				changed = true
 				continue
 			}
 			// An Aura on the battlefield with no legal attachment is illegal.
@@ -2367,6 +2305,10 @@ func permanentOnBattlefield(gs *GameState, p *Permanent) bool {
 // the card goes to exile instead. If the chain is Cancelled the creature
 // stays on the battlefield.
 func destroyPermSBA(gs *GameState, p *Permanent, reason, rule string) {
+	destroyPermSBAWithObserver(gs, p, reason, rule, nil)
+}
+
+func destroyPermSBAWithObserver(gs *GameState, p *Permanent, reason, rule string, observer CreatureDeathObserver) {
 	if p == nil {
 		return
 	}
@@ -2430,9 +2372,9 @@ func destroyPermSBA(gs *GameState, p *Permanent, reason, rule string) {
 	if !p.IsToken() {
 		finalZone := FireZoneChange(gs, p, p.Card, p.Card.Owner, "battlefield", destZone)
 		// Fire dies/LTB triggers — §603.6 / §603.10.
-		FireZoneChangeTriggers(gs, p, p.Card, "battlefield", finalZone)
+		fireZoneChangeTriggers(gs, p, p.Card, "battlefield", finalZone, nil, observer)
 	} else {
-		FireZoneChangeTriggers(gs, p, p.Card, "battlefield", destZone)
+		fireZoneChangeTriggers(gs, p, p.Card, "battlefield", destZone, nil, observer)
 	}
 	// CR §702.140d (Mutate) / §712.3 (Meld): the merge dissolves when the
 	// permanent leaves the battlefield — every non-top constituent card

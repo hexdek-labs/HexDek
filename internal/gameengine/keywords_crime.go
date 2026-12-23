@@ -47,12 +47,8 @@ package gameengine
 //       targeting pipeline to decide whether to call
 //       FireCommitsCrimeTriggers.
 //
-// Integration is the responsibility of the cast/activation targeting
-// pipeline (resolve.go's maybeFireCrime + counterspell branch + future
-// activated-ability targeting paths). This file provides the canonical
-// API and the per-turn book-keeping; the existing maybeFireCrime helper
-// now delegates to FireCommitsCrimeTriggers so legacy callers continue
-// to work.
+// Stack announcements supply the targets. This file classifies them
+// and records the crime and its triggered abilities.
 
 import "strings"
 
@@ -120,9 +116,9 @@ func IsCrimeTarget(gs *GameState, seatIdx int, t Target) bool {
 		// A spell or ability an opponent controls.
 		return t.Stack.Controller != seatIdx && t.Stack.Controller >= 0
 	case TargetKindCard:
-		// A card in an opponent's graveyard, exile, hand, or library.
-		// Target.Seat holds the OWNER of that zone.
-		return t.Seat != seatIdx && t.Seat >= 0
+		// Legacy graveyard targets may omit Zone. Explicit other zones
+		// cannot qualify even when the card belongs to an opponent.
+		return (t.Zone == "" || t.Zone == "graveyard") && t.Seat != seatIdx && t.Seat >= 0
 	}
 	return false
 }
@@ -134,7 +130,7 @@ func IsCrimeTarget(gs *GameState, seatIdx int, t Target) bool {
 // FireCommitsCrimeTriggers is the canonical entry point for emitting a
 // "you commit a crime" event. Fires ONCE per crime regardless of how many
 // opponent-controlled objects the spell/ability targets (callers gate the
-// per-resolution dedup themselves; this helper records ONE crime per
+// announcement dedup themselves; this helper records ONE crime per
 // invocation).
 //
 // `source` is the human-readable name of the spell or ability that
@@ -233,15 +229,8 @@ func SeatCrimeCountThisTurn(gs *GameState, seatIdx int) int {
 // Internal: bulk-target crime check
 // ---------------------------------------------------------------------------
 
-// FireCrimeIfTargetingOpponent is a convenience that scans a slice of
-// resolved targets and fires ONE crime if any of them qualify. This
-// matches the cast/ability resolution shape — a single spell with
-// multiple targets commits at most one crime per resolution. Returns true
-// if a crime fired.
-//
-// Used by the existing maybeFireCrime helper in resolve.go (refactored
-// to delegate here) and by per-card handlers that want to share the
-// targeting-driven crime detection.
+// FireCrimeIfTargetingOpponent records one crime when at least one
+// announced target qualifies. It reports whether a crime was recorded.
 func FireCrimeIfTargetingOpponent(gs *GameState, seatIdx int, sourceName string, targets []Target) bool {
 	if gs == nil || len(targets) == 0 {
 		return false

@@ -22,7 +22,9 @@ func TestR163_FireTriggerFeedsTheDepthCurve(t *testing.T) {
 	const evt = "creature_dies"
 
 	r := Global()
-	r.OnTrigger(name, evt, func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
+	// Exercise the dispatch depth guard through a synchronous collector.
+	// A stack-based handler cannot synchronously recurse during resolution.
+	r.OnTriggerCollector(name, evt, func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
 		fireTrigger(g, evt, map[string]interface{}{"seat": 0})
 	})
 	t.Cleanup(func() {
@@ -62,4 +64,56 @@ func TestR163_FireTriggerFeedsTheDepthCurve(t *testing.T) {
 				d, h[d], h)
 		}
 	}
+}
+
+// The registry still routes ordinary triggers through the stack bridge.
+// During a resolution, that path must wait and retain the causing stack ID.
+func TestFireTrigger_DefersStackHandlerDuringResolution(t *testing.T) {
+	gs := newTestGS(2)
+	gs.EventPolicy = gameengine.EventLogFull
+	const name = "Test Deferred Stack Trigger"
+	const event = "creature_dies"
+	r := Global()
+	resolved := 0
+	r.OnTrigger(name, event, func(*gameengine.GameState, *gameengine.Permanent, map[string]interface{}) {
+		resolved++
+	})
+	t.Cleanup(func() {
+		r.mu.Lock()
+		delete(r.onTrigger, normalizeName(name))
+		r.mu.Unlock()
+	})
+
+	source := &gameengine.Permanent{
+		Card: &gameengine.Card{Name: name, Types: []string{"enchantment"}},
+	}
+	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, source)
+	parent := &gameengine.Permanent{Card: &gameengine.Card{Name: "Test Parent Resolution"}}
+
+	gameengine.PushPerCardTrigger(gs, parent, func(g *gameengine.GameState, _ *gameengine.Permanent, _ map[string]interface{}) {
+		gameengine.FireCardTrigger(g, event, map[string]interface{}{"seat": 0})
+		if resolved != 0 {
+			t.Error("stack-based handler resolved before its parent finished")
+		}
+	}, nil)
+
+	if resolved != 1 {
+		t.Fatalf("stack-based handler resolved %d times, want 1", resolved)
+	}
+	var parentID int
+	for _, ev := range gs.EventLog {
+		if ev.Kind != "stack_push" {
+			continue
+		}
+		switch ev.Source {
+		case parent.Card.Name:
+			parentID, _ = ev.Details["stack_id"].(int)
+		case name:
+			if parentID == 0 || ev.Details["triggering_stack_id"] != parentID {
+				t.Errorf("trigger details = %v, want parent stack ID %d", ev.Details, parentID)
+			}
+			return
+		}
+	}
+	t.Error("missing stack push for the deferred trigger")
 }

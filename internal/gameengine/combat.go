@@ -2029,6 +2029,9 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 	if len(gs.Seats) == 0 {
 		return
 	}
+	// One lifelink source = one life-gain event for this damage step,
+	// however many recipients it hit (combat_lifelink_batch.go).
+	defer endCombatLifelinkBatch(gs, beginCombatLifelinkBatch(gs))
 	fallbackDefender := (gs.Active + 1) % len(gs.Seats)
 
 	// Phase A: attackers -> blockers or defending player.
@@ -2337,31 +2340,10 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	if amount <= 0 || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return
 	}
-	// §702.16d: protection prevents damage from sources of the
-	// protected quality. Check if the defending player has protection
-	// flags (e.g. from Teferi's Protection "protection from everything").
-	seat := gs.Seats[seatIdx]
-	if seat != nil && seat.Flags != nil {
-		if seat.Flags["protection_from_everything"] > 0 {
-			gs.LogEvent(Event{
-				Kind: "damage_prevented", Seat: src.Controller,
-				Target: seatIdx, Source: src.Card.DisplayName(),
-				Amount: amount,
-				Details: map[string]interface{}{
-					"reason": "protection_from_everything",
-				},
-			})
-			return
-		}
-	}
 	// §614 damage replacement (R54) — Torbran +2 to opponents,
 	// Lightning stagger doubling, Kuja Flare-Star doubling, Neriv
 	// ETB-this-turn doubling, Sokrates dialogue prevent-and-draw
-	// all funnel through here BEFORE the §615 prevention shield
-	// reduction. Per §616 the application order is replacement
-	// effects → prevention; the controller of the affected object
-	// picks an ordering among the replacements (approximated by
-	// registration order here).
+	// run in this pass before the shared player-prevention dispatcher.
 	if len(gs.DamageReplacements) > 0 && src != nil && src.Card != nil {
 		ctx := &DamageContext{
 			Source:     src,
@@ -2439,7 +2421,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	gs.Seats[seatIdx].Flags["damage_taken_this_turn"] = 1
 	gs.Seats[seatIdx].Turn.DamageReceived += amount
 	if keywordActive(gs, src, "lifelink") {
-		GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+		gainCombatLifelink(gs, src, amount)
 	}
 	// §702.165 — Toxic: in ADDITION to normal damage, the damaged player
 	// gets N poison counters. Unlike infect (which replaces damage with
@@ -2568,7 +2550,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 			},
 		})
 		if keywordActive(gs, src, "lifelink") {
-			GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+			gainCombatLifelink(gs, src, amount)
 		}
 		fireCombatDamageTriggers(gs, src, amount, "creature", target.Controller, target)
 		return
@@ -2580,7 +2562,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 		ApplyWitherDamageToCreature(gs, src, target, amount)
 		gs.InvalidateCharacteristicsCache() // -1/-1 counters change P/T
 		if keywordActive(gs, src, "lifelink") {
-			GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+			gainCombatLifelink(gs, src, amount)
 		}
 		fireCombatDamageTriggers(gs, src, amount, "creature", target.Controller, target)
 		return
@@ -2611,7 +2593,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 		},
 	})
 	if keywordActive(gs, src, "lifelink") {
-		GainLife(gs, src.Controller, amount, src.Card.DisplayName())
+		gainCombatLifelink(gs, src, amount)
 	}
 	fireCombatDamageTriggers(gs, src, amount, "creature", target.Controller, target)
 }

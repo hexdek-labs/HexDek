@@ -31,7 +31,7 @@ type Registry struct {
 	onCast    map[string][]CastHandler
 	onResolve map[string][]ResolveHandler
 	activated map[string][]ActivatedHandler
-	onTrigger map[string]map[string][]TriggerHandler
+	onTrigger map[string]map[string][]triggerRegistration
 	// onEminenceTrigger holds the subset of triggered abilities that
 	// function while the card is in the COMMAND ZONE (CR §702.107 —
 	// Eminence). Handlers registered via OnEminenceTrigger land in BOTH
@@ -80,6 +80,11 @@ type ActivatedHandler func(gs *gameengine.GameState, src *gameengine.Permanent, 
 // TriggerHandler fires for a custom game-event trigger.
 type TriggerHandler func(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{})
 
+type triggerRegistration struct {
+	handler TriggerHandler
+	collect bool
+}
+
 var (
 	globalMu sync.RWMutex
 	global   = newRegistry()
@@ -97,7 +102,7 @@ func newRegistry() *Registry {
 		onCast:            map[string][]CastHandler{},
 		onResolve:         map[string][]ResolveHandler{},
 		activated:         map[string][]ActivatedHandler{},
-		onTrigger:         map[string]map[string][]TriggerHandler{},
+		onTrigger:         map[string]map[string][]triggerRegistration{},
 		onEminenceTrigger: map[string]map[string][]TriggerHandler{},
 		ownsETBTrigger:    map[string]bool{},
 
@@ -439,6 +444,16 @@ func (r *Registry) EnumerateOnTriggerRegistrations() []struct {
 // two genuinely distinct abilities registers distinct functions and is
 // unaffected. See /tmp/fable-review/wave1b-doubletax-audit.md.
 func (r *Registry) OnTrigger(cardName, event string, h TriggerHandler) {
+	r.registerTrigger(cardName, event, h, false)
+}
+
+// OnTriggerCollector registers an event handler that only checks conditions
+// and queues triggered abilities while the event's trigger batch is open.
+func (r *Registry) OnTriggerCollector(cardName, event string, h TriggerHandler) {
+	r.registerTrigger(cardName, event, h, true)
+}
+
+func (r *Registry) registerTrigger(cardName, event string, h TriggerHandler, collect bool) {
 	if h == nil {
 		return
 	}
@@ -446,16 +461,16 @@ func (r *Registry) OnTrigger(cardName, event string, h TriggerHandler) {
 	defer r.mu.Unlock()
 	k := normalizeName(cardName)
 	if r.onTrigger[k] == nil {
-		r.onTrigger[k] = map[string][]TriggerHandler{}
+		r.onTrigger[k] = map[string][]triggerRegistration{}
 	}
 	canonical := gameengine.NormalizeEventSingle(event)
 	hp := reflect.ValueOf(h).Pointer()
 	for _, existing := range r.onTrigger[k][canonical] {
-		if reflect.ValueOf(existing).Pointer() == hp {
+		if reflect.ValueOf(existing.handler).Pointer() == hp {
 			return // same handler already registered for this event
 		}
 	}
-	r.onTrigger[k][canonical] = append(r.onTrigger[k][canonical], h)
+	r.onTrigger[k][canonical] = append(r.onTrigger[k][canonical], triggerRegistration{handler: h, collect: collect})
 	bumpRegistryGeneration()
 }
 
@@ -680,7 +695,7 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 	// Collect hits grouped by controller seat.
 	type hit struct {
 		perm *gameengine.Permanent
-		hs   []TriggerHandler
+		hs   []triggerRegistration
 	}
 	hitsBySeat := map[int][]hit{}
 
@@ -711,9 +726,9 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 		// hit takes no lock, because the table it returns is an
 		// immutable copy. See trigger_memo_r169.go.
 		byEvent := reg.triggerTableFor(perm.Card)
-		var handlers []TriggerHandler
+		var handlers []triggerRegistration
 		if byEvent != nil {
-			handlers = append([]TriggerHandler(nil), byEvent[canonical]...)
+			handlers = append([]triggerRegistration(nil), byEvent[canonical]...)
 		}
 		// CR §702.140 (Mutate) / §701.42 (Meld): a merged permanent has
 		// ALL the abilities of every card in the pile, not just the top
@@ -784,10 +799,12 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 				continue
 			}
 			reg.mu.RLock()
-			var handlers []TriggerHandler
+			var handlers []triggerRegistration
 			for _, k := range lookupCandidates(card.DisplayName()) {
 				if m := reg.onEminenceTrigger[k]; m != nil {
-					handlers = append([]TriggerHandler(nil), m[canonical]...)
+					for _, handler := range m[canonical] {
+						handlers = append(handlers, triggerRegistration{handler: handler})
+					}
 					break
 				}
 			}
@@ -901,19 +918,17 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 	// order (active player's FIRST), so under LIFO the active player's
 	// triggers resolve LAST and the last non-active player's resolve FIRST.
 	//
-	// PushPerCardTrigger does NOT batch-then-drain: it pushes AND resolves
-	// each trigger INLINE as it is iterated (callers fire mid-SBA / mid-
-	// zone-change and rely on seeing effects before control returns). With
-	// inline resolution the *iteration order IS the resolution order*, so
-	// iterating APNAP (active first) here would resolve the active player's
-	// triggers FIRST — backwards from §603.3b. To reproduce the LIFO
-	// outcome we iterate in resolution order = REVERSE APNAP (last non-
-	// active player first, active player last). Mana-ability triggers
-	// (usesStack=false) don't use the stack and keep APNAP order.
+	// Outside a resolution frame, stack handlers resolve inline, so visit
+	// seats in reverse APNAP order. During resolution, they collect into the
+	// pending batch, which applies APNAP when it places the triggers.
+	// Mana abilities continue to run immediately.
+
 	apnap := gameengine.APNAPOrder(gs)
-	usesStack := !isManaAbilityEvent(event)
+	// Grouped-mill handlers collect their stack items from the event payload.
+	// The group is still open here, so those items are placed together later.
+	usesStack := !isManaAbilityEvent(event) && canonical != "cards_milled"
 	order := apnap
-	if usesStack && len(apnap) > 1 {
+	if usesStack && gs.Flags["_resolve_frame_depth"] == 0 && len(apnap) > 1 {
 		order = make([]int, len(apnap))
 		for i := range apnap {
 			order[len(apnap)-1-i] = apnap[i]
@@ -941,18 +956,16 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 					"rule":      "603.3",
 				},
 			})
-			for _, handler := range h.hs {
+			for _, registration := range h.hs {
 				if gs.Flags != nil && gs.Flags["ended"] == 1 {
 					return
 				}
-				if usesStack {
-					// Push to stack instead of resolving immediately (CR §603.3).
-					// PushPerCardTrigger handles the priority round and resolution
-					// inline, matching the PushTriggeredAbility pattern.
-					gameengine.PushPerCardTrigger(gs, h.perm, handler, ctx)
+				if usesStack && !registration.collect {
+					// The stack bridge defers these during another resolution.
+					gameengine.PushPerCardTrigger(gs, h.perm, registration.handler, ctx)
 				} else {
-					// Mana ability — resolve immediately without using the stack.
-					handler(gs, h.perm, ctx)
+					// Resolve a mana ability or collect a trigger for the batch.
+					registration.handler(gs, h.perm, ctx)
 				}
 			}
 		}
@@ -1993,6 +2006,7 @@ func registerDefaults() {
 	registerAangAndKatara(Global())
 	registerAcademyManufactor(Global())
 	registerAerithGainsborough(Global())
+	registerFieldTestedFryingPan(Global())
 	registerAishaOfSparksAndSmoke(Global())
 	registerAnointedProcession(Global())
 	registerApheliaViperWhisperer(Global())

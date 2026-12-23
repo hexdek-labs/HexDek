@@ -2747,73 +2747,76 @@ func FireHeroicTrigger(gs *GameState, perm *Permanent) {
 
 // FireEvolveTriggers fires evolve triggers when a creature enters the
 // battlefield under seatIdx's control.
-func FireEvolveTriggers(gs *GameState, seatIdx int, newCreature *Permanent) {
-	if gs == nil || newCreature == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
+func FireEvolveTriggers(gs *GameState, seatIdx int, entering *Permanent) {
+	if gs == nil || entering == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) ||
+		gs.Seats[seatIdx] == nil || !gs.IsCreatureOf(entering) {
 		return
 	}
-	if !newCreature.IsCreature() {
-		return
-	}
-	newPow := newCreature.Power()
-	newTough := newCreature.Toughness()
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	enteringPower, enteringToughness := gs.PowerOf(entering), gs.ToughnessOf(entering)
 
-	for _, p := range gs.Seats[seatIdx].Battlefield {
-		if p == nil || p.Card == nil || p == newCreature {
+	for _, perm := range gs.Seats[seatIdx].Battlefield {
+		if perm == nil || perm.Card == nil || perm == entering {
 			continue
 		}
-		// r172 — ORDER, and it is the SAME mistake r80 fixed one level
-		// down. permHasTriggerEvent carries r80's own comment: "ORDER
-		// MATTERS HERE, and getting it wrong cost ~55% of grinder
-		// throughput ... these callers scan EVERY permanent ... and
-		// almost none of them carry the trigger." r80 fixed the inside
-		// of that predicate and never looked at its CALLERS, which
-		// still asked the expensive question first.
-		//
-		// Almost nothing on a battlefield has evolve, and nearly
-		// everything in a token swarm is a creature -- so IsCreature
-		// rejects nobody while costing three map hashes each, and the
-		// evolve test rejects everybody. Measured in a production stall
-		// profile: IsCreature 3.79s here against keywordActive's 0.99s
-		// over the same permanents.
-		//
-		// Both predicates are pure (keywordActive and permHasTriggerEvent
-		// only read state and fill the characteristics memo), so
-		// swapping two conjuncts is behaviour-preserving.
-		if !keywordActive(gs, p, "evolve") && !permHasTriggerEvent(gs, p, "evolve") {
+		if !keywordActive(gs, perm, "evolve") && !permHasTriggerEvent(gs, perm, "evolve") {
 			continue
 		}
-		if !p.IsCreature() {
+		if perm.PhasedOut || !gs.IsCreatureOf(perm) || gs.HasLostAllAbilities(perm) {
 			continue
 		}
-		// Check if the entering creature has greater power OR greater
-		// toughness than the evolve creature (CR §702.100b).
-		evolvePow := p.Power()
-		evolveTough := p.Toughness()
-		if newPow > evolvePow || newTough > evolveTough {
-			// Exactly ONE +1/+1 counter per qualifying ETB (not one per stat),
-			// routed through the canonical doubler-aware chokepoint: +1/+1
-			// doublers (Doubling Season, Hardened Scales, Branching Evolution)
-			// apply and counter_placed fires (Conclave Mentor / Abzan Falconer).
-			// Raw AddCounter bypassed both — the r63 counter-pipeline-sweep
-			// meta-pattern. PutCountersTriggered invalidates the cache.
-			PutCountersTriggered(gs, p, "+1/+1", 1, p)
+		if enteringPower <= gs.PowerOf(perm) && enteringToughness <= gs.ToughnessOf(perm) {
+			continue
+		}
+		if entering.Flags == nil {
+			entering.Flags = map[string]int{}
+		}
+		entering.Flags["track_evolve_departure"] = 1
+
+		QueuePerCardTrigger(gs, perm, func(gs *GameState, evolver *Permanent, _ map[string]interface{}) {
+			if !permanentOnBattlefield(gs, evolver) || evolver.PhasedOut {
+				return
+			}
+			power, toughness := enteringPower, enteringToughness
+			if permanentOnBattlefield(gs, entering) && !entering.PhasedOut {
+				power, toughness = gs.PowerOf(entering), gs.ToughnessOf(entering)
+			} else if entering.Flags["evolve_departed"] != 0 {
+				power, toughness = entering.Flags["evolve_departure_power"], entering.Flags["evolve_departure_toughness"]
+			}
+			evolvePower, evolveToughness := gs.PowerOf(evolver), gs.ToughnessOf(evolver)
+			if power <= evolvePower && toughness <= evolveToughness {
+				return
+			}
+			placed := PutCountersTriggered(gs, evolver, "+1/+1", 1, evolver)
 			gs.LogEvent(Event{
 				Kind:   "evolve_trigger",
 				Seat:   seatIdx,
-				Source: p.Card.DisplayName(),
-				Amount: 1,
+				Source: evolver.Card.DisplayName(),
+				Amount: placed,
 				Details: map[string]interface{}{
-					"creature":         creatureName(newCreature),
-					"new_power":        newPow,
-					"new_toughness":    newTough,
-					"evolve_power":     evolvePow,
-					"evolve_toughness": evolveTough,
+					"creature":         creatureName(entering),
+					"new_power":        power,
+					"new_toughness":    toughness,
+					"evolve_power":     evolvePower,
+					"evolve_toughness": evolveToughness,
 					"counter_kind":     "+1/+1",
 					"rule":             "702.100",
 				},
 			})
-		}
+		}, nil)
 	}
+}
+
+// rememberEvolveDeparture saves the entering object's final battlefield
+// stats while continuous effects can still be evaluated.
+func rememberEvolveDeparture(gs *GameState, perm *Permanent) {
+	if perm.Flags["track_evolve_departure"] == 0 {
+		return
+	}
+	perm.Flags["evolve_departure_power"] = gs.PowerOf(perm)
+	perm.Flags["evolve_departure_toughness"] = gs.ToughnessOf(perm)
+	perm.Flags["evolve_departed"] = 1
+	delete(perm.Flags, "track_evolve_departure")
 }
 
 // ---------------------------------------------------------------------------

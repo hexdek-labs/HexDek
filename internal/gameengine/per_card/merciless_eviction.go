@@ -93,10 +93,13 @@ func mercilessEvictionResolve(gs *gameengine.GameState, item *gameengine.StackIt
 	}
 
 	exiled := 0
-	for _, p := range victims {
-		gameengine.ExilePermanent(gs, p, nil)
-		exiled++
-	}
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for _, p := range victims {
+			if instruction.ExilePermanent(p, nil) {
+				exiled++
+			}
+		}
+	})
 
 	emit(gs, slug, "Merciless Eviction", map[string]interface{}{
 		"seat":   seat,

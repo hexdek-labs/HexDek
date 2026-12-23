@@ -103,13 +103,15 @@ func araumiEncore(gs *gameengine.GameState, src *gameengine.Permanent, abilityId
 	}
 	// Encore exiles the target itself (cost-AND-effect).
 	gameengine.MoveCard(gs, bestCreature, src.Controller, "graveyard", "exile", "araumi_encore_target")
-	for _, c := range costCards {
-		if c == nil {
-			continue
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for _, c := range costCards {
+			if c == nil {
+				continue
+			}
+			instruction.ExileCard(c, src.Controller, "graveyard", "araumi_encore_cost")
+			exiledCount++
 		}
-		gameengine.MoveCard(gs, c, src.Controller, "graveyard", "exile", "araumi_encore_cost")
-		exiledCount++
-	}
+	})
 	// Spawn a token copy per opponent with haste; schedule sacrifice.
 	tokens := []*gameengine.Permanent{}
 	for i, s := range gs.Seats {

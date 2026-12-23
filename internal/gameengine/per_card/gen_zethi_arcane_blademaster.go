@@ -91,34 +91,37 @@ func zethiETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		return
 	}
 	exiled := 0
-	for _, c := range append([]*gameengine.Card(nil), seat.Graveyard...) {
-		if exiled >= kickCount {
-			break
-		}
-		if c == nil || !cardHasType(c, "instant") {
-			continue
-		}
-		mover := gameengine.MoveCard(gs, c, perm.Controller, "graveyard", "exile", "zethi_etb_exile")
-		if mover.FinalZone != "exile" {
-			continue
-		}
-		// R52 batch K: tag the exiled Card directly via its Types
-		// slice (canonical per-card side-channel for transient tags
-		// — see Lara Croft's discovery_counter tag) instead of
-		// keying gs.Flags by display name. Name-keying was fragile
-		// for cards that share names across copies.
-		hasTag := false
-		for _, t := range c.Types {
-			if t == "zethi_kick_counter" {
-				hasTag = true
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for _, c := range append([]*gameengine.Card(nil), seat.Graveyard...) {
+			if exiled >= kickCount {
 				break
 			}
+			if c == nil || !cardHasType(c, "instant") {
+				continue
+			}
+			mover := instruction.ExileCard(c, perm.Controller, "graveyard", "zethi_etb_exile")
+			if mover.FinalZone != "exile" {
+				continue
+			}
+			// R52 batch K: tag the exiled Card directly via its Types
+			// slice (canonical per-card side-channel for transient tags
+			// — see Lara Croft's discovery_counter tag) instead of
+			// keying gs.Flags by display name. Name-keying was fragile
+			// for cards that share names across copies.
+			hasTag := false
+			for _, t := range c.Types {
+				if t == "zethi_kick_counter" {
+					hasTag = true
+					break
+				}
+			}
+			if !hasTag {
+				c.Types = append(c.Types, "zethi_kick_counter")
+			}
+			exiled++
 		}
-		if !hasTag {
-			c.Types = append(c.Types, "zethi_kick_counter")
-		}
-		exiled++
-	}
+	})
+
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"kicked":  kickCount,
 		"exiled":  exiled,

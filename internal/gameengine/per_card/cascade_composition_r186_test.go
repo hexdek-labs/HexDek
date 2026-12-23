@@ -23,14 +23,16 @@ func r186percardReset(t *testing.T) {
 	t.Cleanup(reset)
 }
 
-// r186brancher registers a handler on evt that re-fires evt TWICE.
+// r186brancher registers a collector on evt that re-enters fireTrigger twice.
+// The collector models synchronous dispatch recursion. Stack-based handlers
+// defer their follow-up triggers during resolution.
 // One swallow per cascade is not enough to classify anything, so the
 // branching factor is what makes the depth-9 frontier wide: 2^7 = 128
 // nodes at depth 8, each attempting two dispatches, = 256 swallows.
 func r186brancher(t *testing.T, gs *gameengine.GameState, name, evt string) {
 	t.Helper()
 	r := Global()
-	r.OnTrigger(name, evt, func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
+	r.OnTriggerCollector(name, evt, func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
 		fireTrigger(g, evt, map[string]interface{}{"seat": 0})
 		fireTrigger(g, evt, map[string]interface{}{"seat": 0})
 	})
@@ -138,11 +140,11 @@ func TestR186_StrictAlternationIsIndistinguishableFromSelfFeeding(t *testing.T) 
 
 	r := Global()
 	const nameA, nameB = "ZZ R186 Alt A", "ZZ R186 Alt B"
-	r.OnTrigger(nameA, "creature_dies", func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
+	r.OnTriggerCollector(nameA, "creature_dies", func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
 		fireTrigger(g, "nonland_permanent_etb", map[string]interface{}{"seat": 0})
 		fireTrigger(g, "nonland_permanent_etb", map[string]interface{}{"seat": 0})
 	})
-	r.OnTrigger(nameB, "nonland_permanent_etb", func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
+	r.OnTriggerCollector(nameB, "nonland_permanent_etb", func(g *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
 		fireTrigger(g, "creature_dies", map[string]interface{}{"seat": 0})
 		fireTrigger(g, "creature_dies", map[string]interface{}{"seat": 0})
 	})

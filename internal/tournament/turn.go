@@ -3,6 +3,7 @@ package tournament
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -331,9 +332,9 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			hook(gs)
 		}
 
-		// §504 Draw — first active player does not draw on turn 1.
+		// §103.8a: only the starting player in two-player games skips the first draw step.
 		gs.Phase, gs.Step = "beginning", "draw"
-		if gs.Turn > 1 || active != firstActive(gs) {
+		if !skipsOpeningDraw(gs, active) {
 			if gameengine.NecropotenceSkipsDraw(gs, active) {
 				gs.LogEvent(gameengine.Event{
 					Kind: "skip_draw", Seat: active,
@@ -343,26 +344,23 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			} else {
 				drawTop(gs, active)
 			}
-		}
-		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-		// FirePhaseTriggers (just above) already fans out the per_card
-		// "draw_step" handlers, which share the canonical event with
-		// "draw_step_controller"; firing it again here ran every such handler
-		// twice per step (The One Ring drained double, Nekusar drew two).
-		gameengine.StateBasedActions(gs)
-		// Drain triggers from draw step (e.g., Orcish Bowmasters).
-		drainStack(gs)
-		if gs.CheckEnd() || seat.Lost {
-			return
-		}
-		// §504.1 priority window: players get priority after the draw and
-		// after draw-step triggers resolve. Instant-speed actions before
-		// moving to main phase (e.g., Brainstorm in response to draw trigger,
-		// flash creatures, Teferi's Protection before main). APNAP — opponents
-		// receive a window too (CR §405.3).
-		runInstantPriorityAPNAP(gs, active)
-		if gs.CheckEnd() || seat.Lost {
-			return
+			// FirePhaseTriggers dispatches draw_step_controller via its alias.
+			gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
+			gameengine.StateBasedActions(gs)
+			// Drain triggers from draw step (e.g., Orcish Bowmasters).
+			drainStack(gs)
+			if gs.CheckEnd() || seat.Lost {
+				return
+			}
+			// §504.1 priority window: players get priority after the draw and
+			// after draw-step triggers resolve. Instant-speed actions before
+			// moving to main phase (e.g., Brainstorm in response to draw trigger,
+			// flash creatures, Teferi's Protection before main). APNAP — opponents
+			// receive a window too (CR §405.3).
+			runInstantPriorityAPNAP(gs, active)
+			if gs.CheckEnd() || seat.Lost {
+				return
+			}
 		}
 		if turnEndingNow() {
 			fastForwardCleanup()
@@ -381,22 +379,14 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		return
 	}
 	gs.Phase, gs.Step = "main", "precombat_main"
-	// Rad counter trigger fires at the beginning of precombat main phase.
-	gameengine.FireRadCounterTriggers(gs)
-	// CR §714.2b: "As your precombat main phase begins, you put a lore
-	// counter on each Saga you control." Saga chapter abilities fire via
-	// the lore_counter_added trigger dispatched inside AdvanceSagaChapter;
-	// SBA §704.5s sacrifices the saga once the lore total reaches its
-	// final chapter (handled on the next StateBasedActions pass below).
-	gameengine.TickSagaChapters(gs, active)
+	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
 	if gs.CheckEnd() || seat.Lost {
 		return
 	}
-	// "At the beginning of each of your main phases" (Frontier Siege) —
-	// the precombat twin of postcombat_main_controller below.
-	gameengine.FireCardTrigger(gs, "precombat_main_controller", map[string]interface{}{
-		"active_seat": active,
-	})
+	// "At the beginning of each of your main phases" (Frontier Siege) and
+	// "your precombat main phase" (Black Market Connections) handlers are
+	// dispatched by FirePhaseTriggers above, batched with the rad-counter
+	// trigger; firing precombat_main_controller again here ran them twice.
 	gameengine.StateBasedActions(gs)
 	drainStack(gs)
 	if gs.CheckEnd() || seat.Lost {
@@ -568,6 +558,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// APNAP — this is the highest-value non-active window: end-of-turn
 	// removal and "hold up removal, cast on their end step" (CR §405.3).
 	runInstantPriorityAPNAP(gs, active)
+	if gs.CheckEnd() {
+		return
+	}
+	runEndStepCycling(gs)
 	if gs.CheckEnd() {
 		return
 	}
@@ -903,45 +897,13 @@ func drawN(gs *gameengine.GameState, seatIdx int, n int) {
 	}
 }
 
-// drawTop pulls one card from the top of seat's library into its hand.
+func skipsOpeningDraw(gs *gameengine.GameState, active int) bool {
+	return len(gs.Seats) == 2 && gs.Turn == 1 && active == firstActive(gs)
+}
+
+// drawTop performs the turn-based draw through the engine's draw pipeline.
 func drawTop(gs *gameengine.GameState, seatIdx int) {
-	// CR §702.52 — dredge replaces a would-draw. Offered first: if the
-	// player dredges, no draw happens (so Narset / draw-count are moot for
-	// this event). Returns true only when a dredge was actually performed.
-	if gameengine.MaybeDredgeReplaceDraw(gs, seatIdx) {
-		return
-	}
-	// Narset: opponents can't draw more than one card each turn.
-	if gameengine.NarsetBlocksDraw(gs, seatIdx) {
-		return
-	}
-	s := gs.Seats[seatIdx]
-	if len(s.Library) == 0 {
-		s.AttemptedEmptyDraw = true
-		return
-	}
-	c := s.Library[0]
-	s.Library = s.Library[1:]
-	s.Hand = append(s.Hand, c)
-	gameengine.IncrementDrawCount(gs, seatIdx)
-	gs.LogEvent(gameengine.Event{
-		Kind:   "draw",
-		Seat:   seatIdx,
-		Source: c.DisplayName(),
-		Amount: 1,
-		Details: map[string]interface{}{
-			"rule":      "504.1",
-			"hand_size": len(s.Hand),
-		},
-	})
-	// Fire draw-trigger observers (Smothering Tithe, Orcish Bowmasters).
-	// Set the suppress-first-draw-step flag so Bowmasters skips the
-	// normal draw-step draw (CR §614.6).
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["_suppress_first_draw_trigger_seat"] = seatIdx + 1
-	gameengine.FireDrawTriggerObservers(gs, seatIdx, 1, false)
+	gameengine.DrawForTurn(gs, seatIdx)
 }
 
 // seatCanAct reports whether a seat is still a live participant that may
@@ -968,6 +930,27 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		return
 	}
 
+	if precombat && canPlayAnotherLand(gs, seatIdx) {
+		if policy, ok := seat.Hat.(interface {
+			ChoosePreLandSpell(*gameengine.GameState, int) *gameengine.Card
+		}); ok {
+			if card := policy.ChoosePreLandSpell(gs, seatIdx); card != nil {
+				cost := gameengine.CalculateTotalCost(gs, card, seatIdx)
+				reserve := reservedCyclingLand(gs, seat)
+				plan, ok := gameengine.PlanFixedLandSpellPayment(seat, card, cost, seat.Battlefield, reserve)
+				if !ok || !tapPlannedManaLands(gs, seat, plan) {
+					tapAllManaSources(gs, seat)
+				}
+				if slices.Contains(buildCastableList(gs, seatIdx), card) {
+					_ = gameengine.CastSpell(gs, seatIdx, card, nil)
+				}
+				if gs.CheckEnd() || !seatCanAct(seat) {
+					return
+				}
+			}
+		}
+	}
+
 	// CR §305.2 — play up to the land-drop allowance (base 1 + extra land
 	// drops). Loop so Exploration/Azusa/Dryad/Gitrog extra drops are
 	// honored; stop as soon as the hat declines or has no land to play.
@@ -979,8 +962,14 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		}
 	}
 
-	// Tap all mana sources (lands + artifacts) for mana.
-	tapAllManaSources(gs, seat)
+	if precombat && tryCastOpeningSpell(gs, seat) && (gs.CheckEnd() || !seatCanAct(seat)) {
+		return
+	}
+
+	planLands := canPlanMainPhaseLandCasts(gs, seat)
+	if !planLands {
+		tapAllManaSources(gs, seat)
+	}
 
 	if gs.CommanderFormat && seat.Hat != nil {
 		tryCastCommander(gs, seatIdx)
@@ -999,7 +988,21 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		if !seatCanAct(seat) {
 			return
 		}
-		castable := buildCastableList(gs, seatIdx)
+		var plans map[*gameengine.Card][]gameengine.SpellLandTap
+		var castable []*gameengine.Card
+		if planLands {
+			plans = make(map[*gameengine.Card][]gameengine.SpellLandTap)
+			reserve := reservedCyclingLand(gs, seat)
+			castable = buildCastableListWithPayment(gs, seatIdx, func(card *gameengine.Card, cost int) bool {
+				plan, ok := gameengine.PlanFixedLandSpellPayment(seat, card, cost, seat.Battlefield, reserve)
+				if ok {
+					plans[card] = plan
+				}
+				return ok
+			})
+		} else {
+			castable = buildCastableList(gs, seatIdx)
+		}
 		if len(castable) == 0 {
 			break
 		}
@@ -1014,6 +1017,12 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		// card, break out.
 		if chosen == lastFailed {
 			break
+		}
+		if planLands {
+			plan, ok := plans[chosen]
+			if !ok || !tapPlannedManaLands(gs, seat, plan) {
+				break
+			}
 		}
 		// r127 — a flashback cast leaves the GRAVEYARD, so the "did the
 		// hand shrink" success test cannot see it. Route on the marker
@@ -1055,8 +1064,12 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		if !seatCanAct(seat) {
 			return
 		}
-		// Re-tap any new mana sources that ETB'd from the spell.
-		tapAllManaSources(gs, seat)
+		// Continue planning when the next ordinary cast can still be funded
+		// from land. Fall back if a spell added a different source or mode.
+		planLands = planLands && canPlanMainPhaseLandCasts(gs, seat)
+		if !planLands {
+			tapAllManaSources(gs, seat)
+		}
 
 		// High-urgency commander bias: for decks where the commander IS the
 		// gameplan (Voltron, combo commanders, tribal lords), retry the
@@ -1072,6 +1085,11 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 				}
 			}
 		}
+	}
+
+	// Other main-phase actions still consume the established floating pool.
+	if planLands {
+		tapAllManaSources(gs, seat)
 	}
 
 	// Retry commander cast after the cast loop — ramp spells may have
@@ -1253,18 +1271,23 @@ func tryEquipAll(gs *gameengine.GameState, seatIdx int) {
 // tapAllManaSources taps every untapped land and mana artifact on the
 // seat's battlefield, crediting the appropriate mana pools.
 //
-// Lands: recognized basic land subtypes (Plains/Island/Swamp/Mountain/
-// Forest) use the typed ColoredManaPool via AddMana. Utility/colorless
-// lands without a recognized subtype also use AddMana with "any" color.
+// Lands use the engine's printed mana profile and typed pool.
 //
 // Artifacts: delegates to ApplyArtifactMana for each untapped, non-
 // destructive-cost artifact (skips Lion's Eye Diamond). This ensures
 // Sol Ring, Mana Crypt, Arcane Signet, Signets, Talismans, and all
 // other mana rocks contribute to the available pool.
 func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
+	var reserve *gameengine.Permanent
+	if gs.Active == seat.Idx && gs.Phase == "main" {
+		reserve = reservedCyclingLand(gs, seat)
+	}
 	// Pass 1: Tap lands.
 	for _, p := range seat.Battlefield {
 		if p == nil || !p.IsLand() || p.Tapped {
+			continue
+		}
+		if p == reserve {
 			continue
 		}
 		// Ride-along legality validator (r62 follow-up #1): a land tap is
@@ -1274,18 +1297,13 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		// behaviorally via the window's mana crediting). Nil-receiver
 		// no-ops when the validator is off.
 		legalityObs := gs.Legality.BeginActivation(gs, seat.Idx, p, -1, nil)
-		p.Tapped = true
-		color := landSubtypeColor(p.Card)
-		if color != "" {
-			gameengine.AddMana(gs, seat, color, 1, p.Card.DisplayName())
-		} else {
-			// Utility/colorless lands: use AddMana with "any" so the mana
-			// flows through the typed pool (avoids legacy ManaPool drift).
-			gameengine.AddMana(gs, seat, "any", 1, p.Card.DisplayName())
-		}
-		if legalityObs != nil {
-			legalityObs.SetNoStackReason("mana_ability")
-			gs.Legality.FinishActivation(gs, legalityObs, nil)
+		if gameengine.TapLandForMana(gs, seat, p, nil) {
+			if legalityObs != nil {
+				legalityObs.SetNoStackReason("mana_ability")
+				gs.Legality.FinishActivation(gs, legalityObs, nil)
+			}
+		} else if legalityObs != nil {
+			gs.Legality.AbandonObservation(legalityObs)
 		}
 	}
 	// Pass 2: Tap mana artifacts. Work on a snapshot of the battlefield
@@ -1364,6 +1382,10 @@ func runSuspendPass(gs *gameengine.GameState, seatIdx int) {
 }
 
 func buildCastableList(gs *gameengine.GameState, seatIdx int) []*gameengine.Card {
+	return buildCastableListWithPayment(gs, seatIdx, nil)
+}
+
+func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan func(*gameengine.Card, int) bool) []*gameengine.Card {
 	seat := gs.Seats[seatIdx]
 	// r127 — an empty hand is NOT an empty set of castable spells. The
 	// graveyard can offer flashback (CR §702.34a), and this early return
@@ -1413,11 +1435,11 @@ func buildCastableList(gs *gameengine.GameState, seatIdx int) []*gameengine.Card
 		// quantity question stays with the `cost > availableMana` check
 		// below, which uses the REDUCED total; pips are not reduced, so
 		// they are read off the printed cost. See CanSupplyColoredPips.
-		if !gameengine.CanSupplyColoredPips(seat.Mana, c) {
+		if canPlan == nil && !gameengine.CanSupplyColoredPips(seat.Mana, c) {
 			continue
 		}
 		cost := gameengine.CalculateTotalCost(gs, c, seatIdx)
-		if cost > availableMana {
+		if (canPlan == nil && cost > availableMana) || (canPlan != nil && !canPlan(c, cost)) {
 			// Front face too expensive — try back face if MDFC.
 			if c.IsMDFC() && c.BackFaceCMC > 0 {
 				c.CastingBackFace = true
@@ -2161,6 +2183,16 @@ func runInstantPriority(gs *gameengine.GameState, seatIdx int) bool {
 		return false
 	}
 
+	// Defer discretionary pre-main actions when the pilot has a planned
+	// opening play. Reactive priority on an opponent's spell is separate.
+	if gs.Active == seatIdx && gs.Phase == "beginning" {
+		if policy, ok := seat.Hat.(interface {
+			ReserveOpeningMana(*gameengine.GameState, int) bool
+		}); ok && policy.ReserveOpeningMana(gs, seatIdx) {
+			return false
+		}
+	}
+
 	// Lazy mana-tap: only tap the whole mana base if the hat plausibly has
 	// an instant-speed play. Without this gate, tapAllManaSources floats all
 	// the seat's mana at every priority window (upkeep/draw/end-step/etc.);
@@ -2256,7 +2288,7 @@ func hasAffordableInstantPlay(gs *gameengine.GameState, seatIdx int) bool {
 		if hasNoManaCost(c) {
 			continue
 		}
-		if !isInstantSpeed(c) {
+		if !isInstantSpeed(c) || (len(gs.Stack) == 0 && gameengine.CardHasCounterSpell(c)) {
 			continue
 		}
 		if gameengine.CalculateTotalCost(gs, c, seatIdx) <= potential {

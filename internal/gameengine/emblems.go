@@ -224,9 +224,7 @@ func runEmblemTrigger(gs *GameState, em *Emblem, event string, ctx map[string]in
 				n, _ = strconv.Atoi(m[1])
 			}
 			if opp := lowestLifeOpponent(gs, owner); opp >= 0 {
-				for i := 0; i < n*millDoubleFactor(gs, opp); i++ {
-					gs.millOne(opp)
-				}
+				MillBatch(gs, []int{opp}, n, nil)
 			}
 			return
 		}

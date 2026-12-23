@@ -143,6 +143,7 @@ const (
 	ReplacementOpRedirect
 	ReplacementOpZoneSubstitute
 	ReplacementOpSkip
+	ReplacementOpAdd
 )
 
 // String renders ReplacementOp for logs / invariant errors.
@@ -156,6 +157,8 @@ func (op ReplacementOp) String() string {
 		return "ZoneSubstitute"
 	case ReplacementOpSkip:
 		return "Skip"
+	case ReplacementOpAdd:
+		return "Add"
 	}
 	return "Double"
 }

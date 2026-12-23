@@ -45,7 +45,7 @@ import (
 // replacements. Returns true if the permanent was actually put into a
 // graveyard (false when prevented/regenerated/redirected).
 func DestroyPermanent(gs *GameState, perm *Permanent, source *Permanent) bool {
-	return destroyPermanentImpl(gs, perm, source, true)
+	return destroyPermanentImpl(gs, perm, source, true, nil)
 }
 
 // DestroyPermanentNoRegen is the "can't be regenerated" variant (CR regeneration restriction:
@@ -55,10 +55,10 @@ func DestroyPermanent(gs *GameState, perm *Permanent, source *Permanent) bool {
 // regeneration shield does NOT save the permanent. Indestructible and shield
 // counters still apply (those are not regeneration).
 func DestroyPermanentNoRegen(gs *GameState, perm *Permanent, source *Permanent) bool {
-	return destroyPermanentImpl(gs, perm, source, false)
+	return destroyPermanentImpl(gs, perm, source, false, nil)
 }
 
-func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, allowRegen bool) bool {
+func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, allowRegen bool, observer CreatureDeathObserver) bool {
 	if gs == nil || perm == nil {
 		return false
 	}
@@ -184,9 +184,9 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 	markPermanentCeaseIfToken(gs, perm)
 	if !perm.IsToken() {
 		finalZone := FireZoneChange(gs, perm, perm.Card, perm.Card.Owner, "battlefield", destZone)
-		FireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", finalZone)
+		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", finalZone, nil, observer)
 	} else {
-		FireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", destZone)
+		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", destZone, nil, observer)
 	}
 
 	// Phase 8: dissolve any Mutate / Meld merge — each constituent card
@@ -204,6 +204,10 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 // exile. Replacement effects may redirect. Commander redirect applies.
 // Unlike destroy, exile is NOT stopped by indestructible.
 func ExilePermanent(gs *GameState, perm *Permanent, source *Permanent) bool {
+	return exilePermanent(gs, perm, source, nil)
+}
+
+func exilePermanent(gs *GameState, perm *Permanent, source *Permanent, instruction *exileInstruction) bool {
 	if gs == nil || perm == nil {
 		return false
 	}
@@ -249,9 +253,9 @@ func ExilePermanent(gs *GameState, perm *Permanent, source *Permanent) bool {
 	markPermanentCeaseIfToken(gs, perm)
 	if !perm.IsToken() {
 		finalZone := FireZoneChange(gs, perm, perm.Card, perm.Card.Owner, "battlefield", destZone)
-		FireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", finalZone)
+		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", finalZone, instruction, nil)
 	} else {
-		FireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", destZone)
+		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", destZone, instruction, nil)
 	}
 
 	// Phase 8: dissolve any Mutate / Meld merge — each constituent card
@@ -502,6 +506,10 @@ func BouncePermanent(gs *GameState, perm *Permanent, source *Permanent, dest str
 //   - fromZone: the source zone ("battlefield", "hand", "library", etc.)
 //   - toZone:   the final destination zone ("graveyard", "exile", "hand", etc.)
 func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone, toZone string) {
+	fireZoneChangeTriggers(gs, perm, card, fromZone, toZone, nil, nil)
+}
+
+func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone, toZone string, instruction *exileInstruction, observer CreatureDeathObserver) {
 	if gs == nil {
 		return
 	}
@@ -572,7 +580,11 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 				"card":            card,
 				"controller_seat": perm.Controller,
 				"to_zone":         toZone,
+				"death_lookback":  observer != nil,
 			})
+			if observer != nil {
+				observer(gs, perm)
+			}
 			// CR §702.46 — Soulshift: return a Spirit from graveyard to hand.
 			CheckSoulshift(gs, perm)
 			// CR §702.92 / §702.93 — Persist / Undying return-on-death. Each
@@ -699,10 +711,10 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 		})
 	}
 
-	// 5. Fire generic "zone_change" for any zone transition from the
-	//    battlefield. Non-battlefield transitions are handled in MoveCard
-	//    (zone_move.go). Used by Ketramose, Necrotic Ooze, Underworld
-	//    Breach, Sidisi Brood Tyrant.
+	// 5. Notify per-card observers of the zone change. MoveCard can also
+	// emit a reason-specific zone_change for a non-battlefield move. The
+	// owner and token fields identify this notification for observers that
+	// count physical cards arriving in a graveyard.
 	if card != nil {
 		zcSeat := -1
 		if perm != nil {
@@ -711,12 +723,24 @@ func FireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 			zcSeat = card.Owner
 		}
 		FireCardTrigger(gs, "zone_change", map[string]interface{}{
-			"seat":      zcSeat,
-			"card":      card.DisplayName(),
-			"from_zone": fromZone,
-			"to_zone":   toZone,
-			"source":    "effect",
+			"seat":       zcSeat,
+			"owner_seat": card.Owner,
+			"is_token":   perm != nil && perm.IsToken(),
+			"card":       card.DisplayName(),
+			"card_data":  card,
+			"from_zone":  fromZone,
+			"to_zone":    toZone,
+			"source":     "effect",
 		})
+	}
+
+	if toZone == "exile" && (fromZone == "graveyard" || fromZone == "battlefield") &&
+		card != nil && (perm == nil || !perm.IsToken()) {
+		if instruction == nil {
+			exileInstruction{count: 1}.fire(gs)
+		} else {
+			instruction.count++
+		}
 	}
 
 	// 6. Fire "land_to_graveyard" for any land card entering a graveyard from
@@ -1117,6 +1141,9 @@ func isTargetStillLegal(gs *GameState, item *StackItem, t Target) bool {
 			return false
 		}
 		if item != nil {
+			if hasCreatureCounterTargets(item) && !gs.IsCreatureOf(t.Permanent) {
+				return false
+			}
 			src := stackItemSourceCard(item)
 			if src != nil && !CanBeTargetedByCombat(gs, t.Permanent, item.Controller, src) {
 				return false

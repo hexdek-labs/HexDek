@@ -165,18 +165,13 @@ func millBasisCount(gs *GameState, src *Permanent, milled int, basis string) (in
 	return whereXCount(gs, src, basis)
 }
 
-// millSeatN mills n cards from seat's library, applying the §614 mill
-// doublers (Bruvac) the same way resolveMill does. Returns cards milled.
+// millSeatN mills n cards from seat's library through the shared grouped
+// mill pipeline (mill-count replacements such as Bruvac, grouped
+// cards_milled event). Returns cards milled.
 func millSeatN(gs *GameState, src *Permanent, seat, n int) int {
-	if n <= 0 {
-		return 0
-	}
-	n *= millDoubleFactor(gs, seat)
 	milled := 0
-	for i := 0; i < n; i++ {
-		if _, ok := gs.millOne(seat); ok {
-			milled++
-		}
+	for _, r := range MillBatch(gs, []int{seat}, n, src) {
+		milled += len(r.Cards)
 	}
 	return milled
 }
