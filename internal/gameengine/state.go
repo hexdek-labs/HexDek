@@ -441,6 +441,10 @@ type GameState struct {
 	// FireDelayedTriggers (turn.go). Mirrors Python game.delayed_triggers.
 	DelayedTriggers []*DelayedTrigger
 
+	// Emblems are the emblems in each player's command zone (CR 114). See
+	// emblems.go.
+	Emblems []*Emblem
+
 	// DelayedAbilityInstances is the InstanceID Phase 8 delayed-trigger
 	// pool per docs/instanceid-system-v2-r60.md §11. Parallel to
 	// DelayedTriggers (callback-based legacy surface): this pool holds
