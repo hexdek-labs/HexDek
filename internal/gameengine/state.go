@@ -1977,6 +1977,13 @@ type Permanent struct {
 	FrontFaceName string
 	BackFaceName  string
 
+	// ChosenCreatureType is the lowercase creature type named for this
+	// permanent's "choose a creature type" ability (Cavern of Souls, Urza's
+	// Incubator, Patchwork Banner, ...). Empty when no choice was made.
+	// Set by SetChosenCreatureType; read by the chosen-type statics and
+	// cost reducers. A new object (blink, copy) makes its own choice.
+	ChosenCreatureType string
+
 	// LinkedExile holds cards this permanent has exiled "until it leaves"
 	// (CR §406.7). Oblivion Ring, Fiend Hunter, Knowledge Pool, Hostage
 	// Taker, etc. append here at ETB; the LTB handler iterates this to

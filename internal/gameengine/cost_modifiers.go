@@ -1148,6 +1148,10 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 				// Goblin Electromancer, …) are never double-counted. See
 				// scaffold_colored_cost_reduce_r63.go.
 				mods = appendColoredCostReduce(mods, card, perm, seatIdx)
+				// #1123 — `cost_reduction_chosen` (Urza's Incubator,
+				// Gathering Stone): spells of the permanent's chosen
+				// creature type cost {N} less.
+				mods = appendChosenTypeCostReduce(mods, card, perm, seatIdx)
 			}
 
 			// Check for generic flags that per-card handlers may have set.

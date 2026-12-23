@@ -2679,29 +2679,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		})
 
 	// -----------------------------------------------------------------
-	// choose_type (58) — "choose a creature type." Real handler
-	// analogous to choose_color: pick a random creature type from a
-	// representative set.
+	// choose_type / choose_creature_type_typed — "choose a creature
+	// type." Stores the choice on the source permanent so "of the chosen
+	// type" readers can consult it (#1123). See chosen_creature_type.go.
 	// -----------------------------------------------------------------
-	case "choose_type":
-		creatureTypes := []string{
-			"human", "elf", "goblin", "merfolk", "zombie",
-			"vampire", "dragon", "angel", "demon", "soldier",
-			"wizard", "cleric", "rogue", "warrior", "beast",
-			"elemental", "spirit", "knight", "cat", "bird",
-		}
-		chosen := creatureTypes[0]
-		if gs.Rng != nil {
-			chosen = creatureTypes[gs.Rng.Intn(len(creatureTypes))]
-		}
-		gs.LogEvent(Event{
-			Kind:   "choose_type",
-			Seat:   controllerSeat(src),
-			Source: sourceName(src),
-			Details: map[string]interface{}{
-				"chosen_type": chosen,
-			},
-		})
+	case "choose_type", "choose_creature_type_typed":
+		resolveChooseCreatureType(gs, src)
 
 	// -----------------------------------------------------------------
 	// attach_pronoun_to (49) — "attach it to target creature." Aura/

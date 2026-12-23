@@ -2865,6 +2865,10 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// ETB +1/+1 counter to be playable). Must run BEFORE the ETB trigger
 	// fan-out so observer triggers (Mentor of the Meek, Hardened Scales,
 	// etc.) see the entering perm in its final counter state.
+	// "As this enters, choose a creature type" is made first so a
+	// chosen-type counter count (Banner of Kinship) and the chosen-type
+	// statics registered below see it (#1123).
+	ApplyAsEntersChooseCreatureType(gs, perm)
 	ApplyStaticETBCounters(gs, perm)
 	// CR §614.1d — generic "enters tapped unless <condition>" static
 	// (checklands / fastlands / slowlands / life- and opponent-count lands).

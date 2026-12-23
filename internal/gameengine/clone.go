@@ -58,6 +58,8 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 			BackFaceAST:   p.BackFaceAST,  // read-only
 			FrontFaceName: p.FrontFaceName,
 			BackFaceName:  p.BackFaceName,
+
+			ChosenCreatureType: p.ChosenCreatureType,
 		}
 		if p.OriginalCard != nil {
 			cp.OriginalCard = cloneCard(p.OriginalCard)
