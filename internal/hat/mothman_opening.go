@@ -9,11 +9,11 @@ import (
 // ChooseOpeningSpell identifies the early Library or ramp play before mana
 // sources are tapped. The turn driver still validates and casts the card.
 func (h *YggdrasilHat) ChooseOpeningSpell(gs *gameengine.GameState, seat int) *gameengine.Card {
-	if !isMothmanPilot(gs, seat) || gs.Turn > 4*len(gs.Seats) {
+	if !isMothmanPilot(gs, seat) {
 		return nil
 	}
 	hand := gs.Seats[seat].Hand
-	if mothmanPermanent(gs, seat, "Sylvan Library") == nil {
+	if gs.Turn <= 4*len(gs.Seats) && mothmanPermanent(gs, seat, "Sylvan Library") == nil {
 		for _, card := range hand {
 			if card != nil && card.DisplayName() == "Sylvan Library" {
 				return card
@@ -26,10 +26,13 @@ func (h *YggdrasilHat) ChooseOpeningSpell(gs *gameengine.GameState, seat int) *g
 // ReserveOpeningMana keeps land choices open through the opening draw.
 // With Library already online, wait to see its cards before making a play.
 func (h *YggdrasilHat) ReserveOpeningMana(gs *gameengine.GameState, seat int) bool {
-	if !isMothmanPilot(gs, seat) || gs.Turn > 3*len(gs.Seats) {
+	if !isMothmanPilot(gs, seat) {
 		return false
 	}
-	return h.ChooseOpeningSpell(gs, seat) != nil || mothmanPermanent(gs, seat, "Sylvan Library") != nil
+	if gs.Turn <= 5*len(gs.Seats) && mothmanPermanent(gs, seat, "Sylvan Library") != nil {
+		return true
+	}
+	return gs.Turn <= 3*len(gs.Seats) && h.ChooseOpeningSpell(gs, seat) != nil
 }
 
 func mothmanOpeningLand(gs *gameengine.GameState, seat int, lands []*gameengine.Card, spell *gameengine.Card) *gameengine.Card {

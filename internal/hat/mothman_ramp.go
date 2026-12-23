@@ -3,10 +3,13 @@ package hat
 import "github.com/hexdek/hexdek/internal/gameengine"
 
 func mothmanEarlyRamp(gs *gameengine.GameState, seat int, cards []*gameengine.Card) *gameengine.Card {
-	if !isMothmanPilot(gs, seat) || gs.Turn > 4*len(gs.Seats) {
+	if !isMothmanPilot(gs, seat) || gs.Turn > 5*len(gs.Seats) {
 		return nil
 	}
 	for _, card := range cards {
+		if card == nil {
+			continue
+		}
 		switch card.DisplayName() {
 		case "Farseek", "Nature's Lore", "Rampant Growth":
 			return card
