@@ -275,6 +275,10 @@ func CastFromZone(
 	// CR §601.2c target legality at announcement (mirrors CastSpell). See
 	// ValidateTargetsAtAnnouncement for the §115.2 / §702.11 / §702.16 /
 	// §702.18 contract this enforces.
+	targets, targetErr := planRequiredPlayerSpellTargets(gs, seatIdx, card, targets)
+	if targetErr != nil {
+		return nil, targetErr
+	}
 	if len(targets) > 0 {
 		if err := ValidateTargetsAtAnnouncement(gs, seatIdx, card, targets, nil); err != nil {
 			return nil, err
@@ -319,10 +323,25 @@ func CastFromZone(
 	// from-graveyard grants). Context derives from the source zone so
 	// zone-specific reducers compose. Life-cost casts (Bolas's Citadel) pay
 	// life, not mana, so this is a no-op for that branch.
-	manaCost = EffectiveAlternativeCost(gs, card, seatIdx, manaCost, CastContext{
-		FromGraveyard: zone == ZoneGraveyard,
-		FromExile:     zone == ZoneExile,
-	})
+	var chosenX int
+	var payment ColoredManaPool
+	grant := GetZoneCastGrant(gs, card)
+	printedXFlashback := variableMillFlashbackCost(card) != "" && zone == ZoneGraveyard &&
+		perm.Keyword == "flashback" && perm.LifeCostInsteadOfMana == 0 && HasFlashback(card) &&
+		(grant == nil || grant.ManaCost < 0) && (perm.ManaCost < 0 || manaCost == FlashbackCost(card))
+	if printedXFlashback {
+		var err error
+		chosenX, manaCost, payment, err = planVariableFlashbackMana(gs, seatIdx, card, manaCost)
+		if err != nil {
+			addToZone(seat, card, zone)
+			return nil, err
+		}
+	} else {
+		manaCost = EffectiveAlternativeCost(gs, card, seatIdx, manaCost, CastContext{
+			FromGraveyard: zone == ZoneGraveyard,
+			FromExile:     zone == ZoneExile,
+		})
+	}
 	if perm.LifeCostInsteadOfMana > 0 {
 		if seat.Life <= perm.LifeCostInsteadOfMana {
 			// Put card back.
@@ -337,8 +356,13 @@ func CastFromZone(
 			addToZone(seat, card, zone)
 			return nil, &CastError{Reason: "insufficient_mana"}
 		}
-		seat.ManaPool -= manaCost
-		SyncManaAfterSpend(seat)
+		if printedXFlashback {
+			*EnsureTypedPool(seat) = payment
+			seat.ManaPool = payment.Total()
+		} else {
+			seat.ManaPool -= manaCost
+			SyncManaAfterSpend(seat)
+		}
 		if manaCost > 0 {
 			gs.LogEvent(Event{
 				Kind:   "pay_mana",
@@ -415,6 +439,7 @@ func CastFromZone(
 		Effect:     eff,
 		Targets:    targets,
 		CastZone:   zone,
+		ChosenX:    chosenX,
 		CostMeta:   map[string]interface{}{},
 	}
 	if perm.ExileOnResolve {
