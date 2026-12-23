@@ -317,6 +317,7 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		Source:     src,
 		Effect:     effect,
 		Kind:       "triggered",
+		Trigger:    trig,
 	}
 	if interveningIf != nil {
 		item.CostMeta = map[string]interface{}{"intervening_if": interveningIf}
@@ -2482,7 +2483,15 @@ func ResolveStackTop(gs *GameState) {
 				Flags:      map[string]int{},
 			}
 		}
+		if item.Trigger != nil {
+			// Reflexive follower (CR 603.12): clear the outcome slot so
+			// only THIS effect's self-verdict is read afterwards.
+			clearEffectOutcome(gs)
+		}
 		ResolveEffect(gs, src, item.Effect)
+		if item.Trigger != nil {
+			fireReflexiveFollower(gs, item)
+		}
 	}
 
 	if isSpell && item.Card != nil {
