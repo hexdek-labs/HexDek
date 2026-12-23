@@ -27,12 +27,7 @@ func mahadiEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 	if activeSeat != perm.Controller {
 		return
 	}
-	count := 0
-	for _, s := range gs.Seats {
-		if s != nil {
-			count += s.Turn.CreaturesDied
-		}
-	}
+	count := gs.TurnDeaths
 	if count <= 0 {
 		return
 	}

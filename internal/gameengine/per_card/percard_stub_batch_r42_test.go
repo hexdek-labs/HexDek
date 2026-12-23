@@ -26,7 +26,7 @@ import (
 func TestShikoNarset_FlurryCopyBranchOnSecondInstantOrSorcery(t *testing.T) {
 	gs := newGame(t, 2)
 	shiko := stampCreaturePT(addPerm(gs, 0, "Shiko and Narset, Unified", "creature", "legendary"), 3, 3)
-	gs.Seats[0].Flags = map[string]int{"spells_cast_this_turn": 2}
+	gs.Seats[0].Turn.SpellsCast = 2
 
 	spell := &gameengine.Card{Name: "Lightning Bolt", Owner: 0, Types: []string{"instant"}}
 	shikoNarsetFlurry(gs, shiko, map[string]interface{}{
@@ -46,7 +46,7 @@ func TestShikoNarset_FlurryCopyBranchOnSecondInstantOrSorcery(t *testing.T) {
 func TestShikoNarset_FlurryDrawBranchOnSecondCreatureSpell(t *testing.T) {
 	gs := newGame(t, 2)
 	shiko := stampCreaturePT(addPerm(gs, 0, "Shiko and Narset, Unified", "creature", "legendary"), 3, 3)
-	gs.Seats[0].Flags = map[string]int{"spells_cast_this_turn": 2}
+	gs.Seats[0].Turn.SpellsCast = 2
 	addLibrary(gs, 0, "Counterspell")
 	preHand := len(gs.Seats[0].Hand)
 
@@ -65,7 +65,7 @@ func TestShikoNarset_FlurryDrawBranchOnSecondCreatureSpell(t *testing.T) {
 func TestShikoNarset_DoesNotFireOnFirstSpell(t *testing.T) {
 	gs := newGame(t, 2)
 	shiko := stampCreaturePT(addPerm(gs, 0, "Shiko and Narset, Unified", "creature", "legendary"), 3, 3)
-	gs.Seats[0].Flags = map[string]int{"spells_cast_this_turn": 1}
+	gs.Seats[0].Turn.SpellsCast = 1
 	addLibrary(gs, 0, "Counterspell")
 
 	spell := &gameengine.Card{Name: "Lightning Bolt", Owner: 0, Types: []string{"instant"}}
@@ -83,7 +83,7 @@ func TestShikoNarset_DoesNotFireOnFirstSpell(t *testing.T) {
 func TestShikoNarset_IgnoresOpponentCasts(t *testing.T) {
 	gs := newGame(t, 2)
 	shiko := stampCreaturePT(addPerm(gs, 0, "Shiko and Narset, Unified", "creature", "legendary"), 3, 3)
-	gs.Seats[1].Flags = map[string]int{"spells_cast_this_turn": 2}
+	gs.Seats[1].Turn.SpellsCast = 2
 	addLibrary(gs, 0, "Counterspell")
 
 	spell := &gameengine.Card{Name: "Lightning Bolt", Owner: 1, Types: []string{"instant"}}

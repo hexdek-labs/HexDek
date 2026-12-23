@@ -48,15 +48,11 @@ func archmageAscensionEndStep(gs *gameengine.GameState, perm *gameengine.Permane
 	}
 	drawn := seat.Turn.CardsDrawn
 	if drawn < 2 {
-		if seat.Flags != nil && seat.Flags["cards_drawn_this_turn"] >= 2 {
-			drawn = seat.Flags["cards_drawn_this_turn"]
-		} else {
-			emitFail(gs, slug, perm.Card.DisplayName(), "drew_less_than_two_this_turn", map[string]interface{}{
-				"seat":  seatIdx,
-				"drawn": drawn,
-			})
-			return
-		}
+		emitFail(gs, slug, perm.Card.DisplayName(), "drew_less_than_two_this_turn", map[string]interface{}{
+			"seat":  seatIdx,
+			"drawn": drawn,
+		})
+		return
 	}
 	if perm.Counters == nil {
 		perm.Counters = map[string]int{}

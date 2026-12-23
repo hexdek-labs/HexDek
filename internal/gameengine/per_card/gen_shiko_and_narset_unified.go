@@ -18,8 +18,8 @@ import (
 //   - Flying, vigilance: AST keyword pipeline.
 //   - "spell_cast" trigger gated on caster == controller AND it being
 //     the second spell cast by the controller this turn — read from
-//     seat.Flags["spells_cast_this_turn"], which IncrementCastCount
-//     bumps BEFORE this trigger fires.
+//     seat.Turn.SpellsCast, which IncrementCastCount bumps BEFORE this
+//     trigger fires (reset for every seat each game turn).
 //   - Copy-or-draw branch: copying a targeted spell with re-chosen
 //     targets needs the engine's spell-copy pipeline (a per-card
 //     handler can't synthesise a new StackItem with re-chosen targets
@@ -46,7 +46,7 @@ func shikoNarsetFlurry(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	if seat == nil || seat.Lost {
 		return
 	}
-	if seat.Flags == nil || seat.Flags["spells_cast_this_turn"] != 2 {
+	if seat.Turn.SpellsCast != 2 {
 		return
 	}
 	card, _ := ctx["card"].(*gameengine.Card)

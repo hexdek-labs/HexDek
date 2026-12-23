@@ -1320,14 +1320,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			case "fateful hour":
 				conditionMet = gs.Seats[controller].Life <= 5
 			case "morbid":
-				conditionMet = func() bool {
-					for _, s := range gs.Seats {
-						if s != nil && s.Turn.CreaturesDied > 0 {
-							return true
-						}
-					}
-					return false
-				}()
+				conditionMet = gs.TurnDeaths > 0
 			case "threshold":
 				conditionMet = len(gs.Seats[controller].Graveyard) >= 7
 			default:

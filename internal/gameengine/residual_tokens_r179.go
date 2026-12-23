@@ -846,13 +846,7 @@ func residualTokenCount(gs *GameState, src *Permanent, seat int, phrase string) 
 
 	case p == "creature that died this turn" || p == "creatures that died this turn" ||
 		p == "number of creatures that died this turn":
-		n := 0
-		for _, st := range gs.Seats {
-			if st != nil {
-				n += st.Turn.CreaturesDied
-			}
-		}
-		return n, true
+		return gs.TurnDeaths, true
 
 	case p == "experience counter you have" || p == "experience counters you have" ||
 		p == "number of experience counters you have":

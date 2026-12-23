@@ -728,12 +728,10 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		return src.Counters[kind] > 0
 
 	case "creature_died_this_turn", "morbid":
-		// CR §702 morbid. gs.Flags["creature_died_this_turn"] is
-		// maintained by zone_change.go for both death paths.
-		if gs == nil || gs.Flags == nil {
-			return false
-		}
-		return gs.Flags["creature_died_this_turn"] > 0
+		// Morbid: "if a creature died this turn" — any creature, any
+		// seat, during the current game turn. gs.TurnDeaths is bumped by
+		// zone_change.go on both death paths and reset at turn start.
+		return gs != nil && gs.TurnDeaths > 0
 
 	case "fateful_hour":
 		// Fateful hour — controller at 5 or less life.

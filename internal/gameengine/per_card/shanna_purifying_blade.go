@@ -20,9 +20,8 @@ import (
 //     min(turn,5) since we don't have access to the precise free-mana
 //     bookkeeping in this trigger window). Draw that many cards.
 //
-// Life-gained-this-turn tracking lives on seat.Flags["life_gained_this_turn"]
-// — a counter the engine bumps on each gain_life event. We emitPartial
-// when the engine doesn't expose this counter (older builds).
+// Life gained this turn is seat.Turn.LifeGained, bumped by GainLife and
+// reset for every seat at each game turn start.
 func registerShannaPurifyingBlade(r *Registry) {
 	r.OnTrigger("Shanna, Purifying Blade", "end_step", shannaPurifyingEndStep)
 }

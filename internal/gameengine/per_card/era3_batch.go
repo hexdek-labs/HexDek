@@ -790,10 +790,7 @@ func willScionEra3Activate(gs *gameengine.GameState, src *gameengine.Permanent, 
 	if seat == nil {
 		return
 	}
-	gain := 0
-	if seat.Flags != nil {
-		gain = seat.Flags["life_gained_this_turn"]
-	}
+	gain := seat.Turn.LifeGained
 	if seat.Flags == nil {
 		seat.Flags = map[string]int{}
 	}
