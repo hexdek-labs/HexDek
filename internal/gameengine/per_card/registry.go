@@ -2698,6 +2698,8 @@ func registerDefaults() {
 	// Live gap list — the five Fate Reforged Sieges (choose Khans or
 	// Dragons; both modes were inert).
 	registerSieges(Global())
+	// Live gap list — Ertai Resurrected's modal ETB (modal_header_typed).
+	registerErtaiResurrected(Global())
 }
 
 func init() {
