@@ -267,9 +267,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		gs.InvalidateCharacteristicsCache()
 		gameengine.FireDelayedTriggers(gs, gs.Phase, gs.Step)
 		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-		gameengine.FireCardTrigger(gs, "upkeep_controller", map[string]interface{}{
-			"active_seat": active,
-		})
+		// FirePhaseTriggers (just above) already fans out the per_card
+		// "upkeep" handlers, which share the canonical event with
+		// "upkeep_controller"; firing it again here ran every such handler
+		// twice per step (The One Ring drained double, Nekusar drew two).
 		// CR §702.62a/§702.63a/§702.32a — at the beginning of the active player's
 		// upkeep, count down the time-counter family: suspend (remove a time
 		// counter from each suspended card, casting it for free at zero) and
@@ -344,9 +345,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			}
 		}
 		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-		gameengine.FireCardTrigger(gs, "draw_step_controller", map[string]interface{}{
-			"active_seat": active,
-		})
+		// FirePhaseTriggers (just above) already fans out the per_card
+		// "draw_step" handlers, which share the canonical event with
+		// "draw_step_controller"; firing it again here ran every such handler
+		// twice per step (The One Ring drained double, Nekusar drew two).
 		gameengine.StateBasedActions(gs)
 		// Drain triggers from draw step (e.g., Orcish Bowmasters).
 		drainStack(gs)
@@ -439,9 +441,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 					},
 				})
 				gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-				gameengine.FireCardTrigger(gs, "upkeep_controller", map[string]interface{}{
-					"active_seat": active,
-				})
+				// FirePhaseTriggers (just above) already fans out the per_card
+				// "upkeep" handlers, which share the canonical event with
+				// "upkeep_controller"; firing it again here ran every such handler
+				// twice per step (The One Ring drained double, Nekusar drew two).
 				gameengine.StateBasedActions(gs)
 				drainStack(gs)
 			}
@@ -505,9 +508,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 
 		gs.Phase, gs.Step = "beginning", "upkeep"
 		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
-		gameengine.FireCardTrigger(gs, "upkeep_controller", map[string]interface{}{
-			"active_seat": active,
-		})
+		// FirePhaseTriggers (just above) already fans out the per_card
+		// "upkeep" handlers, which share the canonical event with
+		// "upkeep_controller"; firing it again here ran every such handler
+		// twice per step (The One Ring drained double, Nekusar drew two).
 		gameengine.StateBasedActions(gs)
 		drainStack(gs)
 		if gs.CheckEnd() || seat.Lost {
