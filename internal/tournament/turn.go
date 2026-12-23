@@ -3,6 +3,7 @@ package tournament
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -910,6 +911,27 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 	seat := gs.Seats[seatIdx]
 	if !seatCanAct(seat) {
 		return
+	}
+
+	if precombat && canPlayAnotherLand(gs, seatIdx) {
+		if policy, ok := seat.Hat.(interface {
+			ChoosePreLandSpell(*gameengine.GameState, int) *gameengine.Card
+		}); ok {
+			if card := policy.ChoosePreLandSpell(gs, seatIdx); card != nil {
+				cost := gameengine.CalculateTotalCost(gs, card, seatIdx)
+				reserve := reservedCyclingLand(gs, seat)
+				plan, ok := gameengine.PlanFixedLandSpellPayment(seat, card, cost, seat.Battlefield, reserve)
+				if !ok || !tapPlannedManaLands(gs, seat, plan) {
+					tapAllManaSources(gs, seat)
+				}
+				if slices.Contains(buildCastableList(gs, seatIdx), card) {
+					_ = gameengine.CastSpell(gs, seatIdx, card, nil)
+				}
+				if gs.CheckEnd() || !seatCanAct(seat) {
+					return
+				}
+			}
+		}
 	}
 
 	// CR §305.2 — play up to the land-drop allowance (base 1 + extra land

@@ -93,3 +93,75 @@ func (h *YggdrasilHat) orderMothmanRadiation(gs *gameengine.GameState, seat int,
 		triggers[radiation], triggers[connections] = triggers[connections], triggers[radiation]
 	}
 }
+
+// ChoosePreLandSpell can deploy Bruvac before the land drop on a planned
+// Windfall turn. With no affordable reload, ordinary priorities apply.
+func (h *YggdrasilHat) ChoosePreLandSpell(gs *gameengine.GameState, seat int) *gameengine.Card {
+	if !mothmanWantsWindfall(gs, seat) || !mothmanBogHasGraveyard(gs, seat) {
+		return nil
+	}
+	player := gs.Seats[seat]
+	bruvac := mothmanCardInHand(player, "Bruvac the Grandiloquent")
+	windfall := mothmanCardInHand(player, "Windfall")
+	if bruvac == nil || windfall == nil || mothmanCardInHand(player, "Bojuka Bog") == nil ||
+		mothmanPermanent(gs, seat, "Bruvac the Grandiloquent") != nil {
+		return nil
+	}
+	if !canFundWindfallAndBruvac(gs, player, windfall, bruvac) {
+		return nil
+	}
+	return bruvac
+}
+
+func mothmanCardInHand(player *gameengine.Seat, name string) *gameengine.Card {
+	for _, card := range player.Hand {
+		if card != nil && card.DisplayName() == name {
+			return card
+		}
+	}
+	return nil
+}
+
+func mothmanBogHasGraveyard(gs *gameengine.GameState, seat int) bool {
+	for _, opponent := range gs.Opponents(seat) {
+		if len(gs.Seats[opponent].Graveyard) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func mothmanWantsWindfall(gs *gameengine.GameState, seat int) bool {
+	if !isMothmanPilot(gs, seat) {
+		return false
+	}
+	largest := mothmanLargestOpponentHand(gs, seat)
+	return largest >= 5 && largest >= len(gs.Seats[seat].Hand)+2
+}
+
+func mothmanWindfallCast(gs *gameengine.GameState, seat int, castable []*gameengine.Card) *gameengine.Card {
+	if !mothmanWantsWindfall(gs, seat) {
+		return nil
+	}
+	player := gs.Seats[seat]
+	windfall := mothmanCardInHand(player, "Windfall")
+	if windfall == nil || !slices.Contains(castable, windfall) {
+		return nil
+	}
+	if bruvac := mothmanCardInHand(player, "Bruvac the Grandiloquent"); bruvac != nil &&
+		slices.Contains(castable, bruvac) && mothmanPermanent(gs, seat, "Bruvac the Grandiloquent") == nil {
+		if canFundWindfallAndBruvac(gs, player, windfall, bruvac) {
+			return bruvac
+		}
+	}
+	return windfall
+}
+
+func canFundWindfallAndBruvac(gs *gameengine.GameState, player *gameengine.Seat, windfall, bruvac *gameengine.Card) bool {
+	combined := &gameengine.Card{
+		CMC:            gameengine.ManaCostOf(bruvac) + gameengine.ManaCostOf(windfall),
+		ManaCostString: bruvac.ManaCostString + windfall.ManaCostString,
+	}
+	cost := gameengine.CalculateTotalCost(gs, bruvac, player.Idx) + gameengine.CalculateTotalCost(gs, windfall, player.Idx)
+	return gameengine.CanPayCounterResponse(gameengine.AvailableResponseManaEstimate(gs, player), combined, cost, false)
+}

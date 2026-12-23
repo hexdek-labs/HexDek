@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"sort"
 	"strings"
 
@@ -4765,6 +4766,16 @@ func (h *YggdrasilHat) ChooseLandToPlay(gs *gameengine.GameState, seatIdx int, l
 		return lands[0]
 	}
 
+	if mothmanWantsWindfall(gs, seatIdx) && mothmanBogHasGraveyard(gs, seatIdx) {
+		player := gs.Seats[seatIdx]
+		windfall := mothmanCardInHand(player, "Windfall")
+		bog := mothmanCardInHand(player, "Bojuka Bog")
+		if windfall != nil && bog != nil && slices.Contains(lands, bog) &&
+			gameengine.CanPayColoredCost(gameengine.AvailableResponseManaEstimate(gs, player), windfall) {
+			return bog
+		}
+	}
+
 	if spell := h.ChooseOpeningSpell(gs, seatIdx); spell != nil {
 		if land := mothmanOpeningLand(gs, seatIdx, lands, spell); land != nil {
 			h.emitDecisionEvent(gs, seatIdx, "opening_land", map[string]interface{}{
@@ -5009,6 +5020,10 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 	}
 
 	if card := mothmanComboCast(gs, seatIdx, pool); card != nil {
+		return card
+	}
+
+	if card := mothmanWindfallCast(gs, seatIdx, pool); card != nil {
 		return card
 	}
 
