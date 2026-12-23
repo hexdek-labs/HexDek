@@ -47,7 +47,21 @@ var (
 	// does not double-apply on cards whose per_card handler already deals
 	// the rider itself (Ancient Tomb deals its own 2 damage).
 	HasActivatedHook func(cardName string) bool
+	// HasActivatedOwnerHook reports whether the card's per_card OnActivated
+	// handler declared that it fully implements the activated effects
+	// (Registry.OwnsActivatedEffect). The dispatcher then skips the AST
+	// effect after the hook so the ability is not applied twice.
+	HasActivatedOwnerHook func(cardName string) bool
 )
+
+// PerCardOwnsActivatedEffect reports whether the per_card handler owns the
+// card's activated-ability effects. Safe when the hook is nil.
+func PerCardOwnsActivatedEffect(cardName string) bool {
+	if HasActivatedOwnerHook == nil {
+		return false
+	}
+	return HasActivatedOwnerHook(cardName)
+}
 
 // PerCardOwnsActivated reports whether a per_card OnActivated handler is
 // registered for the card. Safe to call when HasActivatedHook is nil.

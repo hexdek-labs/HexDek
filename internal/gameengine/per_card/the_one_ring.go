@@ -41,6 +41,10 @@ func registerTheOneRing(r *Registry) {
 	// push so the ability neither double-fires nor reports a false gap.
 	r.OwnsETBTrigger("The One Ring")
 	r.OnActivated("The One Ring", theOneRingActivated)
+	// The handler does the whole "{T}: put a burden counter, then draw a
+	// card for each burden counter" — the AST CounterMod must not add a
+	// second burden counter after it.
+	r.OwnsActivatedEffect("The One Ring")
 	r.OnTrigger("The One Ring", "upkeep_controller", theOneRingUpkeep)
 }
 
@@ -148,17 +152,22 @@ func theOneRingActivated(gs *gameengine.GameState, src *gameengine.Permanent, ab
 	if gs == nil || src == nil {
 		return
 	}
-	if src.Tapped {
-		emitFail(gs, slug, "The One Ring", "already_tapped", nil)
-		return
+	// The live dispatcher (ActivateAbility) pays {T} before the hook runs,
+	// so the old unconditional "already tapped → abort" gate made the
+	// ring draw NOTHING on every real activation (only the AST half ran:
+	// one burden counter, no cards). Pay the tap here only when the
+	// dispatcher could not have (direct hook invocation, no AST node).
+	if !dispatcherHandledActivationCosts(src, abilityIdx) {
+		if src.Tapped {
+			emitFail(gs, slug, "The One Ring", "already_tapped", nil)
+			return
+		}
+		src.Tapped = true
 	}
 	seat := src.Controller
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-
-	// Pay the tap cost.
-	src.Tapped = true
 
 	// Put a burden counter on The One Ring.
 	src.AddCounter("burden", 1)
