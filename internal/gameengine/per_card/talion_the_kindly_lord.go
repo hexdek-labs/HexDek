@@ -27,6 +27,10 @@ import (
 //     any match fires the drain+draw.
 func registerTalionTheKindlyLord(r *Registry) {
 	r.OnETB("Talion, the Kindly Lord", talionETB)
+	// This OnETB fully implements the printed self-ETB / as-enters
+	// ability, which the generic AST path cannot resolve (parser_gap on
+	// every entry) — suppress the AST push.
+	r.OwnsETBTrigger("Talion, the Kindly Lord")
 	r.OnTrigger("Talion, the Kindly Lord", "spell_cast", talionOnSpellCast)
 }
 

@@ -29,6 +29,10 @@ import (
 //     (Ulrich Back-Fight precedent); SBAs clear lethals later.
 func registerNessianWildsRavager(r *Registry) {
 	r.OnETB("Nessian Wilds Ravager", nessianWildsRavagerETB)
+	// This OnETB fully implements the printed self-ETB / as-enters
+	// ability, which the generic AST path cannot resolve (parser_gap on
+	// every entry) — suppress the AST push.
+	r.OwnsETBTrigger("Nessian Wilds Ravager")
 }
 
 func nessianWildsRavagerETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
