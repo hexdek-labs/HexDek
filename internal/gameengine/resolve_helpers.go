@@ -2691,6 +2691,16 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// type." Stores the choice on the source permanent so "of the chosen
 	// type" readers can consult it (#1123). See chosen_creature_type.go.
 	// -----------------------------------------------------------------
+	case "choose":
+		// "choose a color [other than X]" — see chosen_color.go. The other
+		// `choose` forms (faction / card type / number / direction) have no
+		// reader yet and stay visible as gaps.
+		if strings.EqualFold(modArgString(e.Args, 0), "color") {
+			resolveChooseColor(gs, src)
+		} else {
+			resolveModificationGap(gs, src, e)
+		}
+
 	case "choose_type", "choose_creature_type_typed":
 		resolveChooseCreatureType(gs, src)
 

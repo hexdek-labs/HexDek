@@ -1984,6 +1984,10 @@ type Permanent struct {
 	// cost reducers. A new object (blink, copy) makes its own choice.
 	ChosenCreatureType string
 
+	// ChosenColor is the WUBRG letter named by this permanent's "choose a
+	// color" ability (the Baldur's Gate lands). Empty when none was made.
+	ChosenColor string
+
 	// LinkedExile holds cards this permanent has exiled "until it leaves"
 	// (CR §406.7). Oblivion Ring, Fiend Hunter, Knowledge Pool, Hostage
 	// Taker, etc. append here at ETB; the LTB handler iterates this to
