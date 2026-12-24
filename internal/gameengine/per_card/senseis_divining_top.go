@@ -8,32 +8,19 @@ import (
 
 // registerSenseisDiviningTop wires up Sensei's Divining Top.
 //
-// Oracle text:
+// Oracle text (current):
 //
-//	{T}: Look at the top three cards of your library, then put them
-//	back in any order.
-//	{T}: Draw a card, then put Sensei's Divining Top on top of its
-//	owner's library.
-//	{1}: Return Sensei's Divining Top to its owner's hand.
+//	{1}: Look at the top three cards of your library, then put them back
+//	in any order.
+//	{T}: Draw a card, then put this artifact on top of its owner's
+//	library.
 //
-// The most universal "enable scry" card in cEDH. Paired with any
-// shuffle effect (fetchlands, tutor, Brainstorm), Top offers 3-deep
-// knowledge refresh every activation. Not a combo piece in modern
-// cEDH (combo'd top lists are too expensive to go over 4 mana a turn)
-// but played in every control shell.
-//
-// Batch #2 scope:
-//   - OnActivated(0, ...) — "look + reorder" mode. MVP: take top 3
-//     cards, re-sort in a way that's a no-op in the observation model
-//     (library is already deterministic). We log the activation for
-//     credit assignment but don't physically shuffle.
-//   - OnActivated(1, ...) — "draw + place on top" mode. Draw 1 card,
-//     then remove Top from battlefield and put at top of its owner's
-//     library.
-//   - OnActivated(2, ...) — "{1}: return to hand" mode.
-//
-// Tap enforcement is lax for activation 0 and 1 (caller pays tap).
-// The return-to-hand mode (2) doesn't need a tap.
+// #1292: the handler was written from an older three-ability reading
+// ({T} look, {T} draw, {1} return to hand). The engine pays the printed
+// cost from the AST before the handler runs, so the draw ability found
+// Top already tapped and returned without drawing, and the {1} look
+// ability wrongly tapped Top. Ability indexes follow the card's AST:
+// 0 = look, 1 = draw and put on top. Costs are the engine's job.
 func registerSenseisDiviningTop(r *Registry) {
 	r.OnActivated("Sensei's Divining Top", senseisDiviningTopActivate)
 }
@@ -42,20 +29,16 @@ func senseisDiviningTopActivate(gs *gameengine.GameState, src *gameengine.Perman
 	if gs == nil || src == nil {
 		return
 	}
-	// Abilities 0 and 1 cost {T}; ability 2 ({1}: return to hand) does not.
-	if abilityIdx == 0 || abilityIdx == 1 {
-		if src.Tapped {
-			return
-		}
-		src.Tapped = true
-	}
 	seat := src.Controller
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return
+	}
 	s := gs.Seats[seat]
 	switch abilityIdx {
 	case 0:
-		// Look + reorder top 3. MVP: shuffle the top 3 using gs.Rng
-		// (deterministic under the game's seed). The real policy would
-		// be exposed to Hat.
+		// Look at the top three and put them back in any order. No
+		// ordering policy is exposed to the AI yet; reorder with the
+		// game's seeded RNG.
 		const slug = "senseis_top_look_three"
 		n := 3
 		if n > len(s.Library) {
@@ -76,24 +59,12 @@ func senseisDiviningTopActivate(gs *gameengine.GameState, src *gameengine.Perman
 			"library_len": len(s.Library),
 		})
 	case 1:
-		// Draw + place on top of library via BouncePermanent (dest=library_top)
-		// for proper zone-change handling: replacement effects, LTB triggers,
-		// commander redirect.
+		// Draw, then put Top on top of its owner's library via
+		// BouncePermanent (replacement effects, LTB triggers, commander
+		// redirect).
 		const slug = "senseis_top_draw_and_self_top"
 		drawOne(gs, seat, src.Card.DisplayName())
 		if !gameengine.BouncePermanent(gs, src, src, "library_top") {
-			emitFail(gs, slug, src.Card.DisplayName(), "not_on_battlefield", nil)
-			return
-		}
-		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-			"seat":  seat,
-			"owner": src.Owner,
-		})
-	case 2:
-		// {1}: return Top from battlefield to owner's hand via BouncePermanent
-		// for proper zone-change handling.
-		const slug = "senseis_top_bounce_self"
-		if !gameengine.BouncePermanent(gs, src, src, "hand") {
 			emitFail(gs, slug, src.Card.DisplayName(), "not_on_battlefield", nil)
 			return
 		}
