@@ -4141,8 +4141,41 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// Pick a target creature and attach src to it. For auras/equipment
 		// the AttachedTo pointer tracks the host permanent.
 		targetName := ""
-		if src != nil {
-			targets := pickTargetFromModArgs(gs, src, e.Args)
+		// #1321 (Pre-War Formalwear: "return target creature card … to the
+		// battlefield and attach this Equipment to it"). A bare attach step
+		// attaches to the object the preceding step produced; if that step
+		// found nothing, there is nothing to attach to. The old default
+		// picked an OPPONENT's creature.
+		bareAttach := len(e.Args) == 0
+		if src != nil && bareAttach && priorActionOutcome(gs) == PriorActionFailed {
+			gs.LogEvent(Event{
+				Kind:   "attach_skipped",
+				Seat:   controllerSeat(src),
+				Source: sourceName(src),
+				Details: map[string]interface{}{
+					"sub_kind": e.ModKind,
+					"reason":   "prior_step_found_nothing",
+				},
+			})
+			break
+		}
+		chained := false
+		if src != nil && bareAttach {
+			if p := chainReferentPermanent(gs); p != nil && p != src && p.IsCreature() {
+				src.AttachedTo = p
+				chained = true
+				if p.Card != nil {
+					targetName = p.Card.DisplayName()
+				}
+			}
+		}
+		if src != nil && !chained {
+			var targets []Target
+			if bareAttach {
+				targets = pickCreatureTargets(gs, src, false)
+			} else {
+				targets = pickTargetFromModArgs(gs, src, e.Args)
+			}
 			for _, t := range targets {
 				if t.Kind == TargetKindPermanent && t.Permanent != nil && t.Permanent != src {
 					src.AttachedTo = t.Permanent
