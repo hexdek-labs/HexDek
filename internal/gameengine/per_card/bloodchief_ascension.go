@@ -1,117 +1,92 @@
 package per_card
 
-import (
-	"github.com/hexdek/hexdek/internal/gameengine"
-)
+import "github.com/hexdek/hexdek/internal/gameengine"
 
-// registerBloodchiefAscension wires Bloodchief Ascension.
-//
-// Oracle text (Scryfall, verified 2026-05-16 via hexdek.dev oracle):
-//
-//	At the beginning of each end step, if an opponent lost 2 or more
-//	life this turn, you may put a quest counter on this enchantment.
-//	(Damage causes loss of life.)
-//	Whenever a card enters an opponent's graveyard from any source and
-//	this enchantment has three or more quest counters, you may have
-//	that player lose 2 life and you gain 2 life.
-//
-// Implementation (Muninn gap #4 — 223,731 hits):
-//   - OnTrigger("end_step"): scan every opponent's Seat.Flags
-//     ["life_lost_this_turn"] (maintained by LoseLife / DealDamage). If any
-//     opponent crossed the 2-life threshold this turn, add a "quest"
-//     counter. Fires on every player's end step ("each end step").
-//   - OnTrigger("zone_change"): consume the owner-aware notification when a card lands in an opponent's
-//     graveyard and the enchantment carries 3+ quest counters, drain 2
-//     life from that opponent and gain 2 for the controller. AI policy
-//     always opts in — the upside is monotone and the cost is zero.
-//   - "you may" choice is auto-accepted both halves — this is a
-//     deliberate AI policy choice (quest counter is strictly upside;
-//     drain is monotone life-swing), NOT a missing engine feature.
-//     R60 batch 4: dropped the stale "may_choice_auto_accepted"
-//     emitPartials that read as gaps in audit tooling.
+// Both printed triggers contain an intervening-if condition.
+// Evaluate eligibility at the event, then recheck on resolution. The
+// simulator retains the existing policy of accepting both optional effects.
 func registerBloodchiefAscension(r *Registry) {
-	r.OnTrigger("Bloodchief Ascension", "end_step", bloodchiefAscensionEndStep)
-	r.OnTrigger("Bloodchief Ascension", "zone_change", bloodchiefAscensionDrain)
+	r.OnTriggerCollector("Bloodchief Ascension", "end_step", bloodchiefAscensionEndStep)
+	r.OnTriggerCollector("Bloodchief Ascension", "zone_change", bloodchiefAscensionDrain)
 }
 
-func bloodchiefAscensionEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "bloodchief_ascension_end_step_quest"
-	if gs == nil || perm == nil || ctx == nil {
-		return
-	}
-	controller := perm.Controller
-	if controller < 0 || controller >= len(gs.Seats) {
-		return
-	}
+func bloodchiefCanTrigger(gs *gameengine.GameState, perm *gameengine.Permanent) bool {
+	return gs != nil && perm != nil && perm.Card != nil &&
+		!perm.PhasedOut && !gameengine.IsFaceDown(perm) &&
+		!gs.HasLostAllAbilities(perm) && !gameengine.SeatHasLeftGame(gs, perm.Controller)
+}
 
-	threshold := false
+func bloodchiefOpponentLostLife(gs *gameengine.GameState, controller int) bool {
 	for _, oppSeat := range gs.Opponents(controller) {
 		if oppSeat < 0 || oppSeat >= len(gs.Seats) {
 			continue
 		}
 		os := gs.Seats[oppSeat]
-		if os == nil || os.Lost {
+		if os == nil || os.Lost || os.LeftGame {
 			continue
 		}
-		if os.Turn.LifeLost >= 2 {
-			threshold = true
-			break
-		}
-		if os.Flags != nil && os.Flags["life_lost_this_turn"] >= 2 {
-			threshold = true
-			break
+		if os.Turn.LifeLost >= 2 || os.Flags["life_lost_this_turn"] >= 2 {
+			return true
 		}
 	}
-	if !threshold {
+	return false
+}
+
+func bloodchiefAscensionEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	if !bloodchiefCanTrigger(gs, perm) || ctx == nil {
 		return
 	}
-
-	if perm.Counters == nil {
-		perm.Counters = map[string]int{}
+	controller := perm.Controller
+	if !bloodchiefOpponentLostLife(gs, controller) {
+		return
 	}
-	perm.AddCounter("quest", 1)
-
-	emit(gs, slug, "Bloodchief Ascension", map[string]interface{}{
-		"seat":           controller,
-		"quest_counters": perm.Counters["quest"],
-		"active_seat":    ctx["active_seat"],
-	})
+	activeSeat := ctx["active_seat"]
+	gameengine.QueuePerCardTrigger(gs, perm, func(gs *gameengine.GameState, source *gameengine.Permanent, _ map[string]interface{}) {
+		if gameengine.SeatHasLeftGame(gs, controller) || !bloodchiefOpponentLostLife(gs, controller) {
+			return
+		}
+		// A counter cannot be placed on a permanent that left or phased out.
+		if source == nil || source.PhasedOut || !onAnySeatBattlefield(gs, source) {
+			return
+		}
+		gameengine.PutCountersTriggered(gs, source, "quest", 1, source)
+		emit(gs, "bloodchief_ascension_end_step_quest", "Bloodchief Ascension", map[string]interface{}{
+			"seat": controller, "quest_counters": source.Counters["quest"], "active_seat": activeSeat,
+		})
+	}, nil)
 }
 
 func bloodchiefAscensionDrain(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "bloodchief_ascension_drain"
-	if gs == nil || perm == nil || ctx == nil {
+	if !bloodchiefCanTrigger(gs, perm) || ctx == nil || perm.Counters["quest"] < 3 {
 		return
 	}
-	if perm.Counters == nil || perm.Counters["quest"] < 3 {
-		return
-	}
-
 	toZone, _ := ctx["to_zone"].(string)
 	isToken, _ := ctx["is_token"].(bool)
 	if toZone != "graveyard" || isToken {
 		return
 	}
-	// FireZoneChangeTriggers reports the owner for every graveyard arrival.
-	// MoveCard can also publish a generic notification for the same move.
+	// The notification carries the card's owner, not its last controller.
 	ownerSeat, ok := ctx["owner_seat"].(int)
-	if !ok || ownerSeat == perm.Controller || ownerSeat < 0 || ownerSeat >= len(gs.Seats) {
+	controller := perm.Controller
+	if !ok || ownerSeat == controller || ownerSeat < 0 || ownerSeat >= len(gs.Seats) {
 		return
 	}
-	os := gs.Seats[ownerSeat]
-	if os == nil || os.Lost {
+	if gameengine.SeatHasLeftGame(gs, ownerSeat) {
 		return
 	}
-
-	gameengine.LoseLife(gs, ownerSeat, 2, "Bloodchief Ascension")
-	gameengine.GainLife(gs, perm.Controller, 2, "Bloodchief Ascension")
-
 	cardName, _ := ctx["card"].(string)
-	emit(gs, slug, "Bloodchief Ascension", map[string]interface{}{
-		"seat":         perm.Controller,
-		"target_seat":  ownerSeat,
-		"card":         cardName,
-		"life_drained": 2,
-		"from_zone":    ctx["from_zone"],
-	})
+	fromZone := ctx["from_zone"]
+	gameengine.QueuePerCardTrigger(gs, perm, func(gs *gameengine.GameState, source *gameengine.Permanent, _ map[string]interface{}) {
+		// Source is the triggering object, retained for last-known information
+		// if it left the battlefield. Do not recheck whether it has abilities.
+		if source == nil || source.Counters["quest"] < 3 || gameengine.SeatHasLeftGame(gs, controller) || gameengine.SeatHasLeftGame(gs, ownerSeat) {
+			return
+		}
+		gameengine.LoseLife(gs, ownerSeat, 2, "Bloodchief Ascension")
+		gameengine.GainLife(gs, controller, 2, "Bloodchief Ascension")
+		emit(gs, "bloodchief_ascension_drain", "Bloodchief Ascension", map[string]interface{}{
+			"seat": controller, "target_seat": ownerSeat, "card": cardName,
+			"life_drained": 2, "from_zone": fromZone,
+		})
+	}, nil)
 }
