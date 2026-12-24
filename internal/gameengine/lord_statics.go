@@ -37,11 +37,20 @@ var lordKinds = map[string]bool{
 
 var lordRawRE = regexp.MustCompile(`^(?:all )?(other )?(.+?) (you control )?gets? ([+-]\d+)/([+-]\d+)(?: and (?:have|has) (.+))?$`)
 
+// lordLandwalk are keyword tails lords grant beyond the shared grant
+// vocabulary: "Other Merfolk get +1/+1 and have islandwalk" (Lord of
+// Atlantis, Goblin King). Block legality reads them layer-aware
+// (LandwalkType -> keywordActive), so a layer-6 grant is enough.
+var lordLandwalk = map[string]bool{
+	"plainswalk": true, "islandwalk": true, "swampwalk": true,
+	"mountainwalk": true, "forestwalk": true,
+}
+
 var lordColorLetters = map[string]string{
 	"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G",
 }
 
-type lordSubject func(perm *Permanent, chars *Characteristics) bool
+type lordSubject func(gs *GameState, perm *Permanent, chars *Characteristics) bool
 
 type lordSpec struct {
 	other, yours bool
@@ -73,7 +82,7 @@ func parseLordRaw(raw string) (lordSpec, bool) {
 	if m[6] != "" {
 		tail := strings.ReplaceAll(m[6], " and ", ",")
 		for _, part := range strings.Split(tail, ",") {
-			if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] {
+			if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] || lordLandwalk[kw] {
 				spec.kws = append(spec.kws, kw)
 			}
 		}
@@ -88,7 +97,7 @@ func parseLordSubject(s string) (lordSubject, bool) {
 	s = strings.TrimSpace(s)
 	s = strings.TrimSuffix(strings.TrimSuffix(s, " creatures"), " creature")
 	if s == "creatures" || s == "" {
-		return func(*Permanent, *Characteristics) bool { return true }, true
+		return func(*GameState, *Permanent, *Characteristics) bool { return true }, true
 	}
 	s = strings.NewReplacer(", and ", ",", ", or ", ",", " and ", ",", " or ", ",").Replace(s)
 	var terms []lordSubject
@@ -106,9 +115,9 @@ func parseLordSubject(s string) (lordSubject, bool) {
 	if len(terms) == 0 {
 		return nil, false
 	}
-	return func(perm *Permanent, chars *Characteristics) bool {
+	return func(gs *GameState, perm *Permanent, chars *Characteristics) bool {
 		for _, t := range terms {
-			if t(perm, chars) {
+			if t(gs, perm, chars) {
 				return true
 			}
 		}
@@ -125,30 +134,37 @@ func lordTerm(w string) (lordSubject, bool) {
 	switch {
 	case lordColorLetters[w] != "":
 		word := w
-		t = func(_ *Permanent, chars *Characteristics) bool { return charsHaveColor(chars, word) }
+		t = func(_ *GameState, _ *Permanent, chars *Characteristics) bool { return charsHaveColor(chars, word) }
 	case w == "colorless":
-		t = func(_ *Permanent, chars *Characteristics) bool { return len(chars.Colors) == 0 || (len(chars.Colors) == 1 && chars.Colors[0] == "C") }
+		t = func(_ *GameState, _ *Permanent, chars *Characteristics) bool { return len(chars.Colors) == 0 || (len(chars.Colors) == 1 && chars.Colors[0] == "C") }
 	case w == "multicolored":
-		t = func(_ *Permanent, chars *Characteristics) bool { return len(chars.Colors) >= 2 }
+		t = func(_ *GameState, _ *Permanent, chars *Characteristics) bool { return len(chars.Colors) >= 2 }
 	case w == "artifact" || w == "enchantment" || w == "legendary" || w == "snow":
 		want := w
-		t = func(_ *Permanent, chars *Characteristics) bool {
+		t = func(_ *GameState, _ *Permanent, chars *Characteristics) bool {
 			return charsHaveType(chars.Types, want) || charsHaveType(chars.Supertypes, want)
 		}
 	case w == "attacking":
-		t = func(perm *Permanent, _ *Characteristics) bool { return perm != nil && permFlag(perm, flagAttacking) }
+		t = func(_ *GameState, perm *Permanent, _ *Characteristics) bool { return perm != nil && permFlag(perm, flagAttacking) }
 	case w == "tapped":
-		t = func(perm *Permanent, _ *Characteristics) bool { return perm != nil && perm.Tapped }
+		t = func(_ *GameState, perm *Permanent, _ *Characteristics) bool { return perm != nil && perm.Tapped }
 	case w == "untapped":
-		t = func(perm *Permanent, _ *Characteristics) bool { return perm != nil && !perm.Tapped }
-	case w == "commander" || w == "hosted" || w == "blocking" || w == "token" || w == "tokens":
+		t = func(_ *GameState, perm *Permanent, _ *Characteristics) bool { return perm != nil && !perm.Tapped }
+	case w == "commander":
+		// "Commander creatures you control get +2/+2 and have haste"
+		// (Bloodsworn Steward, Bastion Protector): the permanent is its
+		// owner's commander card (a token copy is not, CR 903.3a).
+		t = func(gs *GameState, perm *Permanent, _ *Characteristics) bool {
+			return perm != nil && IsCommanderCard(gs, perm.Owner, perm.Card)
+		}
+	case w == "hosted" || w == "blocking" || w == "token" || w == "tokens":
 		// Need state the static layer can't see cheaply; stay inert.
 		return nil, false
 	case strings.ContainsAny(w, " -"):
 		return nil, false
 	default:
 		cands := singularCandidates(w)
-		t = func(perm *Permanent, chars *Characteristics) bool {
+		t = func(gs *GameState, perm *Permanent, chars *Characteristics) bool {
 			for _, c := range cands {
 				if hasSubtypeWord(perm, chars, c) {
 					return true
@@ -159,7 +175,7 @@ func lordTerm(w string) (lordSubject, bool) {
 	}
 	if neg {
 		inner := t
-		t = func(perm *Permanent, chars *Characteristics) bool { return !inner(perm, chars) }
+		t = func(gs *GameState, perm *Permanent, chars *Characteristics) bool { return !inner(gs, perm, chars) }
 	}
 	return t, true
 }
@@ -240,8 +256,8 @@ func registerLordFromRaw(gs *GameState, src *Permanent, st *gameast.Static) bool
 			ControllerSeat: src.Controller,
 			HandlerID:      layerHandlerKey("ast-lord-pt", src),
 			Predicate:      pred,
-			ApplyFn: func(_ *GameState, perm *Permanent, chars *Characteristics) {
-				if !charsHaveType(chars.Types, "creature") || !spec.match(perm, chars) {
+			ApplyFn: func(gs *GameState, perm *Permanent, chars *Characteristics) {
+				if !charsHaveType(chars.Types, "creature") || !spec.match(gs, perm, chars) {
 					return
 				}
 				chars.Power += spec.pow
@@ -259,8 +275,8 @@ func registerLordFromRaw(gs *GameState, src *Permanent, st *gameast.Static) bool
 			ControllerSeat: src.Controller,
 			HandlerID:      layerHandlerKey("ast-lord-kw-"+kw, src),
 			Predicate:      pred,
-			ApplyFn: func(_ *GameState, perm *Permanent, chars *Characteristics) {
-				if !charsHaveType(chars.Types, "creature") || !spec.match(perm, chars) {
+			ApplyFn: func(gs *GameState, perm *Permanent, chars *Characteristics) {
+				if !charsHaveType(chars.Types, "creature") || !spec.match(gs, perm, chars) {
 					return
 				}
 				for _, existing := range chars.Keywords {
