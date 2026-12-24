@@ -2734,7 +2734,7 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 		}
 		// The parser leaves `layer` empty for some static buff kinds we
 		// handle explicitly (self_buff …); let those through the gate.
-		if st.Modification.Layer == "" && !staticKindAllowedLayerless(st.Modification.ModKind) {
+		if st.Modification.Layer == "" && !staticAllowedLayerless(st) {
 			continue
 		}
 		// r178 — scope this Static's gate over everything it registers.
@@ -2869,6 +2869,11 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 			// all | other] get +X/+Y". The spell/triggered one-shot form is
 			// handled in resolveModificationEffect. See mod_kind_anthem.go.
 			registerGenericAnthemStatic(gs, p, mod.Args)
+			// "... get +1/+1 and have flying and indestructible" (Eldrazi
+			// Monument): the keyword tail is a layer-6 grant (#1191).
+			if scope, kws, ok := anthemKeywordTail(st.Raw); ok {
+				registerKeywordGrantStatic(gs, p, scope, kws)
+			}
 
 		case "token_anthem":
 			// "Creature tokens [you control | all] get +X/+Y" static. Scope
