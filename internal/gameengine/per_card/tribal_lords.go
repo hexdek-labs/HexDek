@@ -232,7 +232,8 @@ func diregrafColossusETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 
 func registerWaywardServant(r *Registry) {
 	r.OnETB("Wayward Servant", waywardServantETB)
-	r.OnTrigger("Wayward Servant", "token_created", waywardServantTokenCreated)
+	// permanent_etb fires for tokens too, so a token_created registration
+	// drained twice per Zombie token (tape g33 #571-#585).
 	r.OnTrigger("Wayward Servant", "permanent_etb", waywardServantPermanentETB)
 }
 
@@ -244,26 +245,6 @@ func waywardServantETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		"seat":   perm.Controller,
 		"effect": "zombie_etb_drain",
 	})
-}
-
-// waywardServantTokenCreated — "Whenever another Zombie enters the
-// battlefield under your control, each opponent loses 1 life and you
-// gain 1 life." Fires on token_created for Zombie tokens.
-func waywardServantTokenCreated(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
-		return
-	}
-	seat := perm.Controller
-	controllerSeat, _ := ctx["controller_seat"].(int)
-	if controllerSeat != seat {
-		return
-	}
-	// Check if the token is a Zombie.
-	types, _ := ctx["types"].([]string)
-	if !typesContain(types, "zombie") {
-		return
-	}
-	waywardServantDrain(gs, seat)
 }
 
 // waywardServantPermanentETB — fires on permanent_etb for non-token

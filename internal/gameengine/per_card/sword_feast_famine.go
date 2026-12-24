@@ -55,14 +55,12 @@ func swordFeastFamineTrigger(gs *gameengine.GameState, perm *gameengine.Permanen
 		untapped++
 	}
 
-	// Force one opponent to discard a card.
-	for _, oppIdx := range gs.Opponents(seat) {
-		opp := gs.Seats[oppIdx]
-		if opp == nil || len(opp.Hand) == 0 {
-			continue
-		}
-		gameengine.DiscardN(gs, oppIdx, 1, "")
-		break
+	// "That player discards a card" — the player who was dealt the
+	// damage, not the first opponent holding cards (tape g7 #616-#621:
+	// Yuriko hit S2, whose hand was empty, and S1 discarded).
+	if defender, ok := ctx["defender_seat"].(int); ok && defender >= 0 && defender < len(gs.Seats) &&
+		gs.Seats[defender] != nil && len(gs.Seats[defender].Hand) > 0 {
+		gameengine.DiscardN(gs, defender, 1, "")
 	}
 
 	emit(gs, slug, "Sword of Feast and Famine", map[string]interface{}{

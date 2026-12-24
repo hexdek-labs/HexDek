@@ -249,6 +249,13 @@ func ActivateEquip(gs *GameState, seatIdx int, equipment *Permanent, target *Per
 	if !equipment.IsEquipment() {
 		return false
 	}
+	// An Equipment with no equip ability can't be equipped (Bloodthirsty
+	// Blade only attaches to an opponent's creature through its own
+	// ability); with EquipCost 0 it used to be attached for free to its
+	// controller's creature (tape g45 #892).
+	if !hasEquipAbility(equipment.Card) {
+		return false
+	}
 	if !target.IsCreature() {
 		return false
 	}
@@ -1363,4 +1370,36 @@ func getKeywordNames(perm *Permanent) []string {
 		}
 	}
 	return names
+}
+
+// hasEquipAbility reports whether card has an equip ability: a parsed
+// equip Keyword, or an ability whose text starts with "equip" ("Equip
+// creature token {1}", "Equip—Pay 3 life" wordings the parser keeps as
+// text). A card whose abilities are a per-card custom node is assumed to
+// have one, as are fixtures with no AST.
+func hasEquipAbility(card *Card) bool {
+	if card == nil {
+		return false
+	}
+	if card.AST == nil || CardHasKeyword(card, "equip") {
+		return true
+	}
+	for _, ab := range card.AST.Abilities {
+		raw := ""
+		switch a := ab.(type) {
+		case *gameast.Static:
+			if a.Modification != nil && a.Modification.ModKind == "custom" {
+				return true
+			}
+			raw = a.Raw
+		case *gameast.Activated:
+			raw = a.Raw
+		case *gameast.Keyword:
+			raw = a.Raw
+		}
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "equip") {
+			return true
+		}
+	}
+	return false
 }

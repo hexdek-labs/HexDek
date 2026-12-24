@@ -2582,7 +2582,31 @@ func resolveFight(gs *GameState, src *Permanent, e *gameast.Fight) {
 		return
 	}
 	a := aTargets[0].Permanent
-	b := bTargets[0].Permanent
+	// Two separate "target" words may legally name the same creature (CR
+	// 115.3, 701.14c), but the picker choosing the same creature for both
+	// halves is never the intended play and usually means a controller
+	// constraint was lost in parsing (Domri's "-2: target creature you
+	// control fights target creature you don't control" made Lord of the
+	// Nazgul fight itself, tape g33 #396-#398). Take B from the candidates
+	// other than A; with no other candidate, nothing fights.
+	var b *Permanent
+	for _, t := range bTargets {
+		if t.Permanent != nil && t.Permanent != a {
+			b = t.Permanent
+			break
+		}
+	}
+	if b == nil && a != nil {
+		f := e.B
+		f.Quantifier = "n"
+		f.Count = gameast.NumInt(2)
+		for _, t := range PickTarget(gs, src, f) {
+			if t.Permanent != nil && t.Permanent != a {
+				b = t.Permanent
+				break
+			}
+		}
+	}
 	if a == nil || b == nil {
 		return
 	}

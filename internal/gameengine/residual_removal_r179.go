@@ -623,6 +623,17 @@ func r179Tap(gs *GameState, src *Permanent, body string) bool {
 	if p := r179Attached(src, body); p != nil {
 		return apply(p)
 	}
+	// "Tap him." / "Tap her." as a sentence of its own names the source
+	// character (Witch-king of Angmar: "Discard a card: Witch-king gains
+	// indestructible until end of turn. Tap him."), as r179Sacrifice
+	// already treats it. Routing it to the harmful picker tapped an
+	// opponent's creature instead (tape g33 #1765, #1773).
+	if body == "him" || body == "her" {
+		if src == nil {
+			return false
+		}
+		return apply(src)
+	}
 	if f, ok := r179PronounFilter(body); ok {
 		f.Quantifier = "n"
 		f.Count = gameast.NumInt(1)
