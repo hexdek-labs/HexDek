@@ -291,6 +291,11 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 		"perm":            perm,
 		"controller_seat": perm.Controller,
 		"card":            perm.Card,
+		// #1318: the zone the permanent was cast from ("hand", "graveyard",
+		// "exile", "command_zone"), or "" when it was put onto the
+		// battlefield without being cast. "If you didn't cast it from your
+		// hand" (Chainer, Nightmare Adept) reads this.
+		"cast_from_zone": enteringCastZone(gs, perm),
 	})
 
 	// CR §702.182 — Eerie fires on enchantment ETBs for the entering
@@ -391,4 +396,25 @@ func initSagaLoreCounters(gs *GameState, perm *Permanent) {
 		return
 	}
 	AddLoreCounters(gs, perm, modified)
+}
+
+// enteringCastZone reports the zone the entering permanent was cast from
+// when it is the permanent spell currently resolving, or "" when it entered
+// some other way (put onto the battlefield, token, copy).
+func enteringCastZone(gs *GameState, perm *Permanent) string {
+	if gs == nil || perm == nil || perm.Card == nil || len(gs.resolvingItems) == 0 {
+		return ""
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil || it.Card != perm.Card || it.Source != nil || it.IsCopy ||
+		it.Kind == "triggered" || it.Kind == "activated" {
+		return ""
+	}
+	if it.CastZone != "" {
+		return it.CastZone
+	}
+	if gs.CommanderFormat && IsCommanderCard(gs, perm.Owner, perm.Card) {
+		return ZoneCommandZone
+	}
+	return ZoneHand
 }
