@@ -32,6 +32,10 @@ import (
 func registerRatKingVerminister(r *Registry) {
 	r.OnTrigger("Rat King, Verminister", "end_step", ratKingDisappearEndStep)
 	r.OnActivated("Rat King, Verminister", ratKingVerministerActivate)
+	// #1140 — the live dispatcher pays {T} and the three Rats; the handler
+	// owns the return (target + every same-name card, tapped), so the AST
+	// Reanimate (one card, untapped) must not also run.
+	r.OwnsActivatedEffect("Rat King, Verminister", 1)
 }
 
 func ratKingDisappearEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -74,8 +78,13 @@ func ratKingVerministerActivate(gs *gameengine.GameState, src *gameengine.Perman
 	if seat == nil {
 		return
 	}
-	if src.Tapped {
+	costsPaid := src.Tapped && dispatcherHandledActivationCosts(src, abilityIdx)
+	if src.Tapped && !costsPaid {
 		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
+		return
+	}
+	if costsPaid {
+		ratKingReturnSameName(gs, src, seatIdx, slug)
 		return
 	}
 
@@ -117,6 +126,30 @@ func ratKingVerministerActivate(gs *gameengine.GameState, src *gameengine.Perman
 		}
 	}
 
+	// Only pay when there is something to return (direct invocation; the
+	// live path checked targets before paying).
+	hasTarget := false
+	for _, c := range seat.Graveyard {
+		if c != nil && cardHasType(c, "creature") {
+			hasTarget = true
+			break
+		}
+	}
+	if !hasTarget {
+		emitFail(gs, slug, src.Card.DisplayName(), "no_creature_in_graveyard", nil)
+		return
+	}
+	src.Tapped = true
+	for i := 0; i < 3; i++ {
+		gameengine.SacrificePermanent(gs, rats[i], "rat_king_sac_cost")
+	}
+	ratKingReturnSameName(gs, src, seatIdx, slug)
+}
+
+// ratKingReturnSameName: return the best creature card in the graveyard
+// and every other card with its name, all tapped.
+func ratKingReturnSameName(gs *gameengine.GameState, src *gameengine.Permanent, seatIdx int, slug string) {
+	seat := gs.Seats[seatIdx]
 	// Pick a target: largest-PT creature card in graveyard. Tiebreak:
 	// most recent (last index).
 	var target *gameengine.Card
@@ -136,11 +169,6 @@ func ratKingVerministerActivate(gs *gameengine.GameState, src *gameengine.Perman
 		return
 	}
 	targetName := target.DisplayName()
-
-	src.Tapped = true
-	for i := 0; i < 3; i++ {
-		gameengine.SacrificePermanent(gs, rats[i], "rat_king_sac_cost")
-	}
 
 	// Return target + all other same-name creature cards from graveyard.
 	returned := []string{}

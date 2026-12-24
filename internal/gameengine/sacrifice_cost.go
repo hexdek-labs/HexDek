@@ -293,6 +293,7 @@ func FindSacrificeVictims(gs *GameState, seatIdx int, source *Permanent, ab *gam
 		return nil
 	}
 	var candidates []*Permanent
+	sourceMatches := false
 	for _, p := range seat.Battlefield {
 		if p == nil || p.Card == nil || p.PhasedOut {
 			continue
@@ -301,8 +302,18 @@ func FindSacrificeVictims(gs *GameState, seatIdx int, source *Permanent, ab *gam
 			continue
 		}
 		if spec.match(gs, p) {
+			if p == source {
+				// The source may pay its own cost ("Sacrifice three
+				// Rats" on Rat King), but only as the last resort: the
+				// default pick takes candidates in order.
+				sourceMatches = true
+				continue
+			}
 			candidates = append(candidates, p)
 		}
+	}
+	if sourceMatches {
+		candidates = append(candidates, source)
 	}
 	if len(candidates) < spec.count {
 		return nil

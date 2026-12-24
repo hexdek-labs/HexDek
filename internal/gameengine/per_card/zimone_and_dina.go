@@ -18,11 +18,15 @@ import (
 //   - "card_drawn" gated on drawer_seat == perm.Controller. Track
 //     draws-this-turn on perm.Flags. On the second draw of the turn,
 //     target lowest-life living opponent: drain 2, gain 2.
-//   - Activated ability: tap + sac another creature → draw 1; optionally
-//     play a land from hand tapped; if 8+ lands, repeat once.
+//   - Activated ability: tap + sac another creature (cost) → draw 1 and
+//     optionally put a land from hand tapped; if 8+ lands, repeat the
+//     draw + land drop once (the sacrifice is a cost, not repeated).
 func registerZimoneAndDina(r *Registry) {
 	r.OnTrigger("Zimone and Dina", "card_drawn", zimoneDinaCardDrawn)
 	r.OnActivated("Zimone and Dina", zimoneDinaActivate)
+	// #1140 — the handler owns the effect of the activated ability (AST
+	// index 1); the AST continuation would put a land from the GRAVEYARD.
+	r.OwnsActivatedEffect("Zimone and Dina", 1)
 }
 
 func zimoneDinaCardDrawn(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -69,12 +73,19 @@ func zimoneDinaActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	if gs == nil || src == nil {
 		return
 	}
-	if abilityIdx != 0 || src.Tapped {
-		emitFail(gs, slug, src.Card.DisplayName(), "tapped_or_wrong_idx", nil)
-		return
-	}
 	seat := gs.Seats[src.Controller]
 	if seat == nil || seat.Lost {
+		return
+	}
+	// #1140 — on the live path the dispatcher has already paid {T} and
+	// sacrificed another creature (the cost), so the handler only runs the
+	// effect. A direct call (no AST Activated at abilityIdx) pays here.
+	if src.Tapped && dispatcherHandledActivationCosts(src, abilityIdx) {
+		zimoneDinaResolve(gs, src, slug)
+		return
+	}
+	if src.Tapped {
+		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
 		return
 	}
 	// Need another creature to sacrifice.
@@ -94,35 +105,32 @@ func zimoneDinaActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 		return
 	}
 	src.Tapped = true
+	gameengine.SacrificePermanent(gs, sacFodder, "zimone_dina_sac")
+	zimoneDinaResolve(gs, src, slug)
+}
 
-	zimoneDinaDoOnce(gs, src, sacFodder)
-
-	// Repeat if 8+ lands. We need fresh fodder.
+// zimoneDinaResolve is the effect: "Draw a card. You may put a land card
+// from your hand onto the battlefield tapped. If you control eight or more
+// lands, repeat this process once." The process is the draw and the land
+// drop; the sacrifice is the cost and is not repeated.
+func zimoneDinaResolve(gs *gameengine.GameState, src *gameengine.Permanent, slug string) {
+	seat := gs.Seats[src.Controller]
+	zimoneDinaProcess(gs, src)
 	landCount := 0
 	for _, p := range seat.Battlefield {
 		if p != nil && p.IsLand() {
 			landCount++
 		}
 	}
-	if landCount >= 8 {
-		var sac2 *gameengine.Permanent
-		bp := 1 << 30
-		for _, p := range seat.Battlefield {
-			if p == nil || p.Card == nil || p == src || !p.IsCreature() {
-				continue
-			}
-			if pp := p.Power(); pp < bp {
-				bp = pp
-				sac2 = p
-			}
-		}
-		if sac2 != nil {
-			zimoneDinaDoOnce(gs, src, sac2)
-		}
+	repeated := false
+	if landCount >= 8 && !gs.CheckEnd() {
+		zimoneDinaProcess(gs, src)
+		repeated = true
 	}
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-		"seat":  src.Controller,
-		"lands": landCount,
+		"seat":     src.Controller,
+		"lands":    landCount,
+		"repeated": repeated,
 	})
 }
 
@@ -135,6 +143,12 @@ func zimoneDinaDoOnce(gs *gameengine.GameState, src, fodder *gameengine.Permanen
 	// sacrifice event log. The pre-fix moveCardBetweenZones direct call
 	// bypassed all of these.
 	gameengine.SacrificePermanent(gs, fodder, "zimone_dina_sac")
+	zimoneDinaProcess(gs, src)
+}
+
+// zimoneDinaProcess: draw a card, then put a land card from hand onto the
+// battlefield tapped if there is one.
+func zimoneDinaProcess(gs *gameengine.GameState, src *gameengine.Permanent) {
 	drawOne(gs, src.Controller, src.Card.DisplayName())
 	// Drop a land from hand tapped if possible.
 	seat := gs.Seats[src.Controller]
