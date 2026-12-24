@@ -3061,6 +3061,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// registerASTStaticEffects' Layer!="" gate — handled in a dedicated
 	// scan. See scaffold_attachment_buff_r63.go.
 	registerAttachmentBuffs(gs, p)
+	// Soulbond pair grants ("as long as this creature is paired ..., each
+	// of those creatures gets +4/+4"); see soulbond_pair_statics.go.
+	registerSoulbondPairStatics(gs, p)
 	// aura_grant (keyword-only auras) — same Layer="" bypass; see
 	// mod_kind_aura_grant.go.
 	registerAuraGrants(gs, p)
