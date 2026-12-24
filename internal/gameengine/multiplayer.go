@@ -616,6 +616,34 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 	// pointing at the dead token).
 	removed := 0
 	var detached []*Permanent
+	// Pre-pass: end the source-keyed grants (impulse permissions and
+	// "while the source remains" control effects) of every permanent the
+	// sweep below removes. The control arm moves permanents between
+	// battlefields (ApplyControlChange); run inside the in-place filter it
+	// shifted the backing array under the filter and left one *Permanent
+	// listed twice — the live CardIdentity "appears in both seat N
+	// battlefield and seat M battlefield" (tokens across two seats).
+	var leaving []int
+	for _, other := range gs.Seats {
+		if other == nil {
+			continue
+		}
+		for _, p := range other.Battlefield {
+			if p == nil {
+				continue
+			}
+			cardOwner := p.Owner
+			if p.Card != nil {
+				cardOwner = p.Card.Owner
+			}
+			if p.Controller == seatIdx || cardOwner == seatIdx {
+				leaving = append(leaving, p.Timestamp)
+			}
+		}
+	}
+	for _, ts := range leaving {
+		ExpireSourceGrants(gs, ts)
+	}
 	for _, other := range gs.Seats {
 		if other == nil || len(other.Battlefield) == 0 {
 			continue
@@ -659,7 +687,9 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 				// many turns and tripped ZoneCastGrantExpiry. Same shape
 				// as PR #106's LTB plumbing — extending the same hook to
 				// the §800.4a seat-elimination path.
-				ExpireSourceGrants(gs, p.Timestamp)
+				// ExpireSourceGrants for this permanent already ran in
+				// the pre-pass above (it moves permanents between
+				// battlefields, which this in-place filter must not see).
 				// r60 Loki fresh-main 2026-05-30 ExileLinkageIntegrity
 				// cluster — two complementary cleanup paths, both wired
 				// here because the §800.4a seat-elimination sweep

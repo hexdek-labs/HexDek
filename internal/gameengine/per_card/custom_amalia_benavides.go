@@ -67,27 +67,25 @@ func amaliaExploreOnLifeGain(gs *gameengine.GameState, perm *gameengine.Permanen
 	})
 	// Power == 20 → destroy all OTHER creatures.
 	if perm.Power() == 20 {
-		killed := 0
+		// Collect first, then destroy through the canonical path. The old
+		// loop filtered each Battlefield slice in place while MoveCard
+		// removed from that same slice, shifting the shared backing array
+		// under the filter: surviving permanents (lands, artifacts) were
+		// written into the slice twice — the live "appears in both seat N
+		// battlefield and seat N battlefield" CardIdentity violation. It
+		// also skipped indestructible, regeneration and dies triggers.
+		var victims []*gameengine.Permanent
 		for _, s := range gs.Seats {
 			if s == nil {
 				continue
 			}
-			survivors := s.Battlefield[:0]
 			for _, p := range s.Battlefield {
-				if p == nil {
-					continue
+				if p != nil && p != perm && p.IsCreature() {
+					victims = append(victims, p)
 				}
-				if p == perm || !p.IsCreature() {
-					survivors = append(survivors, p)
-					continue
-				}
-				if p.Card != nil {
-					gameengine.MoveCard(gs, p.Card, p.Controller, "battlefield", "graveyard", "amalia_pow20_wipe")
-				}
-				killed++
 			}
-			s.Battlefield = survivors
 		}
+		killed := gameengine.DestroyPermanents(gs, victims, perm, true)
 		emit(gs, "amalia_power20_wipe", perm.Card.DisplayName(), map[string]interface{}{
 			"seat":            perm.Controller,
 			"creatures_wiped": killed,
