@@ -79,9 +79,23 @@ func gishathCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, c
 		}
 	}
 
-	// Drop the revealed prefix off the library; we'll re-insert the
-	// non-dinosaur remainder on the bottom in random order.
-	s.Library = s.Library[n:]
+	// The remainder goes to the bottom BEFORE any Dinosaur enters, and the
+	// Dinosaurs stay in the library until enterBattlefieldWithETB moves
+	// each one. Holding them all outside every zone while the entering
+	// Dinosaurs' ETB triggers ran let the orphan sweep retire them as
+	// "minted but absent from all zones", and they then reappeared in the
+	// library as ceased objects (ZoneConservation, real-deck harness seed
+	// 908).
+	if len(rest) > 0 && gs.Rng != nil {
+		gs.Rng.Shuffle(len(rest), func(i, j int) {
+			rest[i], rest[j] = rest[j], rest[i]
+		})
+	}
+	lib := make([]*gameengine.Card, 0, len(s.Library))
+	lib = append(lib, dinos...)
+	lib = append(lib, s.Library[n:]...)
+	lib = append(lib, rest...)
+	s.Library = lib
 
 	dinoNames := make([]string, 0, len(dinos))
 	for _, c := range dinos {
@@ -102,14 +116,8 @@ func gishathCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, c
 		})
 	}
 
-	if len(rest) > 0 && gs.Rng != nil {
-		gs.Rng.Shuffle(len(rest), func(i, j int) {
-			rest[i], rest[j] = rest[j], rest[i]
-		})
-	}
 	bottomedNames := make([]string, 0, len(rest))
 	for _, c := range rest {
-		s.Library = append(s.Library, c)
 		bottomedNames = append(bottomedNames, c.DisplayName())
 	}
 
