@@ -49,8 +49,10 @@ func karonaUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 		return
 	}
 
+	defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
+
 	// "That player untaps Karona..."
-	perm.Tapped = false
+	untapped := gameengine.UntapPermanent(gs, perm, slug)
 
 	// "...and gains control of it." Reparent the Permanent to the active
 	// player (CR §110.2a — controller may differ from owner). On a control
@@ -63,7 +65,7 @@ func karonaUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 
 	emit(gs, slug, "Karona, False God", map[string]interface{}{
 		"seat":      activeSeat,
-		"untapped":  true,
+		"untapped":  untapped,
 		"new_owner": activeSeat,
 	})
 }
