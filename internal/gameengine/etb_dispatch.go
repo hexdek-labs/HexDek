@@ -1,7 +1,6 @@
 package gameengine
 
 import (
-	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
 )
@@ -113,6 +112,10 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	}
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 
+	// A Theros god below its devotion threshold enters as a non-creature;
+	// settle that before anything watches the entry.
+	refreshDevotionGateFor(gs, perm)
+
 	// CR §708.2: face-down permanents have no abilities — skip self-triggers.
 	faceDown := perm.Flags != nil && perm.Flags["face_down"] != 0
 
@@ -199,18 +202,13 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 			if trig == nil || trig.Effect == nil {
 				continue
 			}
-			if !EventEquals(trig.Trigger.Event, "etb") {
-				continue
-			}
-			// r63 observer-dispatch fix: observer-class events
-			// ("another_typed_enters", "tribe_you_control_etb", …) alias
-			// to "etb" but are NOT self-triggers — they fire from
-			// fireObserverETBTriggers when an ALLY enters, never from the
-			// bearer's own ETB ("whenever ANOTHER creature you control
-			// enters" must stay silent here). Dual events
-			// ("etb_or_another") DO self-fire.
-			if isObserverClassEvent(trig.Trigger.Event) &&
-				!dualSelfObserverEvents[strings.ToLower(strings.TrimSpace(trig.Trigger.Event))] {
+			// Only the bearer's own entry triggers fire here: "when this
+			// creature enters", or an observer wording the bearer itself
+			// satisfies ("whenever a creature you control enters" on a
+			// creature). "Whenever ANOTHER creature enters", "whenever an
+			// artifact enters" on a non-artifact, and the dies-wordings
+			// that alias to etb stay silent (etb_subject_scope.go).
+			if !selfETBTriggerFires(perm, trig) {
 				continue
 			}
 			// Judge r63 double-fire gate: per_card owns this card's

@@ -170,14 +170,34 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 						continue
 					}
 
-					if isSelfTrigger(trig) && !dualSelfObserverEvents[strings.ToLower(strings.TrimSpace(trig.Trigger.Event))] {
-						continue
-					}
-
-					// Nil-actor observer triggers (the parser drops actor phrases):
-					// match by event name + raw-recovered filter; non-nil actors keep
-					// the structured matcher.
+					// Nil-actor triggers whose raw subject names who is watched
+					// ("whenever another creature enters", "whenever an artifact
+					// enters", "whenever a land enters under an opponent's
+					// control") are matched by that subject, whatever event name
+					// the parser chose (etb_subject_scope.go). Before this only
+					// the "... you control enters" wordings ever reached here:
+					// Essence Warden, Leonin Elder and Pandemonium never saw the
+					// permanents they watch.
+					subjectMatch, subjectHandled := false, false
 					if trig.Trigger.Actor == nil {
+						subjectMatch, subjectHandled = observerETBMatchesBySubject(trig, observer, entering)
+					}
+					if subjectHandled {
+						if !subjectMatch {
+							continue
+						}
+						if HasTriggerHook != nil &&
+							(HasTriggerHook(observer.Card.DisplayName(), "permanent_etb") ||
+								HasTriggerHook(observer.Card.DisplayName(), "nonland_permanent_etb") ||
+								HasTriggerHook(observer.Card.DisplayName(), "creature_etb")) {
+							continue
+						}
+					} else if isSelfTrigger(trig) && !dualSelfObserverEvents[strings.ToLower(strings.TrimSpace(trig.Trigger.Event))] {
+						continue
+					} else if trig.Trigger.Actor == nil {
+						// Nil-actor observer triggers (the parser drops actor phrases):
+						// match by event name + raw-recovered filter; non-nil actors keep
+						// the structured matcher.
 						// per_card handlers own the nuanced cards (Soul Warden
 						// class): skip the raw-fallback dispatch when one is
 						// registered for an ETB event — same no-double-fire guard
@@ -266,7 +286,9 @@ func observerETBMatches(trig *gameast.Triggered, observer, entering *Permanent) 
 
 	switch {
 	case cleanBase == "creature" || cleanBase == "nontoken_creature":
-		if !entering.IsCreature() && (enteringCard == nil || !cardHasType(enteringCard, "creature")) {
+		// IsCreature, not the printed type line: a Theros god below its
+		// devotion threshold or a bestowed Aura is not a creature.
+		if !entering.IsCreature() {
 			return false
 		}
 		if cleanBase == "nontoken_creature" && entering.IsToken() {
