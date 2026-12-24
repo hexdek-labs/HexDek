@@ -309,6 +309,10 @@ type Sacrifice struct {
 	baseEffect
 	Query Filter `json:"query"`
 	Actor string `json:"actor,omitempty"` // "controller" / "target_player" / "each_opponent"
+	// Greatest is "power" or "mana_value" for "sacrifices a creature with
+	// the greatest power / mana value among …" (set by the loader from the
+	// ability text; the export drops the clause).
+	Greatest string `json:"greatest,omitempty"`
 }
 
 func (Sacrifice) Kind() string { return "sacrifice" }
