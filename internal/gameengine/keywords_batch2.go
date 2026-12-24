@@ -73,6 +73,8 @@ func PairSoulbond(gs *GameState, perm *Permanent, partner *Permanent) bool {
 	}
 	perm.Flags["paired_timestamp"] = partner.Timestamp
 	partner.Flags["paired_timestamp"] = perm.Timestamp
+	// The pair grants (soulbond_pair_statics.go) read the pairing.
+	gs.InvalidateCharacteristicsCache()
 
 	seatIdx := perm.Controller
 
@@ -136,6 +138,7 @@ func UnpairOnLeave(gs *GameState, perm *Permanent) {
 		}
 	}
 	delete(perm.Flags, "paired_timestamp")
+	gs.InvalidateCharacteristicsCache()
 }
 
 // HasSoulbond reports whether a permanent has the Soulbond keyword.
