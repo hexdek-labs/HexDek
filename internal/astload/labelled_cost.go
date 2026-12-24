@@ -19,7 +19,13 @@ import (
 // symbols into Cost.Mana and {T} into Cost.Tap. The Extra entry is kept, so
 // label readers (channel detection, boast, exhaust) still see it.
 
-var labelledCostRE = regexp.MustCompile(`^([a-z' ]+?) - ((?:\{[^}]+\})+)`)
+// The label is any run without braces or a colon (#1279): flavour-word
+// labels carry punctuation and digits ("i love squirrels! - {1}{g}{g}{g}",
+// "warp-strike - {3}", "descend 8 - {4}{u}{b}", "throw ... - {3}"), and the
+// old [a-z' ] class let those ten abilities activate for free. The Unbeatable
+// Squirrel Girl doubled her Squirrels for nothing until the board held
+// thousands and Loki seeds 11 and 13 hung minting them.
+var labelledCostRE = regexp.MustCompile(`^([^{}:]+?) - ((?:\{[^}]+\})+)`)
 var costSymbolRE = regexp.MustCompile(`\{([^}]+)\}`)
 
 // LabelledCost splits a labelled cost entry: label ("boast") and the leading
