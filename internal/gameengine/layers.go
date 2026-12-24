@@ -2734,6 +2734,13 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 		}
 		// The parser leaves `layer` empty for some static buff kinds we
 		// handle explicitly (self_buff …); let those through the gate.
+		// Tribal / colour lords (#1220): read subject and scope from the
+		// raw sentence; registered only when fully understood.
+		if st.Modification.Layer == "" && lordKinds[st.Modification.ModKind] {
+			gs.pendingStaticCondition = staticGateFor(st.Condition)
+			registerLordFromRaw(gs, p, st)
+			continue
+		}
 		if st.Modification.Layer == "" && !staticAllowedLayerless(st) {
 			continue
 		}

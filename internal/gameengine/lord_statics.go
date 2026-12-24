@@ -1,0 +1,276 @@
+package gameengine
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// Tribal / colour lords from real exports (#1220). The exporter files
+// "other Goblins you control get +1/+1" (other_yours_anthem), "other Merfolk
+// get +1/+1 and have islandwalk" (other_tribe_anthem), "white creatures get
+// +1/+1" (tribe_global_pt) and friends with layer null and args that don't
+// carry the subject where the kind handlers read it. This reads the subject,
+// scope, P/T and keyword tail from the raw sentence instead and registers the
+// effect only when every word of the subject is understood; anything else
+// stays inert, as before.
+
+var lordKinds = map[string]bool{
+	"other_yours_anthem":      true,
+	"other_tribe_anthem":      true,
+	"tribe_global_pt":         true,
+	"tri_tribe_anthem":        true,
+	"tribe_anthem_have":       true,
+	"tribe_yours_anthem_have": true,
+	// Same lord shape, no handler at all before (all inert):
+	"tribal_anthem_get":  true, // Master of Waves "Elemental creatures you control get +1/+1"
+	"other_get_and_have": true, // Feline Sovereign
+	"global_type_get":    true, // Muscle Sliver "All Sliver creatures get +1/+1"
+	"multi_tribe_anthem": true, // Narfi "other snow and Zombie creatures you control"
+	"color_global_pt":    true, // Crovax "other white creatures get +1/+1"
+	"anthem_attackers":   true, // Weakstone "attacking creatures get -1/-0"
+	"typelist_anthem":    true, // Death-Priest of Myrkul
+	"color_class_anthem": true, // Glass of the Guildpact
+}
+
+var lordRawRE = regexp.MustCompile(`^(?:all )?(other )?(.+?) (you control )?gets? ([+-]\d+)/([+-]\d+)(?: and (?:have|has) (.+))?$`)
+
+var lordColorLetters = map[string]string{
+	"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G",
+}
+
+type lordSubject func(perm *Permanent, chars *Characteristics) bool
+
+type lordSpec struct {
+	other, yours bool
+	pow, tough   int
+	match        lordSubject
+	kws          []string
+}
+
+// parseLordRaw parses a lord sentence. ok is false for anything it does not
+// fully understand.
+func parseLordRaw(raw string) (lordSpec, bool) {
+	r := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
+	for _, bad := range []string{"until end of turn", "this turn", "for each", "as long as", " if ", "where ", "during "} {
+		if strings.Contains(r, bad) {
+			return lordSpec{}, false
+		}
+	}
+	m := lordRawRE.FindStringSubmatch(r)
+	if m == nil {
+		return lordSpec{}, false
+	}
+	pow, _ := strconv.Atoi(strings.TrimPrefix(m[4], "+"))
+	tough, _ := strconv.Atoi(strings.TrimPrefix(m[5], "+"))
+	match, ok := parseLordSubject(m[2])
+	if !ok {
+		return lordSpec{}, false
+	}
+	spec := lordSpec{other: m[1] != "", yours: m[3] != "", pow: pow, tough: tough, match: match}
+	if m[6] != "" {
+		tail := strings.ReplaceAll(m[6], " and ", ",")
+		for _, part := range strings.Split(tail, ",") {
+			if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] {
+				spec.kws = append(spec.kws, kw)
+			}
+		}
+	}
+	return spec, true
+}
+
+// parseLordSubject turns "green creatures", "elves", "merfolk creatures",
+// "artifact creatures", "nonwhite creatures", "pegasi, unicorns, and horses"
+// into a matcher. Terms joined by "," / "and" / "or" are alternatives.
+func parseLordSubject(s string) (lordSubject, bool) {
+	s = strings.TrimSpace(s)
+	s = strings.TrimSuffix(strings.TrimSuffix(s, " creatures"), " creature")
+	if s == "creatures" || s == "" {
+		return func(*Permanent, *Characteristics) bool { return true }, true
+	}
+	s = strings.NewReplacer(", and ", ",", ", or ", ",", " and ", ",", " or ", ",").Replace(s)
+	var terms []lordSubject
+	for _, w := range strings.Split(s, ",") {
+		w = strings.TrimSpace(w)
+		if w == "" {
+			continue
+		}
+		t, ok := lordTerm(w)
+		if !ok {
+			return nil, false
+		}
+		terms = append(terms, t)
+	}
+	if len(terms) == 0 {
+		return nil, false
+	}
+	return func(perm *Permanent, chars *Characteristics) bool {
+		for _, t := range terms {
+			if t(perm, chars) {
+				return true
+			}
+		}
+		return false
+	}, true
+}
+
+func lordTerm(w string) (lordSubject, bool) {
+	neg := false
+	if strings.HasPrefix(w, "non") && len(w) > 3 {
+		neg, w = true, strings.TrimPrefix(strings.TrimPrefix(w, "non"), "-")
+	}
+	var t lordSubject
+	switch {
+	case lordColorLetters[w] != "":
+		word := w
+		t = func(_ *Permanent, chars *Characteristics) bool { return charsHaveColor(chars, word) }
+	case w == "colorless":
+		t = func(_ *Permanent, chars *Characteristics) bool { return len(chars.Colors) == 0 || (len(chars.Colors) == 1 && chars.Colors[0] == "C") }
+	case w == "multicolored":
+		t = func(_ *Permanent, chars *Characteristics) bool { return len(chars.Colors) >= 2 }
+	case w == "artifact" || w == "enchantment" || w == "legendary" || w == "snow":
+		want := w
+		t = func(_ *Permanent, chars *Characteristics) bool {
+			return charsHaveType(chars.Types, want) || charsHaveType(chars.Supertypes, want)
+		}
+	case w == "attacking":
+		t = func(perm *Permanent, _ *Characteristics) bool { return perm != nil && permFlag(perm, flagAttacking) }
+	case w == "tapped":
+		t = func(perm *Permanent, _ *Characteristics) bool { return perm != nil && perm.Tapped }
+	case w == "untapped":
+		t = func(perm *Permanent, _ *Characteristics) bool { return perm != nil && !perm.Tapped }
+	case w == "commander" || w == "hosted" || w == "blocking" || w == "token" || w == "tokens":
+		// Need state the static layer can't see cheaply; stay inert.
+		return nil, false
+	case strings.ContainsAny(w, " -"):
+		return nil, false
+	default:
+		cands := singularCandidates(w)
+		t = func(perm *Permanent, chars *Characteristics) bool {
+			for _, c := range cands {
+				if hasSubtypeWord(perm, chars, c) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	if neg {
+		inner := t
+		t = func(perm *Permanent, chars *Characteristics) bool { return !inner(perm, chars) }
+	}
+	return t, true
+}
+
+// singularCandidates lists the subtype spellings a plural noun may stand for.
+func singularCandidates(w string) []string {
+	irregular := map[string]string{"elves": "elf", "dwarves": "dwarf", "wolves": "wolf", "pegasi": "pegasus", "octopi": "octopus", "mice": "mouse", "fungi": "fungus", "sphinxes": "sphinx", "foxes": "fox"}
+	if s, ok := irregular[w]; ok {
+		return []string{s}
+	}
+	out := []string{w}
+	if strings.HasSuffix(w, "ies") {
+		out = append(out, strings.TrimSuffix(w, "ies")+"y")
+	}
+	if strings.HasSuffix(w, "ves") {
+		out = append(out, strings.TrimSuffix(w, "ves")+"f", strings.TrimSuffix(w, "ves")+"fe")
+	}
+	if strings.HasSuffix(w, "es") {
+		out = append(out, strings.TrimSuffix(w, "es"))
+	}
+	if strings.HasSuffix(w, "s") {
+		out = append(out, strings.TrimSuffix(w, "s"))
+	}
+	return out
+}
+
+// hasSubtypeWord is a whole-word subtype test on the printed type line plus
+// any layer-4 granted subtype (permanentHasSubtype is a substring test, which
+// would read "ape" into "Shapeshifter").
+func hasSubtypeWord(perm *Permanent, chars *Characteristics, sub string) bool {
+	if charsHaveSubtype(chars, sub) {
+		return true
+	}
+	if perm == nil || perm.Card == nil {
+		return false
+	}
+	tl := strings.ToLower(perm.Card.TypeLine)
+	if i := strings.Index(tl, "—"); i >= 0 {
+		tl = tl[i+len("—"):]
+	} else if i := strings.Index(tl, " - "); i >= 0 {
+		tl = tl[i+3:]
+	} else {
+		return false
+	}
+	for _, f := range strings.Fields(tl) {
+		if f == sub {
+			return true
+		}
+	}
+	return false
+}
+
+// registerLordFromRaw registers a parsed lord static. Returns false (and
+// registers nothing) when the sentence isn't understood.
+func registerLordFromRaw(gs *GameState, src *Permanent, st *gameast.Static) bool {
+	// Hand-written per_card lords (Diregraf Captain, Anowon, Chief of the
+	// Foundry, Mabel ...) register their anthem from an ETB hook; don't
+	// apply it twice.
+	if HasETBHook != nil && src.Card != nil && HasETBHook(src.Card.DisplayName()) {
+		return false
+	}
+	spec, ok := parseLordRaw(st.Raw)
+	if !ok {
+		return false
+	}
+	pred := func(_ *GameState, t *Permanent) bool {
+		if t == nil || (spec.other && t == src) {
+			return false
+		}
+		return !spec.yours || t.Controller == src.Controller
+	}
+	if spec.pow != 0 || spec.tough != 0 {
+		gs.RegisterContinuousEffect(&ContinuousEffect{
+			Layer: LayerPT, Sublayer: "c",
+			Timestamp:      src.Timestamp,
+			SourcePerm:     src,
+			SourceCardName: src.Card.DisplayName(),
+			ControllerSeat: src.Controller,
+			HandlerID:      layerHandlerKey("ast-lord-pt", src),
+			Predicate:      pred,
+			ApplyFn: func(_ *GameState, perm *Permanent, chars *Characteristics) {
+				if !charsHaveType(chars.Types, "creature") || !spec.match(perm, chars) {
+					return
+				}
+				chars.Power += spec.pow
+				chars.Toughness += spec.tough
+			},
+		})
+	}
+	for _, kw := range spec.kws {
+		kw := kw
+		gs.RegisterContinuousEffect(&ContinuousEffect{
+			Layer:          LayerAbility,
+			Timestamp:      src.Timestamp,
+			SourcePerm:     src,
+			SourceCardName: src.Card.DisplayName(),
+			ControllerSeat: src.Controller,
+			HandlerID:      layerHandlerKey("ast-lord-kw-"+kw, src),
+			Predicate:      pred,
+			ApplyFn: func(_ *GameState, perm *Permanent, chars *Characteristics) {
+				if !charsHaveType(chars.Types, "creature") || !spec.match(perm, chars) {
+					return
+				}
+				for _, existing := range chars.Keywords {
+					if strings.EqualFold(existing, kw) {
+						return
+					}
+				}
+				chars.Keywords = append(chars.Keywords, kw)
+			},
+		})
+	}
+	return true
+}
