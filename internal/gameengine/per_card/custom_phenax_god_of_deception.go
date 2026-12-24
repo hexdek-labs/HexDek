@@ -99,14 +99,8 @@ func phenaxGrantedMill(gs *gameengine.GameState, src *gameengine.Permanent, abil
 	// Tap and mill.
 	miller.Tapped = true
 	milled := 0
-	for i := 0; i < bestT; i++ {
-		ts := gs.Seats[target]
-		if ts == nil || len(ts.Library) == 0 {
-			break
-		}
-		card := ts.Library[0]
-		gameengine.MoveCard(gs, card, target, "library", "graveyard", "phenax_mill")
-		milled++
+	for _, result := range gameengine.MillBatch(gs, []int{target}, bestT, miller) {
+		milled += len(result.Cards)
 	}
 
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
