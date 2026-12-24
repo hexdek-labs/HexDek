@@ -2035,6 +2035,14 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 	defer endCombatLifelinkBatch(gs, beginCombatLifelinkBatch(gs))
 	fallbackDefender := (gs.Active + 1) % len(gs.Seats)
 
+	var playerHits []CombatPlayerHit
+	dealToPlayer := func(src *Permanent, amount, defender int) {
+		hit := applyCombatDamageToPlayer(gs, src, amount, defender)
+		if hit.Amount > 0 {
+			playerHits = append(playerHits, hit)
+		}
+	}
+
 	// Phase A: attackers -> blockers or defending player.
 	for _, atk := range attackers {
 		if !alive(gs, atk) {
@@ -2139,14 +2147,14 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 
 		if len(declaredBlockers) == 0 {
 			// Unblocked — all damage to defender.
-			applyCombatDamageToPlayer(gs, atk, dmg, defenderSeat)
+			dealToPlayer(atk, dmg, defenderSeat)
 			continue
 		}
 		if len(liveBlockers) == 0 {
 			// All declared blockers removed before damage. Trample goes
 			// to defender; otherwise damage fizzles per §510.1c.
 			if keywordActive(gs, atk, "trample") {
-				applyCombatDamageToPlayer(gs, atk, dmg, defenderSeat)
+				dealToPlayer(atk, dmg, defenderSeat)
 			}
 			continue
 		}
@@ -2188,7 +2196,7 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 			remaining -= give
 		}
 		if remaining > 0 && hasTrample {
-			applyCombatDamageToPlayer(gs, atk, remaining, defenderSeat)
+			dealToPlayer(atk, remaining, defenderSeat)
 		}
 	}
 
@@ -2218,6 +2226,13 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 	// Wither / infect paths route damage to -1/-1 counters instead of
 	// MarkedDamage, so they skip this pass cleanly.
 	applyBandingRedistribution(gs, attackers, blockerMap)
+
+	if len(playerHits) > 0 {
+		defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+		FireCardTrigger(gs, "combat_damage_players_step", map[string]interface{}{
+			"hits": playerHits,
+		})
+	}
 }
 
 // applyBandingRedistribution finds bands of creatures that took damage
@@ -2333,13 +2348,22 @@ func lethalAmountGS(gs *GameState, attacker, blocker *Permanent) int {
 	return need
 }
 
+// CombatPlayerHit records damage actually dealt to one player in a combat
+// damage step. Source subtypes and controller are captured before triggers.
+type CombatPlayerHit struct {
+	SourceSeat   int
+	DefenderSeat int
+	Amount       int
+	Subtypes     []string
+}
+
 // applyCombatDamageToPlayer applies combat damage from src to a player
 // seat, including lifelink gain and per-instance "deals combat damage
 // to a player" triggers. §702.16 protection from the source's color
 // prevents the damage.
-func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx int) {
+func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx int) CombatPlayerHit {
 	if amount <= 0 || seatIdx < 0 || seatIdx >= len(gs.Seats) {
-		return
+		return CombatPlayerHit{}
 	}
 	// §614 damage replacement (R54) — Torbran +2 to opponents,
 	// Lightning stagger doubling, Kuja Flare-Star doubling, Neriv
@@ -2355,14 +2379,20 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 		}
 		ApplyDamageReplacement(gs, ctx)
 		if ctx.Prevented || ctx.Amount <= 0 {
-			return
+			return CombatPlayerHit{}
 		}
 		amount = ctx.Amount
 	}
 	// §615: apply prevention shields before dealing combat damage.
 	amount = PreventDamageToPlayer(gs, seatIdx, amount, src)
 	if amount <= 0 {
-		return
+		return CombatPlayerHit{}
+	}
+	hit := CombatPlayerHit{
+		SourceSeat:   src.Controller,
+		DefenderSeat: seatIdx,
+		Amount:       amount,
+		Subtypes:     GetEffectiveCharacteristics(gs, src).Subtypes,
 	}
 	// CR §704.6c / §903.10a — track commander damage. Damage is "dealt"
 	// at this point (post-prevention, post-protection); both the infect
@@ -2490,6 +2520,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	ApplyRenownOnCombatDamage(gs, src, seatIdx)
 
 	fireCombatDamageTriggers(gs, src, amount, "player", seatIdx, nil)
+	return hit
 }
 
 // applyCombatDamageToCreature applies combat damage from src to another
@@ -2670,7 +2701,8 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 		// fires for player damage; combat-damage-to-creature AST triggers
 		// on the same card still dispatch here. Mirrors the
 		// creature_attacks gate above and the #1059 observer-class gates.
-		if targetKind == "player" && PerCardOwnsTrigger(src.Card.DisplayName(), "combat_damage_player") {
+		if targetKind == "player" &&
+			PerCardOwnsTrigger(src.Card.DisplayName(), "combat_damage_player", "combat_damage_players_step") {
 			continue
 		}
 		ctxTargetName := ""
