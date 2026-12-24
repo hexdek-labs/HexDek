@@ -139,24 +139,8 @@ func TestSolemnSimulacrum_ETBTutorsBasicLand(t *testing.T) {
 	}
 }
 
-func TestSolemnSimulacrum_DiesDrawsCard(t *testing.T) {
-	gs := newGame(t, 2)
-	addLibrary(gs, 0, "A", "B", "C")
-	solemn := addPerm(gs, 0, "Solemn Simulacrum", "artifact", "creature")
-	solemn.Card.BasePower = 2
-	solemn.Card.BaseToughness = 2
-
-	gameengine.InvokeETBHook(gs, solemn)
-	preHand := len(gs.Seats[0].Hand)
-
-	// Kill Solemn — would_die replacement fires the draw inline.
-	gameengine.DestroyPermanent(gs, solemn, nil)
-
-	postHand := len(gs.Seats[0].Hand)
-	if postHand-preHand != 1 {
-		t.Errorf("Solemn should draw 1 on death; pre=%d post=%d", preHand, postHand)
-	}
-}
+// The dies draw moved to the parsed AST trigger (it was drawn twice);
+// see TestSolemnSimulacrum_DiesDrawsOnce in double_effects_r3_test.go.
 
 // -----------------------------------------------------------------------------
 // Hullbreacher
