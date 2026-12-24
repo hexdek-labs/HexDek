@@ -314,10 +314,44 @@ func PushTriggeredAbilityNode(gs *GameState, src *Permanent, trig *gameast.Trigg
 	return pushTriggeredAbility(gs, src, trig.Effect, trig.InterveningIf, trig, nil)
 }
 
+// isEntryLifePaymentNode reports whether effect is the parser's rendering of
+// a shockland-style "As this land enters, you may pay N life. If you
+// don't, it enters tapped." That sentence is a replacement effect applied
+// as the land enters (CR 614.1c, 614.12), which ApplyEntryLifePayment
+// already performs. The parser also emits it as an ETB trigger whose
+// resolution pays the optional cost and then loses the life again, so
+// letting it on the stack charged a shockland 6 life instead of 2.
+func isEntryLifePaymentNode(src *Permanent, effect gameast.Effect) bool {
+	if src == nil || src.Card == nil || effect == nil || EntryLifePaymentCost(src.Card) == 0 {
+		return false
+	}
+	cond, ok := effect.(*gameast.Conditional)
+	if !ok || cond.Condition == nil || cond.Condition.Kind != "paid_optional_cost" {
+		return false
+	}
+	for _, arg := range cond.Condition.Args {
+		if s, ok := arg.(string); ok && strings.Contains(strings.ToLower(s), "life") {
+			return true
+		}
+	}
+	return false
+}
+
 // pushTriggeredAbility is the shared path for collecting or placing triggers.
 // trig may be nil for callers that only hold an effect.
 func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, costMeta map[string]interface{}) *StackItem {
 	if gs == nil || src == nil || effect == nil {
+		return nil
+	}
+	if isEntryLifePaymentNode(src, effect) {
+		gs.LogEvent(Event{
+			Kind: "trigger_suppressed", Seat: src.Controller, Target: -1,
+			Source: sourceName(src),
+			Details: map[string]interface{}{
+				"reason": "entry_life_payment_is_a_replacement",
+				"rule":   "614.1c",
+			},
+		})
 		return nil
 	}
 	if interveningIf != nil && !evalCondition(gs, src, interveningIf) {
