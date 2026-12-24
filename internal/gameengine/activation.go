@@ -813,6 +813,19 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		if foragesCost && !CanForage(gs, seatIdx) {
 			return &CastError{Reason: "cannot_forage"}
 		}
+		// #1291 — "exile N cards from your graveyard" costs (Cost.Extra).
+		// Chosen and checked up front like forage, paid after the other
+		// costs succeed. Skipped when a per_card handler owns the ability.
+		var gyExilePicks []*Card
+		if !PerCardOwnsActivated(perm.Card.DisplayName()) {
+			if costs := graveyardExileCosts(ab); len(costs) > 0 {
+				picks, ok := pickGraveyardExileCost(seat, costs)
+				if !ok {
+					return &CastError{Reason: "cannot_exile_from_graveyard"}
+				}
+				gyExilePicks = picks
+			}
+		}
 		// Tap cost.
 		if ab.Cost.Tap {
 			if perm.Tapped {
@@ -1018,6 +1031,9 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		// activation before any graveyard card is exiled / Food sacrificed.
 		if foragesCost {
 			Forage(gs, seatIdx, perm.Card.DisplayName())
+		}
+		if len(gyExilePicks) > 0 {
+			payGraveyardExileCost(gs, seatIdx, perm, gyExilePicks)
 		}
 		// Exile-self cost (Channel and similar).
 		if ab.Cost.ExileSelf {
