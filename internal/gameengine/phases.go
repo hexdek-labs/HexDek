@@ -55,6 +55,10 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 	// then drained. Per-card OnTrigger handlers fired further down also need
 	// to land in the same batch.
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	if step == "upkeep" && len(gs.untapStepTriggers) != 0 {
+		gs.pendingTriggers = append(gs.pendingTriggers, gs.untapStepTriggers...)
+		gs.untapStepTriggers = nil
+	}
 	// Collect first so firing doesn't invalidate our iteration when the
 	// trigger mutates the battlefield (e.g. a saga advancing its counter).
 	// r141 — carry the whole Triggered node, not two of its fields, so the
@@ -1066,6 +1070,7 @@ func UntapAll(gs *GameState, seatIdx int) {
 			// permanents without the keyword, so the per-permanent
 			// dispatch cost is a single keyword lookup.
 			FireInspiredTriggers(gs, p)
+			firePermanentUntapped(gs, p, true)
 		}
 	}
 }

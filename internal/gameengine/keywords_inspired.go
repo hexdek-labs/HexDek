@@ -240,5 +240,19 @@ func UntapPermanent(gs *GameState, perm *Permanent, reason string) bool {
 		},
 	})
 	FireInspiredTriggers(gs, perm)
+	firePermanentUntapped(gs, perm, gs.Step == "untap")
 	return true
+}
+
+func firePermanentUntapped(gs *GameState, perm *Permanent, duringUntapStep bool) {
+	if perm.PhasedOut {
+		return
+	}
+	if !duringUntapStep {
+		defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	}
+	FireCardTrigger(gs, "permanent_untapped", map[string]interface{}{
+		"controller_seat": perm.Controller,
+		"untap_step":       duringUntapStep,
+	})
 }

@@ -670,6 +670,7 @@ type GameState struct {
 	// fire sites observe an open batch and just append. See trigger_batch.go.
 	triggerBatchDepth int
 	pendingTriggers   []*StackItem
+	untapStepTriggers []*StackItem
 
 	// announcedTargets exposes the currently-resolving StackItem's
 	// announcement-time targets (CR §601.2c / §602.2b) to PickTarget so
