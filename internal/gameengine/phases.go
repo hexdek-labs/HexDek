@@ -309,7 +309,15 @@ func triggerControllerMatchesRaw(gs *GameState, perm *Permanent, t *gameast.Trig
 	}
 	ctrl := strings.ToLower(strings.TrimSpace(t.Controller))
 	if ctrl == "" && raw != "" {
+		// Read the scope off the trigger clause only. "At the beginning of
+		// your end step, exile the top card of each opponent's library"
+		// (Brainstealer Dragon, Stolen Strategy, Uvilda) is YOUR end step:
+		// the "each opponent's" is in the effect, and matching the whole
+		// sentence fired it on every opponent's turn instead (#1190).
 		r := strings.ToLower(raw)
+		if i := strings.Index(r, ","); i >= 0 {
+			r = r[:i]
+		}
 		if strings.Contains(r, "each upkeep") || strings.Contains(r, "each player's upkeep") ||
 			strings.Contains(r, "each end step") || strings.Contains(r, "each player's end step") ||
 			strings.Contains(r, "beginning of each") {

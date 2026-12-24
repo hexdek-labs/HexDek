@@ -49,6 +49,12 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 	var out []gameast.Effect
 	for j := idx + 1; j < len(ast.Abilities); j++ {
 		st, ok := ast.Abilities[j].(*gameast.Static)
+		if ok {
+			if eff := remainsExiledStaticEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
+		}
 		if !ok || st.Modification == nil || st.Modification.ModKind != "typed_spell_effect" ||
 			len(st.Modification.Args) == 0 || st.Condition != nil {
 			break

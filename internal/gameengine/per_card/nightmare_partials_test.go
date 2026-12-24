@@ -160,6 +160,16 @@ func TestReleaseToTheWind_RegistersZoneCastGrant(t *testing.T) {
 	if grant.SourceName != "Release to the Wind" {
 		t.Errorf("grant source name should be 'Release to the Wind', got %q", grant.SourceName)
 	}
+	// #1190: "for as long as that card remains exiled" — the grant ends
+	// when the card leaves exile and does not come back on a re-exile.
+	if grant.Duration != gameengine.GrantWhileInZone {
+		t.Errorf("grant duration = %q, want %q", grant.Duration, gameengine.GrantWhileInZone)
+	}
+	gameengine.MoveCard(gs, exiledCard, 1, "exile", "graveyard", "test")
+	gameengine.MoveCard(gs, exiledCard, 1, "graveyard", "exile", "test")
+	if gameengine.GetZoneCastGrant(gs, exiledCard) != nil {
+		t.Errorf("free-cast permission revived when the card was exiled again")
+	}
 
 	// Verify the zone_cast_grant_registered event was logged.
 	foundEvent := false

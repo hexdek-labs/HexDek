@@ -1881,6 +1881,17 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
 				continue
 			}
+			// #1190 — "exile the top card of each opponent's library"
+			// (Brainstealer Dragon) parses to the same player-filter Exile;
+			// it names the LIBRARY, not the graveyard.
+			if n, ok := exileTopOfPlayersLibraryCount(resolvingAbilityRaw(gs)); ok {
+				lib := gs.Seats[seat]
+				for i := 0; i < n && len(lib.Library) > 0; i++ {
+					moveCard(gs, lib.Library[0], seat, "library", "exile", "exile_library_top", false, &instruction)
+					anyExiled = true
+				}
+				continue
+			}
 			if len(gs.Seats[seat].Graveyard) == 0 {
 				continue
 			}
