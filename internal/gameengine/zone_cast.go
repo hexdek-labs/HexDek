@@ -450,8 +450,6 @@ func CastFromZone(
 	// entry (e.g. a cast trigger that grants another cast) can't sneak a
 	// second use through the same source this turn.
 	markOncePerTurnConsumed(gs, perm)
-	fireCastTriggersFromZone(gs, seatIdx, card, zone)
-	FireCastTriggerObservers(gs, card, seatIdx, false)
 
 	// Build stack item with zone metadata.
 	eff := collectSpellEffect(card)
@@ -470,6 +468,9 @@ func CastFromZone(
 	stampManaSpent(item, manaSpentSince(zoneSpendBefore, seat))
 	item.CostMeta["zone_cast_keyword"] = perm.Keyword
 	PushStackItem(gs, item)
+	// #1329 — cast triggers fire with the spell already on the stack.
+	fireCastTriggersFromZone(gs, seatIdx, card, zone)
+	FireCastTriggerObservers(gs, card, seatIdx, false)
 
 	// Storm.
 	if HasStormKeyword(card) {
