@@ -499,12 +499,10 @@ func TestCombat_AttackTriggerFiresOnce(t *testing.T) {
 func TestCombat_CombatDamageTriggerFiresOncePerHit(t *testing.T) {
 	gs := newCombatGame(t)
 
-	treasurePT := [2]int{0, 0}
 	trigger := &gameast.Triggered{
 		Trigger: gameast.Trigger{Event: "deal_combat_damage"},
 		Effect: &gameast.CreateToken{
 			Count: *gameast.NumInt(1),
-			PT:    &treasurePT,
 			Types: []string{"artifact", "treasure"},
 		},
 	}
@@ -530,12 +528,10 @@ func TestCombat_CombatDamageTriggerFiresOncePerHit(t *testing.T) {
 func TestCombat_DoubleStrikeFiresCombatDamageTriggerTwice(t *testing.T) {
 	gs := newCombatGame(t)
 
-	treasurePT := [2]int{0, 0}
 	trigger := &gameast.Triggered{
 		Trigger: gameast.Trigger{Event: "deal_combat_damage"},
 		Effect: &gameast.CreateToken{
 			Count: *gameast.NumInt(1),
-			PT:    &treasurePT,
 			Types: []string{"artifact", "treasure"},
 		},
 	}
@@ -633,12 +629,10 @@ func TestCombat_ExtraCombatPhaseDamagesAgain(t *testing.T) {
 func TestCombat_BeginningOfCombatTriggerFires(t *testing.T) {
 	gs := newCombatGame(t)
 
-	treasurePT := [2]int{0, 0}
 	ab := &gameast.Triggered{
 		Trigger: gameast.Trigger{Event: "begin_of_combat"},
 		Effect: &gameast.CreateToken{
 			Count: *gameast.NumInt(1),
-			PT:    &treasurePT,
 			Types: []string{"artifact", "treasure"},
 		},
 	}

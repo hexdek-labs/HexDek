@@ -2775,21 +2775,54 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		pow = e.PT[0]
 		tough = e.PT[1]
 	}
-	types := append([]string{}, e.Types...)
+	// The parser leaves a token's colour words among its types when they
+	// are not in the separate colour field ("create a 2/2 black Zombie
+	// creature token" -> types [black zombie], ~760 corpus nodes). Move
+	// them to the token's colours; "and" is the leftover joiner of a
+	// two-colour token ("green and white Citizen").
+	colorWords := append([]string{}, e.Color...)
+	types := make([]string, 0, len(e.Types))
+	for _, t := range e.Types {
+		lt := strings.ToLower(strings.TrimSpace(t))
+		if _, isColor := tokenColorCodes[lt]; isColor && len(lt) > 1 {
+			colorWords = append(colorWords, lt)
+			continue
+		}
+		if lt == "and" || lt == "colorless" {
+			continue
+		}
+		types = append(types, t)
+	}
 	hasToken := false
 	hasCreature := false
+	hasVehicle := false
 	for _, t := range types {
-		if t == "token" {
+		switch t {
+		case "token":
 			hasToken = true
-		}
-		if t == "creature" {
+		case "creature":
 			hasCreature = true
+		case "vehicle":
+			hasVehicle = true
 		}
 	}
 	if !hasToken {
 		types = append([]string{"token"}, types...)
 	}
-	if !hasCreature && (pow > 0 || tough > 0 || len(e.Color) > 0) {
+	// A printed power/toughness means a creature token (the parser drops
+	// the word "creature"), including 0/0 tokens that get counters
+	// (Gimbal's Gremlins, Fractals): those were made as non-creatures that
+	// never died. Vehicle tokens have P/T but are not creatures.
+	isArmy := false
+	for _, t := range types {
+		if strings.HasSuffix(strings.ToLower(t), "army") {
+			isArmy = true
+		}
+	}
+	// (A "zombie_army" node is a parsed amass whose N was lost; minting it
+	// as a 0/0 creature would only make it die. Left as before.)
+	printedPT := e.PT != nil && (pow > 0 || tough > 0 || !isArmy)
+	if !hasCreature && !hasVehicle && (printedPT || len(e.Color) > 0) {
 		types = append([]string{"creature"}, types...)
 	}
 	// §614: would_create_token replacement chain.
@@ -2800,7 +2833,7 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		count = modified
 	}
 	enablerID := currentMintEnablerID(gs)
-	tokenColors := normalizeTokenColors(e.Color)
+	tokenColors := normalizeTokenColors(colorWords)
 	mintEvent := TokenMintEvent{
 		SourceInstanceID: enablerID,
 		SourceName:       sourceName(src),
