@@ -330,6 +330,9 @@ func selfETBTriggerFires(perm *Permanent, trig *gameast.Triggered) bool {
 		return false
 	}
 	ev := strings.ToLower(strings.TrimSpace(trig.Trigger.Event))
+	if graveyardOnlyTrigger(trig.Raw) {
+		return false
+	}
 	if trig.Trigger.Actor == nil && perm != nil && perm.Card != nil {
 		spec := etbSubjectFromRaw(trig.Raw, perm.Card.DisplayName())
 		switch spec.kind {
@@ -369,6 +372,9 @@ func observerETBMatchesBySubject(trig *gameast.Triggered, observer, entering *Pe
 	if trig == nil || observer == nil || observer.Card == nil || entering == nil {
 		return false, false
 	}
+	if graveyardOnlyTrigger(trig.Raw) {
+		return false, true
+	}
 	spec := etbSubjectFromRaw(trig.Raw, observer.Card.DisplayName())
 	switch spec.kind {
 	case etbSubjNotEnter, etbSubjSelf:
@@ -404,4 +410,12 @@ func refreshDevotionGateFor(gs *GameState, p *Permanent) {
 		return
 	}
 	applyOneDevotionGate(gs, p, letters, th)
+}
+
+// graveyardOnlyTrigger reports an ability that returns "this card from
+// your graveyard": it functions only while the card is in the graveyard
+// (Vanguard of the Restless, Bloodghast-style), never on the battlefield.
+func graveyardOnlyTrigger(raw string) bool {
+	r := strings.ToLower(raw)
+	return strings.Contains(r, "this card from your graveyard") || strings.Contains(r, "~ from your graveyard to the battlefield")
 }
