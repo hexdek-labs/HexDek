@@ -289,42 +289,10 @@ func kaustTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 }
 
 // ---------------------------------------------------------------------------
-// 5. Lord of the Nazgul
-//
-// "Whenever you cast an instant or sorcery spell, amass Wraiths 1."
-// (Create a 0/0 Wraith Army token or put +1/+1 counter on existing.)
+// 5. Lord of the Nazgûl — no handler (#1322). "Whenever you cast an instant
+// or sorcery spell, create a 3/3 black Wraith creature token with menace"
+// parses correctly; the old handler amassed Wraiths 1 instead.
 // ---------------------------------------------------------------------------
-
-func registerLordOfTheNazgul(r *Registry) {
-	r.OnTrigger("Lord of the Nazgûl", "instant_or_sorcery_cast", nazgulTrigger)
-}
-
-func nazgulTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
-		return
-	}
-	casterSeat, _ := ctx["caster_seat"].(int)
-	if casterSeat != perm.Controller {
-		return
-	}
-	seat := perm.Controller
-	// Amass Wraiths 1 via the canonical CR §701.43 primitive (black 0/0
-	// Wraith Army token if none, same-Army growth, +1/+1 doubler chain).
-	// The prior inline body created a colorless token and bypassed doublers.
-	gameengine.Amass(gs, seat, 1, "wraith")
-	gs.LogEvent(gameengine.Event{
-		Kind:   "amass",
-		Seat:   seat,
-		Source: perm.Card.DisplayName(),
-		Amount: 1,
-		Details: map[string]interface{}{
-			"type": "wraith",
-		},
-	})
-	emit(gs, "nazgul_amass", perm.Card.DisplayName(), map[string]interface{}{
-		"seat": seat,
-	})
-}
 
 // ---------------------------------------------------------------------------
 // 6. Lumra, Bellow of the Woods
