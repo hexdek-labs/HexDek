@@ -2741,6 +2741,12 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 			registerLordFromRaw(gs, p, st)
 			continue
 		}
+		// Anthems with a "for each ..." / "as long as ..." rider (#1220):
+		// registered with a live multiplier or condition when the rider is
+		// understood; otherwise the gate below keeps them off.
+		if st.Modification.Layer == "" && st.Condition == nil && registerRiderAnthem(gs, p, st) {
+			continue
+		}
 		if st.Modification.Layer == "" && !staticAllowedLayerless(st) {
 			continue
 		}
