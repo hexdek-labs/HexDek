@@ -41,6 +41,9 @@ var (
 	TriggerHook    func(gs *GameState, event string, ctx map[string]interface{})
 	HasTriggerHook func(cardName, event string) bool
 	HasETBHook     func(cardName string) bool
+	// HasETBHandlerHook reports whether any per_card OnETB handler is
+	// registered for the card (owned or not).
+	HasETBHandlerHook func(cardName string) bool
 
 	// EntryLifePaymentHook supplies printed entry costs for name-only cards.
 	EntryLifePaymentHook func(card *Card) int

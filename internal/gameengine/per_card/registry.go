@@ -1163,6 +1163,7 @@ func installEngineHooks() {
 	gameengine.TriggerHook = fireTrigger
 	gameengine.HasTriggerHook = HasTrigger
 	gameengine.HasETBHook = OwnsETB
+	gameengine.HasETBHandlerHook = HasETB
 	gameengine.HasActivatedHook = HasActivated
 	gameengine.HasActivatedOwnerHook = OwnsActivated
 }

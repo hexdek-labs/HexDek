@@ -72,7 +72,15 @@ func ApplyStaticETBCounters(gs *GameState, perm *Permanent) {
 		if st.Condition != nil && !evalCondition(gs, perm, st.Condition) {
 			continue
 		}
-		count := resolveETBCounterCount(perm, st.Modification.Args)
+		count := resolveETBCounterCount(gs, perm, st.Modification.Args)
+		if hasDerivedCountClause(st.Modification.Args) {
+			// The count depends on the board as it entered; remember it
+			// for the legality re-check (the board may have moved on).
+			if perm.Flags == nil {
+				perm.Flags = map[string]int{}
+			}
+			perm.Flags[etbDerivedCountersFlag] = count
+		}
 		if count <= 0 {
 			continue
 		}
@@ -120,9 +128,18 @@ func ApplyStaticETBCounters(gs *GameState, perm *Permanent) {
 // counters, which is rules-correct). Shared by both the Static-ability
 // path (ApplyStaticETBCounters) and the resolving-effect path
 // (resolveModificationEffect case "etb_with_counters").
-func resolveETBCounterCount(perm *Permanent, args []interface{}) int {
+func resolveETBCounterCount(gs *GameState, perm *Permanent, args []interface{}) int {
 	if len(args) == 0 {
 		return 1
+	}
+	// "enters with X counters, where X is the number of other creatures on
+	// the battlefield" / "a counter for each creature card in your
+	// graveyard" / "equal to …": count the phrase (#1399: Custodi
+	// Soulbinders entered with 0 and died). A phrase the counter doesn't
+	// understand ("for each time it was kicked") keeps the legacy reads
+	// below.
+	if n, ok := derivedETBCounterCount(gs, perm, args); ok {
+		return n
 	}
 	// Variable count.
 	if s, ok := args[0].(string); ok {
@@ -163,4 +180,44 @@ func resolveETBCounterCount(perm *Permanent, args []interface{}) int {
 		return n
 	}
 	return 1
+}
+
+// etbDerivedCountersFlag records the count an "enters with X counters,
+// where X is …" static applied, for the legality re-check.
+const etbDerivedCountersFlag = "etb_derived_counters"
+
+// derivedETBCounterCount evaluates a where_x: / for_each: / equal_to:
+// clause of an etb_with_counters arg list against the board as perm
+// enters. ok=false when there is no clause or the phrase isn't one
+// evalCountPhrase understands.
+func derivedETBCounterCount(gs *GameState, perm *Permanent, args []interface{}) (int, bool) {
+	if gs == nil || perm == nil || perm.Card == nil {
+		return 0, false
+	}
+	// A per_card OnETB handler that places these counters itself
+	// (Prime Speaker Zegana) keeps doing so; counting here too would
+	// double them.
+	if HasETBHandlerHook != nil && HasETBHandlerHook(perm.Card.DisplayName()) {
+		return 0, false
+	}
+	// A counter kind the parser ran into the count phrase ("+1/+1
+	// counter on it plus an additional +1/+1") isn't a kind.
+	if len(args) > 1 {
+		if k, ok := args[1].(string); ok && strings.Contains(strings.TrimSpace(k), " ") {
+			return 0, false
+		}
+	}
+	for _, a := range args {
+		s, ok := a.(string)
+		if !ok {
+			continue
+		}
+		low := strings.ToLower(strings.TrimSpace(s))
+		for _, prefix := range []string{"where_x:", "for_each:", "equal_to:"} {
+			if phrase, found := strings.CutPrefix(low, prefix); found {
+				return evalCountPhrase(gs, perm, phrase)
+			}
+		}
+	}
+	return 0, false
 }
