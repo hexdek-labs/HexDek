@@ -1468,7 +1468,7 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 			continue
 		}
 		if eff, ok := s.Modification.Args[0].(gameast.Effect); ok && eff != nil {
-			return eff
+			return massBuffSpellBody(eff, s.Raw)
 		}
 	}
 	// Second pass. The loader decodes a nested {"__ast_type__":
