@@ -65,7 +65,8 @@ func RecordGame(cfg GameConfig) (*Tape, error) {
 		cfg.Seed, n, cfg.HatBudget, cfg.HatNoise)}
 	if !cfg.AllEvents {
 		header = append(header, "hidden bookkeeping events (record with --all-events): "+
-			"priority_pass phase_step state untap_done conviction_diagnostic sba_cycle_complete pool_drain, "+
+			"priority_pass phase_step state untap_done conviction_diagnostic sba_cycle_complete pool_drain "+
+			"unspent_mana_untapped (the AI floats its whole mana base; what it never spends goes back to the source as the step ends), "+
 			"trigger_evaluated with no handler")
 	}
 	header = append(header, "format: '#N T<turn> <phase/step> active=S<k> | <actor> <event>'; '?' = decisions made since the previous frame "+

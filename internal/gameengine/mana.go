@@ -728,6 +728,9 @@ func DrainAllPools(gs *GameState, prevPhase, prevStep string) {
 	if gs == nil {
 		return
 	}
+	// Mana a pilot floated speculatively and never spent goes back to its
+	// untapped source instead of being lost (mana_speculative_float.go).
+	ReleaseSpeculativeMana(gs)
 	for _, seat := range gs.Seats {
 		if seat == nil {
 			continue

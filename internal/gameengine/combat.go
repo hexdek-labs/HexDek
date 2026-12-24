@@ -361,6 +361,7 @@ func CombatPhase(gs *GameState) {
 
 	// §508 Declare attackers. DeclareAttackers now tags each attacker
 	// with its chosen defending seat (§506.1) via flagDefenderSeat.
+	DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Step = "declare_attackers"
 	attackers := DeclareAttackers(gs, attacker)
 	if len(attackers) == 0 {
@@ -377,6 +378,7 @@ func CombatPhase(gs *GameState) {
 	// §509 Declare blockers. Multiplayer: each defending seat gets its
 	// own blocker assignment, merged into a single attacker → blockers
 	// map. DeclareBlockers reads per-attacker defender from the flag.
+	DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Step = "declare_blockers"
 	blockerMap := DeclareBlockersMulti(gs, attackers)
 
@@ -436,6 +438,7 @@ func CombatPhase(gs *GameState) {
 		}
 	}
 	if hasFS {
+		DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 		gs.Step = "first_strike_damage"
 		DealCombatDamageStep(gs, attackers, blockerMap, true)
 		// CR §510.1c / §704.3: SBAs fire between first-strike and regular
@@ -448,6 +451,7 @@ func CombatPhase(gs *GameState) {
 			return
 		}
 	}
+	DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Step = "combat_damage"
 	DealCombatDamageStep(gs, attackers, blockerMap, false)
 	// CR §704.3: SBAs fire after the combat damage step resolves.
@@ -2776,6 +2780,7 @@ func EndOfCombatStep(gs *GameState) {
 	if gs == nil {
 		return
 	}
+	DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Phase, gs.Step = "combat", "end_of_combat"
 	gs.LogEvent(Event{Kind: "phase_step", Seat: gs.Active, Details: map[string]interface{}{
 		"phase": "combat", "step": "end_of_combat",

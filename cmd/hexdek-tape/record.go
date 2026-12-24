@@ -49,6 +49,7 @@ type Recorder struct {
 var quietKinds = map[string]bool{
 	"priority_pass": true, "phase_step": true, "state": true, "untap_done": true,
 	"conviction_diagnostic": true, "sba_cycle_complete": true, "pool_drain": true,
+	"unspent_mana_untapped": true,
 }
 
 // dupDecisionKinds are hat_decision_* events whose content the same
