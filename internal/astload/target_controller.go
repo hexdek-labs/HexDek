@@ -1,0 +1,134 @@
+package astload
+
+import (
+	"reflect"
+	"regexp"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// target_controller.go — #1321 (The Destined Thief).
+//
+// The parser sometimes drops the controller qualifier of a single target:
+// "{U}, {T}: Another target creature you control can't be blocked this
+// turn" decodes to Filter{base: creature, targeted, you_control: false},
+// so the ability could be pointed at an opponent's creature (or at the
+// Thief itself). When an ability's text names exactly one target and
+// that target is qualified "you control" / "an opponent controls", and the
+// ability carries exactly one targeted filter with no controller set,
+// recover the qualifier (and "another" → exclude the source) from the text.
+
+var (
+	targetWordRE      = regexp.MustCompile(`\btargets?\b`)
+	targetYouRE       = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) you control\b`)
+	targetOpponentRE  = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) an opponent controls\b`)
+	targetDontCtrlRE  = regexp.MustCompile(`you don't control|you do not control`)
+	filterType        = reflect.TypeOf(gameast.Filter{})
+)
+
+// targetedFilters collects pointers to every Targeted Filter reachable from v.
+func targetedFilters(v reflect.Value, out *[]*gameast.Filter, depth int) {
+	if depth > 24 || !v.IsValid() {
+		return
+	}
+	switch v.Kind() {
+	case reflect.Interface, reflect.Pointer:
+		if v.IsNil() {
+			return
+		}
+		targetedFilters(v.Elem(), out, depth+1)
+	case reflect.Struct:
+		if v.Type() == filterType {
+			if v.CanAddr() {
+				f := v.Addr().Interface().(*gameast.Filter)
+				if f.Targeted {
+					*out = append(*out, f)
+				}
+			}
+			return
+		}
+		for i := 0; i < v.NumField(); i++ {
+			if v.Type().Field(i).IsExported() {
+				targetedFilters(v.Field(i), out, depth+1)
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < v.Len(); i++ {
+			targetedFilters(v.Index(i), out, depth+1)
+		}
+	}
+}
+
+func recoverTargetController(raw string, root interface{}) {
+	r := strings.ToLower(raw)
+	if r == "" || len(targetWordRE.FindAllString(r, -1)) != 1 || targetDontCtrlRE.MatchString(r) {
+		return
+	}
+	you := targetYouRE.FindStringSubmatch(r)
+	opp := targetOpponentRE.FindStringSubmatch(r)
+	if (you == nil) == (opp == nil) {
+		return
+	}
+	// The words between "target" and the qualifier must be the target's
+	// own noun phrase ("creature", "artifact or creature", "attacking
+	// creature"), not a clause that merely ends in "you control" ("any
+	// target equal to the number of Shrines you control").
+	m0 := you
+	if m0 == nil {
+		m0 = opp
+	}
+	for _, w := range strings.Fields(m0[2]) {
+		switch w {
+		case "equal", "number", "each", "where", "with", "as", "to", "from", "among",
+			"for", "that", "this", "if", "the", "a", "an", "of", "player", "opponent",
+			"discards", "gets", "gains", "deals", "and", "loses", "sacrifices":
+			return
+		}
+	}
+	var fs []*gameast.Filter
+	targetedFilters(reflect.ValueOf(root), &fs, 0)
+	if len(fs) != 1 {
+		return
+	}
+	f := fs[0]
+	if f.YouControl || f.OpponentControls {
+		return
+	}
+	m := opp
+	if you != nil {
+		f.YouControl = true
+		m = you
+	} else {
+		f.OpponentControls = true
+	}
+	if m[1] != "" {
+		for _, e := range f.Extra {
+			if e == "another" {
+				return
+			}
+		}
+		f.Extra = append(f.Extra, "another")
+	}
+}
+
+func postProcessTargetController(card *gameast.CardAST) {
+	if card == nil {
+		return
+	}
+	for _, ab := range card.Abilities {
+		switch a := ab.(type) {
+		case *gameast.Activated:
+			recoverTargetController(a.Raw, a)
+		case *gameast.Triggered:
+			recoverTargetController(a.Raw, a)
+		case *gameast.Static:
+			if a.Modification != nil && a.Modification.ModKind == "typed_spell_effect" {
+				recoverTargetController(a.Raw, a)
+			}
+		}
+	}
+	for _, f := range card.Faces {
+		postProcessTargetController(f)
+	}
+}

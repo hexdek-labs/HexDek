@@ -342,7 +342,7 @@ func pickPermanentTargetIntent(gs *GameState, f gameast.Filter, srcSeat int, src
 // (§608.2a) that the engine policy pick operates on.
 func legalSinglePermanentTargets(gs *GameState, f gameast.Filter, srcSeat int, src *Permanent) []Target {
 	nb := normalizeBase(f.Base)
-	excludeSrc := nb == "another" || nb == "other"
+	excludeSrc := nb == "another" || nb == "other" || filterHasExtra(f, "another")
 	var srcCard *Card
 	if src != nil {
 		srcCard = src.Card
@@ -517,7 +517,7 @@ func pickNPermanentTargets(gs *GameState, f gameast.Filter, srcSeat int, src *Pe
 		return nil
 	}
 	nb := normalizeBase(f.Base)
-	excludeSrc := nb == "another" || nb == "other"
+	excludeSrc := nb == "another" || nb == "other" || filterHasExtra(f, "another")
 
 	type candidate struct {
 		p     *Permanent
@@ -1219,4 +1219,15 @@ func pickEnchantedTargets(gs *GameState, f gameast.Filter, srcSeat int) []Target
 		return []Target{{Kind: TargetKindPermanent, Permanent: p, Seat: p.Controller}}
 	}
 	return nil
+}
+
+// filterHasExtra reports whether f carries the adjective word in Extra
+// ("another", recovered by astload when the parser dropped it, #1321).
+func filterHasExtra(f gameast.Filter, word string) bool {
+	for _, e := range f.Extra {
+		if strings.EqualFold(e, word) {
+			return true
+		}
+	}
+	return false
 }
