@@ -213,10 +213,23 @@ func corruptedActive(gs *GameState, seat int) bool {
 	return false
 }
 
+// costIsQuotedGrantHead spots a cost piece that is really the head of a
+// quoted grant (#1256): 'equipped creature has "{t}', 'all slivers have
+// "{2}', 'create a 1/1 ... token with "sacrifice this token'. The exporter
+// cut such a line at the ':' inside the quote, so the granted ability became
+// an activated ability of the granting card itself (an unattached Blazing
+// Torch could sacrifice itself to deal 2 damage). No real cost contains a
+// double quote: in the 2026-12 export all 373 activated abilities with one
+// are this misparse, and the parser fix leaves none.
+func costIsQuotedGrantHead(e string) bool {
+	return strings.Contains(e, `"`)
+}
+
 // activationConditionHolds reports whether an activated ability's
 // ability-word condition (if any) is met. An "ability" whose cost text says
 // "as long as" is a mis-parsed static (Possessed Aven's threshold grant), not
-// an activated ability, and is never activatable.
+// an activated ability, and is never activatable; nor is the head of a
+// quoted grant (costIsQuotedGrantHead).
 func activationConditionHolds(gs *GameState, perm *Permanent, abilityIdx int) bool {
 	if perm.Card == nil || perm.Card.AST == nil || abilityIdx < 0 || abilityIdx >= len(perm.Card.AST.Abilities) {
 		return true
@@ -226,7 +239,7 @@ func activationConditionHolds(gs *GameState, perm *Permanent, abilityIdx int) bo
 		return true
 	}
 	for _, e := range ab.Cost.Extra {
-		if strings.Contains(strings.ToLower(e), "as long as") {
+		if strings.Contains(strings.ToLower(e), "as long as") || costIsQuotedGrantHead(e) {
 			return false
 		}
 	}
