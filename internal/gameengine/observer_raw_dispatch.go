@@ -84,9 +84,17 @@ func deathSpecFromRaw(raw string) (deathRawSpec, bool) {
 	// Conditional / compound actors the parser silently drops — fail closed
 	// rather than over-fire (Blood Artist-adjacent "with a +1/+1 counter",
 	// "power or toughness 1 or less", "dealt damage by ~", "or planeswalker").
-	if strings.Contains(r, " with ") || strings.Contains(r, "power or toughness") ||
-		strings.Contains(r, "dealt damage") || strings.Contains(r, "or planeswalker") ||
-		strings.Contains(r, "named ") || strings.Contains(r, " token ") {
+	// Only the trigger clause (up to the first comma) names the actor; the
+	// effect text after it ("create a token with ...") must not block the
+	// trigger (#1292: Luminous Broodmoth, Myrkul, Remembrance, Gutter
+	// Grime — 30 corpus death triggers were silent).
+	clause := r
+	if i := strings.Index(r, ","); i > 0 {
+		clause = r[:i]
+	}
+	if strings.Contains(clause, " with ") || strings.Contains(clause, "power or toughness") ||
+		strings.Contains(clause, "dealt damage") || strings.Contains(clause, "or planeswalker") ||
+		strings.Contains(clause, "named ") || strings.Contains(clause, " token ") {
 		return none, false
 	}
 	if i := strings.Index(r, "whenever another "); i >= 0 {
