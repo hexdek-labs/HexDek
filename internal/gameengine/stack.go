@@ -3499,6 +3499,8 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 			"perm":            perm,
 			"controller_seat": perm.Controller,
 			"card":            card,
+			// #1318: cast zone of this resolving permanent spell.
+			"cast_from_zone": enteringCastZone(gs, perm),
 		})
 
 		// Observer ETB triggers — scan all OTHER permanents for triggered

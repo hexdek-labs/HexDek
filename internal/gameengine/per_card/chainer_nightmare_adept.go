@@ -37,8 +37,11 @@ func chainerNightmareGrantHaste(gs *gameengine.GameState, perm *gameengine.Perma
 	if cardHasType(entered.Card, "token") {
 		return
 	}
-	source, _ := ctx["from_zone"].(string)
-	if source == "hand" {
+	// "If you didn't cast it from your hand" (#1318: the old read of
+	// ctx["from_zone"], which permanent_etb never set, gave haste to
+	// creatures cast from hand).
+	source, _ := ctx["cast_from_zone"].(string)
+	if source == gameengine.ZoneHand {
 		return
 	}
 	if entered.Flags == nil {
