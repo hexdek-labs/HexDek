@@ -66,6 +66,12 @@ func erebosETBRegisterLifegainDenial(gs *gameengine.GameState, perm *gameengine.
 }
 
 func erebosGodOfTheDeadActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the engine already paid this ability's printed cost and
+	// resolves its parsed effect after this handler (which reproduced
+	// both); paying and resolving again here did each twice.
+	if activationCostsPaid(ctx) {
+		return
+	}
 	const slug = "erebos_god_of_the_dead_activate"
 	if gs == nil || src == nil {
 		return

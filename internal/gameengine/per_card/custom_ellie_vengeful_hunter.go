@@ -28,6 +28,17 @@ func registerEllieVengefulHunterCustom(r *Registry) {
 }
 
 func ellieVengefulActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the engine already paid this ability's printed cost (2 life,
+	// a creature) and resolves its parsed effect (2 damage to target
+	// player) after this handler; paying and dealing damage again here
+	// did each twice. Only "gains indestructible until end of turn" is
+	// missing from the parsed effect.
+	if activationCostsPaid(ctx) {
+		if gs != nil && src != nil && src.Card != nil {
+			ellieIndestructibleUntilEOT(gs, src, src.Controller)
+		}
+		return
+	}
 	const slug = "ellie_vengeful_pay_sac_damage"
 	if gs == nil || src == nil || src.Card == nil {
 		return
@@ -96,6 +107,23 @@ func ellieVengefulActivate(gs *gameengine.GameState, src *gameengine.Permanent, 
 
 	// Effects.
 	gameengine.DealDamage(gs, target, 2, src.Card.DisplayName())
+	ellieIndestructibleUntilEOT(gs, src, seatIdx)
+
+	emitPartial(gs, slug, src.Card.DisplayName(),
+		"Partner—Survivors clause: command-zone selection not modeled at per-card layer")
+
+	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
+		"seat":        seatIdx,
+		"sacrificed":  victimName,
+		"target_seat": target,
+		"damage":      2,
+	})
+	_ = gs.CheckEnd()
+}
+
+// ellieIndestructibleUntilEOT gives Ellie indestructible until the cleanup
+// step.
+func ellieIndestructibleUntilEOT(gs *gameengine.GameState, src *gameengine.Permanent, seatIdx int) {
 	if src.Flags == nil {
 		src.Flags = map[string]int{}
 	}
@@ -113,15 +141,4 @@ func ellieVengefulActivate(gs *gameengine.GameState, src *gameengine.Permanent, 
 			gameengine.ClearKeywordFlags(gs, captured, "indestructible")
 		},
 	})
-
-	emitPartial(gs, slug, src.Card.DisplayName(),
-		"Partner—Survivors clause: command-zone selection not modeled at per-card layer")
-
-	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-		"seat":        seatIdx,
-		"sacrificed":  victimName,
-		"target_seat": target,
-		"damage":      2,
-	})
-	_ = gs.CheckEnd()
 }

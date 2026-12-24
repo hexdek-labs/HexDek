@@ -33,6 +33,10 @@ import (
 func registerQuintorius(r *Registry) {
 	r.OnETB("Quintorius, History Chaser", quintoriusETB)
 	r.OnActivated("Quintorius, History Chaser", quintoriusActivate)
+	// #1372 — the handler does each loyalty ability's effect (the parsed
+	// +1 discards and mills but never draws); the engine pays the loyalty
+	// cost.
+	r.OwnsActivatedEffect("Quintorius, History Chaser", 1, 2)
 }
 
 func quintoriusETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -58,15 +62,15 @@ func quintoriusActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	}
 	switch abilityIdx {
 	case 1:
-		quintoriusPlusOne(gs, src)
+		quintoriusPlusOne(gs, src, activationCostsPaid(ctx))
 	case 2:
-		quintoriusMinusFour(gs, src)
+		quintoriusMinusFour(gs, src, activationCostsPaid(ctx))
 	}
 }
 
-func quintoriusPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
+func quintoriusPlusOne(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "quintorius_plus_one_loot_mill"
-	src.AddCounter("loyalty", 1)
+	addLoyaltyUnlessPaid(src, 1, loyaltyPaid)
 
 	seat := src.Controller
 	if seat < 0 || seat >= len(gs.Seats) {
@@ -157,9 +161,9 @@ func quintoriusPickDiscard(hand []*gameengine.Card) int {
 	return bestAnyIdx
 }
 
-func quintoriusMinusFour(gs *gameengine.GameState, src *gameengine.Permanent) {
+func quintoriusMinusFour(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "quintorius_minus_four_spirit_anthem"
-	src.AddCounter("loyalty", -4)
+	addLoyaltyUnlessPaid(src, -4, loyaltyPaid)
 
 	seat := src.Controller
 	if seat < 0 || seat >= len(gs.Seats) {

@@ -30,6 +30,12 @@ func registerGriselbrand(r *Registry) {
 }
 
 func griselbrandActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the engine already paid this ability's printed cost and
+	// resolves its parsed effect after this handler (which reproduced
+	// both); paying and resolving again here did each twice.
+	if activationCostsPaid(ctx) {
+		return
+	}
 	const slug = "griselbrand_pay_seven_draw_seven"
 	if gs == nil || src == nil {
 		return
