@@ -321,10 +321,10 @@ func asForetoldUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 // Court of Embereth
 //
 // "When Court of Embereth enters the battlefield, you become the monarch."
-// "At the beginning of your upkeep, create a 1/1 red Knight creature
-// token with haste. If you're the monarch, create three of those tokens
-// instead, then Court of Embereth deals damage to each opponent equal
-// to the number of creatures you control."
+// "At the beginning of your upkeep, create a 3/1 red Knight creature
+// token. Then if you're the monarch, this enchantment deals X damage to
+// each opponent, where X is the number of creatures you control."
+// (The handler used to be written from a wrong text: three hasty 1/1s.)
 // ---------------------------------------------------------------------------
 
 func registerCourtOfEmbereth(r *Registry) {
@@ -347,19 +347,12 @@ func courtOfEmberethUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent,
 	if activeSeat != perm.Controller {
 		return
 	}
+	tok := gameengine.CreateCreatureToken(gs, perm.Controller, "Knight",
+		[]string{"creature", "knight"}, 3, 1)
+	if tok != nil && tok.Card != nil {
+		tok.Card.Colors = []string{"R"}
+	}
 	isMonarch := gameengine.IsMonarch(gs, perm.Controller)
-	tokenCount := 1
-	if isMonarch {
-		tokenCount = 3
-	}
-	for i := 0; i < tokenCount; i++ {
-		tok := gameengine.CreateCreatureToken(gs, perm.Controller, "Knight",
-			[]string{"creature", "knight"}, 1, 1)
-		if tok != nil {
-			tok.GrantedAbilities = append(tok.GrantedAbilities, "haste")
-			tok.SummoningSick = false
-		}
-	}
 	// If monarch, deal damage to each opponent equal to creatures controlled.
 	if isMonarch {
 		creatures := 0
@@ -375,7 +368,7 @@ func courtOfEmberethUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent,
 	}
 	emit(gs, "court_of_embereth_trigger", "Court of Embereth", map[string]interface{}{
 		"seat":       perm.Controller,
-		"tokens":     tokenCount,
+		"tokens":     1,
 		"is_monarch": isMonarch,
 	})
 }
