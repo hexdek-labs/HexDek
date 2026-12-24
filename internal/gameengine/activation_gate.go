@@ -78,6 +78,9 @@ func ActivationLimitAllows(gs *GameState, perm *Permanent, abilityIdx int) bool 
 	if gs != nil && perm != nil && !activationConditionHolds(gs, perm, abilityIdx) {
 		return false
 	}
+	if gs != nil && perm != nil && !activationWindowAllows(gs, perm, abilityIdx) {
+		return false
+	}
 	if gs == nil || perm == nil || !ActivatedOnceEachTurn(perm, abilityIdx) {
 		return true
 	}
@@ -90,6 +93,9 @@ func ActivationLimitAllows(gs *GameState, perm *Permanent, abilityIdx int) bool 
 // markActivationLimitUsed stamps the use once the activation's costs are
 // paid.
 func markActivationLimitUsed(gs *GameState, perm *Permanent, abilityIdx int) {
+	if gs != nil && perm != nil {
+		markActivationWindowUse(gs, perm, abilityIdx)
+	}
 	if gs == nil || perm == nil || !ActivatedOnceEachTurn(perm, abilityIdx) {
 		return
 	}
