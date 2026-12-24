@@ -595,6 +595,9 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 			// the card already gone from the graveyard and no-ops).
 			CheckUndying(gs, perm)
 			CheckPersist(gs, perm)
+			// CR 702.43a — Modular: move the +1/+1 counters onto an
+			// artifact creature.
+			CheckModularDeath(gs, perm)
 			// CR §702.135 — Afterlife: on death (battlefield→graveyard
 			// specifically), create N 1/1 W/B Spirit flyers. Uses the dying
 			// card's printed N (LKI). Benign token creation, mirrors the

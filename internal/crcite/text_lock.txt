@@ -672,6 +672,7 @@
 702.42	d91ca6910929	Entwine
 702.42a	02026ba1ba5f	Entwine
 702.43	0642a9e08dbe	Modular
+702.43a	31406a6418fd	Modular
 702.44	f72fc6d14925	Sunburst
 702.45	6b9263e37d67	Bushido
 702.45a	73d6400a469c	Bushido
