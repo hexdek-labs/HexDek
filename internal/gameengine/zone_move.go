@@ -110,6 +110,7 @@ func moveCardWithEntries(gs *GameState, card *Card, ownerSeat int, fromZone, toZ
 		// A §614 replacement cancelled the zone change entirely.
 		return MoveResult{}
 	}
+	dropLeftZoneGrant(gs, card, fromZone, dest)
 	if entries != nil {
 		entries.notifications = append(entries.notifications, func() {
 			finishMoveCard(gs, card, ownerSeat, fromZone, dest, reason, groupedMill, instruction, entries.controller)

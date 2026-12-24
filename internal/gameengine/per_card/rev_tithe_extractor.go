@@ -112,8 +112,9 @@ func revTitheExtractorCombatDamage(gs *gameengine.GameState, perm *gameengine.Pe
 		ManaCost:          -1,
 		RequireController: perm.Controller,
 		SourceName:        perm.Card.DisplayName(),
-		Duration:          "",
-		SourceTimestamp:   perm.Timestamp,
+		// "for as long as it remains exiled" (#1190).
+		Duration:        gameengine.GrantWhileInZone,
+		SourceTimestamp: perm.Timestamp,
 	}
 	gs.LogEvent(gameengine.Event{
 		Kind:   "exile_from_library",
