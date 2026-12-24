@@ -78,6 +78,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessSpentUnlessSacrifice(card)
 	postProcessExileLibraryTop(card)
 	postProcessVarAmounts(card)
+	postProcessBucketEvents(card)
 	return card, d.warnings, nil
 }
 
