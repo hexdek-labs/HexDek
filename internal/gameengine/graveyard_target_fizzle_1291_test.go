@@ -14,6 +14,14 @@ import (
 // searches battlefields (Sorceress's Schemes, tape g33).
 
 func gyTargetCast(t *testing.T, base string, withCard bool) (fizzled, returned bool) {
+	f, r, err := gyTargetCastErr(t, base, withCard)
+	if err != nil {
+		t.Fatalf("cast: %v", err)
+	}
+	return f, r
+}
+
+func gyTargetCastErr(t *testing.T, base string, withCard bool) (fizzled, returned bool, castErr error) {
 	t.Helper()
 	gs := NewGameState(2, rand.New(rand.NewSource(3)), nil)
 	gs.EventPolicy = EventLogFull
@@ -32,7 +40,7 @@ func gyTargetCast(t *testing.T, base string, withCard bool) (fizzled, returned b
 	gs.Seats[0].ManaPool = 5
 	EnsureTypedPool(gs.Seats[0])
 	if err := CastSpell(gs, 0, sp, nil); err != nil {
-		t.Fatalf("cast: %v", err)
+		return false, false, err
 	}
 	for i := 0; i < 10 && len(gs.Stack) > 0; i++ {
 		ResolveStackTop(gs)
@@ -47,7 +55,7 @@ func gyTargetCast(t *testing.T, base string, withCard bool) (fizzled, returned b
 			returned = true
 		}
 	}
-	return
+	return fizzled, returned, nil
 }
 
 func TestGraveyardTarget_NoFizzleWithALegalCard(t *testing.T) {
@@ -62,8 +70,10 @@ func TestGraveyardTarget_NoFizzleWithALegalCard(t *testing.T) {
 	}
 }
 
-func TestGraveyardTarget_FizzlesWithNoCard(t *testing.T) {
-	if fizzled, _ := gyTargetCast(t, "instant", false); !fizzled {
-		t.Fatal("with no instant in the graveyard the spell should fizzle")
+// With no instant in the graveyard there is no legal target, so the spell
+// can't be cast at all (CR 601.2c; the cast-time gate, #1291).
+func TestGraveyardTarget_NoCardNoCast(t *testing.T) {
+	if _, _, err := gyTargetCastErr(t, "instant", false); err == nil {
+		t.Fatal("with no instant in the graveyard the spell should not be castable")
 	}
 }
