@@ -57,6 +57,25 @@ func normalizeKeyword(s string) string {
 	return s
 }
 
+// keywordSpellings maps the underscore spelling some per-card grants
+// write ("double_strike", Flags["kw:first_strike"]) onto the printed
+// keyword name the engine queries ("double strike"), and returns the
+// other spelling (or "") so a flag stamped either way is found. Without
+// it a GrantKeywordFlag(perm, "double_strike", ...) was invisible to
+// combat, which asks for "double strike" (tape g45 #299: Lyse Hext's
+// granted double strike dealt damage once).
+func keywordSpellings(want string) (canon, alt string) {
+	switch want {
+	case "double strike", "double_strike":
+		return "double strike", "double_strike"
+	case "first strike", "first_strike":
+		return "first strike", "first_strike"
+	case "split second", "split_second":
+		return "split second", "split_second"
+	}
+	return want, ""
+}
+
 // isASCIISpace mirrors the ASCII half of unicode.IsSpace, which is what
 // strings.TrimSpace trims. The non-ASCII half is handled by the
 // utf8.RuneSelf check in normalizeKeyword.
