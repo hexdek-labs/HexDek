@@ -93,6 +93,7 @@ var evaluableConditionKinds = map[string]bool{
 	"gained_life_this_turn":         true,
 	"it_was_a_creature":             true,
 	"no_creatures_on_battlefield":   true,
+	colorsSpentCondKind:             true,
 	// Intentionally absent: "mana_spent" and "raw" are recognized by
 	// evalCondition but both answer a flat TRUE, so gating on them is
 	// indistinguishable from not gating at all — and listing them would

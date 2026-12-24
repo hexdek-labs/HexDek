@@ -304,6 +304,9 @@ func parseConditionText(cond string) *gameast.Condition {
 		return &gameast.Condition{Kind: "counter_on_self", Args: []interface{}{m[1], "==", 0}}
 	}
 
+	if need, ok := parseSpentColors(cond); ok {
+		return spentCondition(need)
+	}
 	if m := reManaSpent.FindStringSubmatch(cond); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		return &gameast.Condition{Kind: "mana_spent", Args: []interface{}{m[2], n}}

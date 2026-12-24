@@ -42,7 +42,23 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 	if ast == nil || first < 0 || first >= len(ast.Abilities) || spellHasModes(ast) {
 		return firstEff
 	}
-	items := []gameast.Effect{firstEff}
+	// An evaluable gate printed BEFORE the first body ("If {U}{B} was spent
+	// to cast this spell, search ... . Return up to two ..." — Mythos of
+	// Brokkos) is a sentence of the spell too (#1260).
+	var items []gameast.Effect
+	for j := 0; j < first; j++ {
+		switch a := ast.Abilities[j].(type) {
+		case *gameast.Static:
+			if a.Modification != nil && a.Modification.ModKind == "if_intervening_tail" {
+				if eff := spellSentenceEffect(a); eff != nil {
+					items = append(items, eff)
+				}
+			}
+		case *gameast.Triggered, *gameast.Activated:
+			items = nil
+		}
+	}
+	items = append(items, firstEff)
 	for j := first + 1; j < len(ast.Abilities); j++ {
 		switch a := ast.Abilities[j].(type) {
 		case *gameast.Keyword:
@@ -65,10 +81,21 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 // spellSentenceEffect converts one later sentence into an effect, or nil
 // when it is not a sentence of the spell body.
 func spellSentenceEffect(st *gameast.Static) gameast.Effect {
-	if st == nil || st.Modification == nil || st.Condition != nil || len(st.Modification.Args) == 0 {
+	if st == nil || st.Modification == nil || st.Condition != nil {
 		return nil
 	}
 	m := st.Modification
+	// #1260 — Torrent of Souls' "creatures target player controls get
+	// +2/+0 and gain haste until end of turn if {R} was spent" (no args).
+	if m.ModKind == "ctp_controls_buff" {
+		if eff := ctpControlsBuffEffect(st.Raw); eff != nil {
+			return gateSpentClause(eff, st.Raw)
+		}
+		return nil
+	}
+	if len(m.Args) == 0 {
+		return nil
+	}
 	switch m.ModKind {
 	case "typed_spell_effect", "spell_effect":
 		switch a := m.Args[0].(type) {
@@ -76,10 +103,10 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 			if a == nil {
 				return nil
 			}
-			return massBuffSpellBody(a, st.Raw)
+			return gateSpentClause(massBuffSpellBody(a, st.Raw), st.Raw)
 		case *gameast.Modification:
 			if a != nil && a.ModKind != "" && promotableSpellBodyKind(a.ModKind) {
-				return &gameast.ModificationEffect{ModKind: a.ModKind, Args: a.Args}
+				return gateSpentClause(&gameast.ModificationEffect{ModKind: a.ModKind, Args: a.Args}, st.Raw)
 			}
 		}
 	case "if_intervening_tail":
@@ -93,6 +120,9 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 // spellTailEvaluable: the tail's condition is one interveningTailAllows can
 // decide for a resolving spell (castModeSatisfied's known modes).
 func spellTailEvaluable(cond interface{}) bool {
+	if _, ok := spentColorsTailCondition(cond); ok {
+		return true // #1260
+	}
 	mode, ok := castModeConditionArg(cond)
 	if !ok {
 		return false

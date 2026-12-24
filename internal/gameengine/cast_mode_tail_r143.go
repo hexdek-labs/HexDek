@@ -88,6 +88,10 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 	if len(args) == 0 {
 		return false, false
 	}
+	// #1260 — "if {G} was spent to cast this spell, ..."
+	if need, ok := spentColorsTailCondition(args[0]); ok {
+		return spentColorsAllow(gs, src, need)
+	}
 	mode, ok := castModeConditionArg(args[0])
 	if !ok {
 		return false, false
