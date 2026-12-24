@@ -59,6 +59,22 @@ var etbOwnershipSweep = []string{
 	"Caged Sun", "Gauntlet of Power", "The Mimeoplasm", "Ixidron",
 	// AST ETB node is an unresolved stub; ownership only removes noise.
 	"Eluge, the Shoreless Sea", "Indominus Rex, Alpha",
+	// #1381 — "Whenever ~ enters or attacks" cards. The handler does the
+	// enter half (its OnTrigger on the attack event already keeps the
+	// parsed node off the attack half). Checked with a run of each card's
+	// prod AST row with and without ownership:
+	//   - the parsed node did the enter effect a second time: Sidisi
+	//     (milled 6), Kefka (two discards each), Korvold (sacrificed two),
+	//     Omo (a third everything counter), Anikthea (exiled an
+	//     opponent's permanent), Bruse Tarl (a second creature got double
+	//     strike and lifelink);
+	//   - the parsed node is a parsed_effect_residual / look-only stub that
+	//     put an empty trigger on the stack: Roxanne, Sin, Zoraline, Scriv,
+	//     Ureni of the Unwritten, The Rani.
+	"Sidisi, Brood Tyrant", "Kefka, Court Mage // Kefka, Ruler of Ruin",
+	"Korvold, Fae-Cursed King", "Omo, Queen of Vesuva", "Anikthea, Hand of Erebos",
+	"Bruse Tarl, Boorish Herder", "Roxanne, Starfall Savant", "Sin, Spira's Punishment",
+	"Zoraline, Cosmos Caller", "Scriv, the Obligator", "Ureni of the Unwritten", "The Rani",
 }
 
 func init() {
