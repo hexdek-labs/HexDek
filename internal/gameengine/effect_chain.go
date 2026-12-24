@@ -191,6 +191,12 @@ func chainStatObject(gs *GameState, src *Permanent, whose string) (chainObject, 
 	if ch != nil && len(ch.objects) > 0 {
 		return ch.objects[len(ch.objects)-1], true
 	}
+	// The trigger's event object: "whenever another creature you control
+	// dies, you gain life equal to its toughness" — the creature that died
+	// (its last known information, CR 608.2h), not the observer.
+	if p := resolvingTriggerEventObject(gs); p != nil && p.Card != nil {
+		return snapshotPerm(p), true
+	}
 	if p := costSacrificedPerm(gs); p != nil {
 		return snapshotPerm(p), true
 	}

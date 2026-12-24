@@ -23,6 +23,36 @@ type triggerEventCtx struct {
 	seat   int
 	amount int
 	perm   *Permanent // the event's object when it is not the source (#1321)
+	// objectOnly: the dispatcher knows the event's object but no player
+	// or amount (a death observer), so HasEventCtx stays false.
+	objectOnly bool
+}
+
+// withTriggerEventObject runs push recording only the event's object —
+// the creature that died for "whenever another creature you control dies,
+// you gain life equal to its toughness" (#1290). No seat / amount is
+// claimed, so "that much" and "that player" keep their old fallbacks.
+func withTriggerEventObject(gs *GameState, perm *Permanent, push func()) {
+	if gs == nil || perm == nil {
+		push()
+		return
+	}
+	prev := gs.pendingTriggerCtx
+	gs.pendingTriggerCtx = &triggerEventCtx{seat: -1, perm: perm, objectOnly: true}
+	push()
+	gs.pendingTriggerCtx = prev
+}
+
+// resolvingTriggerEventObject returns the event object of the innermost
+// resolving item, whether or not it also recorded a seat / amount.
+func resolvingTriggerEventObject(gs *GameState) *Permanent {
+	if gs == nil || len(gs.resolvingItems) == 0 {
+		return nil
+	}
+	if it := gs.resolvingItems[len(gs.resolvingItems)-1]; it != nil {
+		return it.EventPerm
+	}
+	return nil
 }
 
 // withTriggerEventCtx runs push with an event context the next

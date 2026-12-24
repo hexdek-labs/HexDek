@@ -429,10 +429,12 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		Trigger:    trig,
 	}
 	if ctx := gs.pendingTriggerCtx; ctx != nil {
-		item.HasEventCtx = true
-		item.EventSeat = ctx.seat
-		item.EventAmount = ctx.amount
 		item.EventPerm = ctx.perm
+		if !ctx.objectOnly {
+			item.HasEventCtx = true
+			item.EventSeat = ctx.seat
+			item.EventAmount = ctx.amount
+		}
 	}
 	if interveningIf != nil {
 		if item.CostMeta == nil {
