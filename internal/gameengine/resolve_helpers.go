@@ -2049,31 +2049,41 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			}
 			return
 		}
-		affected := 0
-		for i, s := range gs.Seats {
-			if s == nil || s.LeftGame {
-				continue
+		// Who: "each opponent" / "each other player" exclude the
+		// controller; a qualified subject ("each player who …") is not
+		// guessed at (each_player_effect.go).
+		seats, scoped := eachPlayerScope(gs, millResolutionController(gs, src), raw)
+		if !scoped {
+			gs.LogEvent(Event{Kind: "parser_gap", Seat: controllerSeat(src), Source: sourceName(src), Details: map[string]interface{}{"reason": "unhandled_each_player_subject", "raw": raw}})
+			return
+		}
+		// How much: the number the text names, else 1 as before.
+		action := eachPlayerAction(raw)
+		n := 1
+		if v, ok := eachPlayerAmount(src, raw, action); ok {
+			n = v
+		} else if len(e.Args) > 1 {
+			if v, ok := asInt(e.Args[1]); ok && v > 0 {
+				n = v
 			}
-			if containsIgnoreCase(raw, "draw") {
-				gs.drawOne(i)
-			} else if containsIgnoreCase(raw, "discard") {
-				discardN(gs, i, 1, "")
-			} else if containsIgnoreCase(raw, "lose") && containsIgnoreCase(raw, "life") {
-				n := 1
-				if len(e.Args) > 1 {
-					if v, ok := asInt(e.Args[1]); ok && v > 0 {
-						n = v
-					}
+		}
+		affected := 0
+		for _, i := range seats {
+			switch action {
+			case "draw":
+				for k := 0; k < n; k++ {
+					gs.drawOne(i)
 				}
-				LoseLife(gs, i, n, sourceName(src))
-			} else if containsIgnoreCase(raw, "gain") && containsIgnoreCase(raw, "life") {
-				n := 1
-				if len(e.Args) > 1 {
-					if v, ok := asInt(e.Args[1]); ok && v > 0 {
-						n = v
-					}
+			case "discard":
+				discardN(gs, i, n, "")
+			case "lose":
+				if n > 0 {
+					LoseLife(gs, i, n, sourceName(src))
 				}
-				GainLife(gs, i, n, sourceName(src))
+			case "gain":
+				if n > 0 {
+					GainLife(gs, i, n, sourceName(src))
+				}
 			}
 			affected++
 		}
