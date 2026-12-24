@@ -775,10 +775,17 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 	// Deliberately NOT wired, because the AST does not carry enough to
 	// answer them and a guess would be worse than a counted no-op:
 	//   domain (21 nodes)            — a COUNT with no threshold in args
-	//   no_spells_cast_last_turn (32) and its twin — the engine keeps no
-	//                                  previous-turn spell history
 	//   landfall (5)                 — no per-seat land-entered flag
 	// Each stays on the census burn-down list.
+	// #1379 — werewolf transform gates, answered from the previous
+	// turn's spell record (ResetTurnTallies). "No spells were cast last
+	// turn" counts every player; "a player cast two or more spells last
+	// turn" asks whether any single player did.
+	case "no_spells_cast_last_turn":
+		return gs != nil && gs.LastTurnSpells.HasLastTurn && gs.LastTurnSpells.Total == 0
+	case "two_plus_spells_cast_last_turn":
+		return gs != nil && gs.LastTurnSpells.MaxBySeat >= 2
+
 	case "threshold":
 		if src == nil {
 			return false

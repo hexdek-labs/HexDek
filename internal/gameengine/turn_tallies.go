@@ -2,6 +2,71 @@ package gameengine
 
 import "strconv"
 
+// LastTurnSpellRecord is how many spells were cast during the previous
+// game turn: by all players together, by the most active single player,
+// and by that turn's active player. Zero before the first reset.
+type LastTurnSpellRecord struct {
+	// Total spells cast last turn, all players.
+	Total int
+	// MaxBySeat is the largest number any one player cast last turn.
+	MaxBySeat int
+	// ByActive is what last turn's active player cast during that turn.
+	ByActive int
+	// ActiveSeat is the seat whose turn the current "this turn" tallies
+	// belong to; it becomes last turn's active seat at the next reset.
+	ActiveSeat int
+	// Recorded is false until the first reset has run, so ActiveSeat's
+	// zero value is not mistaken for seat 0 and the first turn of the
+	// game (which has no "last turn") answers neither gate.
+	Recorded bool
+	// HasLastTurn is true once a whole turn has been recorded (from the
+	// second turn on).
+	HasLastTurn bool
+}
+
+// recordLastTurnSpells snapshots the ending turn's cast counts into
+// gs.LastTurnSpells. Called by ResetTurnTallies before it zeroes them.
+func recordLastTurnSpells(gs *GameState, newActive int) {
+	prevActive := -1
+	hadTurn := gs.LastTurnSpells.Recorded
+	if hadTurn {
+		prevActive = gs.LastTurnSpells.ActiveSeat
+	}
+	rec := LastTurnSpellRecord{Total: gs.SpellsCastThisTurn, ActiveSeat: newActive, Recorded: true, HasLastTurn: hadTurn}
+	for i, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		if s.SpellsCastThisTurn > rec.MaxBySeat {
+			rec.MaxBySeat = s.SpellsCastThisTurn
+		}
+		if i == prevActive {
+			rec.ByActive = s.SpellsCastThisTurn
+		}
+	}
+	gs.LastTurnSpells = rec
+}
+
+// SpellsCastByActiveDuringCurrentTurn returns the number of spells the
+// active player of the turn whose tallies are still live has cast. Turn
+// drivers call it at the top of a new turn, before ResetTurnTallies, to
+// feed the day/night check: CR 502.2 counts only the previous turn's
+// active player's spells. Before any reset has run it falls back to the
+// all-player count.
+func SpellsCastByActiveDuringCurrentTurn(gs *GameState) int {
+	if gs == nil {
+		return 0
+	}
+	if !gs.LastTurnSpells.Recorded {
+		return gs.SpellsCastThisTurn
+	}
+	a := gs.LastTurnSpells.ActiveSeat
+	if a < 0 || a >= len(gs.Seats) || gs.Seats[a] == nil {
+		return 0
+	}
+	return gs.Seats[a].SpellsCastThisTurn
+}
+
 // seatTurnFlagKeys are the per-seat Flags mirrors of "this turn" facts.
 // Each is a game-turn fact, so it is cleared for EVERY seat at the start of
 // every game turn. (miracle_draws_this_turn is zeroed rather than deleted
@@ -46,6 +111,9 @@ func ResetTurnTallies(gs *GameState, activeSeat int) bool {
 		return false
 	}
 	gs.turnTalliesStamp = gs.Turn + 1
+
+	// #1379 — keep last turn's spell counts before they are cleared.
+	recordLastTurnSpells(gs, activeSeat)
 
 	// CR §701.4 — close the "beheld this turn" window (game-turn scope).
 	ClearBeholdRegistry(gs)
