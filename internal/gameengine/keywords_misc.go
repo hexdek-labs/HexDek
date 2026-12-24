@@ -1068,6 +1068,56 @@ func ApplyModularETB(gs *GameState, perm *Permanent, n int) {
 	})
 }
 
+// ApplyModularKeywordETB is the "enters with N +1/+1 counters" half of
+// the modular keyword (CR 702.43a), read from the entering permanent's own
+// "Modular N" keyword. ApplyModularETB had no caller, so every Arcbound
+// creature (most are 0/0) entered with no counters and died to the
+// toughness state-based action (tape r3 g205 #713-#716, Arcbound Ravager).
+// "Modular—Sunburst" carries no number and is left alone.
+func ApplyModularKeywordETB(gs *GameState, perm *Permanent) {
+	if gs == nil || perm == nil || perm.Card == nil {
+		return
+	}
+	if n, ok := keywordArgCostStrict(perm.Card, "modular"); ok && n > 0 {
+		ApplyModularETB(gs, perm, n)
+	}
+}
+
+// CheckModularDeath is the dies half of modular (CR 702.43a): "you may put
+// a +1/+1 counter on target artifact creature for each +1/+1 counter on
+// this permanent." Counters are read from the dying permanent (last known
+// information). The controller moves them onto its own artifact creature
+// with the highest power, and declines when it controls none.
+func CheckModularDeath(gs *GameState, perm *Permanent) {
+	if gs == nil || perm == nil || perm.Card == nil || perm.Counters == nil || perm.Counters["+1/+1"] <= 0 {
+		return
+	}
+	if !keywordActive(gs, perm, "modular") {
+		return
+	}
+	seat := perm.Controller
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return
+	}
+	var best *Permanent
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p == nil || p == perm || p.Card == nil || p.PhasedOut {
+			continue
+		}
+		if !p.IsArtifact() || !gs.IsCreatureOf(p) {
+			continue
+		}
+		if best == nil || gs.PowerOf(p) > gs.PowerOf(best) {
+			best = p
+		}
+	}
+	if best == nil {
+		return
+	}
+	ApplyModularDeath(gs, perm, best)
+	gs.InvalidateCharacteristicsCache()
+}
+
 // ApplyModularDeath transfers +1/+1 counters from the dying permanent
 // to a target artifact creature.
 func ApplyModularDeath(gs *GameState, dying *Permanent, target *Permanent) {

@@ -3359,6 +3359,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// creature. Both halves were inert (ApplyGraft* had no caller). This is the
 	// cast path; FirePermanentETBTriggers covers the non-cast entries.
 	ApplyGraft(gs, perm)
+	// CR 702.43a — Modular N: enters with N +1/+1 counters. Cast path;
+	// FirePermanentETBTriggers covers the other entries.
+	ApplyModularKeywordETB(gs, perm)
 	// CR §702.38 — Amplify. Enter with amplifyN +1/+1 counters for each hand
 	// card sharing a creature type (doubler-routed). Cast path; the non-cast
 	// FirePermanentETBTriggers covers the other entries. ApplyAmplify had no
