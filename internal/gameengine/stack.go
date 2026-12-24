@@ -607,6 +607,11 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		return &CastError{Reason: "chosen_name"}
 	}
 
+	// Rule of Law family (#1189).
+	if err := spellCapError(gs, seatIdx, card); err != nil {
+		return err
+	}
+
 	if isPlayerAura(card) {
 		legal := playerAuraAttachmentChoices(gs)
 		if targets == nil {
@@ -1867,6 +1872,10 @@ func PriorityRound(gs *GameState) {
 					}
 					continue
 				}
+			}
+			// Rule of Law family (#1189): a capped seat can't respond.
+			if spellCapError(gs, seat, resp.Card) != nil {
+				continue
 			}
 			// Pay its cost; if broke, skip. CR §601.2f — cost statics
 			// apply to response casts exactly like main-phase casts.

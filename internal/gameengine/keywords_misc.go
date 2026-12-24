@@ -1683,6 +1683,10 @@ func PerformDiscover(gs *GameState, seatIdx int, n int) *Card {
 		// If you don't, put it into your hand." AI heuristic: cast for free
 		// if CMC ≥ 3 (good value), otherwise put into hand for flexibility.
 		castForFree := found.CMC >= 3
+		// Rule of Law family (#1189): a capped player puts it into hand.
+		if castForFree && spellCapError(gs, seatIdx, found) != nil {
+			castForFree = false
+		}
 		if castForFree {
 			// CR §701.57a: the discovered card is CAST (without paying its mana
 			// cost). A cast spell must run the full cast-time pipeline, not a

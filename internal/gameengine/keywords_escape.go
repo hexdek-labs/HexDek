@@ -224,6 +224,9 @@ func CastWithEscape(
 		})
 		return nil, &CastError{Reason: "drannith_magistrate"}
 	}
+	if err := spellCapError(gs, seatIdx, card); err != nil {
+		return nil, err
+	}
 	if escapeManaCost < 0 {
 		escapeManaCost = EscapeCost(card)
 	}

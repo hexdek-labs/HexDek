@@ -271,6 +271,9 @@ func CastFromZone(
 	if len(gs.Stack) > 0 && OppRestrictsDefenderToSorcerySpeed(gs, seatIdx) {
 		return nil, &CastError{Reason: "sorcery_speed_restriction"}
 	}
+	if err := spellCapError(gs, seatIdx, card); err != nil {
+		return nil, err
+	}
 
 	// CR §601.2c target legality at announcement (mirrors CastSpell). See
 	// ValidateTargetsAtAnnouncement for the §115.2 / §702.11 / §702.16 /

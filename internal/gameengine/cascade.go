@@ -142,6 +142,10 @@ func ApplyCascade(gs *GameState, controller int, spellCMC int, spellName string)
 			shouldCast = true
 		}
 
+		// Rule of Law family (#1189): a capped player can't cast it.
+		if shouldCast && spellCapError(gs, controller, found) != nil {
+			shouldCast = false
+		}
 		if shouldCast {
 			eff := collectSpellEffect(found)
 			cascadeItem := &StackItem{
