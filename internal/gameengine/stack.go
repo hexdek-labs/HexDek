@@ -2690,7 +2690,10 @@ func ResolveStackTop(gs *GameState) {
 					Flags:      map[string]int{},
 				}
 			}
-			if len(PickTarget(gs, fizzleSrc, filter)) == 0 {
+			// #1291: PickTarget only searches battlefields; a card target
+			// ("return target instant card from your graveyard") is legal
+			// when a matching graveyard card exists.
+			if len(PickTarget(gs, fizzleSrc, filter)) == 0 && !cardTargetInGraveyard(gs, item.Controller, filter) {
 				gs.LogEvent(Event{
 					Kind:   "fizzle",
 					Seat:   item.Controller,
@@ -4163,4 +4166,36 @@ func itemName(item *StackItem) string {
 		return "Radiation"
 	}
 	return "<unknown>"
+}
+
+// cardTargetInGraveyard reports whether a card-in-graveyard target filter
+// (base "card", "instant", "sorcery", "instant or sorcery", "… card")
+// has a matching card in a graveyard it may search: the controller's for
+// "you control"/own, an opponent's for "an opponent controls", any
+// otherwise. Permanent filters return false (PickTarget covers them).
+func cardTargetInGraveyard(gs *GameState, controller int, f gameast.Filter) bool {
+	if gs == nil {
+		return false
+	}
+	nb := normalizeBase(f.Base)
+	if !isGraveyardBounceFilter(nb) && nb != "card" && !strings.HasSuffix(nb, " card") && !strings.HasSuffix(nb, "_card") {
+		return false
+	}
+	for i, s := range gs.Seats {
+		if s == nil || s.LeftGame {
+			continue
+		}
+		if f.YouControl && i != controller {
+			continue
+		}
+		if f.OpponentControls && i == controller {
+			continue
+		}
+		for _, c := range s.Graveyard {
+			if cardMatchesFilter(c, f) {
+				return true
+			}
+		}
+	}
+	return false
 }
