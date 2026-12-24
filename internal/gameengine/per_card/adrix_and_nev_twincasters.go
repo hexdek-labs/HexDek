@@ -17,18 +17,28 @@ import (
 //	that many of those tokens are created instead.
 //
 // Implementation:
-//   - permanent_etb gated on the entering permanent being a token
-//     controlled by Adrix's controller: mint one additional copy. This is
-//     a replacement effect modeled as a fire-after, which gets the count
-//     right (1 token original + 1 doubled copy = 2) but loses the "would
-//     be created" timing — emitPartial flags this.
-//   - Self-mints from the doubled copy must be filtered to avoid an
-//     infinite loop. We mark the doubled token with Flags["adrix_copy"]=1
-//     and skip those on re-trigger.
+//   - The printed ability is a replacement effect, not a trigger. It is
+//     modelled as an extra token minted as each of your tokens enters.
+//     Registered as a collector (#1380): the handler runs as part of the
+//     entering event and never puts an object on the stack. As a stack
+//     trigger it went on the stack for every permanent entering the
+//     battlefield, including opponents' lands, and then did nothing.
+//   - The extra token is a copy of the token that entered: same name,
+//     types, abilities and keywords (#1380). It used to be named
+//     "<name> (Adrix copy)", which counted as a differently named token
+//     (Gimbal, Gremlin Prodigy's X), and it had no abilities (a doubled
+//     Treasure could not make mana).
+//   - Adrix registers no would_create_token replacement, so every token
+//     entering under your control gets exactly one extra copy here,
+//     whichever path made it (the replacement chain, or a per_card maker
+//     that bypasses it), and nothing is doubled twice.
+//   - A game-level guard stops the extra token from being doubled again.
 //   - Ward is handled by the AST keyword pipeline.
 func registerAdrixAndNevTwincasters(r *Registry) {
-	r.OnTrigger("Adrix and Nev, Twincasters", "permanent_etb", adrixAndNevDouble)
+	r.OnTriggerCollector("Adrix and Nev, Twincasters", "permanent_etb", adrixAndNevDouble)
 }
+
+const adrixMintingFlag = "adrix_minting"
 
 func adrixAndNevDouble(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	const slug = "adrix_and_nev_token_doubler"
@@ -51,35 +61,39 @@ func adrixAndNevDouble(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	if enteringPerm.Flags != nil && enteringPerm.Flags["adrix_copy"] == 1 {
 		return
 	}
-	// Recursion guard: the doubled copy's Card.Name carries a " (Adrix copy)"
-	// suffix. The Flags["adrix_copy"]=1 stamp lands AFTER enterBattlefieldWithETB
-	// returns, but the inner ETB cascade re-fires permanent_etb for the copy
-	// BEFORE that stamp lands — so the Flags-only gate above doesn't break the
-	// loop on its own. Name-suffix check catches the copy mid-cascade.
-	if strings.HasSuffix(enteringPerm.Card.Name, " (Adrix copy)") {
+	// The extra token's own entry re-fires permanent_etb before this
+	// handler returns; it must not be doubled again.
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	if gs.Flags[adrixMintingFlag] > 0 {
 		return
 	}
+	gs.Flags[adrixMintingFlag]++
+	defer func() { gs.Flags[adrixMintingFlag]-- }()
+
 	src := enteringPerm.Card
-	copy := &gameengine.Card{
-		Name:          src.DisplayName() + " (Adrix copy)",
-		Owner:         perm.Controller,
-		BasePower:     src.BasePower,
-		BaseToughness: src.BaseToughness,
-		Types:         append([]string{}, src.Types...),
-		Colors:        append([]string{}, src.Colors...),
-		TypeLine:      src.TypeLine,
-	}
-	tokenPerm := enterBattlefieldWithETB(gs, perm.Controller, copy, enteringPerm.Tapped)
+	cp := src.DeepCopy()
+	cp.InstanceID = ""
+	cp.Owner = perm.Controller
+	gameengine.MintTokenInstanceID(gs, cp, src.InstanceID, "")
+	tokenPerm := enterBattlefieldWithETB(gs, perm.Controller, cp, enteringPerm.Tapped)
 	if tokenPerm != nil {
 		if tokenPerm.Flags == nil {
 			tokenPerm.Flags = map[string]int{}
 		}
 		tokenPerm.Flags["adrix_copy"] = 1
+		// Keywords a token maker gave the token as it was created.
+		var kws []string
+		for k := range enteringPerm.Flags {
+			if strings.HasPrefix(k, "kw:") {
+				kws = append(kws, strings.TrimPrefix(k, "kw:"))
+			}
+		}
+		gameengine.SetKeywordFlags(gs, tokenPerm, kws...)
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":     perm.Controller,
 		"original": src.DisplayName(),
 	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"replacement_effect_modeled_as_post_etb_fire_timing_drift_acceptable")
 }
