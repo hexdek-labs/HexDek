@@ -100,9 +100,9 @@ func TestResolveResidualByText_ImpulsePlay_ExpiresAtEndOfTurn(t *testing.T) {
 }
 
 // TestResolveResidualByText_AsLongAsExiled_NoTurnClock verifies the
-// "for as long as it remains exiled" phrasing keeps Duration empty, so
-// the grant persists until the card actually leaves exile (handled by
-// RemoveZoneCastGrant on cast resolution).
+// "for as long as it remains exiled" phrasing has no turn clock: it is a
+// while_in_zone grant (#1190) that persists until the card actually leaves
+// exile.
 func TestResolveResidualByText_AsLongAsExiled_NoTurnClock(t *testing.T) {
 	gs := r59MakeGameState(3)
 	exileCard := &Card{Name: "Heist Card", Owner: 1}
@@ -117,8 +117,8 @@ func TestResolveResidualByText_AsLongAsExiled_NoTurnClock(t *testing.T) {
 	if grant == nil {
 		t.Fatalf("grant missing")
 	}
-	if grant.Duration != "" {
-		t.Errorf("Duration: want empty (no turn clock), got %q", grant.Duration)
+	if grant.Duration != GrantWhileInZone {
+		t.Errorf("Duration: want %q (no turn clock), got %q", GrantWhileInZone, grant.Duration)
 	}
 
 	// End-of-turn cleanup must NOT expire it — the card is still in exile.

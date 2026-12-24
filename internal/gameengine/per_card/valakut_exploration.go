@@ -20,13 +20,10 @@ import (
 //     top of our library; tag with "valakut_exiled" so the end-step
 //     sweeper can find it. R60 batch 7: wired the "may play that
 //     card for as long as it remains exiled" half via
-//     NewFreeCastFromExilePermission with Duration="while_source_on_bf"
-//     + SourceTimestamp pointing at Valakut. ManaCost=-1 (normal cost;
-//     oracle says "may play" — not "without paying its mana cost").
-//     When Valakut LTBs, ExpireSourceGrants reaps the grants. When the
-//     end-step sweeper moves the cards from exile to graveyard, the
-//     grants implicitly invalidate (the *Card pointer no longer
-//     resides in exile, and the AI cast-from-exile path checks zone).
+//     NewFreeCastFromExilePermission with Duration=GrantWhileInZone.
+//     ManaCost=-1 (normal cost; oracle says "may play" — not "without
+//     paying its mana cost"). The grant survives Valakut leaving the
+//     battlefield and ends when the card leaves exile (#1190).
 //   - end_step (controller's): scan controller's exile for tagged
 //     cards, move them to graveyard, then deal that many damage to
 //     each opponent via LoseLife (engine treats non-combat damage to
@@ -65,11 +62,12 @@ func valakutExplorationLandfall(gs *gameengine.GameState, perm *gameengine.Perma
 	if top != nil {
 		top.Types = append(top.Types, valakutExplorationTag)
 		exiledName = top.DisplayName()
-		// Register the play-from-exile grant tied to Valakut's
-		// timestamp so ExpireSourceGrants reaps it on Valakut's LTB.
+		// "You may play that card for as long as it remains exiled":
+		// the permission outlives Valakut and ends when the card leaves
+		// exile (#1190).
 		grant := gameengine.NewFreeCastFromExilePermission(perm.Controller, perm.Card.DisplayName())
 		grant.ManaCost = -1 // "may play" — pay normal cost
-		grant.Duration = "while_source_on_bf"
+		grant.Duration = gameengine.GrantWhileInZone
 		grant.GrantTurn = gs.Turn
 		grant.SourceTimestamp = perm.Timestamp
 		gameengine.RegisterZoneCastGrant(gs, top, grant)

@@ -40,8 +40,9 @@ func TestValakutExploration_LandfallExilesTopAndRegistersGrant(t *testing.T) {
 	if grant.ManaCost != -1 {
 		t.Errorf("expected ManaCost=-1 (normal cost); got %d", grant.ManaCost)
 	}
-	if grant.Duration != "while_source_on_bf" {
-		t.Errorf("expected Duration=while_source_on_bf; got %q", grant.Duration)
+	// "for as long as it remains exiled" outlives Valakut (#1190).
+	if grant.Duration != gameengine.GrantWhileInZone {
+		t.Errorf("expected Duration=%q; got %q", gameengine.GrantWhileInZone, grant.Duration)
 	}
 	if grant.SourceTimestamp != valakut.Timestamp {
 		t.Errorf("expected SourceTimestamp=Valakut.Timestamp; got %d vs %d", grant.SourceTimestamp, valakut.Timestamp)

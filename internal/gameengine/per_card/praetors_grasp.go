@@ -89,8 +89,11 @@ func praetorsGraspResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 	// Shuffle target opponent's library per §701.18b.
 	shuffleLibraryPerCard(gs, targetOpp)
 
-	// Register ZoneCastGrant — free cast from exile, while exiled.
+	// Register ZoneCastGrant — "for as long as it remains exiled": ends
+	// when the card leaves exile and does not revive if it is exiled
+	// again (CR 400.7, #1190).
 	freePerm := gameengine.NewFreeCastFromExilePermission(seat, "Praetor's Grasp")
+	freePerm.Duration = gameengine.GrantWhileInZone
 	gameengine.RegisterZoneCastGrant(gs, picked, freePerm)
 
 	emit(gs, slug, "Praetor's Grasp", map[string]interface{}{

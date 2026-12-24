@@ -94,10 +94,12 @@ func TestResidualImpulsePlay_GameEndsBeforeEOT_InvariantClean(t *testing.T) {
 }
 
 // TestResidualImpulsePlay_AsLongAsExiled_NoSourceTimestamp confirms the
-// "for as long as it remains exiled" branch is unaffected — that grant
-// is intentionally duration-less + sourceTimestamp-less because the
-// cleanup mechanism is the card leaving exile, not the source leaving
-// the battlefield. Defends against over-narrowing the fix.
+// "for as long as it remains exiled" branch is not reaped by the source
+// leaving the battlefield: it is a while_in_zone grant (#1190) whose
+// cleanup is the card leaving exile. (This test previously asserted an
+// empty Duration and tolerated the source-LTB reap; #1190 showed that
+// reap is wrong — the permission's duration is tied to the card staying
+// in exile, not to the source.)
 func TestResidualImpulsePlay_AsLongAsExiled_NoSourceTimestamp(t *testing.T) {
 	gs := r59MakeGameState(4)
 	exileCard := &Card{Name: "Heist Card", Owner: 1}
@@ -111,31 +113,15 @@ func TestResidualImpulsePlay_AsLongAsExiled_NoSourceTimestamp(t *testing.T) {
 	if grant == nil {
 		t.Fatalf("grant missing from ZoneCastGrants")
 	}
-	// SourceTimestamp is now stamped uniformly (defense-in-depth), but
-	// because Duration is empty the grant is not subject to source-LTB
-	// reaping via the invariant — grantIsLeaked falls through on the
-	// empty Duration switch. The card-leaves-exile path still owns
-	// cleanup for this branch.
-	if grant.Duration != "" {
-		t.Errorf("Duration: want empty (no turn clock), got %q", grant.Duration)
+	if grant.Duration != GrantWhileInZone {
+		t.Errorf("Duration: want %q (no turn clock), got %q", GrantWhileInZone, grant.Duration)
 	}
-
-	// Source dies; grant should NOT be reaped because the cleanup model
-	// for this oracle phrasing is card-leaves-exile, not source-LTB.
-	// We assert by checking the post-source-LTB invariant scan is clean
-	// (no Duration → not leaked) AND the grant is still resolvable.
 	ExpireSourceGrants(gs, src.Timestamp)
 	if _, ok := gs.ZoneCastGrants[exileCard]; !ok {
-		// NOTE: this DOES drop the grant, because ExpireSourceGrants
-		// reaps by SourceTimestamp regardless of Duration. That is a
-		// behavioral change vs pre-fix — but it is the correct one
-		// per CR §611: the cast permission is a continuous effect of
-		// the source ability, and when the source leaves play the
-		// permission ends. The "for as long as remains exiled" phrase
-		// applies only while the source is still around to grant it.
-		// If a future card needs the orphaned-grant-survives shape,
-		// route it through a different builder (e.g. a static-once
-		// permission with no SourceTimestamp).
-		t.Logf("as-long-as-exiled grant reaped on source-LTB (matches CR §611 — see comment)")
+		t.Errorf("as-long-as-exiled grant reaped when its source left the battlefield")
+	}
+	if err := checkZoneCastGrantExpiry(gs); err != nil {
+		t.Errorf("invariant flags a live while-exiled grant: %v", err)
 	}
 }
+
