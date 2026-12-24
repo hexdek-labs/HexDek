@@ -911,10 +911,15 @@ func cropRotationResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 	s := gs.Seats[seat]
 
-	// Additional cost: sacrifice a land. (In a full engine this happens
-	// at cast time, but we model it here for correctness.)
+	// Additional cost: sacrifice a land. CastSpell pays it at cast time
+	// (mandatory_additional_cost.go); only a fixture that builds the
+	// stack item by hand reaches here unpaid.
 	var sacced *gameengine.Permanent
+	paidAtCast, _ := item.CostMeta["additional_cost_paid"].(bool)
 	for _, p := range s.Battlefield {
+		if paidAtCast {
+			break
+		}
 		if p != nil && p.IsLand() {
 			sacced = p
 			break
@@ -983,9 +988,15 @@ func naturalOrderResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 	s := gs.Seats[seat]
 
-	// Additional cost: sacrifice a green creature.
+	// Additional cost: sacrifice a green creature. CastSpell pays it at
+	// cast time (mandatory_additional_cost.go); only a fixture that builds
+	// the stack item by hand reaches here unpaid.
 	var sacced *gameengine.Permanent
+	paidAtCast, _ := item.CostMeta["additional_cost_paid"].(bool)
 	for _, p := range s.Battlefield {
+		if paidAtCast {
+			break
+		}
 		if p == nil || !p.IsCreature() {
 			continue
 		}
