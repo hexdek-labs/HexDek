@@ -3560,6 +3560,19 @@ func attachAuraOnETB(gs *GameState, perm *Permanent) {
 	wantLand := strings.Contains(tl, "enchant land")
 	wantCreature := strings.Contains(tl, "enchant creature")
 	wantArtifact := strings.Contains(tl, "enchant artifact")
+	// The type line never carries the enchant clause ("Enchantment —
+	// Aura"); read the parsed enchant keyword (#1321).
+	switch parseEnchantKind(perm.Card) {
+	case "land":
+		wantLand = true
+	case "artifact":
+		wantArtifact = true
+	case "creature":
+		wantCreature = true
+	}
+	// "Enchant creature you control" / "… an opponent controls" (#1321:
+	// Sheltered by Ghosts was put on an opponent's creature).
+	ctrlClause := parseEnchantControllerClause(perm.Card)
 
 	// If TypeLine doesn't specify, check card name heuristics or default
 	// to creature (most common aura target).
@@ -3570,6 +3583,16 @@ func attachAuraOnETB(gs *GameState, perm *Permanent) {
 	legal := func(p *Permanent) bool {
 		if p == perm || p == nil {
 			return false
+		}
+		switch ctrlClause {
+		case "you_control":
+			if p.Controller != perm.Controller {
+				return false
+			}
+		case "opponent_controls":
+			if p.Controller == perm.Controller {
+				return false
+			}
 		}
 		if wantLand {
 			return p.IsLand()
