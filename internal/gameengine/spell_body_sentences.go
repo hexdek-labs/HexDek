@@ -81,6 +81,9 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 // spellSentenceEffect converts one later sentence into an effect, or nil
 // when it is not a sentence of the spell body.
 func spellSentenceEffect(st *gameast.Static) gameast.Effect {
+	if eff := remainsExiledStaticEffect(st); eff != nil {
+		return eff // #1190
+	}
 	if st == nil || st.Modification == nil || st.Condition != nil {
 		return nil
 	}

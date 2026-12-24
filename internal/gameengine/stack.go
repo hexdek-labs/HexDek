@@ -2527,8 +2527,10 @@ func ResolveStackTop(gs *GameState) {
 	// CostMeta-less for an instant or sorcery. Unconditional, unlike the
 	// Card push above, because an ability item has no Card. LIFO.
 	gs.resolvingItems = append(gs.resolvingItems, item)
+	gs.resolvingExileMarks = append(gs.resolvingExileMarks, exileMarks(gs))
 	defer func() {
 		gs.resolvingItems = gs.resolvingItems[:len(gs.resolvingItems)-1]
+		gs.resolvingExileMarks = gs.resolvingExileMarks[:len(gs.resolvingExileMarks)-1]
 	}()
 
 	// InstanceID enabler context: child objects (token mints, copy mints)

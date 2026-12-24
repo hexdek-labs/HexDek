@@ -1598,6 +1598,14 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				argText = strings.ToLower(s)
 			}
 		}
+		// #1190 — "you may cast that card for as long as it remains
+		// exiled" names the card an earlier clause of this resolution
+		// exiled (Thief of Sanity, Psychic Theft, Brainstealer Dragon …).
+		// It never means "exile the top card of your library".
+		if isRemainsExiledGrant(argText) {
+			grantRemainsExiled(gs, src, argText)
+			break
+		}
 		skipLibraryExile := strings.Contains(argText, "face down") ||
 			strings.Contains(argText, "from your hand") ||
 			strings.Contains(argText, "in your hand") ||
@@ -2757,6 +2765,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 
 	// may_play_exiled / play_exiled_cards — "you may play that card this
 	// turn" after an exile clause. See may_play_exiled.go.
+	// #1190 — the bare "… for as long as they remain exiled" permission
+	// statics (look_at_and_play_those, play_lands_cast_spells_from,
+	// while_exiled_rider, for_each_rider), carried as their raw sentence
+	// by continuation_statics.go / spell_body_sentences.go.
+	case "remains_exiled_grant":
+		grantRemainsExiled(gs, src, modArgString(e.Args, 0))
+
 	case "may_play_exiled", "play_exiled_cards":
 		if !resolveMayPlayExiled(gs, src, modArgString(e.Args, 0)) {
 			resolveModificationGap(gs, src, e)
@@ -5245,6 +5260,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	if reResPlayAsLongAsExiled.MatchString(raw) && len(exiledThisResolution(gs)) > 0 {
+		// #1190: the card this resolution exiled, wherever it went (a
+		// stolen card sits in its owner's pile, not the controller's).
+		grantRemainsExiled(gs, src, raw)
+		return true
+	}
 	if reResPlayThisTurn.MatchString(raw) || reResExilePlay.MatchString(raw) {
 		if seat >= 0 && seat < len(gs.Seats) {
 			exile := gs.Seats[seat].Exile

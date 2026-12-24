@@ -18,6 +18,11 @@ func resolveMayPlayExiled(gs *GameState, src *Permanent, arg string) bool {
 	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
 		return false
 	}
+	if strings.EqualFold(strings.TrimSpace(arg), "while_exiled") && len(exiledThisResolution(gs)) > 0 {
+		// #1190: what this resolution exiled, in whichever pile it went.
+		grantRemainsExiled(gs, src, "you may play that card for as long as it remains exiled")
+		return true
+	}
 	exile := gs.Seats[seat].Exile
 	if len(exile) == 0 || exile[len(exile)-1] == nil {
 		return true // nothing was exiled: nothing to grant (not a gap)

@@ -223,6 +223,11 @@ type GameState struct {
 	// ResolveStackTop; read via currentResolvingSpell. See
 	// cast_mode_r137.go, which filed exactly this gap.
 	resolvingItems []*StackItem
+	// resolvingExileMarks parallels resolvingItems: each seat's exile
+	// length when that resolution began, so "those cards" / "that card"
+	// in a later clause can name what this resolution exiled
+	// (exiledThisResolution, #1190).
+	resolvingExileMarks [][]int
 
 	// pendingTriggerCtx is consumed by the next pushTriggeredAbility (see
 	// trigger_event_ctx.go).

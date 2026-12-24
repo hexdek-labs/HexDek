@@ -146,6 +146,9 @@ func releaseToTheWindResolve(gs *gameengine.GameState, item *gameengine.StackIte
 	// cast this card from exile without paying its mana cost.
 	if card != nil {
 		perm := gameengine.NewFreeCastFromExilePermission(ownerSeat, "Release to the Wind")
+		// "For as long as that card remains exiled": ends when the card
+		// leaves exile and does not revive if it is exiled again (#1190).
+		perm.Duration = gameengine.GrantWhileInZone
 		gameengine.RegisterZoneCastGrant(gs, card, perm)
 	}
 
