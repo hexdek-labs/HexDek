@@ -24,10 +24,7 @@ import (
 //     denied / closest to a deck-out). If somehow no living opponent is
 //     available the spell fizzles (logged), matching the §608.2b
 //     "all targets illegal" outcome.
-//   - Mills floor(library/2) via gs.millOne — the same per-card mill
-//     primitive resolveMill uses, so every mill fires its zone-change
-//     triggers (e.g. dredge prompts, "whenever a card is put into a
-//     graveyard from a library" payoffs).
+//   - Mills the rounded-down half through the shared mill pipeline.
 func init() {
 	registerTraumatizeR60(Global())
 	AddResetHook(registerTraumatizeR60)
@@ -50,34 +47,32 @@ func traumatizeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 
-	// Pick the opponent with the largest library (maximum mill).
+	// Preserve an announced target. Legacy targetless callers keep their
+	// deterministic opponent selection.
 	target := -1
-	best := -1
-	for _, opp := range gs.Opponents(seat) {
-		os := gs.Seats[opp]
-		if os == nil || os.Lost {
-			continue
+	if len(item.Targets) != 0 {
+		if len(item.Targets) != 1 || item.Targets[0].Kind != gameengine.TargetKindSeat {
+			return
 		}
-		if n := len(os.Library); n > best {
-			best = n
-			target = opp
+		target = item.Targets[0].Seat
+	} else {
+		best := -1
+		for _, opp := range gs.Opponents(seat) {
+			if n := len(gs.Seats[opp].Library); n > best {
+				best, target = n, opp
+			}
 		}
 	}
-	if target < 0 {
+	if target < 0 || target >= len(gs.Seats) || gs.Seats[target] == nil || gameengine.SeatHasLeftGame(gs, target) {
 		emitFail(gs, slug, "Traumatize", "no_target", nil)
 		return
 	}
 
 	count := len(gs.Seats[target].Library) / 2
+	source := &gameengine.Permanent{Card: item.Card, Controller: seat}
 	milled := 0
-	for i := 0; i < count; i++ {
-		ts := gs.Seats[target]
-		if ts == nil || len(ts.Library) == 0 {
-			break
-		}
-		top := ts.Library[0]
-		gameengine.MoveCard(gs, top, target, "library", "graveyard", "mill")
-		milled++
+	for _, result := range gameengine.MillBatch(gs, []int{target}, count, source) {
+		milled += len(result.Cards)
 	}
 	gs.LogEvent(gameengine.Event{
 		Kind:   "mill",
