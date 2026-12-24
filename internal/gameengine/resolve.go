@@ -271,7 +271,7 @@ func resolveSequence(gs *GameState, src *Permanent, e *gameast.Sequence) {
 			}
 		}()
 	}
-	for _, item := range e.Items {
+	for _, item := range foldTutorPutDestination(e.Items) {
 		if gs != nil {
 			gs.Flags[flagEffectOutcome] = int(PriorActionUnknown)
 		}
