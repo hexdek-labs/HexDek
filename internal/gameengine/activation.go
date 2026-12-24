@@ -544,6 +544,8 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		limit, reason := "once_each_turn", "activation_limit_once_each_turn"
 		if !activationConditionHolds(gs, perm, abilityIdx) {
 			limit, reason = "ability_word_condition", "activation_condition_unmet"
+		} else if !activationWindowAllows(gs, perm, abilityIdx) {
+			limit, reason = "activation_window", "activation_window_closed"
 		} else if IsBoastAbility(perm, abilityIdx) && !AttackedThisTurn(gs, perm) {
 			limit, reason = "boast_not_attacked", "boast_not_attacked_this_turn"
 		}
