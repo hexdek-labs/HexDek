@@ -10,8 +10,8 @@ import (
 //   graveyard. If it's a creature card, put it onto the battlefield.
 //   Otherwise, put it into your hand.
 //
-// Random choice uses gs.Rng for determinism. The ETB mill is a one-shot
-// MoveCard sweep from the top of library to graveyard; the upkeep arm
+// Random choice uses gs.Rng for determinism. The ETB uses the shared
+// mill instruction; the upkeep arm
 // reads from the controller's graveyard and routes creatures to the
 // battlefield (with full ETB cascade) or noncreatures to hand.
 
@@ -39,13 +39,8 @@ func deadbridgeChantETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		return
 	}
 	milled := 0
-	for i := 0; i < 10 && len(s.Library) > 0; i++ {
-		top := s.Library[0]
-		if top == nil {
-			break
-		}
-		moveCardBetweenZones(gs, seat, top, "library", "graveyard", "deadbridge_chant_etb_mill")
-		milled++
+	for _, result := range gameengine.MillBatch(gs, []int{seat}, 10, perm) {
+		milled += len(result.Cards)
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":   seat,

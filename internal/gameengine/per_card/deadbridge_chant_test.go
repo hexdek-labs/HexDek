@@ -16,6 +16,9 @@ func TestDeadbridgeChant_ETBMillsTenCards(t *testing.T) {
 
 	deadbridgeChantETB(gs, dbc)
 
+	if got := gs.Seats[0].Turn.Milled; got != 10 {
+		t.Fatalf("turn mill count = %d, want 10", got)
+	}
 	if len(gs.Seats[0].Graveyard) != 10 {
 		t.Errorf("expected 10 cards milled to graveyard, got %d", len(gs.Seats[0].Graveyard))
 	}
