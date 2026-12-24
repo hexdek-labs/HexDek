@@ -161,6 +161,8 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 	// graveyard-wide grant is consulted only when neither of the prior
 	// sources supply a cost (matches the "lowest castable cost wins"
 	// expectation for stacked sources).
+	printedXFlashback := hasIntrinsic && (!hasGrant || grant.ManaCost < 0) &&
+		(flashbackCost < 0 || flashbackCost == FlashbackCost(card)) && variableMillFlashbackCost(card) != ""
 	if flashbackCost < 0 {
 		switch {
 		case hasGrant && grant.ManaCost >= 0:
@@ -190,9 +192,19 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 	// cost too: a Thalia / Sphere tax raises it, a medallion / Electromancer
 	// or graveyard-cast reducer (Patrician Geist) lowers it. FromGraveyard
 	// context so zone-gated reducers compose.
-	flashbackCost = EffectiveAlternativeCost(gs, card, seatIdx, flashbackCost, CastContext{FromGraveyard: true})
-	if seat.ManaPool < flashbackCost {
-		return nil, &CastError{Reason: "insufficient_mana"}
+	var chosenX int
+	var payment ColoredManaPool
+	if printedXFlashback {
+		var err error
+		chosenX, flashbackCost, payment, err = planVariableFlashbackMana(gs, seatIdx, card, flashbackCost)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		flashbackCost = EffectiveAlternativeCost(gs, card, seatIdx, flashbackCost, CastContext{FromGraveyard: true})
+		if seat.ManaPool < flashbackCost {
+			return nil, &CastError{Reason: "insufficient_mana"}
+		}
 	}
 	// Drannith Magistrate: opponents can't cast from non-hand zones.
 	if drannithRestrictsZoneCast(gs, seatIdx) {
@@ -208,13 +220,22 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 		})
 		return nil, &CastError{Reason: "drannith_magistrate"}
 	}
+	targets, targetErr := planRequiredPlayerSpellTargets(gs, seatIdx, card, nil)
+	if targetErr != nil {
+		return nil, targetErr
+	}
 	// Remove from graveyard.
 	if !removeFromZone(seat, card, ZoneGraveyard) {
 		return nil, &CastError{Reason: "not_in_graveyard"}
 	}
 	// Pay flashback cost.
-	seat.ManaPool -= flashbackCost
-	SyncManaAfterSpend(seat)
+	if printedXFlashback {
+		*EnsureTypedPool(seat) = payment
+		seat.ManaPool = payment.Total()
+	} else {
+		seat.ManaPool -= flashbackCost
+		SyncManaAfterSpend(seat)
+	}
 	if flashbackCost > 0 {
 		gs.LogEvent(Event{
 			Kind:   "pay_mana",
@@ -233,6 +254,8 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 		Card:       card,
 		Controller: seatIdx,
 		CastZone:   ZoneGraveyard,
+		Targets:    targets,
+		ChosenX:    chosenX,
 		Effect:     collectSpellEffect(card),
 		CostMeta: map[string]interface{}{
 			"exile_on_resolve":  true,

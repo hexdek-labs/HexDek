@@ -622,6 +622,10 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
+	targets, targetErr := planRequiredPlayerSpellTargets(gs, seatIdx, card, targets)
+	if targetErr != nil {
+		return targetErr
+	}
 	eff := collectSpellEffect(card)
 	mill := optionalHalfLibraryMill(eff)
 	optionalMill := cardHasType(card, "sorcery") && mill != nil
