@@ -1093,19 +1093,9 @@ func auraTargetMatchesEnchantClause(gs *GameState, aura, target *Permanent) bool
 // clause boundary so unrelated later text ("when enchanted creature
 // dies, you control") doesn't false-positive.
 func parseEnchantControllerClause(card *Card) string {
-	text := OracleTextLower(card)
-	if text == "" {
+	rest := enchantClauseText(card)
+	if rest == "" {
 		return ""
-	}
-	idx := strings.Index(text, "enchant ")
-	if idx < 0 {
-		return ""
-	}
-	rest := text[idx:]
-	// Stop the scan at the next clause boundary — newline or period —
-	// so unrelated body text doesn't bleed into the enchant-clause match.
-	if i := strings.IndexAny(rest, "\n."); i > 0 {
-		rest = rest[:i]
 	}
 	if strings.Contains(rest, "an opponent controls") || strings.Contains(rest, "opponent controls") {
 		return "opponent_controls"
@@ -1116,19 +1106,50 @@ func parseEnchantControllerClause(card *Card) string {
 	return ""
 }
 
-// parseEnchantKind reads the lowercased oracle text and extracts the noun
-// that follows the first "enchant " phrase. Returns "" when no enchant
-// clause is found.
-func parseEnchantKind(card *Card) string {
-	text := OracleTextLower(card)
-	if text == "" {
+// enchantClauseText returns the Aura's enchant clause, lowercased
+// ("enchant creature you control"). The parsed enchant Keyword is
+// authoritative: OracleTextLower joins every ability's text with spaces
+// (no newlines or periods), so a scan of it ran past the enchant line —
+// Sheltered by Ghosts ("Enchant creature you control" + "exile target
+// nonland permanent an opponent controls") read as "an opponent controls"
+// and was put on an opponent's creature (#1321). The text scan, cut at a
+// clause boundary, remains the fallback.
+func enchantClauseText(card *Card) string {
+	if card == nil {
 		return ""
 	}
+	if card.AST != nil {
+		for _, ab := range card.AST.Abilities {
+			if kw, ok := ab.(*gameast.Keyword); ok {
+				n := strings.ToLower(strings.TrimSpace(kw.Name))
+				if strings.HasPrefix(n, "enchant ") {
+					return n
+				}
+			}
+		}
+	}
+	text := OracleTextLower(card)
 	idx := strings.Index(text, "enchant ")
 	if idx < 0 {
 		return ""
 	}
-	rest := text[idx+len("enchant "):]
+	rest := text[idx:]
+	// Stop the scan at the next clause boundary — newline or period —
+	// so unrelated body text doesn't bleed into the enchant-clause match.
+	if i := strings.IndexAny(rest, "\n."); i > 0 {
+		rest = rest[:i]
+	}
+	return rest
+}
+
+// parseEnchantKind reads the lowercased oracle text and extracts the noun
+// that follows the first "enchant " phrase. Returns "" when no enchant
+// clause is found.
+func parseEnchantKind(card *Card) string {
+	rest := strings.TrimPrefix(enchantClauseText(card), "enchant ")
+	if rest == "" {
+		return ""
+	}
 	known := map[string]bool{
 		"creature": true, "artifact": true, "enchantment": true,
 		"land": true, "planeswalker": true, "battle": true,
