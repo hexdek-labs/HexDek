@@ -2443,7 +2443,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// variable count (Everflowing Chalice "for each time it was
 		// kicked"); resolveETBCounterCount reads perm.Flags["multikick_count"]
 		// in that case (0 when unkicked). Otherwise it's a literal int.
-		count := resolveETBCounterCount(src, e.Args)
+		count := resolveETBCounterCount(gs, src, e.Args)
 		counterKind := "+1/+1"
 		if len(e.Args) > 1 {
 			if k, ok := e.Args[1].(string); ok && k != "" {

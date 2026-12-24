@@ -1298,7 +1298,18 @@ func checkLegalityReplacementETB(gs *GameState, obs *LegalityObservation) []Lega
 		if st.Condition != nil && !evalCondition(gs, p, st.Condition) {
 			continue
 		}
-		want := resolveETBCounterCount(p, st.Modification.Args)
+		var want int
+		if hasDerivedCountClause(st.Modification.Args) {
+			// Board-derived count: compare with what was applied as it
+			// entered, not with today's board.
+			v, ok := p.Flags[etbDerivedCountersFlag]
+			if !ok {
+				continue
+			}
+			want = v
+		} else {
+			want = resolveETBCounterCount(gs, p, st.Modification.Args)
+		}
 		if want <= 0 {
 			continue
 		}
