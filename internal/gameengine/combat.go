@@ -1518,6 +1518,12 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	if attachmentRestrictionsOn(gs, blocker).cantBlock {
 		return false
 	}
+	// #1322: "This creature can't block and can't be blocked" (Changeling
+	// Outcast, exported as the static kind combat_isolated): it neither
+	// blocks nor is blocked.
+	if hasCombatIsolatedStatic(gs, blocker) || hasCombatIsolatedStatic(gs, attacker) {
+		return false
+	}
 	// §702.26: phased-out permanents don't exist.
 	if blocker.PhasedOut || attacker.PhasedOut {
 		return false
