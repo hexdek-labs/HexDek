@@ -538,19 +538,26 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		return &CastError{Reason: "exhaust_already_used"}
 	}
 
-	// 0.6. "Activate only once each turn" (CR 602.5b), stamped per object.
+	// 0.6. "Activate only once each turn" (CR 602.5b), stamped per object;
+	// boast's attack requirement; ability-word conditions (#1227).
 	if !ActivationLimitAllows(gs, perm, abilityIdx) {
+		limit, reason := "once_each_turn", "activation_limit_once_each_turn"
+		if !activationConditionHolds(gs, perm, abilityIdx) {
+			limit, reason = "ability_word_condition", "activation_condition_unmet"
+		} else if IsBoastAbility(perm, abilityIdx) && !AttackedThisTurn(gs, perm) {
+			limit, reason = "boast_not_attacked", "boast_not_attacked_this_turn"
+		}
 		gs.LogEvent(Event{
 			Kind:   "activation_limit_reached",
 			Seat:   seatIdx,
 			Source: perm.Card.DisplayName(),
 			Details: map[string]interface{}{
 				"ability_idx": abilityIdx,
-				"limit":       "once_each_turn",
+				"limit":       limit,
 				"rule":        "602.5b",
 			},
 		})
-		return &CastError{Reason: "activation_limit_once_each_turn"}
+		return &CastError{Reason: reason}
 	}
 
 	// plannedSacrifice carries the activation cost's predicted sacrifice
