@@ -171,7 +171,16 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 			// controller conducted the search (card selection above) and
 			// found cards go to exile. The Agent's controller may PLAY
 			// those exiled cards, spending mana as any color.
-			gs.Seats[agentController].Exile = append(gs.Seats[agentController].Exile, m.card)
+			//
+			// The card goes to its OWNER's exile pile, like every other
+			// exiled card (#1288); the Agent's controller plays it from
+			// there through the zone-cast grant (CastFromZone takes a
+			// granted card out of its owner's zone, #1268).
+			ownerSeat := casterSeat
+			if o := m.card.Owner; o >= 0 && o < len(gs.Seats) && gs.Seats[o] != nil {
+				ownerSeat = o
+			}
+			gs.Seats[ownerSeat].Exile = append(gs.Seats[ownerSeat].Exile, m.card)
 			// Grant zone-cast permission: Agent controller can play the
 			// exiled card as though it had any color of mana.
 			if gs.ZoneCastGrants == nil {
