@@ -75,6 +75,12 @@ func SpellCapBlocksCast(gs *GameState, seatIdx int, card *Card) (bool, string) {
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
 		return false, ""
 	}
+	// #1291: the card's own "cast this spell only during …" restriction is
+	// enforced at the same chokepoint every cast path and the pilot's
+	// candidate filters already consult.
+	if !CastTimingRestrictionOK(gs, seatIdx, card) {
+		return true, "cast_timing_restriction"
+	}
 	caps := activeSpellCaps(gs)
 	if len(caps) == 0 {
 		return false, ""
