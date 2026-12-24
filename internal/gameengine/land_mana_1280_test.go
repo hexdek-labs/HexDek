@@ -161,3 +161,32 @@ func TestLandMana_AncientTombTwoColorlessTwoDamage(t *testing.T) {
 		t.Errorf("pool %+v life %d, want {C}{C} and 2 damage", p, gs.Seats[0].Life)
 	}
 }
+
+// Settling deferred pain can remove permanents (a game-ending loss sweeps the
+// seat's battlefield); the release walk must not index past the shrunken
+// slice. Prod crashed with "index out of range [5] with length 0".
+func TestLandMana_ReleaseSurvivesBattlefieldShrinking(t *testing.T) {
+	gs := landManaGame(t)
+	seat := gs.Seats[0]
+	for i := 0; i < 6; i++ {
+		addBattlefield(gs, 0, "Bear", 2, 2, "creature")
+	}
+	mc := landManaPerm(t, gs, "Mana Confluence")
+	SpeculativeManaTap(gs, seat, mc, func() bool { return TapLandForMana(gs, seat, mc, nil) })
+	pool := EnsureTypedPool(seat)
+	pool.Any, pool.W, pool.U, pool.B, pool.R, pool.G, pool.C = 0, 0, 0, 0, 0, 0, 0
+	seat.ManaPool = pool.Total()
+	old := TriggerHook
+	defer func() { TriggerHook = old }()
+	TriggerHook = func(g *GameState, event string, ctx map[string]interface{}) {
+		if event == "life_lost" {
+			g.Seats[0].Battlefield = nil
+		}
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("ReleaseSpeculativeMana panicked: %v", r)
+		}
+	}()
+	ReleaseSpeculativeMana(gs)
+}

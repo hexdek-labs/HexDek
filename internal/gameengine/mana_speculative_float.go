@@ -130,6 +130,12 @@ func ReleaseSpeculativeMana(gs *GameState) {
 			continue
 		}
 		for i := len(seat.Battlefield) - 1; i >= 0; i-- {
+			// Settling pain can remove permanents (a land-tap damage
+			// rider can kill creatures), shrinking the slice mid-walk.
+			if i >= len(seat.Battlefield) {
+				i = len(seat.Battlefield)
+				continue
+			}
 			p := seat.Battlefield[i]
 			if !hasSpeculativeTap(p) {
 				continue
