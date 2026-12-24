@@ -935,7 +935,10 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 						HasTriggerHook(observer.Card.DisplayName(), "creature_dies") {
 						continue
 					}
-					PushTriggeredAbilityNode(gs, observer, trig)
+					// #1290: "its toughness" is the creature that died.
+					withTriggerEventObject(gs, dyingPerm, func() {
+						PushTriggeredAbilityNode(gs, observer, trig)
+					})
 					if gs.CheckEnd() {
 						return
 					}
@@ -952,7 +955,9 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 					continue
 				}
 
-				PushTriggeredAbilityNode(gs, observer, trig)
+				withTriggerEventObject(gs, dyingPerm, func() {
+					PushTriggeredAbilityNode(gs, observer, trig)
+				})
 				if gs.CheckEnd() {
 					return
 				}
