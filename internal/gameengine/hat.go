@@ -190,6 +190,11 @@ func landProducedProfile(c *Card) (uint8, bool) {
 	if c == nil {
 		return 0, false
 	}
+	// #1280 — read the land's parsed mana abilities (cost, pain, identity)
+	// when it has any; the text scan below is the fallback.
+	if prof := effectiveLandManaProfile(c); prof.parsed {
+		return prof.free | prof.painful | landTypeColorBits(c), prof.colorless || prof.colorlessPainful
+	}
 	mask := landProducedColorsMask(c)
 	ot := OracleTextLower(c)
 	colorless := strings.Contains(ot, "add {c}") || strings.Contains(TypeLineLower(c), "wastes") ||
@@ -260,6 +265,18 @@ func landProducedColorsMask(c *Card) uint8 {
 		mask = colorBitMaskW | colorBitMaskU | colorBitMaskB | colorBitMaskR | colorBitMaskG
 	}
 	c.MarkProducedColors(mask)
+	return mask
+}
+
+// landTypeColorBits: colours a land's basic land types give it (CR 305.6).
+func landTypeColorBits(c *Card) uint8 {
+	var mask uint8
+	tl := TypeLineLower(c)
+	for _, lt := range engineLandColorTypes {
+		if cardHasType(c, lt.typeName) || strings.Contains(tl, lt.typeName) {
+			mask |= lt.bit
+		}
+	}
 	return mask
 }
 

@@ -157,6 +157,10 @@ func SetupCommanderGame(gs *GameState, decks []*CommanderDeck) {
 				MintOGInstanceID(gs, c)
 			}
 		}
+		// #1280 — "any color in your commander's color identity".
+		identity := CommanderColorIdentity(deck.CommanderCards)
+		stampCommanderIdentity(deck.CommanderCards, identity)
+		stampCommanderIdentity(seat.Library, identity)
 	}
 	// Build a per-seat snapshot for the audit stream. Partner seats
 	// will show commander_count == 2 so downstream tooling can flag

@@ -19,7 +19,11 @@ func TapLandForColor(gs *GameState, seat *Seat, land *Permanent, color string) b
 		return false
 	}
 	land.Tapped = true
-	AddMana(gs, seat, color, 1, land.Card.DisplayName())
+	n := 1
+	if landTapIsPainful(land.Card, color) {
+		n = chargeLandTapPain(gs, seat, land, color)
+	}
+	AddMana(gs, seat, color, n, land.Card.DisplayName())
 	return true
 }
 
@@ -53,17 +57,107 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 			}
 		}
 	}
-	selected, best := "", -1
+	// #1280 — a colour only a painful ability gives (pain land, Mana
+	// Confluence, City of Brass) is chosen only when it covers a pip the
+	// painless options cannot; ties go to the painless option.
+	selected, best, selectedPainful := "", -1, false
 	for slot, color := range []string{"W", "U", "B", "R", "G", "C"} {
 		if (slot == manaSlotC && !colorless) || (slot != manaSlotC && mask&(1<<slot) == 0) {
 			continue
 		}
 		score := max(0, want[slot]-floating[slot])
-		if score > best {
-			selected, best = color, score
+		painful := landTapIsPainful(land.Card, color)
+		if score > best || (score == best && selectedPainful && !painful) {
+			selected, best, selectedPainful = color, score, painful
 		}
 	}
 	land.Tapped = true
-	AddMana(gs, seat, selected, 1, land.Card.DisplayName())
+	n := 1
+	if selectedPainful {
+		n = chargeLandTapPain(gs, seat, land, selected)
+	}
+	AddMana(gs, seat, selected, n, land.Card.DisplayName())
 	return true
+}
+
+// landTapIsPainful: producing color from this land costs life or damage.
+func landTapIsPainful(card *Card, color string) bool {
+	prof := effectiveLandManaProfile(card)
+	if !prof.parsed {
+		return false
+	}
+	if color == "C" {
+		return prof.colorlessPainful
+	}
+	b := colorLetterBit(color)
+	return b != 0 && prof.painful&b != 0 && prof.free&b == 0 && landTypeColorBits(card)&b == 0
+}
+
+// chargeLandTapPain charges a painful plain tap and returns how much mana
+// it adds. Inside a speculative tap (the pilot floating its whole mana
+// base) the charge is deferred: if the mana goes unspent the tap is undone
+// at the end of the step and costs nothing, otherwise
+// ReleaseSpeculativeMana charges it then.
+func chargeLandTapPain(gs *GameState, seat *Seat, land *Permanent, color string) int {
+	prof := effectiveLandManaProfile(land.Card)
+	n := 1
+	if color == "C" && prof.painfulColorlessN > 1 {
+		n = prof.painfulColorlessN
+	}
+	if gs != nil && gs.speculativeTapDepth > 0 {
+		if land.Flags == nil {
+			land.Flags = map[string]int{}
+		}
+		land.Flags[flagPendingTapDamage] = prof.painDmg
+		land.Flags[flagPendingTapLife] = prof.payLife
+		return n
+	}
+	applyLandTapPain(gs, seat, land, prof.painDmg, prof.payLife)
+	return n
+}
+
+const (
+	flagPendingTapDamage = "pending_tap_damage"
+	flagPendingTapLife   = "pending_tap_life"
+)
+
+func applyLandTapPain(gs *GameState, seat *Seat, land *Permanent, dmg, life int) {
+	if gs == nil || seat == nil {
+		return
+	}
+	name := ""
+	if land != nil && land.Card != nil {
+		name = land.Card.DisplayName()
+	}
+	gs.LogEvent(Event{
+		Kind:   "land_tap_cost",
+		Seat:   seat.Idx,
+		Target: seat.Idx,
+		Source: name,
+		Amount: dmg + life,
+		Details: map[string]interface{}{
+			"damage":   dmg,
+			"pay_life": life,
+		},
+	})
+	if life > 0 {
+		LoseLife(gs, seat.Idx, life, name)
+	}
+	if dmg > 0 {
+		DealDamage(gs, seat.Idx, dmg, name)
+	}
+}
+
+// settlePendingTapPain charges (spent=true) or drops the deferred cost of
+// a speculative painful tap.
+func settlePendingTapPain(gs *GameState, seat *Seat, p *Permanent, spent bool) {
+	if p == nil || p.Flags == nil {
+		return
+	}
+	dmg, life := p.Flags[flagPendingTapDamage], p.Flags[flagPendingTapLife]
+	delete(p.Flags, flagPendingTapDamage)
+	delete(p.Flags, flagPendingTapLife)
+	if spent && (dmg > 0 || life > 0) {
+		applyLandTapPain(gs, seat, p, dmg, life)
+	}
 }
