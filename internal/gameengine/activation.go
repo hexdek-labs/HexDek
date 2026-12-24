@@ -513,6 +513,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 
 	// Validate ability index.
 	var ab *gameast.Activated
+	activationX := 0 // #1291 — X chosen for an {X} activation cost
 	if perm.Card.AST != nil && abilityIdx >= 0 && abilityIdx < len(perm.Card.AST.Abilities) {
 		if a, ok := perm.Card.AST.Abilities[abilityIdx].(*gameast.Activated); ok {
 			ab = a
@@ -865,6 +866,16 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 					cost = 0
 				}
 			}
+			// #1291 — {X} in an activation cost (CR 107.3): X is chosen as
+			// the ability is activated and paid with the rest of the cost.
+			// It was never chosen or paid (CMC counts X as 0), so every {X}
+			// ability was free and its effect read X = 0. The activator
+			// takes the largest X its pool affords; the chosen X is locked
+			// on the stack item for the effect.
+			if xs := manaCostXCount(ab.Cost.Mana); xs > 0 {
+				activationX = max(0, (seat.ManaPool-cost)/xs)
+				cost += activationX * xs
+			}
 			if seat.ManaPool < cost {
 				// Untap if we tapped for cost but can't pay mana.
 				if ab.Cost.Tap {
@@ -1153,6 +1164,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		Effect:     eff,
 		Targets:    targets,
 		AbilityIdx: abilityIdx,
+		ChosenX:    activationX,
 	}
 	if paidSacrifice != nil {
 		item.CostMeta = map[string]interface{}{
@@ -1208,6 +1220,21 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 	if gs == nil || item == nil {
 		return
 	}
+	// #1291 — the X chosen when an {X} ability was activated is what its
+	// effect reads (gs.Flags["x"], scaling.go), exactly as for an X spell
+	// (CR 107.3). Save/restore: resolution frames nest.
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	prevX, hadX := gs.Flags["x"]
+	gs.Flags["x"] = item.ChosenX
+	defer func() {
+		if hadX {
+			gs.Flags["x"] = prevX
+		} else {
+			delete(gs.Flags, "x")
+		}
+	}()
 	name := ""
 	if item.Source != nil && item.Source.Card != nil {
 		name = item.Source.Card.DisplayName()
@@ -1227,6 +1254,11 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 			resolveCtx["sacrificed_perm"] = v
 			resolveCtx["sacrificed_power"] = item.CostMeta["sacrificed_power"]
 		}
+	}
+	if item.ChosenX > 0 {
+		// #1291 — X was chosen and paid at activation.
+		resolveCtx["x"] = item.ChosenX
+		resolveCtx["x_paid"] = item.ChosenX
 	}
 	InvokeActivatedHook(gs, item.Source, item.AbilityIdx, resolveCtx)
 
@@ -1346,4 +1378,26 @@ func matchesSacrificeFilter(p *Permanent, filter *gameast.Filter) bool {
 	default:
 		return true
 	}
+}
+
+// manaCostXCount is the number of {X} symbols in a cost ({X}{X} → 2).
+func manaCostXCount(mc *gameast.ManaCost) int {
+	if mc == nil {
+		return 0
+	}
+	n := 0
+	for _, sym := range mc.Symbols {
+		if sym.IsX {
+			n++
+		}
+	}
+	return n
+}
+
+// ActivationXCount is manaCostXCount for an activated ability's cost.
+func ActivationXCount(act *gameast.Activated) int {
+	if act == nil {
+		return 0
+	}
+	return manaCostXCount(act.Cost.Mana)
 }

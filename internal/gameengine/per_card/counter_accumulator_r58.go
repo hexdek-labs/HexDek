@@ -121,14 +121,17 @@ func helixPinnacleActivate(gs *gameengine.GameState, src *gameengine.Permanent, 
 		})
 		return
 	}
-	if seat.ManaPool < x {
-		emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
-			"x": x, "mana_pool": seat.ManaPool,
-		})
-		return
+	// #1291 — an activation off the stack already paid X (ctx x_paid).
+	if paid, _ := ctx["x_paid"].(int); paid <= 0 {
+		if seat.ManaPool < x {
+			emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
+				"x": x, "mana_pool": seat.ManaPool,
+			})
+			return
+		}
+		seat.ManaPool -= x
+		gameengine.SyncManaAfterSpend(seat)
 	}
-	seat.ManaPool -= x
-	gameengine.SyncManaAfterSpend(seat)
 	src.Tapped = true
 	src.AddCounter("tower", x)
 	helixPinnacleRefreshShroud(gs, src)
