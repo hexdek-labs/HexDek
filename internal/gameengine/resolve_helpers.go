@@ -5251,6 +5251,10 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if EachPlayerMillFromTail(gs, src, raw) {
 		return true
 	}
+	// "mill N cards" — Saga chapters (Awaken the Honored Dead II).
+	if SelfMillFromTail(gs, src, raw) {
+		return true
+	}
 
 	// #1127 — variable-count mill ("half their library", "x cards, where x
 	// is …", "cards equal to …"). See residual_mill_count.go.

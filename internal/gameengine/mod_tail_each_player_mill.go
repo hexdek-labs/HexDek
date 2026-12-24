@@ -73,3 +73,53 @@ func EachPlayerMillFromTail(gs *GameState, src *Permanent, raw string) bool {
 	})
 	return true
 }
+
+// reSelfMill is a whole residual body "mill N cards" / "you mill N cards".
+// Every Saga chapter exports as raw text and is resolved through
+// resolveResidualByText, which had no self-mill arm, so Awaken the Honored
+// Dead's chapter II ("Mill three cards.") did nothing (tape r3 g203
+// #1579-#1580); 13 Saga chapters in the 2026-10 export are exactly this
+// sentence. Anchored at both ends: a compound body ("mill two cards, then
+// draw a card") stays unmatched rather than half-resolved.
+var reSelfMill = regexp.MustCompile(
+	`(?i)^(?:you )?mill (a|one|two|three|four|five|six|seven|eight|nine|ten|\d+) cards?\.?$`)
+
+// SelfMillFromTail resolves a "mill N cards" residual body for the
+// source's controller.
+func SelfMillFromTail(gs *GameState, src *Permanent, raw string) bool {
+	if gs == nil {
+		return false
+	}
+	m := reSelfMill.FindStringSubmatch(strings.TrimSpace(raw))
+	if m == nil {
+		return false
+	}
+	word := strings.ToLower(m[1])
+	n := 1
+	if word != "a" {
+		v, ok := firstNumber(word)
+		if !ok || v <= 0 {
+			return false
+		}
+		n = v
+	}
+	seat := controllerSeat(src)
+	if seat < 0 || seat >= len(gs.Seats) {
+		return false
+	}
+	milled := 0
+	for _, result := range MillBatch(gs, []int{seat}, n, src) {
+		milled += len(result.Cards)
+	}
+	gs.LogEvent(Event{
+		Kind:   "mill",
+		Seat:   seat,
+		Source: sourceName(src),
+		Amount: milled,
+		Details: map[string]interface{}{
+			"count": n,
+			"rule":  "residual:self_mill",
+		},
+	})
+	return true
+}
