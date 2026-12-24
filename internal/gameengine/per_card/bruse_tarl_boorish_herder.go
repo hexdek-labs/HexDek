@@ -59,11 +59,10 @@ func bruseTarlGrant(gs *gameengine.GameState, perm *gameengine.Permanent, cause 
 		emitFail(gs, slug, perm.Card.DisplayName(), "no_creatures", map[string]interface{}{"cause": cause})
 		return
 	}
-	if best.Flags == nil {
-		best.Flags = map[string]int{}
-	}
-	gameengine.SetKeywordFlags(gs, best, "double_strike")
-	gameengine.SetKeywordFlags(gs, best, "lifelink")
+	// "... gains double strike and lifelink until end of turn" (#1381:
+	// SetKeywordFlags granted them for the rest of the game).
+	grantKeywordUntilEOT(gs, best, "double strike")
+	grantKeywordUntilEOT(gs, best, "lifelink")
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":   perm.Controller,
 		"target": best.Card.DisplayName(),

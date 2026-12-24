@@ -336,7 +336,13 @@ func FireSacrificeASTTriggers(gs *GameState, sacSeat int, victim *Permanent) {
 				if !recognized || !matched {
 					continue
 				}
-				if HasTriggerHook != nil && HasTriggerHook(p.Card.DisplayName(), "sacrifice") {
+				// per_card handlers for "whenever you sacrifice" listen on the
+				// typed sacrifice events, not the bare "sacrifice" bucket;
+				// checking only the bucket let both run (Korvold drew two
+				// cards per sacrifice, Hearthhull drained 4, Crime Novelist
+				// got two counters; #1381).
+				if PerCardOwnsTrigger(p.Card.DisplayName(), "sacrifice", "permanent_sacrificed",
+					"artifact_sacrificed", "creature_sacrificed", "food_sacrificed") {
 					continue
 				}
 				gs.LogEvent(Event{
