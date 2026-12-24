@@ -306,6 +306,7 @@
 700.4	053de2097679	The term dies means “is put into a graveyard from the battlefield.”
 700.5	33acfa323d8a	A player’s devotion to [color] is equal to the number of mana symbols of that color among the mana costs of permanents that player controls. A player’s devotion to [color 1] and [color 2] is equal to the number of mana symbols among the mana costs of permanents that player controls that are [color 1], [color 2], or both colors.
 700.5a	ac9f308b0e16	A player’s devotion to [color] is equal to the number of mana symbols of that color among the mana costs of permanents that player controls. A player’s devotion to [color 1] and [color 2] is equal to the number of mana symbols among the mana costs of permanents that player controls that are [color 1], [color 2], or both colors.
+700.9	6e9e7085f641	Some cards refer to modified permanents. A permanent is modified if it has one or more counters on it (see rule 122), if it is equipped (see rule 301.5), or if it is enchanted by an Aura that is controlled by that permanent’s controller (see rule 303.4).
 701.10	e5980a6bf24d	Double
 701.11	d6f7e2159682	Triple
 701.12	4404dd82802b	Exchange

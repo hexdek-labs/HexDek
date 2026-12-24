@@ -3064,6 +3064,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// Soulbond pair grants ("as long as this creature is paired ..., each
 	// of those creatures gets +4/+4"); see soulbond_pair_statics.go.
 	registerSoulbondPairStatics(gs, p)
+	// "Modified creatures you control have <keyword>" (Envoy of the
+	// Ancestors); see modified_creatures_grant.go.
+	registerModifiedCreaturesGrant(gs, p)
 	// aura_grant (keyword-only auras) — same Layer="" bypass; see
 	// mod_kind_aura_grant.go.
 	registerAuraGrants(gs, p)
