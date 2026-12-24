@@ -53,6 +53,12 @@ func evalNumber(gs *GameState, src *Permanent, n *gameast.NumberOrRef) (int, boo
 			}
 			return gs.Flags["x"], true
 		}
+		// "that_many" — the exporter's bare string for "create that many
+		// ... tokens" (Darien, King of Kjeldor): the trigger event's amount
+		// or what the previous effect did, exactly like that_much (#1290).
+		if s == "that_many" {
+			return evalChainScaling(gs, src, &gameast.ScalingAmount{ScalingKind: "that_much"})
+		}
 		// "var" is the parser's "I don't understand this scaling" escape
 		// hatch. Read from src.Flags if the handler pre-computed it.
 		if s == "var" && src != nil && src.Flags != nil {
