@@ -66,6 +66,7 @@ type FaceMeta struct {
 	Colors     []string
 	Power      int
 	Toughness  int
+	ManaCost   string // the face's printed mana cost ("" for a back face)
 }
 
 // MetaDB maps normalized card name -> CardMeta. Built alongside the
@@ -209,7 +210,7 @@ func (m *MetaDB) SupplementWithOracleJSON(path string) error {
 			cm.Layout = e.Layout
 			for _, f := range e.CardFaces {
 				fm := FaceMeta{Name: f.Name, TypeLine: f.TypeLine, OracleText: f.OracleText,
-					Colors: append([]string(nil), f.Colors...)}
+					Colors: append([]string(nil), f.Colors...), ManaCost: f.ManaCost}
 				fm.Power, _ = atoiStrict(f.Power)
 				fm.Toughness, _ = atoiStrict(f.Toughness)
 				if fm.Power == 0 && fm.Toughness == 0 {
@@ -1686,9 +1687,17 @@ func AttachTransformFaces(c *gameengine.Card, md *CardMeta) {
 			Power:     fm.Power,
 			Toughness: fm.Toughness,
 			Colors:    append([]string(nil), fm.Colors...),
+			ManaCost:  fm.ManaCost,
 		}
 	}
 	faces[0].AST, faces[1].AST = front, back
+	// #1322: the AST dataset's mana_cost is "" for a transforming DFC (the
+	// cost lives on the faces), so devotion and every colour-aware cost
+	// check saw no cost at all (Xenagos counted 4 devotion on a board of
+	// ten red/green pips). The front face's cost is the card's.
+	if c.ManaCostString == "" {
+		c.ManaCostString = faces[0].ManaCost
+	}
 	if len(faces[0].Colors) == 0 && len(c.Colors) > 0 {
 		// oracle-cards omits a face's colours when they equal the card's.
 		faces[0].Colors = append([]string(nil), c.Colors...)
