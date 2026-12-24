@@ -3,7 +3,40 @@ package gameengine
 import (
 	"regexp"
 	"strconv"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
+
+// entryLifePaymentPlaceholder matches the exporter's per-card placeholder
+// for the same clause: The Black Gate carries only
+// Static{custom: "black_gate_etb_pay_3_life_or_tapped"}, whose raw text is
+// "<per-card:...>", so the printed-text pattern below never saw it and the
+// land entered untapped for free (tape r3 g201 #347, g204 #22, g206 #13).
+var entryLifePaymentPlaceholder = regexp.MustCompile(`(?:^|_)pay_([0-9]+)_life_or_tapped$`)
+
+// entryLifePaymentFromPlaceholder reads the cost from such a placeholder.
+func entryLifePaymentFromPlaceholder(card *Card) int {
+	if card == nil || card.AST == nil {
+		return 0
+	}
+	for _, ab := range card.AST.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil || st.Modification.ModKind != "custom" {
+			continue
+		}
+		for _, a := range st.Modification.Args {
+			s, ok := a.(string)
+			if !ok {
+				continue
+			}
+			if m := entryLifePaymentPlaceholder.FindStringSubmatch(s); m != nil {
+				n, _ := strconv.Atoi(m[1])
+				return n
+			}
+		}
+	}
+	return 0
+}
 
 var entryLifePaymentPattern = regexp.MustCompile("(?i)\\bas [^.\\n]+ enters( the battlefield)?, you may pay ([0-9]+) life\\.\\s*if you don['’]t, [^.\\n]+ enters( the battlefield)? tapped\\b")
 
@@ -18,6 +51,9 @@ func EntryLifePaymentCost(card *Card) int {
 		if cost := EntryLifePaymentHook(card); cost > 0 {
 			return cost
 		}
+	}
+	if cost := entryLifePaymentFromPlaceholder(card); cost > 0 {
+		return cost
 	}
 	if match := entryLifePaymentPattern.FindStringSubmatch(OracleTextLower(card)); len(match) == 4 {
 		cost, _ := strconv.Atoi(match[2])
