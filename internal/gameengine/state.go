@@ -1865,6 +1865,13 @@ type Card struct {
 	// at cast time.
 	ActiveFace instanceid.FaceIndex
 
+	// Faces holds both faces of a transforming double-faced card (layout
+	// transform / flip), split from the merged AST by the card builder
+	// (dfc_faces.go, #1305). FaceLayout is the oracle layout. Empty for
+	// every other card.
+	Faces      []CardFace
+	FaceLayout string
+
 	// Proto holds the prototype alternative characteristics (CR §702.160 /
 	// §718) when this card was cast for its prototype cost. nil = normal
 	// printed version. Non-destructive: the printed BasePower/BaseToughness/

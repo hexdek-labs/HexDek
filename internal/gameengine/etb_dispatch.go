@@ -110,6 +110,9 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	if perm.Owner != perm.Card.Owner {
 		perm.Owner = perm.Card.Owner
 	}
+	// #1305 — a transforming double-faced card enters front face up with
+	// both face ASTs seeded, so TransformPermanent can turn it over.
+	InitTransformFaces(perm)
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 
 	// A Theros god below its devotion threshold enters as a non-creature;

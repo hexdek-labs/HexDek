@@ -3278,6 +3278,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// instanceid_gap_walk.go.
 	EnforceBattlefieldUniqueInstanceID(gs, perm.Card, seatIdx)
 	seat.Battlefield = append(seat.Battlefield, perm)
+	// #1305 — a transforming double-faced card enters front face up with
+	// both face ASTs seeded (disturb, below, then turns it over).
+	InitTransformFaces(perm)
 
 	// §702.146b — Disturb cast: a card cast for its disturb cost enters
 	// transformed (back face up). The replacement effect registration

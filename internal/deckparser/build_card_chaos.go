@@ -90,6 +90,7 @@ func BuildCardFromName(name string, corpus *astload.Corpus, meta *MetaDB) *gamee
 				c.BackFaceTypes = append([]string(nil), md.BackFaceTypes...)
 			}
 		}
+		AttachTransformFaces(c, md) // #1305
 	}
 
 	// ETB-choice P/T fix: if this is a creature with 0/0 base P/T and
