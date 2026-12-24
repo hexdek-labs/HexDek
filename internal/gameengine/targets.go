@@ -100,7 +100,7 @@ func pickTargetIntentRaw(gs *GameState, src *Permanent, f gameast.Filter, harmfu
 			return allPlayerTargets(gs, f, srcSeat)
 		}
 		out := allPermanentTargets(gs, f, srcSeat)
-		if src != nil && (f.Base == "other" || f.Base == "another") {
+		if src != nil && (f.Base == "other" || f.Base == "another" || filterHasExtra(f, "another")) {
 			// "each other creature": never the source itself (#1290 —
 			// Too Greedily, Too Deep's creature hit itself).
 			kept := out[:0]
