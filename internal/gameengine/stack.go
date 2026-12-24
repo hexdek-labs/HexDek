@@ -3368,6 +3368,17 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 				if !EventEquals(trig.Trigger.Event, "etb") {
 					continue
 				}
+				// Observer-class events ("another creature you control
+				// enters", "ally_etb", ...) alias to "etb" but are NOT
+				// self-triggers; they fire from fireObserverETBTriggers when
+				// another permanent enters. The non-cast path
+				// (etb_dispatch.go) has had this gate since r63; without it
+				// a cast Temur Ascendancy saw its own entry and drew a card
+				// (tape g58 #503-#508).
+				if isObserverClassEvent(trig.Trigger.Event) &&
+					!dualSelfObserverEvents[strings.ToLower(strings.TrimSpace(trig.Trigger.Event))] {
+					continue
+				}
 				// Judge r63 double-fire gate (cast path): per_card owns this
 				// card's self-ETB (an OnETB handler, or an OnTrigger on the
 				// etb-family events) — skip the generic AST push or the printed
