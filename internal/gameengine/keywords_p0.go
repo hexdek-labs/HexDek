@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
+	"github.com/hexdek/hexdek/internal/gameengine/per_card/specs"
 )
 
 // ---------------------------------------------------------------------------
@@ -114,6 +115,15 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 			"rule": "702.29a",
 		},
 	})
+
+	if count := specs.SelfCyclingMillCount(card.DisplayName()); count > 0 {
+		source := &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner}
+		// Use the trigger's own handler so it resolves separately from the
+		// per-card spell handler, which mills fourteen on a normal cast.
+		QueuePerCardTrigger(gs, source, func(gs *GameState, source *Permanent, _ map[string]interface{}) {
+			logMillResults(gs, source, MillBatch(gs, gs.Opponents(seatIdx), count, source))
+		}, nil)
+	}
 
 	// Typecycling: search library for matching type.
 	if typeSearch != "" {
