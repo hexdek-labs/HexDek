@@ -254,6 +254,9 @@ func FireDrawCardASTTriggers(gs *GameState, drawerSeat int) {
 				if HasTriggerHook != nil && HasTriggerHook(p.Card.DisplayName(), "card_drawn") {
 					continue
 				}
+				if p.PhasedOut || IsFaceDown(p) || gs.HasLostAllAbilities(p) {
+					continue
+				}
 				gs.LogEvent(Event{
 					Kind: "trigger_fires", Seat: p.Controller,
 					Source: p.Card.DisplayName(),
