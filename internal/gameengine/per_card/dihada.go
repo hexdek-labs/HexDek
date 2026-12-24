@@ -247,37 +247,16 @@ func dihadaMinusEleven(gs *gameengine.GameState, src *gameengine.Permanent) {
 		}
 	}
 
+	defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
+
 	for _, pm := range pending {
 		p := pm.perm
 		fromSeat := pm.fromSeat
-
-		// Untap (text: "Untap them.")
-		if p.Tapped {
-			p.Tapped = false
-			allUntap++
-		}
-
-		// r89: refcounted grant. This replaces a hand-rolled
-		// "did it already have haste?" snapshot, which was the best
-		// available shape before the refcount existed but could only
-		// see grantors present AT THE MOMENT Dihada stamped — a second
-		// grantor arriving later was still clobbered on the revert.
-		// r97 — the grant arm must invalidate; only the revoke arm did.
-		if gameengine.GrantKeywordFlag(p, "haste", dihadaHasteMarker) {
-			granted = true
-		}
-		p.SummoningSick = false
-		allHaste = append(allHaste, p)
-
 		// Move to Dihada's controller's battlefield if not already.
 		if fromSeat != seat {
 			origTS := p.Timestamp
 			// r102 — canonical reparent.
 			gameengine.ApplyControlChange(gs, p, seat)
-			// Re-clear the CR §302.6 stamp the reparent just applied:
-			// Dihada's -11 prints "gain haste until end of turn", and
-			// the clear above this block ran before the move.
-			p.SummoningSick = false
 			gs.LogEvent(gameengine.Event{
 				Kind:   "gain_control",
 				Seat:   seat,
@@ -295,6 +274,21 @@ func dihadaMinusEleven(gs *gameengine.GameState, src *gameengine.Permanent) {
 				originalTimest: origTS,
 			})
 		}
+	}
+
+	for _, pm := range pending {
+		if gameengine.UntapPermanent(gs, pm.perm, slug) {
+			allUntap++
+		}
+	}
+
+	for _, pm := range pending {
+		p := pm.perm
+		if gameengine.GrantKeywordFlag(p, "haste", dihadaHasteMarker) {
+			granted = true
+		}
+		p.SummoningSick = false
+		allHaste = append(allHaste, p)
 	}
 
 	if granted {
