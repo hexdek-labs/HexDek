@@ -1,6 +1,10 @@
 package gameengine
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
 
 // TestStoried_702_195 pins the new Storied keyword (CR §702.195): three or
 // more permanents that are artifacts, Sagas, and/or legendary grant the
@@ -19,10 +23,15 @@ func TestStoried_702_195(t *testing.T) {
 
 	// Add a Saga and a legendary → 3 qualifiers (artifact + Saga + legendary).
 	addBattlefield(gs, 0, "A Saga", 0, 0, "enchantment", "saga")
-	addBattlefield(gs, 0, "Legend", 3, 3, "legendary", "creature")
+	legend := addBattlefield(gs, 0, "Legend", 3, 3, "legendary", "creature")
+	CheckStoried(gs, 0)
+	if HasEnduringStory(gs, 0) {
+		t.Fatal("#1275: no storied permanent, so no enduring story (CR 702.195a is an ability of the storied permanent)")
+	}
+	legend.Card.AST = &gameast.CardAST{Name: "Legend", Abilities: []gameast.Ability{&gameast.Keyword{Name: "storied", Raw: "storied"}}}
 	CheckStoried(gs, 0)
 	if !HasEnduringStory(gs, 0) {
-		t.Fatal("3 artifact/Saga/legendary permanents must grant enduring story")
+		t.Fatal("3 artifact/Saga/legendary permanents with a storied permanent must grant enduring story")
 	}
 
 	// Permanent designation: persists even if all permanents leave (§702.195a

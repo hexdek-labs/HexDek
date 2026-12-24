@@ -2072,6 +2072,11 @@ func sba704_5aa(gs *GameState) bool {
 			if p.Flags != nil && p.Flags["start_your_engines"] > 0 {
 				hasStartEngines = true
 			}
+			// The parsed keyword (#1275): real cards carry it in the AST,
+			// never in Types.
+			if CardHasKeyword(p.Card, "start your engines!") || CardHasKeyword(p.Card, "start your engines") {
+				hasStartEngines = true
+			}
 			if hasStartEngines {
 				break
 			}

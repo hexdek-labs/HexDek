@@ -118,6 +118,12 @@ func AdvanceSpeed(gs *GameState, dealerSeat int) bool {
 	if s.Turn.SpeedAdvancedThisTurn {
 		return false
 	}
+	// Speed rules (start your engines!): a player has no speed until something sets it, and the
+	// inherent speed trigger only fires during that player's own turn
+	// (#1275: every damage dealer gained speed on any turn).
+	if s.Speed < 1 || gs.Active != dealerSeat {
+		return false
+	}
 	if s.Speed >= MaxSpeedCap {
 		// Mark advanced-this-turn anyway so we don't keep checking on
 		// every damage event after the player is already at max. This
