@@ -889,10 +889,41 @@ func ExpireSourceGrants(gs *GameState, sourceTimestamp int) {
 		return
 	}
 	for card, p := range gs.ZoneCastGrants {
-		if p.SourceTimestamp == sourceTimestamp {
+		// #1190: "for as long as it remains exiled" (while_in_zone)
+		// outlives its source; it ends when the card leaves the zone
+		// (dropLeftZoneGrant).
+		if p.SourceTimestamp == sourceTimestamp && p.Duration != GrantWhileInZone {
 			emitGrantExpired(gs, card, p, "source_left_battlefield")
 			delete(gs.ZoneCastGrants, card)
 		}
+	}
+}
+
+// GrantWhileInZone is the ZoneCastPermission.Duration for "you may cast
+// that card for as long as it remains exiled" (Rev, Tithe Extractor; Gonti,
+// Canny Acquisitor; Edward Kenway). It survives the source leaving the
+// battlefield and ends when the card leaves the granted zone: CR 400.7, "An
+// object that moves from one zone to another becomes a new object with no
+// memory of, or relation to, its previous existence." (#1190)
+const GrantWhileInZone = "while_in_zone"
+
+// dropLeftZoneGrant ends a while_in_zone grant once its card has left the
+// granted zone. Casting it (zone → stack) keeps the grant until the spell
+// leaves the stack, so the cast path can still read it.
+func dropLeftZoneGrant(gs *GameState, card *Card, fromZone, toZone string) {
+	if gs == nil || card == nil || gs.ZoneCastGrants == nil || fromZone == toZone {
+		return
+	}
+	p := gs.ZoneCastGrants[card]
+	if p == nil || p.Duration != GrantWhileInZone {
+		return
+	}
+	switch {
+	case fromZone == p.Zone && toZone == "stack":
+		return
+	case fromZone == p.Zone, fromZone == "stack":
+		emitGrantExpired(gs, card, p, "card_left_zone")
+		delete(gs.ZoneCastGrants, card)
 	}
 }
 
