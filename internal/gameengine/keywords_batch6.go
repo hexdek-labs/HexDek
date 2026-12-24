@@ -299,6 +299,8 @@ func ActivateEquip(gs *GameState, seatIdx int, equipment *Permanent, target *Per
 
 	// Detach from previous creature if any.
 	equipment.AttachedTo = target
+	// Attachment change: grants scoped to "equipped creature" move with it.
+	gs.InvalidateCharacteristicsCache()
 
 	gs.LogEvent(Event{
 		Kind:   "equip",
