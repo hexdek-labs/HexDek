@@ -56,7 +56,12 @@ func buildGrantedGame(t *testing.T) (*gameengine.GameState, *gameengine.Card) {
 
 	// Card that the source has just exiled — this is what the grant
 	// keys on.
-	exileCard := &gameengine.Card{Name: "Exiled Spell", Owner: 0}
+	// #1325: the pilot now casts cards it may cast from exile, so the
+	// fixture card costs more than the seat can make this turn — the
+	// grant has to expire unused for the cleanup-step contract to show.
+	// (The old typeless, costless card was cast for free in main phase.)
+	exileCard := &gameengine.Card{Name: "Exiled Spell", Owner: 0, Types: []string{"sorcery"},
+		ManaCostString: "{5}{U}{U}", CMC: 7}
 	gs.Seats[0].Exile = append(gs.Seats[0].Exile, exileCard)
 
 	// Register the impulse_play grant via the same path resolveResidualByText
