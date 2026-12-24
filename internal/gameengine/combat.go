@@ -753,6 +753,9 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 		markAttackedThisTurn(gs, p)
 		declared = append(declared, p)
 	}
+	// #1292: "attacking creatures you control have …" grants read the
+	// attacking flag through the layer system; the flags just changed.
+	gs.InvalidateCharacteristicsCache()
 	if len(declared) > 0 {
 		// §702.136 Raid — set seat-level flag so CheckRaid returns true
 		// for the rest of this turn. The flag is cleared for every seat at
@@ -2929,9 +2932,10 @@ func EndOfCombatStep(gs *GameState) {
 	// was buffed "until end of combat" (e.g. Stitcher's Supplier at 1/1
 	// + a +2/+2 buff) could remain on the battlefield at 0 toughness
 	// because the SBA reads stale cached characteristics.
-	if modsRemoved {
-		gs.InvalidateCharacteristicsCache()
-	}
+	// Also unconditional now: attacking flags were cleared, and
+	// attacking-scoped keyword grants (#1292) must stop applying.
+	_ = modsRemoved
+	gs.InvalidateCharacteristicsCache()
 }
 
 func isEndOfCombatTrigger(tr *gameast.Trigger) bool {
