@@ -2243,6 +2243,80 @@ def parse_triggered(text: str) -> Optional[Triggered]:
     return None
 
 
+# #1227 — an ability-word static that grants its own permanent a quoted
+# activated ability:
+#   "Threshold — As long as there are seven or more cards in your graveyard,
+#    this creature gets +1/+1, is black, and has "{2}{B}, {T}: Destroy
+#    target blue creature.""
+# parse_activated used to split this at the first ':' (inside the quote), so
+# the whole static became the cost and the granted ability was free and
+# unconditional. A permanent that has an activated ability only while the
+# condition holds can activate it only while the condition holds, so the
+# grant is emitted as the quoted Activated itself with its real cost, labelled
+# with the ability word in Cost.extra ("threshold - {2}{b}, {t}") — the same
+# shape "Threshold — {1}{U}: ..." already has, which the engine's
+# ability-word activation gate enforces. Any other part of the static
+# (+1/+1, "is black") is parsed on its own as the static it is.
+#
+# Only ability words the engine can evaluate are accepted; anything else is
+# left to the old path, which the engine refuses outright ("as long as" in an
+# activated cost), rather than emitting an ability that would work without its
+# condition.
+_SELF_GRANT_LABELS = (
+    "threshold", "delirium", "metalcraft", "ferocious", "hellbent", "coven",
+    "max speed", "raid", "spell mastery", "revolt", "formidable", "corrupted",
+    "morbid",
+)
+_SELF_GRANT_RE = re.compile(
+    r'^(?P<label>[a-z\' ]+?) - (?P<cond>as long as [^,"]+), '
+    r'(?P<subj>~|this (?:creature|artifact|enchantment|land|permanent)) '
+    r'(?P<mid>[^"]*?)has "(?P<body>[^"]+)"\.?$'
+)
+
+
+def parse_conditional_self_grant(text: str):
+    m = _SELF_GRANT_RE.match(text.strip())
+    if not m or m.group("label") not in _SELF_GRANT_LABELS:
+        return None
+    body = m.group("body").strip().rstrip(".").strip()
+    granted = parse_activated(body)
+    if granted is None or not isinstance(granted, Activated):
+        return None
+    label = m.group("label")
+    cost_text = body.partition(":")[0].strip()
+    cost = granted.cost
+    granted = Activated(
+        cost=Cost(
+            mana=cost.mana, tap=cost.tap, untap=cost.untap,
+            sacrifice=cost.sacrifice, discard=cost.discard,
+            pay_life=cost.pay_life, exile_self=cost.exile_self,
+            return_self_to_hand=cost.return_self_to_hand,
+            remove_counters=cost.remove_counters,
+            extra=(f"{label} - {cost_text}",) + tuple(cost.extra or ()),
+        ),
+        effect=granted.effect,
+        timing_restriction=granted.timing_restriction,
+        raw=f"{label} - {body}",
+    )
+    out = [granted]
+    mid = m.group("mid").strip()
+    mid = re.sub(r",?\s*and$", "", mid).strip().rstrip(",").strip()
+    if mid:
+        # "gets +1/+1, is black" -> "gets +1/+1 and is black"
+        parts = [x.strip() for x in mid.split(",") if x.strip()]
+        joined = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+        rest = f"{label} - {m.group('cond')}, {m.group('subj')} {joined}"
+        static = parse_ability(rest)
+        if static is None:
+            static = Static(modification=Modification(kind="ability_word", args=(label, "raw", rest[len(label) + 3:])),
+                            raw=rest)
+        if isinstance(static, list):
+            out = static + out
+        else:
+            out = [static] + out
+    return out
+
+
 def parse_activated(text: str) -> Optional[Activated]:
     """Try to match an activated ability: <cost>: <effect>."""
     if ":" not in text:
@@ -2653,7 +2727,12 @@ def parse_ability(text: str) -> Optional[object]:
     t = parse_triggered(text)
     if t:
         return t
-    # 3. Activated
+    # 3. Activated. An ability-word static granting its own permanent a
+    # quoted activated ability first (#1227): parse_activated would cut it at
+    # the ':' inside the quote.
+    g = parse_conditional_self_grant(text)
+    if g:
+        return g
     a = parse_activated(text)
     if a:
         return a
