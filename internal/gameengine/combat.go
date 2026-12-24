@@ -2717,6 +2717,16 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 			!EventEquals(t.Trigger.Event, "deals_damage") {
 			continue
 		}
+		// #1322: "deals combat damage to a player" must not fire for combat
+		// damage to a creature (and vice versa); "is dealt damage" triggers
+		// are not the dealer's; "another creature you control" excludes
+		// the bearer itself.
+		if !combatDamageTriggerScopeOK(t, targetKind, targetPerm) {
+			continue
+		}
+		if combatDamageTriggerExcludesBearer(t.Raw) {
+			continue
+		}
 		// Judge r63 double-fire gate: when per_card owns this card's
 		// combat-damage-to-player trigger, the FireCardTrigger
 		// ("combat_damage_player") call below dispatches the handler —
@@ -2760,6 +2770,13 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 			})
 		}
 	}
+	// #1322: observers — "whenever a creature you control deals combat
+	// damage to a player" on the source controller's OTHER permanents, and
+	// "whenever equipped/enchanted creature deals combat damage …" on the
+	// source's attachments. The loop above only ever saw the source's own
+	// triggers, so these fired solely when the bearer itself connected.
+	fireCombatDamageObserverTriggers(gs, src, amount, targetKind, targetSeat, targetPerm)
+
 	// Fire per-card trigger hooks for combat damage events so that
 	// per_card handlers (Fynn, Yuriko, etc.) receive the notification.
 	if targetKind == "player" {

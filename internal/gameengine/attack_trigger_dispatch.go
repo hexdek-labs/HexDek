@@ -103,7 +103,14 @@ func classifyAttackTrigger(raw string) attackTriggerSpec {
 	if actor == "" {
 		return attackTriggerSpec{}
 	}
+	return classifyTriggerActor(actor)
+}
 
+// classifyTriggerActor maps a trigger's actor phrase ("a creature you
+// control", "a dragon you control", "equipped creature", …) to a spec.
+// Shared by the attack and combat-damage dispatchers; unknown phrases
+// return atkUnknown (fail closed).
+func classifyTriggerActor(actor string) attackTriggerSpec {
 	switch actor {
 	case "equipped creature", "enchanted creature",
 		"this creature or equipped creature", "~ or equipped creature",
