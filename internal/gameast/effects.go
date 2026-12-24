@@ -153,6 +153,10 @@ type Damage struct {
 	Amount  NumberOrRef `json:"amount"`
 	Target  Filter      `json:"target"`
 	Divided bool        `json:"divided,omitempty"`
+	// FromReferent: "that creature deals damage …" — the damage source is
+	// the object the previous effect of the same resolution acted on, not
+	// the spell or ability. Set by astload from the sentence (#1290).
+	FromReferent bool `json:"-"`
 }
 
 func (Damage) Kind() string { return "damage" }

@@ -1,0 +1,169 @@
+package astload
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// var_amounts.go — #1290.
+//
+// The exporter writes the string "var" for an amount it cannot express:
+// "you lose life equal to that permanent's mana value" (Feed the Swarm),
+// "you gain life equal to the life lost this way" (Gray Merchant),
+// "that creature deals damage equal to its power" (Too Greedily, Too Deep),
+// "you gain that much life" (Exalted Angel). The engine evaluates "var" to
+// 0, so every one of those effects did nothing.
+//
+// The amount is still written out in the ability's own sentence. This pass
+// reads it back and replaces "var" with a ScalingAmount the engine knows
+// how to evaluate (scaling.go / effect_chain.go):
+//
+//	that_much              args=()             the trigger event's amount, or
+//	                                           what the previous effect of the
+//	                                           same resolution dealt / lost /
+//	                                           gained
+//	life_lost_this_way     args=()             total life lost earlier in the
+//	                                           same resolution
+//	damage_dealt_this_way  args=()             total damage dealt earlier in
+//	                                           the same resolution
+//	object_stat            args=(stat, whose)  power / toughness / mana_value
+//	                                           of: self, the sacrificed
+//	                                           object, the target, or the
+//	                                           object the previous effect
+//	                                           acted on ("referent";
+//	                                           "referent_or_self" when the
+//	                                           ability is the source's own
+//	                                           enters / dies trigger)
+//
+// Anything else keeps "var" (and keeps evaluating to 0, as before).
+
+var (
+	varStatRE = regexp.MustCompile(`equal to (that creature's|that permanent's|that card's|that creature card's|that artifact's|that spell's|the sacrificed creature's|the sacrificed permanent's|the sacrificed artifact's|the exiled card's|the exiled creature's|the destroyed creature's|its|this creature's|target creature's) (power|toughness|mana value)\b`)
+	// "this creature deals damage equal to its power": the subject is
+	// the source, so "its" is the source.
+	varSelfSubjectRE = regexp.MustCompile(`(?:^|[:.,] |\bthen )(?:this creature|~|it|have it) deals? damage equal to its (?:power|toughness)`)
+	// "that creature deals damage equal to its power": the creature the
+	// previous effect acted on is the damage source.
+	varReferentSubjectRE = regexp.MustCompile(`^(?:then )?that creature deals damage equal to its power`)
+	varLifeLostRE        = regexp.MustCompile(`equal to the (?:total )?life lost this way`)
+	varDamageDealtRE     = regexp.MustCompile(`equal to the damage dealt this way`)
+	varThatMuchRE        = regexp.MustCompile(`\bthat (?:much|many)\b`)
+	varPlusOrTimesStats  = regexp.MustCompile(`equal to (?:twice|half|the total|that creature's power plus)`)
+)
+
+// varAmountScaling returns the ScalingAmount that "var" stands for in raw,
+// or nil when the sentence is not a recognised shape. selfTrigger is true
+// for the source's own enters / dies trigger.
+func varAmountScaling(raw string, selfTrigger bool) *gameast.ScalingAmount {
+	raw = strings.ToLower(raw)
+	if varPlusOrTimesStats.MatchString(raw) {
+		return nil
+	}
+	if m := varStatRE.FindStringSubmatch(raw); m != nil {
+		stat := strings.ReplaceAll(m[2], " ", "_")
+		whose := "referent"
+		switch {
+		case m[1] == "this creature's":
+			whose = "self"
+		case strings.HasPrefix(m[1], "the sacrificed"):
+			whose = "sacrificed"
+		case m[1] == "target creature's":
+			whose = "target"
+		case m[1] == "its" && varSelfSubjectRE.MatchString(raw):
+			whose = "self"
+		case selfTrigger:
+			whose = "referent_or_self"
+		}
+		return &gameast.ScalingAmount{ScalingKind: "object_stat", Args: []interface{}{stat, whose}}
+	}
+	if varLifeLostRE.MatchString(raw) {
+		return &gameast.ScalingAmount{ScalingKind: "life_lost_this_way"}
+	}
+	if varDamageDealtRE.MatchString(raw) {
+		return &gameast.ScalingAmount{ScalingKind: "damage_dealt_this_way"}
+	}
+	if varThatMuchRE.MatchString(raw) && !strings.Contains(raw, "equal to") {
+		return &gameast.ScalingAmount{ScalingKind: "that_much"}
+	}
+	return nil
+}
+
+func postProcessVarAmounts(card *gameast.CardAST) {
+	if card == nil {
+		return
+	}
+	for _, ab := range card.Abilities {
+		switch a := ab.(type) {
+		case *gameast.Triggered:
+			self := false
+			if a.Trigger.Event == "etb" || a.Trigger.Event == "die" {
+				self = true
+			}
+			bindVarAmounts(a.Effect, a.Raw, self)
+		case *gameast.Activated:
+			bindVarAmounts(a.Effect, a.Raw, false)
+		case *gameast.Static:
+			if a.Modification == nil {
+				continue
+			}
+			switch a.Modification.ModKind {
+			case "typed_spell_effect", "spell_effect":
+				for _, arg := range a.Modification.Args {
+					if eff, ok := arg.(gameast.Effect); ok {
+						bindVarAmounts(eff, a.Raw, false)
+					}
+				}
+			}
+		}
+	}
+	for _, f := range card.Faces {
+		postProcessVarAmounts(f)
+	}
+}
+
+// bindVarAmounts rewrites the "var" amounts inside eff (and the effects it
+// directly contains) from the sentence raw.
+func bindVarAmounts(eff gameast.Effect, raw string, selfTrigger bool) {
+	bind := func(n *gameast.NumberOrRef) {
+		if n == nil || !n.IsStr || n.Str != "var" {
+			return
+		}
+		if sa := varAmountScaling(raw, selfTrigger); sa != nil {
+			*n = *gameast.NumScaling(sa)
+		}
+	}
+	switch e := eff.(type) {
+	case *gameast.GainLife:
+		bind(&e.Amount)
+	case *gameast.LoseLife:
+		bind(&e.Amount)
+	case *gameast.Damage:
+		bind(&e.Amount)
+		// Only when the recipient is not itself a back-reference ("… to
+		// this creature", "… to him"), which resolves against the source.
+		switch e.Target.Base {
+		case "this", "self", "it", "its", "thing", "him", "the", "that":
+		default:
+			if varReferentSubjectRE.MatchString(strings.ToLower(raw)) {
+				e.FromReferent = true
+			}
+		}
+	case *gameast.Draw:
+		bind(&e.Count)
+	case *gameast.Discard:
+		bind(&e.Count)
+	case *gameast.CounterMod:
+		bind(&e.Count)
+	case *gameast.Sequence:
+		for _, it := range e.Items {
+			bindVarAmounts(it, raw, selfTrigger)
+		}
+	case *gameast.Optional_:
+		bindVarAmounts(e.Body, raw, selfTrigger)
+	case *gameast.Conditional:
+		bindVarAmounts(e.Body, raw, selfTrigger)
+		bindVarAmounts(e.ElseBody, raw, selfTrigger)
+	}
+}
