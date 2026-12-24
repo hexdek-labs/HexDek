@@ -3454,6 +3454,11 @@ func CheckAscend(gs *GameState, seatIdx int) {
 	if seat.Flags != nil && seat.Flags["citys_blessing"] > 0 {
 		return
 	}
+	// CR 702.131b: ascend is an ability of the ascend permanent; a player
+	// with no ascend permanent never gets the blessing from it (#1275).
+	if !seatControlsKeyword(seat, "ascend") {
+		return
+	}
 	// Count permanents controlled
 	count := len(seat.Battlefield)
 	if count >= 10 {
@@ -3507,6 +3512,11 @@ func CheckStoried(gs *GameState, seatIdx int) {
 	if seat.Flags != nil && seat.Flags["enduring_story"] > 0 {
 		return
 	}
+	// CR 702.195a: storied is a static ability of the storied permanent
+	// (#1275).
+	if !seatControlsKeyword(seat, "storied") {
+		return
+	}
 	count := 0
 	for _, perm := range seat.Battlefield {
 		if perm == nil {
@@ -3544,4 +3554,18 @@ func HasEnduringStory(gs *GameState, seatIdx int) bool {
 		return false
 	}
 	return seat.Flags["enduring_story"] > 0
+}
+
+// seatControlsKeyword reports whether seat controls a permanent whose card
+// carries the keyword (#1275: ascend / storied / start your engines!).
+func seatControlsKeyword(seat *Seat, kw string) bool {
+	if seat == nil {
+		return false
+	}
+	for _, p := range seat.Battlefield {
+		if p != nil && p.Card != nil && !p.PhasedOut && CardHasKeyword(p.Card, kw) {
+			return true
+		}
+	}
+	return false
 }

@@ -474,6 +474,7 @@
 702.130a	35b5cfddf361	Afflict
 702.131	b21a18c19c78	Ascend
 702.131a	2d29f77c2f0e	Ascend
+702.131b	e39459b0296d	Ascend
 702.132	59319413eb16	Assist
 702.133	9755ca07b4bd	Jump-Start
 702.133a	17491989b9eb	Jump-Start

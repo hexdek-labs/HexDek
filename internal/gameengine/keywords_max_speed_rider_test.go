@@ -156,13 +156,15 @@ func TestApplyMaxSpeedRider_SkipsWhenCardLacksRider(t *testing.T) {
 
 func TestSpeedDamageReporter_OnceperTurnAcrossMultipleEvents(t *testing.T) {
 	gs := newRiderGame(t)
+	gs.Active = 0
+	gs.Seats[0].Speed = 1 // #1275: a player must have speed to gain it
 
 	// First event: should advance.
 	if !SpeedDamageReporter(gs, 0) {
-		t.Fatal("first damage event should advance speed (0 → 1)")
+		t.Fatal("first damage event should advance speed (1 → 2)")
 	}
-	if SpeedOf(gs, 0) != 1 {
-		t.Fatalf("speed after first event = %d, want 1", SpeedOf(gs, 0))
+	if SpeedOf(gs, 0) != 2 {
+		t.Fatalf("speed after first event = %d, want 2", SpeedOf(gs, 0))
 	}
 
 	// Three more events same turn: must NOT advance further.
@@ -171,8 +173,8 @@ func TestSpeedDamageReporter_OnceperTurnAcrossMultipleEvents(t *testing.T) {
 			t.Fatalf("damage event #%d should be no-op (once-per-turn gate)", i+2)
 		}
 	}
-	if SpeedOf(gs, 0) != 1 {
-		t.Fatalf("speed must stay at 1 across multiple events same turn; got %d", SpeedOf(gs, 0))
+	if SpeedOf(gs, 0) != 2 {
+		t.Fatalf("speed must stay at 2 across multiple events same turn; got %d", SpeedOf(gs, 0))
 	}
 
 	// Simulate next turn: reset gate and advance again.
@@ -180,23 +182,30 @@ func TestSpeedDamageReporter_OnceperTurnAcrossMultipleEvents(t *testing.T) {
 	if !SpeedDamageReporter(gs, 0) {
 		t.Fatal("after turn reset, next damage event should advance again")
 	}
-	if SpeedOf(gs, 0) != 2 {
-		t.Fatalf("speed after next-turn advance = %d, want 2", SpeedOf(gs, 0))
+	if SpeedOf(gs, 0) != 3 {
+		t.Fatalf("speed after next-turn advance = %d, want 3", SpeedOf(gs, 0))
 	}
 }
 
 func TestSpeedDamageReporter_PerControllerIndependent(t *testing.T) {
 	gs := newRiderGame(t)
+	gs.Seats[0].Speed, gs.Seats[1].Speed = 1, 1
 
-	// Two different controllers can both advance on the same turn.
+	// #1275: speed rises only during its player's own turn,
+	// so on seat 0's turn only seat 0 advances; each seat has its own gate.
+	gs.Active = 0
 	if !SpeedDamageReporter(gs, 0) {
-		t.Fatal("seat 0 damage event should advance speed")
+		t.Fatal("seat 0 damage event on its turn should advance speed")
 	}
+	if SpeedDamageReporter(gs, 1) {
+		t.Fatal("seat 1 must not gain speed on seat 0's turn")
+	}
+	gs.Active = 1
 	if !SpeedDamageReporter(gs, 1) {
-		t.Fatal("seat 1 damage event should advance speed (independent gate)")
+		t.Fatal("seat 1 damage event on its turn should advance speed (independent gate)")
 	}
-	if SpeedOf(gs, 0) != 1 || SpeedOf(gs, 1) != 1 {
-		t.Fatalf("both seats should be at speed=1, got 0=%d, 1=%d",
+	if SpeedOf(gs, 0) != 2 || SpeedOf(gs, 1) != 2 {
+		t.Fatalf("both seats should be at speed=2, got 0=%d, 1=%d",
 			SpeedOf(gs, 0), SpeedOf(gs, 1))
 	}
 }

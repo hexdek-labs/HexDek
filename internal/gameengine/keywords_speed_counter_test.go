@@ -54,11 +54,15 @@ func TestSpeed_CombatDamageToPlayerAdvances(t *testing.T) {
 	gs := newSpeedGame(t)
 	attacker := newSpeedAttacker(0, "Ghalta's Stampede", 3)
 	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, attacker)
+	// #1275: only a player who HAS speed gains it, and only on
+	// their own turn (702.179d).
+	gs.Active = 0
+	gs.Seats[0].Speed = 1
 
 	applyCombatDamageToPlayer(gs, attacker, 3, 1)
 
-	if got := SpeedOf(gs, 0); got != 1 {
-		t.Fatalf("dealer speed after combat damage = %d, want 1", got)
+	if got := SpeedOf(gs, 0); got != 2 {
+		t.Fatalf("dealer speed after combat damage = %d, want 2", got)
 	}
 	if got := SpeedOf(gs, 1); got != 0 {
 		t.Fatalf("victim speed = %d, want 0 (only dealer advances)", got)
@@ -104,20 +108,22 @@ func TestSpeed_OncePerTurn(t *testing.T) {
 	a1 := newSpeedAttacker(0, "First Striker", 2)
 	a2 := newSpeedAttacker(0, "Trampler", 4)
 	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, a1, a2)
+	gs.Active = 0
+	gs.Seats[0].Speed = 1
 
 	// Two combat hits in the same turn.
 	applyCombatDamageToPlayer(gs, a1, 2, 1)
 	applyCombatDamageToPlayer(gs, a2, 4, 1)
 
-	if got := SpeedOf(gs, 0); got != 1 {
-		t.Fatalf("speed after 2 combat hits same turn = %d, want 1 (once-per-turn)", got)
+	if got := SpeedOf(gs, 0); got != 2 {
+		t.Fatalf("speed after 2 combat hits same turn = %d, want 2 (once-per-turn)", got)
 	}
 
 	// Simulate a new turn → flag clears → another advance is allowed.
 	ResetSpeedAdvancedFlag(gs, 0)
 	applyCombatDamageToPlayer(gs, a1, 2, 1)
-	if got := SpeedOf(gs, 0); got != 2 {
-		t.Fatalf("speed after new-turn advance = %d, want 2", got)
+	if got := SpeedOf(gs, 0); got != 3 {
+		t.Fatalf("speed after new-turn advance = %d, want 3", got)
 	}
 }
 
@@ -164,11 +170,13 @@ func TestSpeed_NoncombatDamageAdvances(t *testing.T) {
 	gs := newSpeedGame(t)
 	src := newSpeedAttacker(0, "Lightning Source", 0)
 	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, src)
+	gs.Active = 0
+	gs.Seats[0].Speed = 1
 
 	applyDamage(gs, src, Target{Kind: TargetKindSeat, Seat: 1}, 2)
 
-	if got := SpeedOf(gs, 0); got != 1 {
-		t.Fatalf("speed after spell-style damage = %d, want 1", got)
+	if got := SpeedOf(gs, 0); got != 2 {
+		t.Fatalf("speed after spell-style damage = %d, want 2", got)
 	}
 }
 
