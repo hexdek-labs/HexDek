@@ -248,6 +248,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		}
 
 		// §503 Upkeep.
+		gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 		gs.Phase, gs.Step = "beginning", "upkeep"
 		gameengine.ScanExpiredDurations(gs, gs.Phase, gs.Step)
 		gs.InvalidateCharacteristicsCache()
@@ -317,6 +318,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			hook(gs)
 		}
 
+		gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 		// §103.8a: only the starting player in two-player games skips the first draw step.
 		gs.Phase, gs.Step = "beginning", "draw"
 		if !skipsOpeningDraw(gs, active) {
@@ -363,6 +365,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		fastForwardCleanup()
 		return
 	}
+	gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Phase, gs.Step = "main", "precombat_main"
 	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
 	if gs.CheckEnd() || seat.Lost {
@@ -416,6 +419,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		if extra := gs.Flags["obeka_extra_upkeeps"]; extra > 0 {
 			gs.Flags["obeka_extra_upkeeps"] = 0
 			for i := 0; i < extra && !gs.CheckEnd(); i++ {
+				gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 				gs.Phase, gs.Step = "beginning", "upkeep"
 				gs.LogEvent(gameengine.Event{
 					Kind: "extra_upkeep", Seat: active,
@@ -449,6 +453,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		fastForwardCleanup()
 		return
 	}
+	gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Phase, gs.Step = "main", "postcombat_main"
 	gameengine.FireCardTrigger(gs, "postcombat_main_controller", map[string]interface{}{
 		"active_seat": active,
@@ -481,6 +486,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 				"reason": "sphinx_shadow_second_sun",
 			},
 		})
+		gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 		gs.Phase, gs.Step = "beginning", "untap"
 		gameengine.UntapAll(gs, active)
 		// Mirror the §106.4a-aware drain used by the primary untap path
@@ -491,6 +497,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		gameengine.DrainAllPools(gs, "ending", "cleanup")
 		tapAllManaSources(gs, seat)
 
+		gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 		gs.Phase, gs.Step = "beginning", "upkeep"
 		gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
 		// FirePhaseTriggers (just above) already fans out the per_card
@@ -507,6 +514,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 			return
 		}
 
+		gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 		gs.Phase, gs.Step = "beginning", "draw"
 		drawTop(gs, active)
 		gameengine.StateBasedActions(gs)
@@ -521,6 +529,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// =========================================================
 
 	// §513 End step.
+	gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Phase, gs.Step = "ending", "end"
 	gameengine.FireDelayedTriggers(gs, gs.Phase, gs.Step)
 	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
@@ -528,9 +537,6 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// FireMonarchEndStep self-gates on gs.Active (== active here), so it draws
 	// only on the monarch's own turn, not at every player's end step.
 	gameengine.FireMonarchEndStep(gs)
-	// Drain mana pools (§500.4 / §513 catch-all). Use DrainAllPools
-	// instead of raw zeroing so pool_drain events are emitted.
-	gameengine.DrainAllPools(gs, gs.Phase, gs.Step)
 	gameengine.StateBasedActions(gs)
 	// Drain triggered abilities from end step.
 	drainStack(gs)
@@ -575,6 +581,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// the cast opportunity is silently lost. The invariants.go cleanup
 	// comment (§379-383) was already documenting this contract — the
 	// engine just wasn't honoring it.
+	gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	const maxCleanupLoops = 8 // safety cap
 	for cleanupLoop := 0; cleanupLoop < maxCleanupLoops; cleanupLoop++ {
 		gs.Phase, gs.Step = "ending", "cleanup"
@@ -657,6 +664,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 // extra combats queued by resolving spells/abilities (Aggravated Assault,
 // Seize the Day, Moraug). CR §500.5.
 func runCombatWithExtras(gs *gameengine.GameState, active int) {
+	gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Phase, gs.Step = "combat", "beginning_of_combat"
 	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
 	// FIX 3: Offer combat-timing activated abilities (pump, sacrifice
@@ -682,6 +690,7 @@ func runCombatWithExtras(gs *gameengine.GameState, active int) {
 		current := gs.PendingExtraCombats[0]
 		gs.PendingExtraCombats = gs.PendingExtraCombats[1:]
 		gs.CurrentCombatRestriction = current.Restriction
+		gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 		gs.Phase, gs.Step = "combat", "beginning_of_combat"
 		// Per-combat OnBegin hook (e.g. Moraug's "untap all creatures"
 		// or Bumi Unleashed's "untap all lands") fires here, BEFORE
@@ -1297,7 +1306,11 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		// behaviorally via the window's mana crediting). Nil-receiver
 		// no-ops when the validator is off.
 		legalityObs := gs.Legality.BeginActivation(gs, seat.Idx, p, -1, nil)
-		if gameengine.TapLandForMana(gs, seat, p, nil) {
+		// Speculative: unspent mana from this tap returns to the land
+		// when the step ends rather than being lost (CR 106.4).
+		if gameengine.SpeculativeManaTap(gs, seat, p, func() bool {
+			return gameengine.TapLandForMana(gs, seat, p, nil)
+		}) {
 			if legalityObs != nil {
 				legalityObs.SetNoStackReason("mana_ability")
 				gs.Legality.FinishActivation(gs, legalityObs, nil)
@@ -1321,7 +1334,10 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		if gameengine.ArtifactHasDestructiveCost(p) {
 			continue
 		}
-		gameengine.ApplyArtifactMana(gs, seat, p)
+		gameengine.SpeculativeManaTap(gs, seat, p, func() bool {
+			_, ok := gameengine.ApplyArtifactMana(gs, seat, p)
+			return ok
+		})
 	}
 }
 
@@ -2537,6 +2553,14 @@ func oracleIndicatesETBTapped(c *gameengine.Card) bool {
 // Exhaust abilities that have already been used are excluded.
 // Summoning-sick creatures with tap-cost abilities are excluded.
 func buildActivationOptions(gs *gameengine.GameState, seatIdx int, phase string) []gameengine.Activation {
+	return buildActivationOptionsWithMana(gs, seatIdx, phase, -1)
+}
+
+// buildActivationOptionsWithMana is buildActivationOptions gated on
+// availableMana instead of the floating pool (a negative value means
+// the pool). Callers pass the seat's untapped potential to ask whether
+// tapping mana would open up an activation.
+func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase string, availableMana int) []gameengine.Activation {
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return nil
 	}
@@ -2546,7 +2570,9 @@ func buildActivationOptions(gs *gameengine.GameState, seatIdx int, phase string)
 	}
 
 	gameengine.EnsureTypedPool(seat)
-	availableMana := seat.Mana.Total()
+	if availableMana < 0 {
+		availableMana = seat.Mana.Total()
+	}
 
 	var options []gameengine.Activation
 
@@ -2731,6 +2757,18 @@ func runCombatActivations(gs *gameengine.GameState, seatIdx int) {
 	}
 	for actCount := 0; actCount < maxCombatActivations; actCount++ {
 		options := buildActivationOptions(gs, seatIdx, "combat")
+		if len(options) == 0 {
+			// The pool empties between steps (CR 106.4), so the float
+			// from the main phase is gone. Tap up only when the untapped
+			// potential would open an activation; whatever goes unspent
+			// is released back to its source as the step ends.
+			potential := gameengine.AvailableManaEstimate(gs, seat)
+			if len(buildActivationOptionsWithMana(gs, seatIdx, "combat", potential)) == 0 {
+				break
+			}
+			tapAllManaSources(gs, seat)
+			options = buildActivationOptions(gs, seatIdx, "combat")
+		}
 		if len(options) == 0 {
 			break
 		}
