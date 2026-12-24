@@ -16,7 +16,8 @@ func TestMutavaultToken_IsATappedLand(t *testing.T) {
 	gs := NewGameState(2, rand.New(rand.NewSource(17)), nil)
 	src := &Permanent{Card: &Card{Name: "Mutable Explorer", Owner: 0, Types: []string{"creature"}}, Controller: 0, Owner: 0, Timestamp: gs.NextTimestamp(), Counters: map[string]int{}, Flags: map[string]int{}}
 	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, src)
-	ResolveEffect(gs, src, &gameast.CreateToken{Count: gameast.NumberOrRef{IsInt: true, Int: 1}, Types: []string{"mutavault"}})
+	// Tapped as astload now loads it ("create a tapped Mutavault token").
+	ResolveEffect(gs, src, &gameast.CreateToken{Count: gameast.NumberOrRef{IsInt: true, Int: 1}, Types: []string{"mutavault"}, Tapped: true})
 
 	var tok *Permanent
 	for _, p := range gs.Seats[0].Battlefield {

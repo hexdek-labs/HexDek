@@ -2974,7 +2974,7 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		p := &Permanent{
 			Card:          card,
 			Controller:    controller,
-			Tapped:        e.Tapped || (isNamedTok && namedTok.tapped),
+			Tapped:        e.Tapped,
 			SummoningSick: isCreature,
 			Timestamp:     gs.NextTimestamp(),
 			Counters:      map[string]int{},

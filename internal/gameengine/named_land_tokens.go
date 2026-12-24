@@ -20,13 +20,14 @@ import (
 // the corpus is defined here.
 
 type namedLandToken struct {
-	name   string
-	tapped bool
-	ast    func() *gameast.CardAST
+	name string
+	ast  func() *gameast.CardAST
 }
 
+// "tapped" comes from the creating ability (astload recovers the word the
+// parser drops for these token shapes), not from the token definition.
 var namedLandTokens = map[string]namedLandToken{
-	"mutavault": {name: "Mutavault", tapped: true, ast: mutavaultTokenAST},
+	"mutavault": {name: "Mutavault", ast: mutavaultTokenAST},
 }
 
 func mutavaultTokenAST() *gameast.CardAST {
