@@ -106,6 +106,19 @@ func evalCountPhrase(gs *GameState, src *Permanent, phrase string) (int, bool) {
 		return gs.Seats[seat].Turn.LifeGained, true
 	case "color among permanents you control", "colors among permanents you control":
 		return forEachDistinctColors(gs, seat, false), true
+	case "different kinds of counters among permanents you control":
+		kinds := map[string]bool{}
+		for _, q := range gs.Seats[seat].Battlefield {
+			if q == nil || q.PhasedOut {
+				continue
+			}
+			for k, v := range q.Counters {
+				if v > 0 {
+					kinds[k] = true
+				}
+			}
+		}
+		return len(kinds), true
 	}
 	if strings.HasPrefix(p, "your devotion to ") {
 		return residualDevotion(gs, seat, strings.TrimPrefix(p, "your devotion to "))

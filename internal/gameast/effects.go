@@ -346,6 +346,12 @@ type Buff struct {
 	Toughness int    `json:"toughness"`
 	Target    Filter `json:"target"`
 	Duration  string `json:"duration,omitempty"` // "until_end_of_turn" / "permanent" / "until_your_next_turn"
+	// "gets +X/+X" / "-X/-X" / "+X/+0": X (bound by astload from the
+	// sentence) times PowerX / ToughnessX (+1, -1 or 0) is added to
+	// Power / Toughness at resolution. X nil = no X term.
+	X          *NumberOrRef `json:"x,omitempty"`
+	PowerX     int          `json:"power_x,omitempty"`
+	ToughnessX int          `json:"toughness_x,omitempty"`
 }
 
 func (Buff) Kind() string { return "buff" }
