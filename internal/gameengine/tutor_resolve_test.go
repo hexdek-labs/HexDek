@@ -540,8 +540,18 @@ func TestTutorGeneric_OppositionAgent(t *testing.T) {
 	if len(gs.Seats[0].Hand) != 0 {
 		t.Errorf("expected empty hand (agent intercepted), got %d", len(gs.Seats[0].Hand))
 	}
-	if len(gs.Seats[1].Exile) != 1 {
-		t.Errorf("expected 1 card in opponent's exile, got %d", len(gs.Seats[1].Exile))
+	// #1288: the found card is exiled into its OWNER's pile (seat 0), not
+	// the Agent controller's; the Agent's controller holds the play grant.
+	if len(gs.Seats[0].Exile) != 1 {
+		t.Errorf("expected 1 card in the searcher's (owner's) exile, got %d", len(gs.Seats[0].Exile))
+	}
+	if len(gs.Seats[1].Exile) != 0 {
+		t.Errorf("found card filed in the Agent controller's exile (%d cards)", len(gs.Seats[1].Exile))
+	}
+	if len(gs.Seats[0].Exile) == 1 {
+		if g := gs.ZoneCastGrants[gs.Seats[0].Exile[0]]; g == nil || g.RequireController != 1 {
+			t.Errorf("Agent controller has no play grant on the exiled card: %+v", g)
+		}
 	}
 	if !hasEvent(gs, "opposition_agent_exile") {
 		t.Error("expected opposition_agent_exile event")

@@ -482,17 +482,24 @@ func TestOppositionAgent_RedirectsTutor(t *testing.T) {
 
 	resolveTutor(gs, src, tutorEffect)
 
-	// The target card should be in seat 1's exile (Opposition Agent's
-	// controller), NOT in seat 0's hand.
+	// The target card is exiled into its owner's (seat 0's) pile, NOT
+	// seat 0's hand, and NOT the Agent controller's pile (#1288). Seat 1
+	// holds the grant to play it.
 	found := false
-	for _, c := range gs.Seats[1].Exile {
+	for _, c := range gs.Seats[0].Exile {
 		if c.Name == "Demonic Tutor Target" {
 			found = true
+			if g := gs.ZoneCastGrants[c]; g == nil || g.RequireController != 1 {
+				t.Fatalf("Agent controller has no play grant: %+v", g)
+			}
 			break
 		}
 	}
 	if !found {
-		t.Fatal("Opposition Agent should redirect tutored card to controller's exile")
+		t.Fatal("Opposition Agent should exile the tutored card into its owner's exile")
+	}
+	if len(gs.Seats[1].Exile) != 0 {
+		t.Fatal("tutored card filed in the Agent controller's exile pile")
 	}
 
 	// Verify it's NOT in seat 0's hand.
