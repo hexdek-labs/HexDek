@@ -166,8 +166,10 @@ func sheoldredTSLore(gs *gameengine.GameState, perm *gameengine.Permanent, ctx m
 			"destroyed": destroyed,
 		})
 	case 2:
-		// Each opponent discards 3, then mills 3.
-		for _, oppIdx := range gs.Opponents(perm.Controller) {
+		// Finish the discard instruction before the grouped mill instruction.
+		defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
+		opponents := gs.Opponents(perm.Controller)
+		for _, oppIdx := range opponents {
 			s := gs.Seats[oppIdx]
 			if s == nil || s.Lost {
 				continue
@@ -186,13 +188,10 @@ func sheoldredTSLore(gs *gameengine.GameState, perm *gameengine.Permanent, ctx m
 					}
 				}
 				c := s.Hand[idx]
-				gameengine.MoveCard(gs, c, oppIdx, "hand", "graveyard", "scriptures_discard")
-			}
-			for i := 0; i < 3 && len(s.Library) > 0; i++ {
-				top := s.Library[0]
-				gameengine.MoveCard(gs, top, oppIdx, "library", "graveyard", "scriptures_mill")
+				gameengine.DiscardCard(gs, c, oppIdx)
 			}
 		}
+		gameengine.MillBatch(gs, opponents, 3, perm)
 		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 			"seat":    perm.Controller,
 			"chapter": 2,
