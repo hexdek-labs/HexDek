@@ -95,52 +95,68 @@ func postProcessVarAmounts(card *gameast.CardAST) {
 		return
 	}
 	for _, ab := range card.Abilities {
-		switch a := ab.(type) {
-		case *gameast.Triggered:
-			self := false
-			if a.Trigger.Event == "etb" || a.Trigger.Event == "die" {
-				self = true
-			}
-			bindVarAmounts(a.Effect, a.Raw, self)
-		case *gameast.Activated:
-			bindVarAmounts(a.Effect, a.Raw, false)
-		case *gameast.Static:
-			if a.Modification == nil {
-				continue
-			}
-			switch a.Modification.ModKind {
-			case "typed_spell_effect", "spell_effect":
-				for _, arg := range a.Modification.Args {
-					if eff, ok := arg.(gameast.Effect); ok {
-						bindVarAmounts(eff, a.Raw, false)
-					}
-				}
-			}
-		}
+		bindAbilityVarAmounts(ab)
 	}
 	for _, f := range card.Faces {
 		postProcessVarAmounts(f)
 	}
 }
 
+func bindAbilityVarAmounts(ab gameast.Ability) {
+	switch a := ab.(type) {
+	case *gameast.Triggered:
+		self := false
+		if a.Trigger.Event == "etb" || a.Trigger.Event == "die" {
+			self = true
+		}
+		bindVarAmounts(a.Effect, a.Raw, self)
+	case *gameast.Activated:
+		bindVarAmounts(a.Effect, a.Raw, false)
+	case *gameast.Static:
+		if a.Modification == nil {
+			return
+		}
+		switch a.Modification.ModKind {
+		case "typed_spell_effect", "spell_effect":
+			for _, arg := range a.Modification.Args {
+				if eff, ok := arg.(gameast.Effect); ok {
+					bindVarAmounts(eff, a.Raw, false)
+				}
+			}
+		case "ability_word":
+			// "undergrowth — when this creature enters, ..." wraps the
+			// real ability (Kraul Foragers).
+			for _, arg := range a.Modification.Args {
+				if inner, ok := arg.(gameast.Ability); ok {
+					bindAbilityVarAmounts(inner)
+				}
+			}
+		}
+	}
+}
+
 // bindVarAmounts rewrites the "var" amounts inside eff (and the effects it
 // directly contains) from the sentence raw.
 func bindVarAmounts(eff gameast.Effect, raw string, selfTrigger bool) {
-	bind := func(n *gameast.NumberOrRef) {
+	bindAs := func(n *gameast.NumberOrRef, verb string) {
 		if n == nil || !n.IsStr || n.Str != "var" {
 			return
 		}
 		if sa := varAmountScaling(raw, selfTrigger); sa != nil {
 			*n = *gameast.NumScaling(sa)
+			return
+		}
+		if sa := varCountScaling(raw, verb); sa != nil {
+			*n = *gameast.NumScaling(sa)
 		}
 	}
 	switch e := eff.(type) {
 	case *gameast.GainLife:
-		bind(&e.Amount)
+		bindAs(&e.Amount, "gain")
 	case *gameast.LoseLife:
-		bind(&e.Amount)
+		bindAs(&e.Amount, "lose")
 	case *gameast.Damage:
-		bind(&e.Amount)
+		bindAs(&e.Amount, "damage")
 		// Only when the recipient is not itself a back-reference ("… to
 		// this creature", "… to him"), which resolves against the source.
 		switch e.Target.Base {
@@ -151,13 +167,17 @@ func bindVarAmounts(eff gameast.Effect, raw string, selfTrigger bool) {
 			}
 		}
 	case *gameast.Draw:
-		bind(&e.Count)
+		bindAs(&e.Count, "draw")
 	case *gameast.Discard:
-		bind(&e.Count)
+		bindAs(&e.Count, "discard")
 	case *gameast.CounterMod:
-		bind(&e.Count)
+		bindAs(&e.Count, "counters")
 	case *gameast.Sequence:
 		for _, it := range e.Items {
+			bindVarAmounts(it, raw, selfTrigger)
+		}
+	case *gameast.Choice:
+		for _, it := range e.Options {
 			bindVarAmounts(it, raw, selfTrigger)
 		}
 	case *gameast.Optional_:
