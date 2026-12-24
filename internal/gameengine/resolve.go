@@ -3246,6 +3246,14 @@ func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
 	if duration == "" {
 		duration = "until_end_of_turn"
 	}
+	// "gets +X/+X" (#1292): X is determined once, as the buff resolves.
+	power, toughness := e.Power, e.Toughness
+	if e.X != nil && (e.PowerX != 0 || e.ToughnessX != 0) {
+		if x, ok := evalNumber(gs, src, e.X); ok {
+			power += e.PowerX * x
+			toughness += e.ToughnessX * x
+		}
+	}
 	ts := gs.NextTimestamp()
 	applied := false
 	for _, t := range targets {
@@ -3253,8 +3261,8 @@ func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
 			continue
 		}
 		t.Permanent.Modifications = append(t.Permanent.Modifications, Modification{
-			Power:     e.Power,
-			Toughness: e.Toughness,
+			Power:     power,
+			Toughness: toughness,
 			Duration:  duration,
 			Timestamp: ts,
 		})
@@ -3262,11 +3270,11 @@ func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
 		gs.LogEvent(Event{
 			Kind:   "buff",
 			Source: sourceName(src),
-			Amount: e.Power,
+			Amount: power,
 			Details: map[string]interface{}{
 				"target_card": t.Permanent.Card.DisplayName(),
-				"power":       e.Power,
-				"toughness":   e.Toughness,
+				"power":       power,
+				"toughness":   toughness,
 				"duration":    duration,
 			},
 		})
