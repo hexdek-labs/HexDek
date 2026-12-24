@@ -274,14 +274,28 @@ func ActivateEquip(gs *GameState, seatIdx int, equipment *Permanent, target *Per
 	}
 
 	seat := gs.Seats[seatIdx]
-	cost := EquipCost(equipment.Card)
-
+	// #1322: an equip ability whose cost the engine could not read (a
+	// per-card placeholder AST, an unparsed "Equip—{2}, Pay 2 life." line)
+	// refuses the activation instead of equipping for free.
+	parts, ok := ParseEquipCost(equipment.Card)
+	if !ok {
+		return false
+	}
+	cost := parts.Mana
 	if seat.ManaPool < cost {
+		return false
+	}
+	// Paying life you don't have more of is refused (the pilot never pays
+	// itself to 0 for an equip).
+	if parts.Life > 0 && seat.Life <= parts.Life {
 		return false
 	}
 
 	seat.ManaPool -= cost
 	SyncManaAfterSpend(seat)
+	if parts.Life > 0 {
+		LoseLife(gs, seatIdx, parts.Life, "equip_pay_life")
+	}
 
 	// Detach from previous creature if any.
 	equipment.AttachedTo = target
@@ -292,8 +306,9 @@ func ActivateEquip(gs *GameState, seatIdx int, equipment *Permanent, target *Per
 		Source: equipment.Card.DisplayName(),
 		Amount: cost,
 		Details: map[string]interface{}{
-			"target": target.Card.DisplayName(),
-			"rule":   "702.6",
+			"target":    target.Card.DisplayName(),
+			"life_paid": parts.Life,
+			"rule":      "702.6",
 		},
 	})
 	return true
@@ -1397,7 +1412,15 @@ func hasEquipAbility(card *Card) bool {
 		case *gameast.Keyword:
 			raw = a.Raw
 		}
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "equip") {
+		// "equipped creature gets …" is not an equip ability (#1322: My
+		// Precious read as having one).
+		if t := strings.ToLower(strings.TrimSpace(raw)); strings.HasPrefix(t, "equip") && !strings.HasPrefix(t, "equipped") {
+			return true
+		}
+	}
+	// A line the parser could not parse at all ("Equip—{2}, Pay 2 life.").
+	for _, pe := range card.AST.ParseErrors {
+		if t := strings.ToLower(strings.TrimSpace(pe)); strings.HasPrefix(t, "equip") && !strings.HasPrefix(t, "equipped") {
 			return true
 		}
 	}

@@ -1216,9 +1216,16 @@ func tryEquipAll(gs *gameengine.GameState, seatIdx int) {
 		if equip == nil || !equip.IsEquipment() || equip.AttachedTo != nil {
 			continue
 		}
-		cost := gameengine.EquipCost(equip.Card)
+		parts, ok := gameengine.ParseEquipCost(equip.Card)
+		if !ok {
+			continue
+		}
+		cost := parts.Mana
 		gameengine.EnsureTypedPool(seat)
 		if seat.Mana.Total() < cost {
+			continue
+		}
+		if parts.Life > 0 && seat.Life <= parts.Life {
 			continue
 		}
 		var bestTarget *gameengine.Permanent
