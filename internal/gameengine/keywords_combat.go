@@ -1965,8 +1965,12 @@ func CanBeTargetedByCombat(gs *GameState, perm *Permanent, seatIdx int, sourceCa
 	// like Mother of Runes). Before r63 this read only protection_from_*,
 	// so a creature with prot:R (Akroma) was wrongly targetable by red.
 	if sourceCard != nil {
-		prot := protectionColors(perm)
+		// #1220: granted and creature-type protection count too.
+		prot, _, protSubtypes := protectionProfileGS(gs, perm)
 		if _, everything := prot["*"]; everything {
+			return false
+		}
+		if cardHasProtectedSubtype(sourceCard, protSubtypes) {
 			return false
 		}
 		if len(prot) > 0 {

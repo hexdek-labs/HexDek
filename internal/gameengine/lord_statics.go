@@ -33,9 +33,17 @@ var lordKinds = map[string]bool{
 	"anthem_attackers":   true, // Weakstone "attacking creatures get -1/-0"
 	"typelist_anthem":    true, // Death-Priest of Myrkul
 	"color_class_anthem": true, // Glass of the Guildpact
+	// #1220 — protection-only lords, no P/T (all inert before):
+	"all_creatures_protection":       true, // Absolute Grace "all creatures have protection from black"
+	"own_color_creatures_protection": true, // Righteous War "white creatures you control have protection from black"
+	"global_typed_have":              true, // Masked Gorgon "green creatures and white creatures have protection from gorgons"
 }
 
 var lordRawRE = regexp.MustCompile(`^(?:all )?(other )?(.+?) (you control )?gets? ([+-]\d+)/([+-]\d+)(?: and (?:have|has) (.+))?$`)
+
+// lordHaveRE is the P/T-less form, accepted only for a protection tail:
+// "all creatures have protection from black" (#1220).
+var lordHaveRE = regexp.MustCompile(`^(?:all )?(other )?(.+?) (you control )?(?:have|has) (protection from .+)$`)
 
 // lordLandwalk are keyword tails lords grant beyond the shared grant
 // vocabulary: "Other Merfolk get +1/+1 and have islandwalk" (Lord of
@@ -70,6 +78,12 @@ func parseLordRaw(raw string) (lordSpec, bool) {
 	}
 	m := lordRawRE.FindStringSubmatch(r)
 	if m == nil {
+		if h := lordHaveRE.FindStringSubmatch(r); h != nil {
+			// Same capture layout, P/T zero.
+			m = []string{h[0], h[1], h[2], h[3], "+0", "+0", h[4]}
+		}
+	}
+	if m == nil {
 		return lordSpec{}, false
 	}
 	pow, _ := strconv.Atoi(strings.TrimPrefix(m[4], "+"))
@@ -80,14 +94,28 @@ func parseLordRaw(raw string) (lordSpec, bool) {
 	}
 	spec := lordSpec{other: m[1] != "", yours: m[3] != "", pow: pow, tough: tough, match: match}
 	if m[6] != "" {
-		tail := strings.ReplaceAll(m[6], " and ", ",")
-		for _, part := range strings.Split(tail, ",") {
-			if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] || lordLandwalk[kw] {
-				spec.kws = append(spec.kws, kw)
-			}
-		}
+		spec.kws = lordTailKeywords(m[6])
 	}
 	return spec, true
+}
+
+// lordTailKeywords splits "have flying and haste" / "have protection from
+// white and from black" into the keywords a lord grants. A protection tail
+// stays whole ("protection from white and from black"): protectionProfileGS
+// reads its qualities (#1220).
+func lordTailKeywords(tail string) []string {
+	var kws []string
+	if i := strings.Index(tail, "protection from "); i >= 0 {
+		kws = append(kws, strings.TrimSpace(tail[i:]))
+		tail = strings.TrimSuffix(strings.TrimSpace(tail[:i]), "and")
+	}
+	tail = strings.ReplaceAll(tail, " and ", ",")
+	for _, part := range strings.Split(tail, ",") {
+		if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] || lordLandwalk[kw] {
+			kws = append(kws, kw)
+		}
+	}
+	return kws
 }
 
 // parseLordSubject turns "green creatures", "elves", "merfolk creatures",
