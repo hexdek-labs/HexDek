@@ -857,6 +857,15 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
+	// CR 601.2f/601.2h — a printed mandatory additional cost ("As an
+	// additional cost to cast this spell, sacrifice a creature") is part of
+	// the total cost; a spell whose additional cost can't be paid can't be
+	// cast (mandatory_additional_cost.go).
+	if !CanPayMandatoryAdditionalCosts(gs, seatIdx, card) {
+		seat.Hand = append(seat.Hand, card)
+		return &CastError{Reason: "cannot_pay_additional_cost"}
+	}
+
 	// §107.3: if the mana cost contains X, the Hat announces X.
 	if ManaCostContainsX(card) {
 		xPool := EnsureTypedPool(seat)
@@ -901,6 +910,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		SyncManaAfterSpend(seat)
 	}
 	gs.LastCastManaSpent = cost // §702.191 Increment reads this in the cast-trigger observer
+	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
 
 	// CR §702.33 — cast-time optional additional cost (kicker / multikicker).
 	// AFTER the base + X cost is settled, the caster may choose to pay the
@@ -1068,6 +1078,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// the resolution-time consumers read (overload fan-out via
 	// beginOverloadResolution; buyback return-to-hand via
 	// ShouldReturnToHandOnResolve; surge/spectacle per-card OnResolve gates).
+	for k, v := range addCostMeta {
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta[k] = v
+	}
 	if len(altCostMeta) > 0 || boughtBack {
 		if item.CostMeta == nil {
 			item.CostMeta = map[string]interface{}{}

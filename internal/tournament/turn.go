@@ -1458,6 +1458,11 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 		if canPlan == nil && !gameengine.CanSupplyColoredPips(seat.Mana, c) {
 			continue
 		}
+		// CR 601.2f: a printed additional cost (sacrifice / discard / life)
+		// must be payable too; CastSpell refuses the cast otherwise.
+		if !gameengine.CanPayMandatoryAdditionalCosts(gs, seatIdx, c) {
+			continue
+		}
 		cost := gameengine.CalculateTotalCost(gs, c, seatIdx)
 		if (canPlan == nil && cost > availableMana) || (canPlan != nil && !canPlan(c, cost)) {
 			// Front face too expensive — try back face if MDFC.
@@ -2386,6 +2391,9 @@ func buildInstantCastableList(gs *gameengine.GameState, seatIdx int) []*gameengi
 		}
 		cost := gameengine.CalculateTotalCost(gs, c, seatIdx)
 		if cost > availableMana {
+			continue
+		}
+		if !gameengine.CanPayMandatoryAdditionalCosts(gs, seatIdx, c) {
 			continue
 		}
 		out = append(out, c)
