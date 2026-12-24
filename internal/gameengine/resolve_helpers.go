@@ -4223,7 +4223,16 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			}
 		}
 
-	case "manifest_dread", "manifest":
+	case "manifest_dread":
+		// Manifest dread looks at the top TWO cards, manifests one and
+		// puts the other into the graveyard (keywords_manifest_dread.go);
+		// this arm used to do a plain one-card manifest (#1292).
+		seat := controllerSeat(src)
+		if seat >= 0 {
+			ApplyManifestDread(gs, seat, nil)
+		}
+
+	case "manifest":
 		// CR §701.40 — "manifest the top card of your library": put it
 		// onto the battlefield face down as a 2/2 creature. If it's a
 		// creature card, it can be turned face up for its mana cost.

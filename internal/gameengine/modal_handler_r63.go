@@ -147,6 +147,12 @@ func executeModeText(gs *GameState, src *Permanent, mode string) bool {
 		return false
 	}
 
+	// Manifest dread (#1292: Twist Reality's second mode did nothing, yet
+	// ResolveModalText reported the spell handled).
+	if strings.TrimSpace(low) == "manifest dread" {
+		return seat >= 0 && ApplyManifestDread(gs, seat, nil) != nil
+	}
+
 	// Draw N cards.
 	if mm := reModeDraw.FindStringSubmatch(low); mm != nil {
 		n := wordToCount(mm[1])
