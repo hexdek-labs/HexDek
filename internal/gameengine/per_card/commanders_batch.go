@@ -1054,9 +1054,11 @@ func varinaTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 		s.Flags = map[string]int{}
 	}
 	s.Flags["varina_triggered_this_combat"] = 1
+	// "draw that many cards" — the Zombies you attacked with, not every
+	// Zombie you control (#1399: two attacking out of four drew four).
 	zombieCount := 0
 	for _, p := range s.Battlefield {
-		if p == nil || p.Card == nil || !p.IsCreature() {
+		if p == nil || p.Card == nil || !p.IsCreature() || !p.IsAttacking() {
 			continue
 		}
 		for _, t := range p.Card.Types {
