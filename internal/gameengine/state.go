@@ -539,6 +539,14 @@ type GameState struct {
 	// extra beginning phase) does not wipe the turn's history.
 	turnTalliesStamp int
 
+	// LastTurnSpells is the record of the previous game turn's spell
+	// casts, taken by ResetTurnTallies just before it clears the "this
+	// turn" counters (#1379). It answers "if no spells were cast last
+	// turn" / "if a player cast two or more spells last turn" (werewolves)
+	// and the day/night check, which uses the previous turn's active
+	// player (CR 502.2).
+	LastTurnSpells LastTurnSpellRecord
+
 	// TurnDeaths counts creatures that died this game turn, all seats
 	// together ("if a creature died this turn", morbid, Mahadi, Feast of
 	// the Victorious Dead). Reset with the other turn tallies by

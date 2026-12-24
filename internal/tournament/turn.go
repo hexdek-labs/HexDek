@@ -194,7 +194,11 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// (last == 0) and night never reverted (last never ≥ 2): daybound
 	// werewolves stuck on their nightbound back face forever. Mirrors
 	// paritycheck.go's `SpellsCastByActiveLastTurn = ending.SpellsCastThisTurn`.
-	gs.SpellsCastByActiveLastTurn = gs.SpellsCastThisTurn
+	//
+	// #1379 — CR 502.2 counts only the previous turn's ACTIVE player's
+	// spells; gs.SpellsCastThisTurn is every player's, so an opponent's
+	// instant during that turn kept it day.
+	gs.SpellsCastByActiveLastTurn = gameengine.SpellsCastByActiveDuringCurrentTurn(gs)
 	gameengine.EvaluateDayNightAtTurnStart(gs)
 
 	// Reset every "this turn" tally for every seat (the engine's single

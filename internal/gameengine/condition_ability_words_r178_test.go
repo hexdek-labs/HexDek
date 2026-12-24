@@ -132,11 +132,11 @@ func TestR178_UnanswerableWordsStayCounted(t *testing.T) {
 	gs, src, _ := r178AW(t)
 
 	// domain is a COUNT with no threshold in args; did_prior_action
-	// names no action; the twins need previous-turn spell history the
-	// engine does not keep; landfall has no per-seat flag.
+	// names no action; landfall has no per-seat flag. (The werewolf twins
+	// no_spells_cast_last_turn / two_plus_spells_cast_last_turn are
+	// answered from gs.LastTurnSpells since #1379.)
 	for _, kind := range []string{
-		"domain", "did_prior_action", "no_spells_cast_last_turn",
-		"two_plus_spells_cast_last_turn", "landfall",
+		"domain", "did_prior_action", "landfall",
 	} {
 		if evalCondition(gs, src, &gameast.Condition{Kind: kind}) {
 			t.Errorf("%q answered TRUE — nothing in the AST supports that", kind)
