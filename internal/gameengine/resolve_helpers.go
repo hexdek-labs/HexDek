@@ -5109,6 +5109,9 @@ var (
 )
 
 func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
+	if resolveDrawThenSelfCounter(gs, src, raw) {
+		return true
+	}
 	seat := controllerSeat(src)
 
 	// Generic modal-spell handler (modal_handler_r63.go): "choose one/two/
