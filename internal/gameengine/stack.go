@@ -2067,9 +2067,13 @@ func PriorityRound(gs *GameState) {
 			// the "bless you" gap Wave 1b closes.
 			IncrementCastCount(gs, seat)
 			RecordCast(gs, seat, resp.Card, 0)
+			// #1329 — push the response spell BEFORE its cast triggers fire
+			// (mirrors CastSpell, #1130). Firing first let the trigger batch
+			// drain while the spell sat in no zone, and the orphan sweep
+			// retired it as a lost card.
+			PushStackItem(gs, resp)
 			fireCastTriggers(gs, seat, resp.Card)
 			FireCastTriggerObservers(gs, resp.Card, seat, false)
-			PushStackItem(gs, resp)
 			gs.Legality.FinishCast(gs, legalityObs, resp)
 			responded = true
 			break // Restart priority at new top.

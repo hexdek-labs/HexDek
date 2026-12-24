@@ -562,8 +562,6 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	// Mystic Remora, Esper Sentinel etc. miss commander casts entirely.
 	IncrementCastCount(gs, seatIdx)
 	RecordCast(gs, seatIdx, cmdr, 0)
-	fireCastTriggersFromZone(gs, seatIdx, cmdr, ZoneCommandZone)
-	FireCastTriggerObservers(gs, cmdr, seatIdx, false)
 
 	// Push onto stack as a permanent spell. The caller (tests / playloop)
 	// drives the stack resolution via PriorityRound + ResolveStackTop.
@@ -573,6 +571,10 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 		Effect:     nil, // permanent spell — ETB handled on resolve
 	}
 	PushStackItem(gs, item)
+	// #1329 — cast triggers fire with the commander already on the stack;
+	// firing first let the trigger batch resolve while it sat in no zone.
+	fireCastTriggersFromZone(gs, seatIdx, cmdr, ZoneCommandZone)
+	FireCastTriggerObservers(gs, cmdr, seatIdx, false)
 	return nil
 }
 

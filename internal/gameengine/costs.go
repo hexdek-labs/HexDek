@@ -833,8 +833,6 @@ func CastSpellWithCosts(
 	// Cast-count bookkeeping.
 	IncrementCastCount(gs, seatIdx)
 	RecordCast(gs, seatIdx, card, 0)
-	fireCastTriggers(gs, seatIdx, card)
-	FireCastTriggerObservers(gs, card, seatIdx, false)
 
 	// Build stack item.
 	eff := collectSpellEffect(card)
@@ -852,6 +850,9 @@ func CastSpellWithCosts(
 		item.CostMeta["evoke"] = true
 	}
 	PushStackItem(gs, item)
+	// #1329 — cast triggers fire with the spell already on the stack.
+	fireCastTriggers(gs, seatIdx, card)
+	FireCastTriggerObservers(gs, card, seatIdx, false)
 
 	// Storm.
 	if HasStormKeyword(card) {
