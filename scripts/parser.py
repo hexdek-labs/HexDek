@@ -573,6 +573,14 @@ def _discard_hand(m):
 
 
 # ---- Mill / scry / surveil ----
+@rule(r"^target (player|opponent) mills? half (?:their )?library,? rounded (up|down)(?:\.|$)")
+def _mill_target_half_library(m):
+    return Mill(
+        count=f"half_target_library_rounded_{m.group(2)}",
+        target=TARGET_OPPONENT if m.group(1) == "opponent" else TARGET_PLAYER,
+    )
+
+
 # NOTE: oracle text freely mixes digit counts ("mills 3 cards") with word
 # counts ("mills three cards"). Brain Freeze famously uses the latter —
 # without word-numeral support the parser drops the body effect entirely

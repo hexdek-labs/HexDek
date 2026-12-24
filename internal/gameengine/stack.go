@@ -1418,6 +1418,12 @@ func collectSpellEffect(card *Card) gameast.Effect {
 	if isPermanentSpell(card) {
 		return nil
 	}
+	// Older corpus snapshots can store this clause as residual text.
+	// Recover its target and count before announcement, so resolution
+	// cannot pick a different target.
+	if effect := legacyTargetedHalfLibrarySpell(card); effect != nil {
+		return effect
+	}
 	// Instants/sorceries: the spell body sometimes comes through as an
 	// Activated AST node with an empty cost (parser artifact for cards like
 	// Summon the School, Divergent Growth, Eldrazi Confluence). Only return
