@@ -72,6 +72,12 @@ func registerAttachmentBuffs(gs *GameState, p *Permanent) {
 			continue
 		}
 		disc := itoaLayers(i)
+		// "gets +1/+1 for each enchantment you control and has first
+		// strike" (Ethereal Armor): the per-count bonus and the keyword
+		// tail are in the raw text only (attachment_buff_for_each.go).
+		if registerAttachmentBuffForEach(gs, p, st.Raw, disc, attachedPred) {
+			continue
+		}
 		// Args layout: [powerDelta, toughnessDelta, (keywordClause?), Filter].
 		pow, tough := extractPT(mod.Args, 0, 0)
 		if pow != 0 || tough != 0 {
