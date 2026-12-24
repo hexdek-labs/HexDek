@@ -2616,7 +2616,8 @@ func CountDevotion(gs *GameState, seatIdx int, color string) int {
 		// it carries a color — skip the Colors fallback for tokens. Without
 		// this a black Zombie token would wrongly inflate devotion to black
 		// (e.g. pumping Gray Merchant's drain in a Jarad tokens deck).
-		if p.IsToken() {
+		// A transforming DFC back face up has no mana cost (#1322).
+		if p.IsToken() || p.Card.IsTransformingDFC() {
 			continue
 		}
 		// Legacy fallback: count 1 per color-matching permanent. Used only

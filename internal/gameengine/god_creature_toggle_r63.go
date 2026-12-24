@@ -140,7 +140,7 @@ func devotionForColorLetters(gs *GameState, seatIdx int, letters []string) int {
 		}
 		cost := p.Card.ManaCostString
 		if cost == "" {
-			if p.IsToken() {
+			if p.IsToken() || p.Card.IsTransformingDFC() {
 				continue
 			}
 			// Fixture fallback (Colors set, no printed cost): count the

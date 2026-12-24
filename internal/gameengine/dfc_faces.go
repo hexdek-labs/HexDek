@@ -43,6 +43,7 @@ type CardFace struct {
 	Power     int
 	Toughness int
 	Colors    []string
+	ManaCost  string // printed mana cost; "" for a back face (it has none)
 	AST       *gameast.CardAST
 }
 
@@ -188,6 +189,11 @@ func applyCardFace(c *Card, i int) {
 	c.BasePower = f.Power
 	c.BaseToughness = f.Toughness
 	c.Colors = append([]string(nil), f.Colors...)
+	if c.Faces[0].ManaCost != "" {
+		// Faces carry their printed costs: the face up is the card's cost.
+		// A back face has none, so it adds no devotion.
+		c.ManaCostString = f.ManaCost
+	}
 	c.ActiveFace = instanceid.FaceIndex(i)
 }
 
