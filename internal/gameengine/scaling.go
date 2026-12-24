@@ -341,6 +341,22 @@ func evalScaling(gs *GameState, src *Permanent, sa *gameast.ScalingAmount) (int,
 		return 2, true // default reasonable half-rounded-up
 	case "raw":
 		return 0, true
+	case "count_phrase":
+		// #1290 — "N for each <thing>", "X, where X is the number of
+		// <thing>", "equal to the number of <thing>" (count_phrase.go).
+		if len(sa.Args) < 2 {
+			return 0, false
+		}
+		mult, ok := asInt(sa.Args[0])
+		phrase, _ := sa.Args[1].(string)
+		if !ok || phrase == "" {
+			return 0, false
+		}
+		n, ok := evalCountPhrase(gs, src, phrase)
+		if !ok {
+			return 0, false
+		}
+		return mult * n, true
 	}
 	return 0, false
 }

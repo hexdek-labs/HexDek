@@ -1298,8 +1298,15 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 }
 
 func resolveDraw(gs *GameState, src *Permanent, e *gameast.Draw) {
-	count, _ := evalNumber(gs, src, &e.Count)
+	count, resolvedCount := evalNumber(gs, src, &e.Count)
 	if count <= 0 {
+		// A counted amount ("draw a card for each ...") that counts zero
+		// draws nothing; the 1-card default is for amounts the parser
+		// left unreadable.
+		if resolvedCount && isCountedAmount(&e.Count) {
+			reportEffectOutcome(gs, false)
+			return
+		}
 		count = 1
 	}
 	targets := PickTarget(gs, src, e.Target)
@@ -1364,8 +1371,13 @@ func resolveDraw(gs *GameState, src *Permanent, e *gameast.Draw) {
 }
 
 func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
-	count, _ := evalNumber(gs, src, &e.Count)
-	if count <= 0 {
+	count, resolvedCount := evalNumber(gs, src, &e.Count)
+	wholeHand := isWholeHandAmount(&e.Count)
+	if count <= 0 && !wholeHand {
+		if resolvedCount && isCountedAmount(&e.Count) {
+			reportEffectOutcome(gs, false)
+			return
+		}
 		count = 1
 	}
 	targets := PickTarget(gs, src, e.Target)
@@ -1389,7 +1401,15 @@ func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
 		if !ok {
 			continue
 		}
-		discarded := discardN(gs, seat, count, e.ChosenBy)
+		n := count
+		if wholeHand {
+			// "Discard your hand" / "each player discards their hand".
+			n = len(gs.Seats[seat].Hand)
+		}
+		discarded := 0
+		if n > 0 {
+			discarded = discardN(gs, seat, n, e.ChosenBy)
+		}
 		if discarded > 0 {
 			anyDiscarded = true
 		}
