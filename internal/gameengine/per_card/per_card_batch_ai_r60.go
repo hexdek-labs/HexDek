@@ -219,7 +219,10 @@ func hostageTakerETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	// the battlefield — the existing ExpireSourceGrants infrastructure
 	// (PR #106) reclaims the grant when Hostage Taker dies / is exiled
 	// / is bounced.
+	// "You may cast that card": its mana cost is paid (ManaCost -1), with
+	// mana of any type.
 	grant := gameengine.NewFreeCastFromExilePermission(caster, perm.Card.DisplayName())
+	grant.ManaCost = -1
 	grant.Duration = "while_source_on_bf"
 	grant.SourceTimestamp = perm.Timestamp
 	grant.SpendAnyColor = true

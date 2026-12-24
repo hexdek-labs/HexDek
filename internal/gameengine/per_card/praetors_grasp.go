@@ -92,7 +92,10 @@ func praetorsGraspResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 	// Register ZoneCastGrant — "for as long as it remains exiled": ends
 	// when the card leaves exile and does not revive if it is exiled
 	// again (CR 400.7, #1190).
+	// "You may play that card", not "without paying its mana cost": the
+	// normal cost is paid (ManaCost -1).
 	freePerm := gameengine.NewFreeCastFromExilePermission(seat, "Praetor's Grasp")
+	freePerm.ManaCost = -1
 	freePerm.Duration = gameengine.GrantWhileInZone
 	gameengine.RegisterZoneCastGrant(gs, picked, freePerm)
 
