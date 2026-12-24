@@ -1052,6 +1052,11 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 			if perCardOwnsAttack {
 				break
 			}
+			// "Whenever you attack" fires once per declaration, attacking
+			// or not (fireYouAttackTriggers below, #1292).
+			if isYouAttackTrigger(ab.Raw) {
+				continue
+			}
 			// CR §702.171c — an "attacks while saddled" Mount trigger fires
 			// only if the Mount is currently saddled. The "while saddled"
 			// gate is encoded in the trigger's event name
@@ -1097,6 +1102,7 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 		return
 	}
 	fireClassifiedAttackTriggers(gs, activeSeat, declared, declaredSet)
+	fireYouAttackTriggers(gs, activeSeat, declared)
 }
 
 // pickAttackDefender returns the seat index this attacker should attack.
