@@ -27,6 +27,11 @@ import (
 //     diagnostics only.)
 func registerSyrVondamTheLucent(r *Registry) {
 	r.OnETB("Syr Vondam, the Lucent", syrVondamPump)
+	// The handler is the whole enter trigger (+1/+0 and deathtouch). With
+	// "other creatures you control" read correctly (#1352) the parsed
+	// enter-or-attack node pumps them too, so in a real game (tape r3
+	// g205, seed 205) they got +2/+0.
+	r.OwnsETBTrigger("Syr Vondam, the Lucent")
 	r.OnTrigger("Syr Vondam, the Lucent", "creature_attacks", syrVondamAttackPump)
 }
 
