@@ -331,6 +331,8 @@ func CastFromZone(
 	}
 
 	result := &CostPaymentResult{}
+	// #1260: which colours pay for this spell.
+	zoneSpendBefore := snapshotPool(seat)
 
 	// Pay mana cost (or life cost for Bolas's Citadel).
 	manaCost := perm.ManaCost
@@ -465,6 +467,7 @@ func CastFromZone(
 	if perm.ExileOnResolve {
 		item.CostMeta["exile_on_resolve"] = true
 	}
+	stampManaSpent(item, manaSpentSince(zoneSpendBefore, seat))
 	item.CostMeta["zone_cast_keyword"] = perm.Keyword
 	PushStackItem(gs, item)
 

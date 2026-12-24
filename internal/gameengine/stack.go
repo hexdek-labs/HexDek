@@ -902,6 +902,8 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	}
 
 	cost := baseCost + chosenX
+	// #1260: which colours pay for this spell ("if {R} was spent").
+	spendBefore := snapshotPool(seat)
 	// Check total available mana. Use EnsureTypedPool to bridge any
 	// legacy ManaPool integer into the typed pool, then read Total()
 	// as the single source of truth. The previous approach of adding
@@ -1086,6 +1088,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		Targets:    targets,
 		ChosenX:    chosenX,
 	}
+	stampManaSpent(item, manaSpentSince(spendBefore, seat))
 	// CR §702.33 — stamp the kicker decision in the single canonical place
 	// (CostMeta["kicked"] / CostMeta["multikick_count"]) so the ETB mirror
 	// and every downstream consumer (Grunn, Zethi, Everflowing Chalice) read
@@ -1549,7 +1552,7 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 		}
 		if eff, ok := s.Modification.Args[0].(gameast.Effect); ok && eff != nil {
 			// #1293: the later sentences of the spell resolve too.
-			return spellBodyWithSentences(card.AST, i, massBuffSpellBody(eff, s.Raw))
+			return spellBodyWithSentences(card.AST, i, gateSpentClause(massBuffSpellBody(eff, s.Raw), s.Raw))
 		}
 	}
 	// Second pass. The loader decodes a nested {"__ast_type__":
@@ -1577,7 +1580,7 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 		if !ok || m == nil || m.ModKind == "" || !promotableSpellBodyKind(m.ModKind) {
 			continue
 		}
-		return spellBodyWithSentences(card.AST, i, &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args})
+		return spellBodyWithSentences(card.AST, i, gateSpentClause(&gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}, s.Raw))
 	}
 	return bareStaticSpellBodyEffect(card)
 }
@@ -2018,8 +2021,10 @@ func PriorityRound(gs *GameState) {
 			if resp.Card != nil {
 				removeFromHand(s, resp.Card)
 			}
+			respSpendBefore := snapshotPool(s)
 			s.ManaPool -= cost
 			SyncManaAfterSpend(s)
+			stampManaSpent(resp, manaSpentSince(respSpendBefore, s))
 			gs.LastCastManaSpent = cost
 			if cost > 0 {
 				gs.LogEvent(Event{
@@ -3216,6 +3221,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// kick count. Mirrors the ChosenX → gs.Flags pattern. No-op for copies
 	// (no CostMeta) and unkicked cards (flags left unset).
 	MirrorKickFlagsToPermanent(item, perm)
+	// #1260 — colours spent, for "when this enters, if {R} was spent to
+	// cast it" triggers.
+	MirrorManaSpentToPermanent(item, perm)
 	// CR §702.157 — mirror the cast-time squad-payment count onto the
 	// entering permanent's Flags so CreateSquadCopies (run after the ETB
 	// cascade) knows how many token copies to mint. No-op for copies / when

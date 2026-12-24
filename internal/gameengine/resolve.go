@@ -646,6 +646,10 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		// MVP: default true (mana tracking not fully implemented)
 		return true
 
+	case colorsSpentCondKind:
+		// #1260 — "if {R}{R} was spent to cast it".
+		return evalColorsSpent(gs, src, c)
+
 	case "self_was_cast":
 		// CR §603.6c — true iff the source permanent entered via the cast
 		// pipeline (resolvePermanentSpellETB sets the flag). Args[0] is a
