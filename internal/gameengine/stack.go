@@ -3353,6 +3353,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// FirePermanentETBTriggers covers the other entries. ApplyAmplify had no
 	// caller — amplify was inert.
 	ApplyAmplifyETB(gs, perm)
+	// CR 702.75 — Hideaway (#1276). Cast path; FirePermanentETBTriggers
+	// covers the other entries.
+	ApplyHideawayETB(gs, perm)
 
 	// Register §613 continuous effects (layers 1-7).
 	RegisterContinuousEffectsForPermanent(gs, perm)

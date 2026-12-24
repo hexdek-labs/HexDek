@@ -5751,6 +5751,12 @@ func (h *YggdrasilHat) activationHeuristic(gs *gameengine.GameState, seatIdx int
 		}
 	}
 
+	// #1276 — a hideaway "play the exiled card" ability is only offered
+	// when it would actually grant the hidden card (its condition holds),
+	// and that card is then cast for free.
+	if hidden := gameengine.HideawayPlayCard(gs, opt.Permanent, opt.Ability); hidden != nil {
+		base += 0.5 + 0.05*float64(hidden.CMC)
+	}
 	if h.isValueEngineKey(c) {
 		base += 0.25
 	}
