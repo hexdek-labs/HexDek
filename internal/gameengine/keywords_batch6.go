@@ -803,6 +803,32 @@ func MobilizeCount(card *Card) int {
 	return n
 }
 
+// mobilizeWhereX evaluates a "Mobilize X, where X is <count>" keyword
+// argument with the count_phrase grammar. ok=false when the keyword has a
+// plain number, or a count the grammar doesn't recognise.
+func mobilizeWhereX(gs *GameState, attacker *Permanent) (int, bool) {
+	if attacker == nil || attacker.Card == nil || attacker.Card.AST == nil {
+		return 0, false
+	}
+	for _, ab := range attacker.Card.AST.Abilities {
+		kw, ok := ab.(*gameast.Keyword)
+		if !ok || !strings.EqualFold(strings.TrimSpace(kw.Name), "mobilize") {
+			continue
+		}
+		for _, arg := range kw.Args {
+			s, ok := arg.(string)
+			if !ok {
+				continue
+			}
+			s = strings.ToLower(strings.TrimSpace(s))
+			if _, rest, found := strings.Cut(s, "where x is "); found && strings.HasPrefix(s, "x") {
+				return evalCountPhrase(gs, attacker, rest)
+			}
+		}
+	}
+	return 0, false
+}
+
 // ApplyMobilize fires the Mobilize attack trigger for `attacker`. Creates N
 // 1/1 red Warrior creature tokens that are tapped and attacking the same
 // defender as `attacker` (CR §702.181a), and registers a one-shot end-of-turn
@@ -831,6 +857,12 @@ func ApplyMobilize(gs *GameState, attacker *Permanent, attackerSeat int) {
 		return
 	}
 	n := MobilizeCount(attacker.Card)
+	// "Mobilize X, where X is <count>" (Avenger of the Fallen, #1292):
+	// the count is read when the trigger resolves; the numeric parse
+	// above can't read it and fell back to the card's mana value.
+	if x, ok := mobilizeWhereX(gs, attacker); ok {
+		n = x
+	}
 	if n <= 0 {
 		return
 	}
