@@ -3071,7 +3071,10 @@ func IsExhaustAbility(perm *Permanent, abilityIdx int) bool {
 	if !ok {
 		return false
 	}
-	return strings.ToLower(ab.TimingRestriction) == "exhaust"
+	// CR 702.177a: "“Exhaust — [Cost]: [Effect]” means “[Cost]: [Effect].
+	// Activate only once.”" The exporter usually leaves the timing
+	// restriction empty and keeps "exhaust - {cost}" in Cost.Extra.
+	return strings.ToLower(ab.TimingRestriction) == "exhaust" || activatedCostLabel(ab) == "exhaust"
 }
 
 // IsPowerUpAbility reports whether the activated ability at abilityIdx is a

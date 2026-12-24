@@ -741,12 +741,13 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 			})
 			FireTapEventASTTriggers(gs, p)
 		}
+		markAttackedThisTurn(gs, p)
 		declared = append(declared, p)
 	}
 	if len(declared) > 0 {
 		// §702.136 Raid — set seat-level flag so CheckRaid returns true
-		// for the rest of this turn. The flag is cleared at turn start
-		// (tournament/turn.go untap step bookkeeping).
+		// for the rest of this turn. The flag is cleared for every seat at
+		// turn start (ResetTurnTallies).
 		if seat.Flags == nil {
 			seat.Flags = map[string]int{}
 		}
