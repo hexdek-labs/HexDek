@@ -922,6 +922,10 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 	if lockedByOpponentCounterStatic(gs, p) {
 		return false
 	}
+	// #1292: an attached Aura/Equipment that says "can't attack" (Pacifism).
+	if attachmentRestrictionsOn(gs, p).cantAttack {
+		return false
+	}
 	if p.Power() <= 0 {
 		return false
 	}
@@ -1501,6 +1505,10 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 		if blocker.Flags["cant_block"] > 0 || blocker.Flags["unleash_cant_block"] > 0 {
 			return false
 		}
+	}
+	// #1292: an attached Aura/Equipment that says "can't block" (Pacifism).
+	if attachmentRestrictionsOn(gs, blocker).cantBlock {
+		return false
 	}
 	// §702.26: phased-out permanents don't exist.
 	if blocker.PhasedOut || attacker.PhasedOut {
