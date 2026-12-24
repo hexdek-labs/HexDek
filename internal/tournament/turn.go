@@ -1048,6 +1048,13 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 			if err == nil && res != nil {
 				gameengine.FinishGraveyardCast(gs, seatIdx, res.StackItem)
 			}
+		} else if chosen.CastingZoneGrant {
+			// #1325 — cast from exile under its ZoneCastGrant.
+			chosen.CastingZoneGrant = false
+			if grant := gameengine.GetZoneCastGrant(gs, chosen); grant != nil {
+				_, err = gameengine.CastFromZone(gs, seatIdx, chosen, gameengine.ZoneExile, grant, nil)
+				moved = err == nil && !cardInAnyExile(gs, chosen)
+			}
 		} else if chosen.CastingEscape {
 			// r132 — escape leaves the graveyard like flashback, so the
 			// same zone-aware success test applies; the graveyard also
@@ -1414,7 +1421,7 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 	// r127 — an empty hand is NOT an empty set of castable spells. The
 	// graveyard can offer flashback (CR §702.34a), and this early return
 	// was one of the two reasons CastFlashback had no production caller.
-	if len(seat.Hand) == 0 && len(seat.Graveyard) == 0 {
+	if len(seat.Hand) == 0 && len(seat.Graveyard) == 0 && len(gs.ZoneCastGrants) == 0 {
 		return nil
 	}
 	// Ensure the typed pool is initialized and bridges any legacy
@@ -1512,7 +1519,82 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 	}
 	out = append(out, flashbackCandidates(gs, seatIdx, availableMana)...)
 	out = append(out, escapeCandidates(gs, seatIdx, availableMana)...)
+	if canPlan == nil {
+		out = append(out, exileGrantCandidates(gs, seatIdx, availableMana)...)
+	}
 	return out
+}
+
+// exileGrantCandidates offers the cards the seat may cast from exile
+// under a ZoneCastGrant — impulse draw ("exile the top card … you may
+// play it this turn"), "you may cast that card for as long as it remains
+// exiled", hideaway (#1325). The grants were registered and expired
+// unused: CastFromZone had no production caller, so the pilot never cast
+// a single card from exile.
+//
+// Lands are left out: a "play" grant lets you play a land, which is the
+// land-drop path, not a cast. Each candidate is marked CastingZoneGrant so
+// the driver routes it to CastFromZone.
+func exileGrantCandidates(gs *gameengine.GameState, seatIdx, availableMana int) []*gameengine.Card {
+	if len(gs.ZoneCastGrants) == 0 {
+		return nil
+	}
+	seat := gs.Seats[seatIdx]
+	var out []*gameengine.Card
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, c := range s.Exile {
+			if c == nil {
+				continue
+			}
+			c.CastingZoneGrant = false
+			grant := gameengine.GetZoneCastGrant(gs, c)
+			if grant == nil || !strings.EqualFold(grant.Zone, gameengine.ZoneExile) || isLand(c) || hasNoManaCost(c) && grant.ManaCost < 0 {
+				continue
+			}
+			if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
+				continue
+			}
+			if gameengine.CanCastFromZone(gs, seatIdx, c, gameengine.ZoneExile, []*gameengine.ZoneCastPermission{grant}) == nil {
+				continue
+			}
+			cost := grant.ManaCost
+			if cost < 0 {
+				cost = gameengine.CalculateTotalCost(gs, c, seatIdx)
+				if !grant.SpendAnyColor && !gameengine.CanSupplyColoredPips(seat.Mana, c) {
+					continue
+				}
+			}
+			if cost > availableMana {
+				continue
+			}
+			if gameengine.CardHasCounterSpell(c) && !hasCounterableTarget(gs, seatIdx) {
+				continue
+			}
+			if needsTargetCreature(c) && !hasTargetCreature(gs, seatIdx) {
+				continue
+			}
+			c.CastingZoneGrant = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func cardInAnyExile(gs *gameengine.GameState, c *gameengine.Card) bool {
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, e := range s.Exile {
+			if e == c {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // escapeCandidates enumerates the seat's own graveyard for cards
