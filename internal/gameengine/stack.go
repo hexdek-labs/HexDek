@@ -3385,6 +3385,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// All fire from the same single game event (this ETB) and must be batched,
 	// ordered APNAP + controller-choice, then drained. Closure scope so an
 	// early end-of-game return still runs the deferred End.
+	// A Theros god below its devotion threshold enters as a non-creature;
+	// settle that before anything watches the entry.
+	refreshDevotionGateFor(gs, perm)
 	func() {
 		opened := BeginTriggerBatch(gs)
 		defer EndTriggerBatch(gs, opened)
@@ -3396,18 +3399,13 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 				if !ok || trig.Effect == nil {
 					continue
 				}
-				if !EventEquals(trig.Trigger.Event, "etb") {
-					continue
-				}
-				// Observer-class events ("another creature you control
-				// enters", "ally_etb", ...) alias to "etb" but are NOT
-				// self-triggers; they fire from fireObserverETBTriggers when
-				// another permanent enters. The non-cast path
-				// (etb_dispatch.go) has had this gate since r63; without it
-				// a cast Temur Ascendancy saw its own entry and drew a card
-				// (tape g58 #503-#508).
-				if isObserverClassEvent(trig.Trigger.Event) &&
-					!dualSelfObserverEvents[strings.ToLower(strings.TrimSpace(trig.Trigger.Event))] {
+				// Observer wordings ("another creature you control enters",
+				// "whenever an artifact enters", ...) alias to "etb" but only
+				// fire here when the entering permanent itself satisfies
+				// them; same gate as the non-cast path (etb_dispatch.go).
+				// Without it a cast Temur Ascendancy saw its own entry and
+				// drew a card (tape g58 #503-#508).
+				if !selfETBTriggerFires(perm, trig) {
 					continue
 				}
 				// Judge r63 double-fire gate (cast path): per_card owns this

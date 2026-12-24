@@ -240,7 +240,7 @@ func observerETBMatchesByRaw(trig *gameast.Triggered, observer, entering *Perman
 	if spec.excludesSelf && entering == observer {
 		return false
 	}
-	if !entering.IsCreature() && (entering.Card == nil || !cardHasType(entering.Card, "creature")) {
+	if !entering.IsCreature() {
 		// All recognized wordings are creature-scoped; subtype forms
 		// ("a zombie you control") still require the type below.
 		if spec.subtype == "" {
