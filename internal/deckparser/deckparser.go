@@ -329,12 +329,13 @@ func LoadMetaReader(r io.Reader) (*MetaDB, error) {
 		if row.Name == "" {
 			continue
 		}
-		types := parseTypes(row.TypeLine)
+		mainTL := mainFaceTypeLine(row.TypeLine)
+		types := parseTypes(mainTL)
 		pw, _ := strconv.Atoi(row.Power)
 		tg, _ := strconv.Atoi(row.Toughness)
 		meta := &CardMeta{
 			Name:      row.Name,
-			TypeLine:  row.TypeLine,
+			TypeLine:  mainTL,
 			Types:     types,
 			ManaCost:  row.ManaCost,
 			CMC:       int(row.CMC + 0.5),
@@ -2252,6 +2253,28 @@ func parseMDFCManaCost(cost string) int {
 		}
 	}
 	return cmc
+}
+
+// mainFaceTypeLine returns the type line a card has outside the stack. An
+// Adventurer or Omen card ("Legendary Artifact — Equipment // Instant —
+// Adventure") is only its main face everywhere but the stack; the old
+// whole-line parse gave My Precious the Instant type, so the AI cast the
+// Equipment in its draw step (#1318). Split cards ("Instant // Sorcery",
+// Rooms) do combine both halves and are left whole, as are double-faced
+// layouts, which have their own face handling.
+func mainFaceTypeLine(typeLine string) string {
+	i := strings.Index(typeLine, " // ")
+	if i < 0 {
+		return typeLine
+	}
+	rest := strings.ToLower(typeLine[i+len(" // "):])
+	if f := strings.Fields(rest); len(f) >= 3 && (f[len(f)-2] == "—" || f[len(f)-2] == "-") {
+		switch f[len(f)-1] {
+		case "adventure", "omen":
+			return strings.TrimSpace(typeLine[:i])
+		}
+	}
+	return typeLine
 }
 
 func parseTypes(typeLine string) []string {
