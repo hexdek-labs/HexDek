@@ -25,6 +25,8 @@ import (
 
 var youAttackRE = regexp.MustCompile(`^(?:whenever|when) you attack\b(.*?)(?:,|$)`)
 
+var groupAttackRE = regexp.MustCompile(`^(?:whenever|when) one or more ([a-z]+(?: [a-z]+)?) you control attack(?: a player| an opponent| one or more players)?(?:,|$)`)
+
 var youAttackCountWords = map[string]int{
 	"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
 }
@@ -41,6 +43,17 @@ type youAttackSpec struct {
 // this does not model.
 func classifyYouAttack(raw string) youAttackSpec {
 	r := strings.ToLower(strings.TrimSpace(raw))
+	// "Whenever one or more <creatures|Treefolk|Dragons> you control
+	// attack [a player]" is the same event, filed as group_attack and
+	// aliased to the bearer's own attack (#1292: Fangorn, The Ur-Dragon,
+	// Grand Warlord Radha fired only when the bearer itself attacked).
+	if g := groupAttackRE.FindStringSubmatch(r); g != nil {
+		sub := attackerNoun(g[1])
+		if sub == "?" {
+			return youAttackSpec{}
+		}
+		return youAttackSpec{ok: true, min: 1, subtype: sub}
+	}
 	m := youAttackRE.FindStringSubmatch(r)
 	if m == nil {
 		return youAttackSpec{}
