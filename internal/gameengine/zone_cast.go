@@ -445,6 +445,13 @@ func CastFromZone(
 	// reap later). No-op when the card had no registered grant (flashback /
 	// escape / Bolas paths that build a local permission).
 	RemoveZoneCastGrant(gs, card)
+	// #1334: a card cast out of exile is a new object; an "until ~ leaves"
+	// source (Hostage Taker) no longer tracks it. Sever the link so the
+	// source's ExiledByMe / LinkedExile stop claiming a card that is now
+	// on the stack.
+	if zone == ZoneExile {
+		UnlinkExiledCard(gs, card)
+	}
 	// Stamp the source permanent once costs are paid and the cast has
 	// committed. We mark BEFORE stack resolution so cast-triggered re-
 	// entry (e.g. a cast trigger that grants another cast) can't sneak a

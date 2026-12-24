@@ -105,6 +105,13 @@ func moveCardWithEntries(gs *GameState, card *Card, ownerSeat int, fromZone, toZ
 		}
 	}
 	removeCardFromZone(gs, ownerSeat, card, fromZone)
+	// #1334: a linked-exiled card leaving exile by any other means is a
+	// new object; its "until ~ leaves" source loses track of it. The
+	// linked-return paths zero ExiledByTimestamp before calling MoveCard,
+	// so this is a no-op for them.
+	if fromZone == "exile" {
+		UnlinkExiledCard(gs, card)
+	}
 	dest := fireZoneChange(gs, nil, card, ownerSeat, fromZone, toZone, entries)
 	if dest == "" {
 		// A §614 replacement cancelled the zone change entirely.
