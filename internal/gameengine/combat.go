@@ -1803,8 +1803,18 @@ func attackerHasProtectionFromGS(gs *GameState, protected, source *Permanent) bo
 	if protected == nil || source == nil {
 		return false
 	}
-	prot, protTypes := protectionProfile(protected)
+	// #1220: with a GameState, granted protection (a lord's "and have
+	// protection from black") and creature-type protection count too.
+	var prot, protTypes, protSubtypes map[string]struct{}
+	if gs != nil {
+		prot, protTypes, protSubtypes = protectionProfileGS(gs, protected)
+	} else {
+		prot, protTypes = protectionProfile(protected)
+	}
 	if _, any := prot["*"]; any {
+		return true
+	}
+	if sourceHasProtectedSubtype(gs, source, protSubtypes) {
 		return true
 	}
 	if len(prot) > 0 {
