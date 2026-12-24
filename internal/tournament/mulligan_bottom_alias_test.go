@@ -48,13 +48,25 @@ func spellOnlyLibrary(n int) []*gameengine.Card {
 	return lib
 }
 
+// alwaysMulliganYggdrasil is a YggdrasilHat that never keeps. Since #1197
+// YggdrasilHat itself keeps any hand once keeping would leave four cards
+// or fewer, so the seat-never-keeps shape that reaches the whole-hand
+// bottom request is forced here; ChooseBottomCards is still Yggdrasil's.
+type alwaysMulliganYggdrasil struct {
+	*hat.YggdrasilHat
+}
+
+func (alwaysMulliganYggdrasil) ChooseMulligan(*gameengine.GameState, int, []*gameengine.Card) bool {
+	return true
+}
+
 func TestLondonMulligan_YggdrasilBottomsWholeHandWithoutDuplicates(t *testing.T) {
 	gs := gameengine.NewGameStateSeeded(4, 20261223, nil)
 	seat := gs.Seats[0]
 	seat.Library = spellOnlyLibrary(99)
-	// A landless seven is always a mulligan for YggdrasilHat, so the
-	// seat runs every mulligan and must bottom its whole final hand.
-	seat.Hat = hat.NewYggdrasilHat(nil, 50)
+	// The seat runs every mulligan and must bottom its whole final hand
+	// through YggdrasilHat.ChooseBottomCards.
+	seat.Hat = alwaysMulliganYggdrasil{hat.NewYggdrasilHat(nil, 50)}
 	RunLondonMulligan(gs, 0)
 
 	if got := gs.MulliganHistory[0].MulligansTaken; got != 8 {

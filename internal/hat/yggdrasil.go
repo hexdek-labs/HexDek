@@ -4362,6 +4362,7 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 		lands, combo, veCount, starCount, cuttableCount := h.handStatsForLog(hand)
 		h.emitDecisionEvent(gs, seatIdx, "mulligan", map[string]interface{}{
 			"hand_size":     len(hand),
+			"keep_size":     gameengine.OpeningHandKeepSize(gs, seatIdx, hand),
 			"lands":         lands,
 			"combo":         combo,
 			"value_engines": veCount,
@@ -4372,6 +4373,11 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 		h.logf("MULLIGAN seat=%d size=%d lands=%d ve=%d stars=%d cut=%d -> mull=%v",
 			seatIdx, len(hand), lands, veCount, starCount, cuttableCount, mulligan)
 	}()
+
+	// keepSize is the hand we would actually keep after bottoming for
+	// mulligans already taken. The London redraw is always seven cards,
+	// so len(hand) cannot tell the first hand from the sixth (#1197).
+	keepSize := gameengine.OpeningHandKeepSize(gs, seatIdx, hand)
 
 	landCount := 0
 	comboCount := 0
@@ -4418,6 +4424,16 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 		}
 	}
 
+	// Deterministic floor. Going below four cards loses more than any
+	// hand shape gains, so keep any four; at five, only a hand with no
+	// land at all is worth trading for four.
+	if keepSize <= 4 {
+		return false
+	}
+	if keepSize == 5 {
+		return landCount == 0
+	}
+
 	// Always mulligan 0-land hands.
 	if landCount == 0 {
 		return true
@@ -4444,7 +4460,7 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 
 	// Color demand check: if Freya says we need heavy color commitment,
 	// mulligan hands where lands don't provide our top 2 needed colors.
-	if h.Strategy != nil && h.Strategy.ColorDemand != nil && len(hand) >= 7 && landCount >= 2 {
+	if h.Strategy != nil && h.Strategy.ColorDemand != nil && keepSize >= 7 && landCount >= 2 {
 		handColors := make(map[string]bool)
 		for _, c := range hand {
 			if c == nil {
@@ -4482,7 +4498,7 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 
 	// Partner-aware mulligan: partner decks need enablers for both halves.
 	// A hand with ramp/draw for only one color identity half is weak.
-	if len(hand) >= 7 && gs != nil && len(gs.Seats[seatIdx].CommanderNames) >= 2 && h.Strategy != nil && h.Strategy.ColorDemand != nil {
+	if keepSize >= 7 && gs != nil && len(gs.Seats[seatIdx].CommanderNames) >= 2 && h.Strategy != nil && h.Strategy.ColorDemand != nil {
 		seat := gs.Seats[seatIdx]
 		// Collect colors available from lands in hand.
 		handColors := make(map[string]bool)
@@ -4568,7 +4584,7 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 			}
 			// A hand with 0 non-land cards matching one commander's colors is
 			// unbalanced for a partner deck.
-			if minEnablers == 0 && len(hand) >= 7 {
+			if minEnablers == 0 && keepSize >= 7 {
 				// But only mulligan if we also lack star cards / combo pieces.
 				if starCount == 0 && comboCount == 0 {
 					return true
@@ -4588,7 +4604,7 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 	// commander ever hits the board. For partner decks the check uses
 	// the cheaper commander — you can cast either to start executing.
 	// See projectedManaAtTurn for the land+ramp model.
-	if len(hand) >= 7 && gs != nil {
+	if keepSize >= 7 && gs != nil {
 		if cmdrCMC := minCommanderCMC(gs.Seats[seatIdx]); cmdrCMC > 0 {
 			projected := projectedManaAtTurn(landCount, rampCount, 4)
 			if projected < float64(cmdrCMC) {
@@ -4601,7 +4617,7 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 	}
 
 	// Archetype-aware keepability on 7 cards.
-	if len(hand) >= 7 {
+	if keepSize >= 7 {
 		if landCount <= 1 {
 			return true
 		}
@@ -4741,7 +4757,7 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 	// thinner hands after a mulligan (London mull cost), but still refuse a
 	// hand with no castable action at all — a 6-card pile of lands + ramp
 	// does nothing whether it's the first hand or the third.
-	if len(hand) <= 6 {
+	if keepSize <= 6 {
 		if landCount == 0 {
 			return true
 		}

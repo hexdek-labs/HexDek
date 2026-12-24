@@ -715,6 +715,23 @@ type MulliganHandEntry struct {
 	Types []string `json:"types,omitempty"`
 }
 
+// OpeningHandKeepSize returns how many cards seatIdx would actually keep
+// if it kept hand now: len(hand) minus the cards it still owes to the
+// bottom of its library for mulligans already taken (CR §103.5, with the
+// free multiplayer mulligan of CR §103.5c already netted out by the
+// caller). Hats must decide on this number, not len(hand): a London
+// redraw is always seven cards.
+func OpeningHandKeepSize(gs *GameState, seatIdx int, hand []*Card) int {
+	n := len(hand)
+	if gs != nil && seatIdx >= 0 && seatIdx < len(gs.Seats) && gs.Seats[seatIdx] != nil {
+		n -= gs.Seats[seatIdx].MulliganBottomPending
+	}
+	if n < 0 {
+		n = 0
+	}
+	return n
+}
+
 // DelayedTrigger is one registered §603.7 delayed-trigger entry. Mirrors
 // Python DelayedTrigger dataclass.
 type DelayedTrigger struct {
@@ -1454,6 +1471,16 @@ type Seat struct {
 	// "protection from everything" (Teferi's Protection) or "your life
 	// total can't change." Nil until first write.
 	Flags map[string]int
+
+	// MulliganBottomPending is how many cards this seat would put on the
+	// bottom of its library if it kept the hand it is looking at right
+	// now. Set by tournament.RunLondonMulligan only while the hat decides
+	// keep-or-mulligan, zero otherwise. Under the London mulligan (CR
+	// §103.5) every redraw is seven cards and the bottoming happens after
+	// the keep, so a hat reading len(hand) always sees seven and cannot
+	// tell its first hand from its sixth. Read it through
+	// OpeningHandKeepSize.
+	MulliganBottomPending int
 
 	// -----------------------------------------------------------------
 	// InstanceID Phase 6 — lazy-init subsystem state (per

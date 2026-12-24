@@ -755,9 +755,14 @@ func RunLondonMulligan(gs *gameengine.GameState, seatIdx int) {
 			break
 		}
 		// Hat decides.
+		// Tell the hat what keeping costs: every redraw is seven cards, so
+		// without this it cannot tell its first hand from its sixth and a
+		// hand shape it dislikes gets mulliganed all the way to zero (#1197).
 		keep := true
 		if seat.Hat != nil {
+			seat.MulliganBottomPending = max(0, mulligansTaken-freeMulligans)
 			keep = !seat.Hat.ChooseMulligan(gs, seatIdx, seat.Hand)
+			seat.MulliganBottomPending = 0
 		}
 
 		if keep {
