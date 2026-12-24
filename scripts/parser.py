@@ -2331,6 +2331,12 @@ def parse_activated(text: str) -> Optional[Activated]:
         power_up = True
         text = text[_pu.end():]
     cost_part, _, effect_part = text.partition(":")
+    # #1256 — a first ':' inside a "..." span belongs to a quoted ability
+    # the line grants to something else ('equipped creature has "{t},
+    # sacrifice blazing torch: ..."'). Cutting there made the grant an
+    # activated ability of the granting card itself.
+    if cost_part.count('"') % 2 == 1:
+        return None
     cost_part = cost_part.strip()
     effect_part = effect_part.strip().rstrip(".")
     if not cost_part or not effect_part:
