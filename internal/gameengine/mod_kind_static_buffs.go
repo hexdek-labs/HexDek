@@ -64,8 +64,18 @@ func staticAllowedLayerless(st *gameast.Static) bool {
 	if !layerlessAnthemKinds[kind] {
 		return false
 	}
+	// A conditional or scaling rider ("for each experience counter you
+	// have", "as long as you control an Equipment", "if ...") is not in the
+	// exported args, so registering the bare P/T would apply it flat and
+	// unconditionally (Minthara, Call for Unity, Weapons Trainer, Angelic
+	// Voices). Those stay inert until the rider is modelled.
 	raw := strings.ToLower(st.Raw)
-	return !strings.Contains(raw, "until end of turn") && !strings.Contains(raw, "this turn")
+	for _, rider := range []string{"until end of turn", "this turn", "for each", "as long as", " if ", "where ", "during "} {
+		if strings.Contains(raw, rider) {
+			return false
+		}
+	}
+	return true
 }
 
 // registerSelfBuffStatic implements the `self_buff` kind: "this creature
