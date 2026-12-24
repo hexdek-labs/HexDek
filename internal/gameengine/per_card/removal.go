@@ -177,15 +177,12 @@ func cyclonicRiftResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 
-	// CR §702.96 — Overload. Read the authoritative flag stamped by
-	// CastOverload / CastWithOverload onto item.CostMeta. Fall back to
-	// the legacy turn-3 heuristic only when the cast pipeline didn't go
-	// through the alt-cost path (e.g. test fixtures that synthesize a
-	// stack item directly).
+	// CR §702.96 — Overload. The cast pipeline stamps the decision onto
+	// item.CostMeta (CastSpell's overload choice, CastOverload). A normal
+	// cast leaves CostMeta nil, so the old "nil CostMeta and turn >= 3 means
+	// overloaded" fallback turned every ordinary {1}{U} Rift from turn 3 on
+	// into a free overload (tape g7 #187-#191: paid 2, mode=overload).
 	overload := gameengine.IsOverloaded(item)
-	if !overload && item.CostMeta == nil {
-		overload = gs.Turn >= 3
-	}
 
 	if overload {
 		// Overload: bounce all opponents' nonland permanents.

@@ -771,14 +771,16 @@ func TestSwordsToPlowshares_ExilesCreature_GainsLife(t *testing.T) {
 
 func TestCyclonicRift_Overload_BouncesAllOpponents(t *testing.T) {
 	gs := newGame(t, 2)
-	gs.Turn = 5 // past turn 3, triggers overload heuristic
+	gs.Turn = 5
 	addPerm(gs, 1, "Sol Ring", "artifact")
 	addPerm(gs, 1, "Rhystic Study", "enchantment")
 	addPerm(gs, 1, "Island", "land") // lands should NOT be bounced
 
+	// The overload decision comes from the cast (CostMeta), not the turn.
 	item := &gameengine.StackItem{
 		Controller: 0,
 		Card:       &gameengine.Card{Name: "Cyclonic Rift", Owner: 0, Types: []string{"instant"}},
+		CostMeta:   map[string]interface{}{"overloaded": true},
 	}
 	gameengine.InvokeResolveHook(gs, item)
 
