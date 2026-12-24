@@ -402,6 +402,28 @@ func cardMatchesTutorFilter(c *Card, f gameast.Filter) bool {
 					return false
 				}
 			}
+		} else if strings.HasPrefix(base, "basic ") && strings.Contains(base, " or ") {
+			// "basic Swamp, Mountain, or Forest card": every listed type
+			// is qualified by "basic". Splitting on " or " alone kept only
+			// "basic swamp, mountain" | "forest", so Overgrown Tomb (a
+			// nonbasic Forest) matched (tape g11 #305/#318, Riveteers
+			// Overlook).
+			if !cardHasType(c, "basic") {
+				return false
+			}
+			list := strings.TrimPrefix(base, "basic ")
+			list = strings.TrimSuffix(strings.TrimSuffix(list, "_card"), " card")
+			list = strings.ReplaceAll(list, " or ", ",")
+			matched := false
+			for _, t := range strings.Split(list, ",") {
+				if t = strings.TrimSpace(t); t != "" && cardHasType(c, t) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return false
+			}
 		} else if strings.Contains(base, " or ") {
 			// Generic compound types we didn't list above.
 			parts := strings.SplitN(base, " or ", 2)
