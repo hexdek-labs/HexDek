@@ -446,10 +446,18 @@ func createPermanent(gs *gameengine.GameState, seat int, card *gameengine.Card, 
 // non-stack path (fetchlands, reanimation, Sneak Attack, token creation,
 // etc.). For tokens, the card.Types must include "token".
 func enterBattlefieldWithETB(gs *gameengine.GameState, seat int, card *gameengine.Card, tapped bool) *gameengine.Permanent {
+	// A token built as a Card literal may list its keywords among its
+	// types (Talrand's Drake "flying", Tombstone Stairwell's Tombspawn
+	// "haste"); move them to the keyword flags the engine reads.
+	var kws []string
+	if card != nil && card.AST == nil {
+		card.Types, kws = gameengine.SplitTokenTypeKeywords(card.Types)
+	}
 	perm := createPermanent(gs, seat, card, tapped)
 	if perm == nil {
 		return nil
 	}
+	gameengine.SetKeywordFlags(gs, perm, kws...)
 	gameengine.RegisterReplacementsForPermanent(gs, perm)
 	gameengine.FirePermanentETBTriggers(gs, perm)
 	return perm

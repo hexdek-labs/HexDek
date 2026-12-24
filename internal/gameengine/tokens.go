@@ -1,5 +1,7 @@
 package gameengine
 
+import "strings"
+
 // CR §301 / §111 — artifact token family.
 //
 // The modern card pool spawns a large family of predefined artifact
@@ -160,6 +162,36 @@ func CreateDoubledTokens(gs *GameState, seat, count int, src *Permanent, mkOne f
 	return out
 }
 
+// tokenTypeKeywords are the keywords per_card callers list among a token's
+// types ("creature", "assassin", "pip:B", "deathtouch", "haste" — Queen
+// Marchesa's Assassin). Nothing reads a keyword from Card.Types, so those
+// tokens had no deathtouch, flying, haste or vigilance (tape r3 g202 #1776,
+// g205 #1503: Assassin tokens dealt ordinary damage). The value is the
+// Flags["kw:..."] spelling the keyword query reads.
+var tokenTypeKeywords = map[string]string{
+	"flying": "flying", "deathtouch": "deathtouch", "haste": "haste",
+	"vigilance": "vigilance", "lifelink": "lifelink", "menace": "menace",
+	"trample": "trample", "reach": "reach", "defender": "defender",
+	"first strike": "first_strike", "first_strike": "first_strike",
+	"double strike": "double_strike", "double_strike": "double_strike",
+	"indestructible": "indestructible", "hexproof": "hexproof",
+	"shroud": "shroud", "infect": "infect", "wither": "wither",
+}
+
+// SplitTokenTypeKeywords separates keyword words from a token's type list.
+func SplitTokenTypeKeywords(types []string) ([]string, []string) {
+	var kws []string
+	out := make([]string, 0, len(types))
+	for _, t := range types {
+		if kw, ok := tokenTypeKeywords[strings.ToLower(strings.TrimSpace(t))]; ok {
+			kws = append(kws, kw)
+			continue
+		}
+		out = append(out, t)
+	}
+	return out, kws
+}
+
 // CreateCreatureToken drops a creature token with the given name, types,
 // and base P/T onto the battlefield.
 func CreateCreatureToken(gs *GameState, seatIdx int, name string, types []string, power, toughness int) *Permanent {
@@ -177,6 +209,7 @@ func CreateCreatureToken(gs *GameState, seatIdx int, name string, types []string
 	if SeatHasLeftGame(gs, seatIdx) {
 		return nil
 	}
+	types, keywords := SplitTokenTypeKeywords(types)
 	allTypes := append([]string{"token"}, types...)
 	token := &Card{
 		Name:          name,
@@ -196,6 +229,7 @@ func CreateCreatureToken(gs *GameState, seatIdx int, name string, types []string
 		Flags:         map[string]int{},
 	}
 	seat.Battlefield = append(seat.Battlefield, perm)
+	SetKeywordFlags(gs, perm, keywords...)
 	RegisterReplacementsForPermanent(gs, perm)
 	FirePermanentETBTriggers(gs, perm)
 	seat.Turn.TokensCreated++
