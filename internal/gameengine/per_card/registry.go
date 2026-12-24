@@ -961,6 +961,15 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 					return
 				}
 				if usesStack && !registration.collect {
+					// CR 603.2: an ability triggers when its event happens,
+					// so a "your upkeep" / "whenever you cast" handler never
+					// goes on the stack for another player's event (the
+					// handler's own early return used to decide this only
+					// at resolution, after a phantom trigger had already
+					// been put on the stack; #1277).
+					if gameengine.PerCardTriggerOutOfScope(gs, h.perm, canonical, ctx) {
+						continue
+					}
 					// The stack bridge defers these during another resolution.
 					gameengine.PushPerCardTrigger(gs, h.perm, registration.handler, ctx)
 				} else {
