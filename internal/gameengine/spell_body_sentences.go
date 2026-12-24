@@ -135,6 +135,10 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 				return gateSpentClause(&gameast.ModificationEffect{ModKind: a.ModKind, Args: a.Args}, st.Raw)
 			}
 		}
+	case "chain_possessive_controller":
+		// #1322: "That creature's controller creates a 3/3 green Frog
+		// Lizard creature token." (Rapid Hybridization)
+		return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
 	case "if_intervening_tail":
 		if spellTailEvaluable(m.Args[0]) {
 			return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}

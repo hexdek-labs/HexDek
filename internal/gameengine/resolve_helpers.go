@@ -83,6 +83,14 @@ func parseLifeChange(raw string) (int, bool) {
 func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.ModificationEffect) {
 	switch e.ModKind {
 
+	// #1322: "That creature's controller creates a 3/3 Frog Lizard" /
+	// "... gains life equal to its power" (chain_possessive_controller.go).
+	case "chain_possessive_controller":
+		if !resolveChainPossessiveController(gs, src, e) {
+			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"handled": false}})
+		}
+
 	// -----------------------------------------------------------------
 	// Phase-out (CR §702.26). "this creature phases out" — toggle the
 	// permanent out of the battlefield. Phase 3 MVP: set a flag so the
