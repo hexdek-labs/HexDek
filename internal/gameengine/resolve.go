@@ -1244,6 +1244,10 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 		// through SpeedDamageReporter for consistency with the combat
 		// damage hook.
 		SpeedDamageReporter(gs, controllerSeat(src))
+		// #1290: "whenever you're dealt damage" and the dealer's own
+		// non-combat "whenever this creature deals damage" triggers.
+		firePlayerDealtDamageTriggers(gs, src, t.Seat, modified, false)
+		fireNoncombatDealerTriggers(gs, src, modified, "player", t.Seat, nil)
 	case TargetKindPermanent:
 		if t.Permanent == nil {
 			return
@@ -1293,6 +1297,14 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 			"source": sourceName(src),
 			"target": t.Permanent.Card.DisplayName(),
 		})
+		// #1290: "is dealt damage" (Boros Reckoner) and the dealer's own
+		// non-combat "deals damage" triggers.
+		firePermanentDealtDamageTriggers(gs, src, t.Permanent, modified, false)
+		kind := "permanent"
+		if gs.IsCreatureOf(t.Permanent) {
+			kind = "creature"
+		}
+		fireNoncombatDealerTriggers(gs, src, modified, kind, t.Permanent.Controller, t.Permanent)
 	}
 	return dealt
 }

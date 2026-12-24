@@ -5191,6 +5191,8 @@ var (
 )
 
 func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
+	// #1290: a trigger's "that many" is its event amount.
+	raw = substituteEventThatMany(gs, raw)
 	if resolveDrawThenSelfCounter(gs, src, raw) {
 		return true
 	}

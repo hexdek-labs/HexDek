@@ -2786,6 +2786,22 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 			})
 		}
 	}
+	// #1290: "enchanted / equipped creature deals damage" (the plain,
+	// not combat-only, wording) and the receiving side's "is dealt
+	// damage" / "you're dealt damage" triggers (dealt_damage_triggers.go).
+	{
+		ctxSeat := -1
+		if targetKind == "player" {
+			ctxSeat = targetSeat
+		}
+		fireAttachedDealerTriggers(gs, src, amount, targetKind, ctxSeat, targetPerm, true)
+		switch {
+		case targetKind == "player":
+			firePlayerDealtDamageTriggers(gs, src, targetSeat, amount, true)
+		case targetPerm != nil:
+			firePermanentDealtDamageTriggers(gs, src, targetPerm, amount, true)
+		}
+	}
 	// #1322: observers — "whenever a creature you control deals combat
 	// damage to a player" on the source controller's OTHER permanents, and
 	// "whenever equipped/enchanted creature deals combat damage …" on the
