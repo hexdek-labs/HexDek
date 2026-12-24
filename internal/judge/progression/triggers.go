@@ -61,7 +61,21 @@ func InScopeTrigger(t *gameast.Triggered) (string, bool) {
 	raw := strings.ToLower(t.Raw)
 	switch tr.Event {
 	case "etb":
-		// Bare etb reliably means "when this enters" in the corpus.
+		// Bare etb usually means "when this enters", but the parser also
+		// emits it for observer wordings ("when a Dragon you control
+		// enters" — the Dragonstorm cycle, "when a Cartouche you control
+		// enters" — the Trials, "when another creature enters" — Mogg
+		// Bombers, Timid Drake). Those watch OTHER permanents; the
+		// bearer-enters FIRE scenario does not model them.
+		head := raw
+		if i := strings.IndexByte(head, ','); i >= 0 {
+			head = head[:i]
+		}
+		for _, lead := range []string{"when a ", "when an ", "when another ", "whenever a ", "whenever an ", "whenever another ", "when one or more "} {
+			if strings.HasPrefix(head, lead) {
+				return "", false
+			}
+		}
 		return "etb", true
 	case "die", "dies":
 		// The parser drops actor filters ("whenever one or more OTHER
