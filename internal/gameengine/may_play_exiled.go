@@ -25,7 +25,8 @@ func resolveMayPlayExiled(gs *GameState, src *Permanent, arg string) bool {
 	duration := "until_end_of_turn"
 	switch strings.ToLower(strings.TrimSpace(arg)) {
 	case "while_exiled":
-		duration = ""
+		// Outlives the source; ends when the card leaves exile (#1190).
+		duration = GrantWhileInZone
 	case "until_end_of_next_turn":
 		duration = "until_end_of_next_turn"
 	}

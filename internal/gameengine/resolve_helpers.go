@@ -5246,9 +5246,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 				}
 				// CR-derived duration: "this turn" / "until end of turn"
 				// are EOT-bound. "for as long as it remains exiled" has no
-				// turn-clock — the grant naturally ends when the card
-				// leaves exile (cast → RemoveZoneCastGrant on resolve).
-				if !reResPlayAsLongAsExiled.MatchString(raw) {
+				// turn-clock: it outlives the source and ends when the card
+				// leaves exile (while_in_zone, #1190).
+				if reResPlayAsLongAsExiled.MatchString(raw) {
+					perm.Duration = GrantWhileInZone
+				} else {
 					perm.Duration = "until_end_of_turn"
 					perm.GrantTurn = gs.Turn
 				}
