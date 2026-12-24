@@ -1371,7 +1371,6 @@ func registerDefaults() {
 	registerNarsetEnlightenedExile(Global())
 	registerObeka(Global())
 	registerOloro(Global())
-	registerRagost(Global())
 	registerRal(Global())
 	registerRiku(Global())
 	registerSatya(Global())

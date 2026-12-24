@@ -596,60 +596,15 @@ func oloroUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[s
 }
 
 // ---------------------------------------------------------------------------
-// 13. Ragost, Deft Gastronaut (simplified — sacrifice Food triggers)
+// 13. Ragost, Deft Gastronaut — no per_card handler (#1292).
 //
-// "Whenever you sacrifice a Food, Ragost deals damage to any target
-// equal to that Food's mana value."
-//
-// Implementation: listen on creature_dies/permanent_ltb and check for
-// Food subtype in the dying permanent. In practice, Food tokens have
-// CMC 0 so this deals 0 unless a real Food card was sacced. We still
-// log the trigger for completeness.
+// The handler that stood here implemented "whenever you sacrifice a Food,
+// Ragost deals damage equal to that Food's mana value", which is not on
+// the card. Ragost's printed abilities ("{1}, {T}, Sacrifice a Food: 3
+// damage to each opponent"; the end-step untap) run from its AST. The
+// ability it grants to artifacts is exported as one of Ragost's own and
+// is refused by the quoted-grant activation gate (#1298).
 // ---------------------------------------------------------------------------
-
-func registerRagost(r *Registry) {
-	r.OnTrigger("Ragost, Deft Gastronaut", "permanent_ltb", ragostTrigger)
-}
-
-func ragostTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
-		return
-	}
-	dyingPerm, _ := ctx["perm"].(*gameengine.Permanent)
-	controllerSeat, _ := ctx["controller_seat"].(int)
-	if controllerSeat != perm.Controller || dyingPerm == nil || dyingPerm.Card == nil {
-		return
-	}
-	// Check if the leaving permanent is a Food.
-	isFood := false
-	for _, t := range dyingPerm.Card.Types {
-		if strings.EqualFold(t, "food") {
-			isFood = true
-			break
-		}
-	}
-	if !isFood {
-		return
-	}
-	// Deal damage equal to mana value (CMC). Food tokens typically have 0.
-	dmg := dyingPerm.Card.CMC
-	if dmg > 0 {
-		// Deal to a random opponent.
-		opps := gs.Opponents(perm.Controller)
-		if len(opps) > 0 {
-			target := opps[0]
-			if gs.Rng != nil {
-				target = opps[gs.Rng.Intn(len(opps))]
-			}
-			gameengine.DealDamage(gs, target, dmg, perm.Card.DisplayName())
-			_ = gs.CheckEnd()
-		}
-	}
-	emit(gs, "ragost_food_sac", perm.Card.DisplayName(), map[string]interface{}{
-		"seat":   perm.Controller,
-		"damage": dmg,
-	})
-}
 
 // ---------------------------------------------------------------------------
 // 14. Ral, Monsoon Mage // Ral, Leyline Prodigy (DFC planeswalker)
