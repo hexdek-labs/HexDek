@@ -501,3 +501,24 @@ func cardCMC(c *gameengine.Card) int {
 func cardHasKeyword(c *gameengine.Card, name string) bool {
 	return gameengine.CardHasKeyword(c, name)
 }
+
+// activationCostsPaid reports whether an OnActivated handler is running
+// at the resolution of an ability the engine activated (ActivateAbility
+// pays the printed cost — mana, tap, life, sacrifice, discard, loyalty —
+// before the ability goes on the stack, and passes from_stack=true). Some
+// handlers were written when the engine did not pay those costs and pay
+// them again (#1372).
+func activationCostsPaid(ctx map[string]interface{}) bool {
+	paid, _ := ctx["from_stack"].(bool)
+	return paid
+}
+
+// addLoyaltyUnlessPaid applies a loyalty ability's cost from a per_card
+// handler unless the engine already paid it at activation (#1372: Tevesh
+// Szat's +2 added 4 loyalty).
+func addLoyaltyUnlessPaid(src *gameengine.Permanent, n int, paid bool) {
+	if paid || src == nil {
+		return
+	}
+	src.AddCounter("loyalty", n)
+}

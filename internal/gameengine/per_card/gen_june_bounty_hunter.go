@@ -66,6 +66,12 @@ func juneRefreshUnblockable(gs *gameengine.GameState, perm *gameengine.Permanent
 }
 
 func juneBountyHunterActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the engine already paid this ability's printed cost and
+	// resolves its parsed effect after this handler (which reproduced
+	// both); paying and resolving again here did each twice.
+	if activationCostsPaid(ctx) {
+		return
+	}
 	const slug = "june_bounty_hunter_sac_clue"
 	if gs == nil || src == nil || src.Card == nil {
 		return

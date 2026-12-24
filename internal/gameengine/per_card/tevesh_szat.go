@@ -32,6 +32,9 @@ import (
 func registerTeveshSzat(r *Registry) {
 	r.OnETB("Tevesh Szat, Doom of Fools", teveshSzatETB)
 	r.OnActivated("Tevesh Szat, Doom of Fools", teveshSzatActivate)
+	// #1372 — the handler does each loyalty ability's effect (the parsed
+	// +1 sacrifices but never draws); the engine pays the loyalty cost.
+	r.OwnsActivatedEffect("Tevesh Szat, Doom of Fools", 0, 1, 2)
 }
 
 func teveshSzatETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -50,17 +53,17 @@ func teveshSzatActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	}
 	switch abilityIdx {
 	case 0:
-		teveshSzatPlusTwo(gs, src)
+		teveshSzatPlusTwo(gs, src, activationCostsPaid(ctx))
 	case 1:
-		teveshSzatPlusOne(gs, src)
+		teveshSzatPlusOne(gs, src, activationCostsPaid(ctx))
 	case 2:
-		teveshSzatMinusTen(gs, src)
+		teveshSzatMinusTen(gs, src, activationCostsPaid(ctx))
 	}
 }
 
-func teveshSzatPlusTwo(gs *gameengine.GameState, src *gameengine.Permanent) {
+func teveshSzatPlusTwo(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "tevesh_szat_plus_two_thrulls"
-	src.AddCounter("loyalty", 2)
+	addLoyaltyUnlessPaid(src, 2, loyaltyPaid)
 	for i := 0; i < 2; i++ {
 		token := &gameengine.Card{
 			Name:          "Thrull Token",
@@ -80,9 +83,9 @@ func teveshSzatPlusTwo(gs *gameengine.GameState, src *gameengine.Permanent) {
 	})
 }
 
-func teveshSzatPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
+func teveshSzatPlusOne(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "tevesh_szat_plus_one_sac_draw"
-	src.AddCounter("loyalty", 1)
+	addLoyaltyUnlessPaid(src, 1, loyaltyPaid)
 
 	seat := gs.Seats[src.Controller]
 	if seat == nil {
@@ -123,9 +126,9 @@ func teveshSzatPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
 	})
 }
 
-func teveshSzatMinusTen(gs *gameengine.GameState, src *gameengine.Permanent) {
+func teveshSzatMinusTen(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "tevesh_szat_minus_ten_steal_commanders"
-	src.AddCounter("loyalty", -10)
+	addLoyaltyUnlessPaid(src, -10, loyaltyPaid)
 	dest := src.Controller
 
 	type stolen struct {
