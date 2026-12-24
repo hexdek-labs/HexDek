@@ -112,5 +112,6 @@ func millBatchBySeat(gs *GameState, seats []int, countForSeat func(int) int, src
 		"nonland_count": nonland,
 		"source_perm":   src,
 	})
+	FireNonlandMillASTTriggers(gs, nonland)
 	return results
 }
