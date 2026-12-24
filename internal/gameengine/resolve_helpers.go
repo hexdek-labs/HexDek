@@ -1109,7 +1109,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// CR §712 — transform the source permanent. Delegate to
 		// TransformPermanent for DFC cards; toggle flag for non-DFC.
 		if src != nil {
-			if src.FrontFaceAST != nil && src.BackFaceAST != nil {
+			if transformNamesAnotherObject(resolvingAbilityRaw(gs)) {
+				gs.LogEvent(Event{Kind: "transform_skipped", Seat: controllerSeat(src), Source: sourceName(src),
+					Details: map[string]interface{}{"reason": "transforms_another_object"}})
+			} else if src.FrontFaceAST != nil && src.BackFaceAST != nil {
 				TransformPermanent(gs, src, "transform_self")
 			} else {
 				if src.Flags == nil {
@@ -4100,7 +4103,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// updates, and characteristics cache invalidation. For non-DFC
 		// permanents it toggles the Flags["transformed"] counter.
 		if src != nil {
-			if src.FrontFaceAST != nil && src.BackFaceAST != nil {
+			if transformNamesAnotherObject(resolvingAbilityRaw(gs)) {
+				gs.LogEvent(Event{Kind: "transform_skipped", Seat: controllerSeat(src), Source: sourceName(src),
+					Details: map[string]interface{}{"reason": "transforms_another_object"}})
+			} else if src.FrontFaceAST != nil && src.BackFaceAST != nil {
 				TransformPermanent(gs, src, e.ModKind)
 			} else {
 				// Non-DFC: toggle a flag so other handlers can observe.

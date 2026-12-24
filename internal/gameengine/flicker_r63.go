@@ -31,6 +31,14 @@ import (
 // new Permanent, or nil when the card does not return: a token (ceased), a
 // non-permanent card type, or a card whose owner has left the game (§800.4a).
 func FlickerPermanent(gs *GameState, target *Permanent, controlSeat int) *Permanent {
+	return flickerPermanentFace(gs, target, controlSeat, false)
+}
+
+// flickerPermanentFace is FlickerPermanent; with transformed, a
+// transforming double-faced card returns back face up ("exile it, then
+// return it to the battlefield transformed" — Joshua, Fable of the
+// Mirror-Breaker, the Kamigawa sagas; CR 712.14a, #1305).
+func flickerPermanentFace(gs *GameState, target *Permanent, controlSeat int, transformed bool) *Permanent {
 	if gs == nil || target == nil || target.Card == nil {
 		return nil
 	}
@@ -63,6 +71,10 @@ func FlickerPermanent(gs *GameState, target *Permanent, controlSeat int) *Perman
 
 	// CR §712.13 — a flickered double-faced card returns front face up.
 	EnsureBattlefieldFrontFace(card)
+	returnTransformed := transformed && card.IsTransformingDFC()
+	if returnTransformed {
+		applyCardFace(card, 1)
+	}
 	// CR §304.4 / §307.1 — never wrap a non-permanent in a Permanent.
 	if !CardCanEnterBattlefield(card) {
 		return nil
@@ -86,6 +98,7 @@ func FlickerPermanent(gs *GameState, target *Permanent, controlSeat int) *Perman
 		Timestamp:     gs.NextTimestamp(),
 		Counters:      map[string]int{},
 		Flags:         map[string]int{},
+		Transformed:   returnTransformed,
 	}
 	gs.Seats[controlSeat].Battlefield = append(gs.Seats[controlSeat].Battlefield, newPerm)
 	RegisterReplacementsForPermanent(gs, newPerm)
@@ -292,4 +305,22 @@ func abilityRaw(ab gameast.Ability) string {
 		return a.Raw
 	}
 	return ""
+}
+
+// reFlickerTransformed: the immediate-flicker clause returns the card
+// transformed.
+var reFlickerTransformed = regexp.MustCompile(`(?i)then return (?:it|that card|that permanent|that creature)[^.]*?to the battlefield transformed`)
+
+// exileFlickerTransformed reports whether src's immediate flicker returns
+// the card transformed.
+func exileFlickerTransformed(src *Permanent) bool {
+	if src == nil || src.Card == nil || src.Card.AST == nil {
+		return false
+	}
+	for _, ab := range src.Card.AST.Abilities {
+		if raw := abilityRaw(ab); raw != "" && reFlickerImmediate.MatchString(raw) && reFlickerTransformed.MatchString(raw) {
+			return true
+		}
+	}
+	return false
 }

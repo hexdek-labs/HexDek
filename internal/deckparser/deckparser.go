@@ -50,6 +50,22 @@ type CardMeta struct {
 	BackFaceCMC      int
 	BackFaceTypeLine string
 	BackFaceTypes    []string
+
+	// Transforming double-faced cards (layout transform / flip): both
+	// faces from oracle-cards.json, for splitting the merged AST (#1305).
+	// Populated by SupplementWithOracleJSON.
+	Layout    string
+	FaceMetas []FaceMeta
+}
+
+// FaceMeta is one face of a double-faced card as oracle-cards.json prints it.
+type FaceMeta struct {
+	Name       string
+	TypeLine   string
+	OracleText string
+	Colors     []string
+	Power      int
+	Toughness  int
 }
 
 // MetaDB maps normalized card name -> CardMeta. Built alongside the
@@ -92,9 +108,11 @@ func (m *MetaDB) All() []*CardMeta {
 // oracleFace mirrors the subset of Scryfall oracle-cards.json face JSON
 // we consume for P/T supplementation.
 type oracleFace struct {
-	Name      string `json:"name"`
-	ManaCost  string `json:"mana_cost"`
-	TypeLine  string `json:"type_line"`
+	Name       string   `json:"name"`
+	ManaCost   string   `json:"mana_cost"`
+	TypeLine   string   `json:"type_line"`
+	OracleText string   `json:"oracle_text"`
+	Colors     []string `json:"colors"`
 	Power     string `json:"power"`
 	Toughness string `json:"toughness"`
 	Loyalty   string `json:"loyalty"`
@@ -185,6 +203,22 @@ func (m *MetaDB) SupplementWithOracleJSON(path string) error {
 			cm.BackFaceCMC = parseMDFCManaCost(bf.ManaCost)
 			cm.BackFaceTypeLine = bf.TypeLine
 			cm.BackFaceTypes = parseTypes(bf.TypeLine)
+		}
+		// #1305 — both faces of a transforming double-faced card.
+		if (e.Layout == "transform" || e.Layout == "flip") && len(e.CardFaces) == 2 && len(cm.FaceMetas) == 0 {
+			cm.Layout = e.Layout
+			for _, f := range e.CardFaces {
+				fm := FaceMeta{Name: f.Name, TypeLine: f.TypeLine, OracleText: f.OracleText,
+					Colors: append([]string(nil), f.Colors...)}
+				fm.Power, _ = atoiStrict(f.Power)
+				fm.Toughness, _ = atoiStrict(f.Toughness)
+				if fm.Power == 0 && fm.Toughness == 0 {
+					if loy, ok := atoiStrict(f.Loyalty); ok {
+						fm.Toughness = loy
+					}
+				}
+				cm.FaceMetas = append(cm.FaceMetas, fm)
+			}
 		}
 		pw, tg := pickOraclePT(&e)
 		if pw == 0 && tg == 0 {
@@ -1619,8 +1653,54 @@ func buildCard(name string, corpus *astload.Corpus, meta *MetaDB) *gameengine.Ca
 				c.BackFaceTypes = append([]string(nil), md.BackFaceTypes...)
 			}
 		}
+		AttachTransformFaces(c, md)
 	}
 	return c
+}
+
+// AttachTransformFaces splits a transforming double-faced card's merged
+// AST into its two faces (gameengine.SplitFaceAbilities, #1305) and puts
+// the front face up. A card whose split is not clean keeps the merged
+// AST, exactly as before.
+func AttachTransformFaces(c *gameengine.Card, md *CardMeta) {
+	if c == nil || md == nil || c.AST == nil || len(md.FaceMetas) != 2 {
+		return
+	}
+	names := []string{md.Name, md.FaceMetas[0].Name, md.FaceMetas[1].Name}
+	for _, n := range []string{md.FaceMetas[0].Name, md.FaceMetas[1].Name} {
+		if i := strings.Index(n, ","); i > 0 {
+			names = append(names, n[:i])
+		}
+	}
+	front, back, ok := gameengine.SplitFaceAbilities(c.AST, md.FaceMetas[0].OracleText, md.FaceMetas[1].OracleText, names)
+	if !ok {
+		return
+	}
+	faces := make([]gameengine.CardFace, 2)
+	for i, fm := range md.FaceMetas {
+		faces[i] = gameengine.CardFace{
+			Name:      fm.Name,
+			TypeLine:  strings.ToLower(fm.TypeLine),
+			Types:     parseTypes(fm.TypeLine),
+			Power:     fm.Power,
+			Toughness: fm.Toughness,
+			Colors:    append([]string(nil), fm.Colors...),
+		}
+	}
+	faces[0].AST, faces[1].AST = front, back
+	if len(faces[0].Colors) == 0 && len(c.Colors) > 0 {
+		// oracle-cards omits a face's colours when they equal the card's.
+		faces[0].Colors = append([]string(nil), c.Colors...)
+	}
+	c.Faces = faces
+	c.FaceLayout = md.Layout
+	c.AST = front
+	c.TypeLine = faces[0].TypeLine
+	if len(faces[0].Types) > 0 {
+		c.Types = append([]string(nil), faces[0].Types...)
+	}
+	c.BasePower, c.BaseToughness = faces[0].Power, faces[0].Toughness
+	c.Colors = append([]string(nil), faces[0].Colors...)
 }
 
 // CloneLibrary returns a deep copy of a source library. Callers create

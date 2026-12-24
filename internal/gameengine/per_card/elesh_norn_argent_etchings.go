@@ -327,26 +327,26 @@ func eleshNornEtchingsSagaChapter(gs *gameengine.GameState, perm *gameengine.Per
 			"buffed":  buffed,
 		})
 	case 3:
-		destroyed := 0
+		// Collect, then destroy through the canonical path. Ranging over
+		// each Battlefield while MoveCard (and the stale-reference purge)
+		// shifted it listed survivors twice (#1305 harness seed 865; the
+		// same shape as the Amalia wipe fixed in #1311).
+		var victims []*gameengine.Permanent
 		for _, s := range gs.Seats {
 			if s == nil {
 				continue
 			}
-			var survivors []*gameengine.Permanent
 			for _, p := range s.Battlefield {
 				if p == nil || p.Card == nil || p == perm {
-					survivors = append(survivors, p)
 					continue
 				}
 				if cardHasType(p.Card, "artifact") || cardHasType(p.Card, "land") || cardHasSubtype(p.Card, "phyrexian") {
-					survivors = append(survivors, p)
 					continue
 				}
-				gameengine.MoveCard(gs, p.Card, p.Controller, "battlefield", "graveyard", "etchings_chapter_iii_wipe")
-				destroyed++
+				victims = append(victims, p)
 			}
-			s.Battlefield = survivors
 		}
+		destroyed := gameengine.DestroyPermanents(gs, victims, perm, true)
 		gameengine.TransformPermanent(gs, perm, "etchings_chapter_iii_flip_front")
 		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 			"seat":      perm.Controller,

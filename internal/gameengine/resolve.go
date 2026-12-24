@@ -1875,7 +1875,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 				if flickerYourControl {
 					controlSeat = controllerSeat(src)
 				}
-				FlickerPermanent(gs, t.Permanent, controlSeat)
+				flickerPermanentFace(gs, t.Permanent, controlSeat, exileFlickerTransformed(src))
 				anyExiled = true
 				continue
 			}

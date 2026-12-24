@@ -162,6 +162,15 @@ func TransformPermanent(gs *GameState, p *Permanent, reason string) bool {
 		}
 		toName = p.BackFaceName
 	}
+	// #1305 — the whole face turns over (CR 712.8: each face has its own
+	// set of characteristics), not only the abilities.
+	if p.Card.IsTransformingDFC() {
+		if targetFront {
+			applyCardFace(p.Card, 0)
+		} else {
+			applyCardFace(p.Card, 1)
+		}
+	}
 	p.Transformed = !p.Transformed
 	// §712.8 — new timestamp.
 	p.Timestamp = gs.NextTimestamp()
@@ -384,6 +393,9 @@ func RevertTransformedDFCToFrontFace(gs *GameState, p *Permanent) {
 	p.Card.AST = p.FrontFaceAST
 	if p.FrontFaceName != "" {
 		p.Card.Name = p.FrontFaceName
+	}
+	if p.Card.IsTransformingDFC() {
+		applyCardFace(p.Card, 0) // #1305
 	}
 	p.Transformed = false
 	p.Card.ActiveFace = 0
