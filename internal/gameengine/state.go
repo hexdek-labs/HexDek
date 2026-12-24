@@ -690,6 +690,10 @@ type GameState struct {
 	// re-running the engine policy pick. Set/restored by ResolveStackTop
 	// around each resolution frame; transient, never serialized or cloned.
 	announcedTargets []Target
+
+	// speculativeTapDepth > 0 while SpeculativeManaTap runs a tap: a
+	// painful land tap defers its cost until the mana is spent (#1280).
+	speculativeTapDepth int
 }
 
 // Day/Night state constants (CR §726).
@@ -1779,6 +1783,16 @@ type Card struct {
 	// and repeated strings.Contains across colors.
 	ProducedColorsMask  uint8
 	ProducedColorsReady bool
+
+	// #1280 — the land's plain-tap mana profile (land_mana_profile.go),
+	// cached against the AST it was read from, and the owner's commander
+	// colour identity (stamped by SetupCommanderGame) for "any color in
+	// your commander's color identity" abilities.
+	landProfile            landManaProfile
+	landProfileAST         *gameast.CardAST
+	landProfileReady       bool
+	commanderIdentity      uint8
+	commanderIdentityKnown bool
 
 	// r157 — ProducedColorsMask is DERIVED from OracleTextLower and
 	// TypeLineLower, so it inherited their staleness: Search for Azcanta

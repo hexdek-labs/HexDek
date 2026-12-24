@@ -62,8 +62,19 @@ func SpeculativeManaTap(gs *GameState, seat *Seat, p *Permanent, tap func() bool
 	restricted := len(pool.Restricted)
 	life, hand, lib := seat.Life, len(seat.Hand), len(seat.Library)
 	stack := len(gs.Stack)
+	gs.speculativeTapDepth++
 	ok := tap()
+	gs.speculativeTapDepth--
 	clearSpeculativeTap(p)
+	recorded := false
+	// #1280 — a painful land tap defers its life/damage while speculative
+	// (chargeLandTapPain). If this tap is not recorded as undoable, the
+	// mana is committed: charge it now.
+	defer func() {
+		if !recorded {
+			settlePendingTapPain(gs, seat, p, true)
+		}
+	}()
 	if !ok || !p.Tapped || p.Controller != seat.Idx {
 		return ok
 	}
@@ -93,6 +104,7 @@ func SpeculativeManaTap(gs *GameState, seat *Seat, p *Permanent, tap func() bool
 			p.Flags[speculativeTapFlagKeys[i]] = n
 		}
 	}
+	recorded = true
 	return ok
 }
 
@@ -130,6 +142,7 @@ func ReleaseSpeculativeMana(gs *GameState) {
 			}
 			clearSpeculativeTap(p)
 			if !p.Tapped || p.Controller != seat.Idx || seat.Mana == nil {
+				settlePendingTapPain(gs, seat, p, true)
 				continue
 			}
 			pool := seat.Mana
@@ -142,8 +155,11 @@ func ReleaseSpeculativeMana(gs *GameState) {
 				}
 			}
 			if !covered {
+				// The mana was spent: the deferred pain is due.
+				settlePendingTapPain(gs, seat, p, true)
 				continue
 			}
+			settlePendingTapPain(gs, seat, p, false)
 			pool.W -= want[0]
 			pool.U -= want[1]
 			pool.B -= want[2]
