@@ -482,6 +482,12 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	if availMana < totalCost {
 		return &CastError{Reason: "insufficient_mana"}
 	}
+	// CR 202.1a / 107.4a — every coloured pip needs mana of its colour.
+	// Hand casts gate on this in the castable list; the command zone had
+	// no gate, so a {G}{U}{R} commander was cast off Mountains.
+	if !CanSupplyColoredPips(p, cmdr) {
+		return &CastError{Reason: "insufficient_colored_mana"}
+	}
 	// Pay the cost — typed pool first, then legacy.
 	spellType := "creature"
 	if !PayGenericCost(gs, seat, totalCost, spellType, "commander_cast", commanderName) {

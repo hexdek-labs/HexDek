@@ -40,7 +40,10 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 	if spell != nil {
 		want = ParseCostRequirements(spell.ManaCostString).Pure
 	} else {
-		for _, card := range seat.Hand {
+		// The command zone counts too: a commander's pips are checked
+		// when it is cast, so a dual land should pick a colour it needs.
+		candidates := append(append([]*Card(nil), seat.Hand...), seat.CommandZone...)
+		for _, card := range candidates {
 			if card == nil {
 				continue
 			}
