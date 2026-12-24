@@ -49,7 +49,7 @@ func registerKeywordGrantStatics(gs *GameState, p *Permanent) {
 			continue
 		}
 		kw = strings.ToLower(strings.TrimSpace(kw))
-		if kw == "" || !attachmentGrantableKeywords[kw] {
+		if kw == "" || !creatureAnthemKeyword(kw) {
 			continue // skip non-evergreen / unrecognized keywords
 		}
 		other := false
@@ -69,5 +69,57 @@ func registerKeywordGrantStatics(gs *GameState, p *Permanent) {
 			return true
 		}
 		registerKeywordGrant(gs, p, kw, "ast-kw-anthem-"+disc+"-"+kw, pred)
+	}
+	registerPermanentsHaveKeywordStatics(gs, p)
+}
+
+// anthemExtraKeywords are keyword abilities a creature anthem can grant
+// beyond the attachment-buff evergreen list; each one's mechanic reads
+// the layer-aware keyword query (keywordActive), so the grant takes
+// effect: melee (Adriana, Captain of the Guard), wither (Massacre Girl,
+// Known Killer), prowess, exalted, extort, myriad (#1399).
+var anthemExtraKeywords = map[string]bool{
+	"melee": true, "wither": true, "prowess": true, "exalted": true,
+	"extort": true, "myriad": true, "flanking": true,
+}
+
+func creatureAnthemKeyword(kw string) bool {
+	return attachmentGrantableKeywords[kw] || anthemExtraKeywords[kw]
+}
+
+// registerPermanentsHaveKeywordStatics handles the permanents_have_keyword
+// kind, "creatures you control have <keyword>" (18 rows; Massacre Girl,
+// Known Killer's wither). It had no handler, so the keyword was never
+// granted. Args: [scope, keyword...]. Only the creature scope is applied:
+// registerKeywordGrant grants to creatures, and "artifacts/lands/other
+// permanents you control have …" also covers noncreatures.
+func registerPermanentsHaveKeywordStatics(gs *GameState, p *Permanent) {
+	src := p
+	for i, ab := range p.Card.AST.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil || st.Modification.ModKind != "permanents_have_keyword" || st.Condition != nil {
+			continue
+		}
+		args := st.Modification.Args
+		if len(args) < 2 {
+			continue
+		}
+		if scope, _ := args[0].(string); scope != "creatures" {
+			continue
+		}
+		for j, a := range args[1:] {
+			kw, ok := a.(string)
+			if !ok {
+				continue
+			}
+			kw = strings.ToLower(strings.TrimSpace(kw))
+			if kw == "" || !creatureAnthemKeyword(kw) {
+				continue
+			}
+			pred := func(_ *GameState, t *Permanent) bool {
+				return t != nil && t.Controller == src.Controller
+			}
+			registerKeywordGrant(gs, p, kw, "ast-have-kw-"+itoaLayers(i)+"-"+itoaLayers(j)+"-"+kw, pred)
+		}
 	}
 }
