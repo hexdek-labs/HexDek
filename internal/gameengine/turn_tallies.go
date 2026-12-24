@@ -14,6 +14,7 @@ var seatTurnFlagKeys = [...]string{
 	"spells_cast_this_turn",
 	"damage_taken_this_turn",
 	"attacked_this_turn",
+	flagAttackersThisTurn,
 	"creature_dealt_combat_damage_to_player",
 }
 

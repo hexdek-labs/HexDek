@@ -1606,6 +1606,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			grantRemainsExiled(gs, src, argText)
 			break
 		}
+		// #1276 — a hideaway card's "play the exiled card" names the card
+		// its hideaway trigger exiled, never the top of the library.
+		if resolveHideawayPlay(gs, src, argText) {
+			break
+		}
 		// "You may cast that card this turn" after a clause that DID exile
 		// (Territorial Bruntar, Feral Encounter, Nahiri's Warcrafting …):
 		// grant those cards instead of exiling a further card off the

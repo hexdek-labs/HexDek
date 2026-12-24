@@ -153,6 +153,8 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 		// hand card sharing a creature type (doubler-routed). ApplyAmplify had
 		// no caller — amplify was inert.
 		ApplyAmplifyETB(gs, perm)
+		// CR 702.75 — Hideaway (#1276): ApplyHideaway had no caller.
+		ApplyHideawayETB(gs, perm)
 	}
 
 	// CR §613 — register the entering permanent's continuous effects: named

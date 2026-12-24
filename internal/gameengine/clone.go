@@ -66,6 +66,9 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 		if p.OriginalCard != nil {
 			cp.OriginalCard = cloneCard(p.OriginalCard)
 		}
+		if p.HideawayCard != nil {
+			cp.HideawayCard = cloneCard(p.HideawayCard)
+		}
 		if p.Counters != nil {
 			cp.Counters = make(map[string]int, len(p.Counters))
 			for k, v := range p.Counters {

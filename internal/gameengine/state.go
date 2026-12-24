@@ -2135,6 +2135,10 @@ type Permanent struct {
 	// ExiledByTimestamp set to this permanent's Timestamp.
 	LinkedExile []*Card
 
+	// HideawayCard is the card this permanent's hideaway trigger exiled
+	// (CR 702.75), for its "play the exiled card" ability (#1276).
+	HideawayCard *Card
+
 	// -----------------------------------------------------------------
 	// InstanceID Phase 3 (docs/instanceid-system-v2-r60.md §4.2 + §7).
 	// Source-held exile linkage by InstanceID. Coexists with LinkedExile

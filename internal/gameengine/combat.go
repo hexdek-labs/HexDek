@@ -761,6 +761,7 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 			seat.Flags = map[string]int{}
 		}
 		seat.Flags["attacked_this_turn"] = 1
+		seat.Flags[flagAttackersThisTurn] += len(declared)
 		seat.Turn.Attacked = true
 
 		pairs := make([]map[string]interface{}, 0, len(declared))

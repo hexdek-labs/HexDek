@@ -2622,6 +2622,12 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 				continue
 			}
 
+			// A hideaway "play the exiled card" ability that would do
+			// nothing now: no hidden card left, or its condition fails.
+			if !gameengine.HideawayPlayUseful(gs, perm, idx) {
+				continue
+			}
+
 			// Tap-cost check: can't tap an already-tapped permanent.
 			if act.Cost.Tap && perm.Tapped {
 				continue

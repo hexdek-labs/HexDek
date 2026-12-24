@@ -267,8 +267,12 @@ func CreateOffspringToken(gs *GameState, parent *Permanent) {
 // one face down, and put the rest on the bottom of your library in a
 // random order.
 
-// ApplyHideaway exiles one of the top N cards face-down and puts the rest
-// on the bottom of the library in random order.
+// ApplyHideaway exiles one of the top N cards and puts the rest on the
+// bottom of the library in random order, linking the exiled card to perm
+// (Permanent.HideawayCard) for its "play the exiled card" ability
+// (hideaway.go, #1276). The card is not flagged Card.FaceDown: that flag
+// means a face-down 2/2 on the battlefield, and would follow the card
+// when it is played.
 func ApplyHideaway(gs *GameState, perm *Permanent, n int) {
 	if gs == nil || perm == nil || n <= 0 {
 		return
@@ -281,40 +285,43 @@ func ApplyHideaway(gs *GameState, perm *Permanent, n int) {
 	if seat == nil || len(seat.Library) == 0 {
 		return
 	}
-
-	// Look at top N.
-	lookCount := n
-	if lookCount > len(seat.Library) {
-		lookCount = len(seat.Library)
-	}
-	looked := make([]*Card, lookCount)
-	copy(looked, seat.Library[:lookCount])
-	seat.Library = seat.Library[lookCount:]
-
-	if len(looked) == 0 {
+	lookCount := min(n, len(seat.Library))
+	looked := append([]*Card(nil), seat.Library[:lookCount]...)
+	chosen := hideawayPick(looked)
+	if chosen == nil {
 		return
 	}
-
-	// Pick the first card to exile face-down (greedy: pick index 0).
-	chosen := looked[0]
-	rest := looked[1:]
-
-	MoveCard(gs, chosen, seatIdx, "library", "exile", "face-down-exile")
-	chosen.FaceDown = true
-
-	// Track the hidden card on the permanent so it can be cast later.
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
+	// Exile the chosen card while it is still in the library so MoveCard
+	// finds it there; then the rest go to the bottom in a random order.
+	MoveCard(gs, chosen, seatIdx, "library", "exile", "hideaway")
+	var rest []*Card
+	for _, c := range looked {
+		if c != chosen {
+			rest = append(rest, c)
+		}
 	}
-	perm.Flags["hideaway"] = 1
-
-	// Put the rest on the bottom in random order.
+	lib := seat.Library[:0:0]
+	inRest := map[*Card]bool{}
+	for _, c := range rest {
+		inRest[c] = true
+	}
+	for _, c := range seat.Library {
+		if !inRest[c] {
+			lib = append(lib, c)
+		}
+	}
 	if gs.Rng != nil && len(rest) > 1 {
 		gs.Rng.Shuffle(len(rest), func(i, j int) {
 			rest[i], rest[j] = rest[j], rest[i]
 		})
 	}
-	seat.Library = append(seat.Library, rest...)
+	seat.Library = append(lib, rest...)
+
+	perm.HideawayCard = chosen
+	if perm.Flags == nil {
+		perm.Flags = map[string]int{}
+	}
+	perm.Flags["hideaway"] = 1
 
 	gs.LogEvent(Event{
 		Kind:   "hideaway",
