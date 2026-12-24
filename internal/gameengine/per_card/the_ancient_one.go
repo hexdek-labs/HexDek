@@ -32,6 +32,10 @@ func registerTheAncientOne(r *Registry) {
 	r.OnTrigger("The Ancient One", "combat_begin", theAncientOneRefreshRestriction)
 	r.OnTrigger("The Ancient One", "end_step", theAncientOneRefreshRestriction)
 	r.OnActivated("The Ancient One", theAncientOneActivated)
+	// The handler is the whole {2}{U}{B} ability (loot + the mill trigger);
+	// without this the parsed draw-then-discard ran too and one activation
+	// looted twice (tape r3 g204 #526-#534).
+	r.OwnsActivatedEffect("The Ancient One")
 }
 
 func theAncientOneETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

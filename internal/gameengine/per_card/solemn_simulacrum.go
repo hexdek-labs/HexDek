@@ -17,17 +17,9 @@ import (
 // Implementation:
 //   - OnETB: tutor for basic land → battlefield tapped. Reuses
 //     pickFirstBasicLand + shuffleLibraryPerCard helpers.
-//   - OnETB also registers a `would_die` REPLACEMENT effect that
-//     observes Solemn's own death and draws a card immediately. The
-//     creature_dies trigger path (which fans out to per_card OnTrigger
-//     handlers) walks seat.Battlefield; by the time it fires Solemn
-//     has been removed, so the trigger would never reach a per_card
-//     handler keyed to Solemn herself. The `would_die` replacement
-//     fires BEFORE removePermanent (zone_change.go:84 and sba.go's
-//     destroyPermSBA), so Solemn is still on the battlefield when
-//     the observation lands. The replacement does not mutate the
-//     event — it's purely an observation hook. UnregisterReplacements-
-//     ForPermanent auto-cleans on LTB.
+//   - The dies draw is the parsed AST trigger ("When this creature
+//     dies, you may draw a card"). An earlier would_die replacement
+//     here drew as well, so the death drew twice.
 //
 // Hat policy on both "you may" riders: always opt in. Both clauses
 // are monotone upside across every archetype the engine scores.
@@ -56,8 +48,9 @@ func solemnSimulacrumETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 	shuffleLibraryPerCard(gs, seat)
 
-	// Register the dies-draw via would_die replacement.
-	registerSolemnSimulacrumDiesReplacement(gs, perm)
+	// The dies draw is the parsed "when this creature dies, you may draw a
+	// card" trigger. The old would_die replacement here drew as well, so
+	// Solemn drew two cards on death (tape r3 g202 #970-#984).
 
 	if land != nil {
 		emit(gs, slug, "Solemn Simulacrum", map[string]interface{}{
@@ -69,29 +62,4 @@ func solemnSimulacrumETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 			"seat": seat,
 		})
 	}
-}
-
-func registerSolemnSimulacrumDiesReplacement(gs *gameengine.GameState, sj *gameengine.Permanent) {
-	if gs == nil || sj == nil {
-		return
-	}
-	controller := sj.Controller
-	gs.RegisterReplacement(&gameengine.ReplacementEffect{
-		EventType:      "would_die",
-		HandlerID:      "solemn_simulacrum:dies_draw:" + sj.Card.DisplayName(),
-		SourcePerm:     sj,
-		ControllerSeat: controller,
-		Timestamp:      sj.Timestamp,
-		Category:       gameengine.CategoryOther,
-		Applies: func(gs *gameengine.GameState, ev *gameengine.ReplEvent) bool {
-			return ev != nil && ev.TargetPerm == sj
-		},
-		ApplyFn: func(gs *gameengine.GameState, ev *gameengine.ReplEvent) {
-			drawOne(gs, controller, "Solemn Simulacrum")
-			emit(gs, "solemn_simulacrum_dies", "Solemn Simulacrum", map[string]interface{}{
-				"seat": controller,
-				"drew": 1,
-			})
-		},
-	})
 }
