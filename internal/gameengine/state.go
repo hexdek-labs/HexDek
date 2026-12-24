@@ -124,6 +124,12 @@ type GameState struct {
 	// defaultEventRingSize. Ignored under other policies.
 	EventRingSize int
 
+	// EventTap, when non-nil, is called after every LogEvent with the live
+	// state, so a recorder (cmd/hexdek-tape) can snapshot the board right
+	// after each action. Not copied by CloneForRollout: rollout games never
+	// reach the tap. Must not mutate gs.
+	EventTap func(gs *GameState, ev *Event)
+
 	// Cards points at the loaded corpus. Resolver handlers reach in via
 	// Cards.Get(name) when they need to spawn token cards or reveal cards.
 	Cards *astload.Corpus
@@ -1012,6 +1018,9 @@ func (gs *GameState) LogEvent(ev Event) {
 			gs.EventLog = append(gs.EventLog, ev)
 			evPtr = &gs.EventLog[len(gs.EventLog)-1]
 		}
+	}
+	if gs.EventTap != nil {
+		gs.EventTap(gs, evPtr)
 	}
 	if len(gs.Seats) == 0 {
 		return
