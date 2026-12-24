@@ -1,6 +1,10 @@
 package tournament
 
-import "github.com/hexdek/hexdek/internal/gameengine"
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameengine"
+)
 
 // Use the land planner when the ordinary castable list can be planned
 // completely. Preserve the existing funding path for other casting modes and
@@ -11,6 +15,14 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 	}
 	for _, card := range seat.Graveyard {
 		if gameengine.HasEscape(card) || gameengine.HasFlashback(card) {
+			return false
+		}
+	}
+	// A card castable from exile under a grant goes through CastFromZone
+	// (exileGrantCandidates, #1325), which the land planner doesn't fund.
+	for card, grant := range gs.ZoneCastGrants {
+		if card != nil && grant != nil && strings.EqualFold(grant.Zone, gameengine.ZoneExile) &&
+			(grant.RequireController < 0 || grant.RequireController == seat.Idx) {
 			return false
 		}
 	}

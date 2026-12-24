@@ -1697,6 +1697,12 @@ type Card struct {
 	// was unreachable in 194 of 1,758 live decks.
 	CastingEscape bool
 
+	// CastingZoneGrant marks a card the main-phase driver offers from exile
+	// under a ZoneCastGrant (impulse draw, "you may cast that card",
+	// hideaway), routed to CastFromZone (#1325). Transient, like
+	// CastingFlashback.
+	CastingZoneGrant bool
+
 	// IsCopy is true for card objects that were created as copies of other
 	// cards (Fork, Twinflame, storm copies). CR §707.10: a copy of a spell
 	// ceases to exist in any zone other than the stack. CR §704.5e: a copy
