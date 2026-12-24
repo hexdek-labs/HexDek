@@ -731,6 +731,7 @@
 702.74	66d9370ab2c8	Evoke
 702.74a	483f39e9dff7	Evoke
 702.75	17799c02d5e8	Hideaway
+702.75b	762aa6cbf48c	Hideaway
 702.76	c898d2f955c8	Prowl
 702.76a	47e472237000	Prowl
 702.77	fdba34fd68ac	Reinforce
