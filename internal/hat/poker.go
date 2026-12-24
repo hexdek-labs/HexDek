@@ -400,8 +400,9 @@ func (h *PokerHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, hand []
 		}
 	}
 
-	// First mulligan only (hand size = 7 means no mulligans taken yet).
-	if len(hand) < 7 {
+	// Only while keeping would still be a full seven. len(hand) is always
+	// seven on a London redraw, so it cannot be the test (#1197).
+	if gameengine.OpeningHandKeepSize(gs, seatIdx, hand) < 7 {
 		return false
 	}
 

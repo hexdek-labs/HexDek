@@ -71,8 +71,9 @@ func (*GreedyHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, hand []*
 			}
 		}
 	}
-	// Mulligan if 0-1 lands and haven't mulliganed yet (hand size = 7).
-	if landCount <= 1 && len(hand) >= 7 {
+	// Mulligan if 0-1 lands and keeping would still be a full seven.
+	// len(hand) is always seven on a London redraw (#1197).
+	if landCount <= 1 && gameengine.OpeningHandKeepSize(gs, seatIdx, hand) >= 7 {
 		return true
 	}
 	return false

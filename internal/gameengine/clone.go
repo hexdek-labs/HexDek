@@ -145,6 +145,7 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 			SkipUntapStep:          s.SkipUntapStep,
 			ControlledBy:           s.ControlledBy,
 			CompanionMoved:         s.CompanionMoved,
+			MulliganBottomPending:  s.MulliganBottomPending,
 		}
 		// LossDetail is a pointer: copy the value so clone and original
 		// can't alias each other's structured loss cause.
