@@ -26,6 +26,19 @@ func TestKarona_EachUpkeep_GainsControlAndUntaps(t *testing.T) {
 	}
 }
 
+func TestKarona_StunCounterPreventsUntapButNotControlChange(t *testing.T) {
+	gs := newGame(t, 2)
+	karona := addPerm(gs, 0, "Karona, False God", "creature", "avatar")
+	karona.Tapped = true
+	karona.Counters = map[string]int{"stun": 1}
+
+	karonaUpkeep(gs, karona, map[string]interface{}{"active_seat": 1})
+
+	if !karona.Tapped || karona.Counters["stun"] != 0 || karona.Controller != 1 {
+		t.Fatal("Karona should spend its stun counter, stay tapped, and change controllers")
+	}
+}
+
 func TestKarona_ControllersOwnUpkeep_JustUntaps(t *testing.T) {
 	gs := newGame(t, 2)
 	karona := addPerm(gs, 0, "Karona, False God", "creature", "avatar")
