@@ -29,6 +29,9 @@ func init() {
 func registerMikaeusTheLunarch(r *Registry) {
 	r.OnETB("Mikaeus, the Lunarch", mikaeusLunarchETB)
 	r.OnActivated("Mikaeus, the Lunarch", mikaeusLunarchActivate)
+	// #1372 — both {T} abilities are done by the handler; the parsed
+	// effects did them a second time.
+	r.OwnsActivatedEffect("Mikaeus, the Lunarch", 1, 2)
 }
 
 func mikaeusLunarchETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -57,6 +60,9 @@ func mikaeusLunarchETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 }
 
 func mikaeusLunarchActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the dispatcher passes the AST ability index; this handler
+	// numbers the card's activated abilities from 0.
+	abilityIdx = activatedOrdinal(src, abilityIdx)
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}

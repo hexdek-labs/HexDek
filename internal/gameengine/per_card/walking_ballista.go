@@ -32,6 +32,9 @@ import (
 func registerWalkingBallista(r *Registry) {
 	r.OnETB("Walking Ballista", walkingBallistaETB)
 	r.OnActivated("Walking Ballista", walkingBallistaActivate)
+	// #1372 — "{4}: put a +1/+1 counter" (AST index 1) is done by the
+	// handler; the parsed effect added a second counter.
+	r.OwnsActivatedEffect("Walking Ballista", 1)
 }
 
 func walkingBallistaETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -70,6 +73,9 @@ func walkingBallistaETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 }
 
 func walkingBallistaActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the dispatcher passes the AST ability index; this handler
+	// numbers the card's activated abilities from 0.
+	abilityIdx = activatedOrdinal(src, abilityIdx)
 	if gs == nil || src == nil {
 		return
 	}

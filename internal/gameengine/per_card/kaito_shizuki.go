@@ -34,6 +34,9 @@ func registerKaitoShizuki(r *Registry) {
 	r.OnETB("Kaito Shizuki", kaitoShizukiETB)
 	r.OnTrigger("Kaito Shizuki", "end_step", kaitoShizukiEndStep)
 	r.OnActivated("Kaito Shizuki", kaitoShizukiActivate)
+	// #1372 — the handler does each loyalty ability (the parsed +1 never
+	// discards); the engine pays the loyalty cost.
+	r.OwnsActivatedEffect("Kaito Shizuki", 1, 2, 3)
 }
 
 func kaitoShizukiETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -78,22 +81,25 @@ func kaitoShizukiEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, c
 }
 
 func kaitoShizukiActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the dispatcher passes the AST ability index; this handler
+	// numbers the card's activated abilities from 0.
+	abilityIdx = activatedOrdinal(src, abilityIdx)
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
 	switch abilityIdx {
 	case 0:
-		kaitoShizukiPlusOne(gs, src)
+		kaitoShizukiPlusOne(gs, src, activationCostsPaid(ctx))
 	case 1:
-		kaitoShizukiMinusTwo(gs, src)
+		kaitoShizukiMinusTwo(gs, src, activationCostsPaid(ctx))
 	case 2:
-		kaitoShizukiMinusSeven(gs, src)
+		kaitoShizukiMinusSeven(gs, src, activationCostsPaid(ctx))
 	}
 }
 
-func kaitoShizukiPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
+func kaitoShizukiPlusOne(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "kaito_plus1_draw_maybe_discard"
-	src.AddCounter("loyalty", 1)
+	addLoyaltyUnlessPaid(src, 1, loyaltyPaid)
 	seat := gs.Seats[src.Controller]
 	if seat == nil {
 		return
@@ -131,9 +137,9 @@ func kaitoShizukiPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
 	})
 }
 
-func kaitoShizukiMinusTwo(gs *gameengine.GameState, src *gameengine.Permanent) {
+func kaitoShizukiMinusTwo(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "kaito_minus2_ninja_token"
-	src.AddCounter("loyalty", -2)
+	addLoyaltyUnlessPaid(src, -2, loyaltyPaid)
 	token := &gameengine.Card{
 		Name:          "Ninja Token",
 		Owner:         src.Controller,
@@ -156,9 +162,9 @@ func kaitoShizukiMinusTwo(gs *gameengine.GameState, src *gameengine.Permanent) {
 	})
 }
 
-func kaitoShizukiMinusSeven(gs *gameengine.GameState, src *gameengine.Permanent) {
+func kaitoShizukiMinusSeven(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "kaito_minus7_emblem"
-	src.AddCounter("loyalty", -7)
+	addLoyaltyUnlessPaid(src, -7, loyaltyPaid)
 	seat := gs.Seats[src.Controller]
 	if seat != nil {
 		if seat.Flags == nil {

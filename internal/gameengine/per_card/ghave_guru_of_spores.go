@@ -37,9 +37,15 @@ import (
 //     her body and feed activation 0 again).
 func registerGhaveGuruOfSpores(r *Registry) {
 	r.OnActivated("Ghave, Guru of Spores", ghaveActivate)
+	// #1372 — the Saproling ability (AST index 1) is done by the handler;
+	// the parsed effect made a second Saproling.
+	r.OwnsActivatedEffect("Ghave, Guru of Spores", 1)
 }
 
 func ghaveActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the dispatcher passes the AST ability index; this handler
+	// numbers the card's activated abilities from 0.
+	abilityIdx = activatedOrdinal(src, abilityIdx)
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
@@ -47,6 +53,12 @@ func ghaveActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityI
 	case 0:
 		ghaveCounterToToken(gs, src, ctx)
 	case 1:
+		// #1372 — when the engine activated it, it already sacrificed the
+		// creature and resolves the parsed "+1/+1 counter on target
+		// creature"; doing it here sacrificed a second creature.
+		if activationCostsPaid(ctx) {
+			return
+		}
 		ghaveSacForCounter(gs, src, ctx)
 	}
 }

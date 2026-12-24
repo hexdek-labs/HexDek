@@ -36,6 +36,12 @@ func drafnaActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
+	// #1372 — this is the "{3}, {T}: Copy target artifact spell" ability;
+	// the {1}{U} bounce is left to its parsed effect (activating it made a
+	// token copy).
+	if src.Card.AST != nil && activatedOrdinal(src, abilityIdx) != 1 {
+		return
+	}
 	seat := src.Controller
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
