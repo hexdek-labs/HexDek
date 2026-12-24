@@ -977,6 +977,14 @@ func countControlledByType(gs *GameState, seat int, filter string) int {
 
 func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 	amount, _ := evalNumber(gs, src, &e.Amount)
+	if e.FromReferent {
+		// "That creature deals damage equal to its power to each other
+		// creature" (Too Greedily, Too Deep): the creature the previous
+		// effect acted on is the source of the damage (#1290).
+		if p := chainReferentPermanent(gs); p != nil {
+			src = p
+		}
+	}
 	if amount <= 0 {
 		return
 	}
@@ -999,9 +1007,14 @@ func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 		// can override this via ChooseDamageDistribution in the future.
 		distributeDamage(gs, src, targets, amount)
 	} else {
+		dealt := 0
 		for _, t := range targets {
-			applyDamage(gs, src, t, amount)
+			dealt += applyDamage(gs, src, t, amount)
 		}
+		// #1290 — "you gain life equal to the damage dealt this way" /
+		// "… and you gain that much life".
+		chainAddDamage(gs, dealt)
+		chainSetAmount(gs, dealt)
 	}
 }
 
@@ -1559,6 +1572,8 @@ func resolveGainLife(gs *GameState, src *Permanent, e *gameast.GainLife) {
 			targets = []Target{{Kind: TargetKindSeat, Seat: src.Controller}}
 		}
 	}
+	totalGained := 0
+	defer func() { chainSetAmount(gs, totalGained) }()
 	for _, t := range targets {
 		seat, ok := seatFromTarget(t)
 		if !ok {
@@ -1572,6 +1587,7 @@ func resolveGainLife(gs *GameState, src *Permanent, e *gameast.GainLife) {
 		if gained <= 0 {
 			continue
 		}
+		totalGained += gained
 		gs.LogEvent(Event{
 			Kind:   "gain_life",
 			Seat:   controllerSeat(src),
@@ -1630,6 +1646,12 @@ func resolveLoseLife(gs *GameState, src *Permanent, e *gameast.LoseLife) {
 			}
 		}
 	}
+	// #1290 — "you gain life equal to the life lost this way".
+	totalLost := 0
+	defer func() {
+		chainAddLifeLost(gs, totalLost)
+		chainSetAmount(gs, totalLost)
+	}()
 	for _, t := range targets {
 		seat, ok := seatFromTarget(t)
 		if !ok {
@@ -1652,6 +1674,7 @@ func resolveLoseLife(gs *GameState, src *Permanent, e *gameast.LoseLife) {
 		}
 		beforeLife := gs.Seats[seat].Life
 		gs.Seats[seat].Life -= modified
+		totalLost += modified
 		gs.LogEvent(Event{
 			Kind:   "lose_life",
 			Seat:   controllerSeat(src),
@@ -1746,6 +1769,7 @@ func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 			permanents = append(permanents, target.Permanent)
 		}
 	}
+	chainRecordPerms(gs, permanents) // #1290: "that permanent's mana value"
 	anyDestroyed := DestroyPermanents(gs, permanents, src, true) > 0
 	reportEffectOutcome(gs, anyDestroyed)
 }
@@ -1837,6 +1861,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			if t.Permanent == nil {
 				continue
 			}
+			chainRecordPerms(gs, []*Permanent{t.Permanent}) // #1290
 			if isFlicker && t.Permanent.Card != nil {
 				controlSeat := t.Permanent.Card.Owner
 				if flickerYourControl {
@@ -1986,6 +2011,7 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 		// Route through BouncePermanent which runs commander redirect
 		// (§903.9b) and fires LTB triggers. Its bool return is the r179
 		// success signal.
+		chainRecordPerms(gs, []*Permanent{t.Permanent}) // #1290
 		if BouncePermanent(gs, t.Permanent, src, dest) {
 			anyBounced = true
 		}
@@ -2201,6 +2227,7 @@ func exileFromGraveyard(gs *GameState, src *Permanent, e *gameast.Exile) bool {
 			continue
 		}
 		for _, c := range picks {
+			chainRecordCard(gs, c) // #1290
 			MoveCard(gs, c, searchSeat, "graveyard", "exile", "exile-from-gy")
 		}
 		return true
@@ -2460,6 +2487,9 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		// after — so a §603.10 look-back trigger whose source already
 		// left, or a §614 replacement that saved it, reports FAILURE.
 		wasOnField := permanentOnBattlefield(gs, src)
+		if wasOnField {
+			chainRecordSacrificed(gs, src) // #1290
+		}
 		SacrificePermanent(gs, src, sourceName(src))
 		reportEffectOutcome(gs, wasOnField && !permanentOnBattlefield(gs, src))
 		return
@@ -2539,6 +2569,7 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 			continue
 		}
 		anySacrificed = true
+		chainRecordSacrificed(gs, victim) // #1290: "the sacrificed creature's power"
 		// Route through SacrificePermanent which runs §614 replacement
 		// effects, fires dies/LTB triggers, and handles commander redirect.
 		// Sacrifice bypasses indestructible per CR §701.21a.
@@ -3632,6 +3663,7 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 	gs.Seats[seat].Battlefield = append(gs.Seats[seat].Battlefield, p)
 	RegisterReplacementsForPermanent(gs, p)
 	FirePermanentETBTriggers(gs, p)
+	chainRecordPerms(gs, []*Permanent{p}) // #1290: "that creature deals damage equal to its power"
 	gs.LogEvent(Event{
 		Kind:   "reanimate",
 		Seat:   seat,

@@ -376,7 +376,9 @@ func verifyCanonicalCards(t *testing.T, c *Corpus) {
 
 	// Gray Merchant of Asphodel — Triggered + Static. The Triggered effect is
 	// an UnknownEffect (parser didn't structure the devotion-scaling yet).
-	// The Static carries a spell_effect → GainLife with amount="var".
+	// The Static carries a spell_effect → GainLife whose exported amount
+	// "var" the loader binds to life_lost_this_way (#1290; this used to
+	// assert the raw "var", which the engine evaluated to 0).
 	gm, ok := c.Get("Gray Merchant of Asphodel")
 	if !ok {
 		t.Fatalf("Gray Merchant of Asphodel not found")
@@ -386,8 +388,8 @@ func verifyCanonicalCards(t *testing.T, c *Corpus) {
 	} else if s, ok := gm.Abilities[1].(*gameast.Static); ok {
 		if s.Modification != nil && isSpellEffectKind(s.Modification.ModKind) && len(s.Modification.Args) > 0 {
 			if gl, ok := s.Modification.Args[0].(*gameast.GainLife); ok {
-				if v, ok := gl.Amount.StrVal(); !ok || v != "var" {
-					t.Errorf("Gray Merchant GainLife amount: expected StrVal 'var', got (%q, %v)", v, ok)
+				if sa, ok := gl.Amount.ScalingVal(); !ok || sa.ScalingKind != "life_lost_this_way" {
+					t.Errorf("Gray Merchant GainLife amount: expected scaling life_lost_this_way, got %+v", gl.Amount)
 				}
 			} else {
 				t.Errorf("Gray Merchant: ability 1 args[0] expected *GainLife, got %T", s.Modification.Args[0])

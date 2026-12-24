@@ -82,7 +82,19 @@ func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful b
 		if isPlayerFilter(f) {
 			return allPlayerTargets(gs, f, srcSeat)
 		}
-		return allPermanentTargets(gs, f, srcSeat)
+		out := allPermanentTargets(gs, f, srcSeat)
+		if src != nil && (f.Base == "other" || f.Base == "another") {
+			// "each other creature": never the source itself (#1290 —
+			// Too Greedily, Too Deep's creature hit itself).
+			kept := out[:0]
+			for _, t := range out {
+				if t.Permanent != src {
+					kept = append(kept, t)
+				}
+			}
+			out = kept
+		}
+		return out
 	case "n", "up_to_n":
 		// CR §115.3 multi-target pick. "Choose two target creatures",
 		// "up to three target permanents", "any number of target X".

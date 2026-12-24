@@ -2826,6 +2826,11 @@ type StackItem struct {
 	EventSeat   int
 	EventAmount int
 
+	// chain is the resolution-scoped record behind "equal to that
+	// permanent's mana value" / "the life lost this way" / "that much"
+	// (effect_chain.go, #1290). Allocated lazily while the item resolves.
+	chain *effectChain
+
 	// Kind discriminates the stack item type for resolution dispatch.
 	// Valid values:
 	//   ""            — legacy: spell (Card != nil, Source == nil) or

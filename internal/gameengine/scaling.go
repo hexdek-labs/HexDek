@@ -112,11 +112,15 @@ func evalNumber(gs *GameState, src *Permanent, n *gameast.NumberOrRef) (int, boo
 //   - cards_in_zone            → count cards in (zone, whose)
 //   - counters_on_self         → read src.Counters[kind]
 //   - life_gained_this_turn    → seat.Turn.LifeGained
-//   - life_lost_this_way       → MVP 0
+//   - life_lost_this_way / damage_dealt_this_way / that_much /
+//     object_stat              → effect_chain.go (#1290)
 //   - raw                      → 0 (parser couldn't structure)
 func evalScaling(gs *GameState, src *Permanent, sa *gameast.ScalingAmount) (int, bool) {
 	if sa == nil {
 		return 0, false
+	}
+	if v, ok := evalChainScaling(gs, src, sa); ok {
+		return v, true
 	}
 	switch sa.ScalingKind {
 	case "literal":
@@ -324,8 +328,6 @@ func evalScaling(gs *GameState, src *Permanent, sa *gameast.ScalingAmount) (int,
 		if seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil {
 			return gs.Seats[seat].Turn.LifeGained, true
 		}
-		return 0, true
-	case "life_lost_this_way":
 		return 0, true
 	case "half_rounded_up":
 		// Half of a value, rounded up. For "loses life equal to half
