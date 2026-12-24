@@ -96,7 +96,7 @@ func millBatchBySeat(gs *GameState, seats []int, countForSeat func(int) int, src
 
 	gs.LogEvent(Event{
 		Kind:   "mill_batch",
-		Seat:   controllerSeat(src),
+		Seat:   millResolutionController(gs, src),
 		Target: -1,
 		Source: sourceName(src),
 		Amount: total,
