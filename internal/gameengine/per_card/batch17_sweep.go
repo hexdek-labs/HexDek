@@ -1303,17 +1303,8 @@ func registerHexingSquelcher(r *Registry) {
 	})
 }
 
-func registerGenerousPlunderer(r *Registry) {
-	r.OnETB("Generous Plunderer", func(gs *gameengine.GameState, perm *gameengine.Permanent) {
-		if gs == nil || perm == nil {
-			return
-		}
-		gameengine.CreateTreasureToken(gs, perm.Controller)
-		emit(gs, "generous_plunderer_etb", "Generous Plunderer", map[string]interface{}{
-			"seat": perm.Controller,
-		})
-	})
-}
+// Generous Plunderer: no handler (#1322). The parsed AST carries the real
+// upkeep trigger; the old OnETB minted a Treasure on entering instead.
 
 func registerJhoiraOfTheGhitu(r *Registry) {
 	r.OnETB("Jhoira of the Ghitu", func(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -1414,6 +1405,5 @@ func registerBatch17Sweep(r *Registry) {
 	registerShaunFatherOfSynths(r)
 	registerScrawlingCrawler(r)
 	registerHexingSquelcher(r)
-	registerGenerousPlunderer(r)
 	registerJhoiraOfTheGhitu(r)
 }
