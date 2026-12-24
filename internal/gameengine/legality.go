@@ -693,6 +693,10 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 			return nil
 		}
 		expected = obs.AbilityManaCost
+		// #1291 — the X chosen for an {X} activation cost is paid too.
+		if obs.Item != nil {
+			expected += obs.Item.ChosenX * ActivationXCount(obs.Ability)
+		}
 	case "cast":
 		expected = obs.BaseCostAtAnnounce
 		if obs.Item != nil {

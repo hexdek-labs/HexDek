@@ -2644,9 +2644,11 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 				continue
 			}
 
-			// Mana cost check.
+			// Mana cost check. An {X} ability needs X >= 1 to do anything
+			// (#1291: X was free, so Soothsaying's {X} ran ~220 times a game).
 			if act.Cost.Mana != nil {
-				if act.Cost.Mana.CMC() > availableMana {
+				need := act.Cost.Mana.CMC() + gameengine.ActivationXCount(act)
+				if need > availableMana {
 					continue
 				}
 			}
