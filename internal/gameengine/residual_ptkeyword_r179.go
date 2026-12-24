@@ -121,6 +121,9 @@ type ptkwPlan struct {
 	Keywords     []string
 	Dur          ptkwDuration
 	Condition    string // the raw text after "as long as"; "" when none
+	// UpTo is N for "[up to] N target creatures [each] get ..." (#1191):
+	// the single-target subject applies to up to N creatures. 0 = one.
+	UpTo int
 }
 
 var (
@@ -158,6 +161,11 @@ var (
 
 	// Trailing " with <keyword>" subject filter.
 	rePTKWWithKw = regexp.MustCompile(`(?i)^(.+?)\s+with\s+([a-z ]+)$`)
+
+	// "up to two target creatures each" / "two target creatures you
+	// control each" (#1191) — the count and the singular subject it
+	// distributes over.
+	rePTKWUpToN = regexp.MustCompile(`(?i)^(?:up to )?(two|three|four|five) (target (?:attacking )?creatures?(?: you control| an opponent controls| you don't control)?)(?: each)?$`)
 )
 
 // ptkwRefusals are substrings that make a clause inexecutable here. Each
@@ -301,9 +309,24 @@ func parsePTKeywordClause(raw string) (ptkwPlan, bool) {
 		return plan, false
 	}
 
+	if m := rePTKWUpToN.FindStringSubmatch(strings.TrimSpace(subject)); m != nil {
+		n, ok := wordToInt(m[1])
+		if !ok {
+			return plan, false
+		}
+		plan.UpTo = n
+		subject = strings.Replace(strings.ToLower(m[2]), "creatures", "creature", 1)
+	}
 	plan.Subject, plan.ExcludeSelf, plan.FilterKw, plan.FilterColor = classifyPTKWSubject(subject)
 	if plan.Subject == ptkwNone {
 		return plan, false
+	}
+	if plan.UpTo > 1 {
+		switch plan.Subject {
+		case ptkwSingleOwn, ptkwSingleOpp, ptkwSingleAmbig:
+		default:
+			return plan, false
+		}
 	}
 	// A durationless effect may only come from a source this matcher can
 	// prove is a real battlefield permanent (checked at execution by
@@ -768,21 +791,15 @@ func resolvePTKWTargets(gs *GameState, src *Permanent, plan ptkwPlan) []*Permane
 		return []*Permanent{src.AttachedTo}
 
 	case ptkwSingleOwn:
-		if p := ptkwBestCreature(gs, src, plan, false); p != nil {
-			return []*Permanent{p}
-		}
+		return ptkwBestCreatures(gs, src, plan, false)
 	case ptkwSingleOpp:
-		if p := ptkwBestCreature(gs, src, plan, true); p != nil {
-			return []*Permanent{p}
-		}
+		return ptkwBestCreatures(gs, src, plan, true)
 	case ptkwSingleAmbig:
 		// A pump goes to the controller's own board; a debuff goes to an
 		// opponent's. Every "target creature" wording in this family is
 		// one or the other, and the sign is the only signal available.
 		opp := plan.Pow < 0 || plan.Tough < 0
-		if p := ptkwBestCreature(gs, src, plan, opp); p != nil {
-			return []*Permanent{p}
-		}
+		return ptkwBestCreatures(gs, src, plan, opp)
 
 	case ptkwMassOwn:
 		return ptkwMassCreatures(gs, src, plan, func(c int) bool { return c == seat })
@@ -815,7 +832,32 @@ func ptkwMassCreatures(gs *GameState, src *Permanent, plan ptkwPlan,
 
 // ptkwBestCreature picks the highest-power eligible creature on the
 // controller's board (opponent == false) or on an opponent's.
+// ptkwBestCreatures returns the single best target, or for "up to N
+// target creatures" (plan.UpTo) the N highest-power eligible creatures,
+// distinct (a creature can't be chosen twice as a target, CR 115.3).
+func ptkwBestCreatures(gs *GameState, src *Permanent, plan ptkwPlan, opponent bool) []*Permanent {
+	n := plan.UpTo
+	if n < 1 {
+		n = 1
+	}
+	var out []*Permanent
+	chosen := map[*Permanent]bool{}
+	for len(out) < n {
+		p := ptkwBestCreatureExcluding(gs, src, plan, opponent, chosen)
+		if p == nil {
+			break
+		}
+		chosen[p] = true
+		out = append(out, p)
+	}
+	return out
+}
+
 func ptkwBestCreature(gs *GameState, src *Permanent, plan ptkwPlan, opponent bool) *Permanent {
+	return ptkwBestCreatureExcluding(gs, src, plan, opponent, nil)
+}
+
+func ptkwBestCreatureExcluding(gs *GameState, src *Permanent, plan ptkwPlan, opponent bool, skip map[*Permanent]bool) *Permanent {
 	seat := controllerSeat(src)
 	var best *Permanent
 	bestPow := -1 << 30
@@ -827,7 +869,7 @@ func ptkwBestCreature(gs *GameState, src *Permanent, plan ptkwPlan, opponent boo
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if !ptkwEligible(gs, src, p, plan) {
+			if !ptkwEligible(gs, src, p, plan) || skip[p] {
 				continue
 			}
 			if pw := gs.PowerOf(p); pw > bestPow {

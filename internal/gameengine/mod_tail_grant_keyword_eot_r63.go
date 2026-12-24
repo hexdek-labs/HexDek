@@ -58,6 +58,12 @@ func resolveGrantKeywordEOTText(gs *GameState, src *Permanent, raw string) bool 
 	if gs == nil || src == nil {
 		return false
 	}
+	// "<subject> get +X/+Y and gain <kw> until end of turn" carries a P/T
+	// change this arm would drop; leave it to resolvePTKeywordResidual,
+	// which applies both to the same creatures (#1191).
+	if plan, ok := parsePTKeywordClause(raw); ok && plan.HasPT {
+		return false
+	}
 	low := strings.ToLower(raw)
 	mm := reTailGrantKw.FindStringSubmatchIndex(low)
 	if mm == nil {
