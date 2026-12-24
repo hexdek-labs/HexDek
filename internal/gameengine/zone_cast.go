@@ -255,6 +255,13 @@ func CastFromZone(
 	if perm == nil {
 		return nil, &CastError{Reason: "no zone_cast_permission"}
 	}
+	// A seat-bound permission ("you may cast that card") is usable only by
+	// that seat. CanCastFromZone already refused other seats; the cast path
+	// itself did not, so the stolen card's owner could cast it from their
+	// own exile on the thief's grant.
+	if perm.RequireController >= 0 && perm.RequireController != seatIdx {
+		return nil, &CastError{Reason: "permission_belongs_to_another_seat"}
+	}
 	// Reject up-front when the once-per-turn budget on the granting
 	// permanent is already spent this turn. We re-check inside the
 	// payment block so the gate is honored even when callers bypass
@@ -308,9 +315,19 @@ func CastFromZone(
 		}
 	}
 
-	// Remove from source zone. §601.2a.
+	// Remove from source zone. §601.2a. A card another player owns that
+	// this seat may cast under a grant ("you may cast that card for as
+	// long as it remains exiled": Hostage Taker, Rev, Praetor's Grasp,
+	// Thief of Sanity) sits in its OWNER's zone, not the caster's; without
+	// this fallback every such grant was uncastable ("not_in_zone").
+	srcSeat := seat
 	if !removeFromZone(seat, card, zone) {
-		return nil, &CastError{Reason: "not_in_zone"}
+		owner := card.Owner
+		if owner == seatIdx || owner < 0 || owner >= len(gs.Seats) || gs.Seats[owner] == nil ||
+			GetZoneCastGrant(gs, card) == nil || !removeFromZone(gs.Seats[owner], card, zone) {
+			return nil, &CastError{Reason: "not_in_zone"}
+		}
+		srcSeat = gs.Seats[owner]
 	}
 
 	result := &CostPaymentResult{}
@@ -336,7 +353,7 @@ func CastFromZone(
 		var err error
 		chosenX, manaCost, payment, err = planVariableFlashbackMana(gs, seatIdx, card, manaCost)
 		if err != nil {
-			addToZone(seat, card, zone)
+			addToZone(srcSeat, card, zone)
 			return nil, err
 		}
 	} else {
@@ -348,7 +365,7 @@ func CastFromZone(
 	if perm.LifeCostInsteadOfMana > 0 {
 		if seat.Life <= perm.LifeCostInsteadOfMana {
 			// Put card back.
-			addToZone(seat, card, zone)
+			addToZone(srcSeat, card, zone)
 			return nil, &CastError{Reason: "insufficient_life"}
 		}
 		LoseLife(gs, seatIdx, perm.LifeCostInsteadOfMana, card.DisplayName())
@@ -356,7 +373,7 @@ func CastFromZone(
 		result.LifePaid += perm.LifeCostInsteadOfMana
 	} else {
 		if seat.ManaPool < manaCost {
-			addToZone(seat, card, zone)
+			addToZone(srcSeat, card, zone)
 			return nil, &CastError{Reason: "insufficient_mana"}
 		}
 		if printedXFlashback {
@@ -387,12 +404,12 @@ func CastFromZone(
 			continue
 		}
 		if !CanPayAdditionalCost(gs, seatIdx, add) {
-			addToZone(seat, card, zone)
+			addToZone(srcSeat, card, zone)
 			return nil, &CastError{Reason: "cannot_pay_additional_cost"}
 		}
 		addResult := PayAdditionalCost(gs, seatIdx, card, add)
 		if addResult == nil {
-			addToZone(seat, card, zone)
+			addToZone(srcSeat, card, zone)
 			return nil, &CastError{Reason: "additional_cost_payment_failed"}
 		}
 		result.ExiledCards = append(result.ExiledCards, addResult.ExiledCards...)

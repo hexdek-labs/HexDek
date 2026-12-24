@@ -177,7 +177,15 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 			if gs.ZoneCastGrants == nil {
 				gs.ZoneCastGrants = make(map[*Card]*ZoneCastPermission)
 			}
-			gs.ZoneCastGrants[m.card] = NewFreeCastFromExilePermission(agentController, "Opposition Agent")
+			// "You may play those cards for as long as they remain exiled,
+			// and you may spend mana as though it were mana of any color":
+			// the normal cost is paid, and the grant ends when the card
+			// leaves exile (#1190).
+			agentGrant := NewFreeCastFromExilePermission(agentController, "Opposition Agent")
+			agentGrant.ManaCost = -1
+			agentGrant.SpendAnyColor = true
+			agentGrant.Duration = GrantWhileInZone
+			gs.ZoneCastGrants[m.card] = agentGrant
 			gs.LogEvent(Event{
 				Kind:   "opposition_agent_exile",
 				Seat:   agentController,

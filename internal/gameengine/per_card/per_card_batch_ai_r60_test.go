@@ -85,7 +85,7 @@ func TestBribery_NoCreatureInOpponentLibrary_NoOp(t *testing.T) {
 // Hostage Taker
 // -----------------------------------------------------------------------------
 
-func TestHostageTaker_ExilesTargetToOwnersExileWithFreeCastGrant(t *testing.T) {
+func TestHostageTaker_ExilesTargetToOwnersExileWithCastGrant(t *testing.T) {
 	// Seat 0 plays Hostage Taker; seat 1 has Birds of Paradise. Expected:
 	// BoP exiled to seat 1's exile (§400.7c, NOT seat 0's), a free-cast
 	// grant registered on BoP with RequireController=0 (seat 0 = HT
@@ -140,8 +140,10 @@ func TestHostageTaker_ExilesTargetToOwnersExileWithFreeCastGrant(t *testing.T) {
 	if !grant.SpendAnyColor {
 		t.Errorf("grant.SpendAnyColor: want true (HT clause grants color-fixing)")
 	}
-	if grant.ManaCost != 0 {
-		t.Errorf("grant.ManaCost: want 0 (free-cast), got %d", grant.ManaCost)
+	// "You may cast that card" pays its mana cost (with mana of any type);
+	// it is not "without paying its mana cost". This used to assert 0.
+	if grant.ManaCost != -1 {
+		t.Errorf("grant.ManaCost: want -1 (pay the card's cost), got %d", grant.ManaCost)
 	}
 }
 
