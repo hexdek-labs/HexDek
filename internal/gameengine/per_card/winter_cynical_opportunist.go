@@ -41,10 +41,8 @@ func winterCynicalAttacks(gs *gameengine.GameState, perm *gameengine.Permanent, 
 		return
 	}
 	milled := 0
-	for i := 0; i < 3 && len(seat.Library) > 0; i++ {
-		c := seat.Library[0]
-		moveCardBetweenZones(gs, perm.Controller, c, "library", "graveyard", "winter_mill")
-		milled++
+	for _, result := range gameengine.MillBatch(gs, []int{perm.Controller}, 3, perm) {
+		milled += len(result.Cards)
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":   perm.Controller,
