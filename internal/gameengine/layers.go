@@ -2853,6 +2853,23 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 				}
 			}
 
+		case "attacking_ally_have_kw":
+			// "Attacking creatures you control have double strike / first
+			// strike / deathtouch / lifelink" (Berserkers' Onslaught, Blade
+			// Historian, Ohran Frostfang, Bow of Nylea, Windbrisk Raptor,
+			// Stensia Masquerade, Raphael). This kind had no case, so none of
+			// the seven granted anything (#1292).
+			if len(mod.Args) >= 1 {
+				kw, _ := mod.Args[0].(string)
+				if kw == "" {
+					continue
+				}
+				src := p
+				registerKeywordGrant(gs, p, kw, "ast-attacking-kw-"+kw, func(_ *GameState, t *Permanent) bool {
+					return t.Controller == src.Controller && t.Flags != nil && t.Flags["attacking"] > 0
+				})
+			}
+
 		case "tribe_anthem_have", "tribe_yours_anthem_have":
 			if len(mod.Args) >= 1 {
 				kw, _ := mod.Args[0].(string)

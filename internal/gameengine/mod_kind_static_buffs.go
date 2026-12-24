@@ -30,7 +30,10 @@ func staticKindAllowedLayerless(kind string) bool {
 		// commander_anthem (Background "commander creatures you own …",
 		// CR §702.124e) — the parser leaves its layer tag empty, so the
 		// §613 gate skipped it entirely and the grant was fully inert.
-		"commander_anthem":
+		"commander_anthem",
+		// "attacking creatures you control have <keyword>" (#1292) —
+		// layer-less in the export; all seven corpus nodes are plain grants.
+		"attacking_ally_have_kw":
 		return true
 	default:
 		return false
