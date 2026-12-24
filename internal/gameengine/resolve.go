@@ -2867,6 +2867,12 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 	if !hasCreature && !hasVehicle && (printedPT || len(e.Color) > 0) {
 		types = append([]string{"creature"}, types...)
 	}
+	// #1321: a token named after a land card (Mutable Explorer's Mutavault
+	// token) is that land, not a typeless token.
+	namedTok, isNamedTok := lookupNamedLandToken(types)
+	if isNamedTok {
+		types = []string{"token", "land"}
+	}
 	// §614: would_create_token replacement chain.
 	baseCount := count
 	if modified, cancelled := FireCreateTokenEvent(gs, controller, count, src); cancelled {
@@ -2950,6 +2956,10 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		// EnablerInstanceID = the resolving ability's AB instance. Same
 		// chain → all 8 Sai+doubler tokens share enabler; each has its
 		// own unique TK seq5.
+		if isNamedTok {
+			card.Name = namedTok.name
+			card.AST = namedTok.ast()
+		}
 		MintTokenInstanceID(gs, card, "", enablerID)
 		if card.InstanceID != "" {
 			mintEvent.MintedTokenIDs = append(mintEvent.MintedTokenIDs, card.InstanceID)
@@ -2964,7 +2974,7 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		p := &Permanent{
 			Card:          card,
 			Controller:    controller,
-			Tapped:        e.Tapped,
+			Tapped:        e.Tapped || (isNamedTok && namedTok.tapped),
 			SummoningSick: isCreature,
 			Timestamp:     gs.NextTimestamp(),
 			Counters:      map[string]int{},
