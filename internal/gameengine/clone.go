@@ -192,6 +192,22 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 			ns.Companion = cloneCard(s.Companion)
 		}
 
+		// Per-turn tallies (#1198): rollouts read "this turn" facts (second
+		// spell, morbid, expend, prowl, life gained). Value-copy, then give
+		// the slices their own backing arrays — TurnCounters.Reset reuses
+		// them with [:0], so a shared array would let the clone overwrite
+		// the original's history.
+		ns.Turn = s.Turn
+		ns.Turn.Casts = make([]CastRecord, len(s.Turn.Casts))
+		for k, rec := range s.Turn.Casts {
+			rec.Types = append([]string(nil), rec.Types...)
+			ns.Turn.Casts[k] = rec
+		}
+		ns.Turn.CombatDamageBy = make([]*Card, len(s.Turn.CombatDamageBy))
+		for k, c := range s.Turn.CombatDamageBy {
+			ns.Turn.CombatDamageBy[k] = cloneCard(c)
+		}
+
 		// Flags.
 		if s.Flags != nil {
 			ns.Flags = make(map[string]int, len(s.Flags))
