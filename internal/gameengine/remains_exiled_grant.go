@@ -82,6 +82,12 @@ func isRemainsExiledGrant(text string) bool {
 // grantRemainsExiled grants play/cast permission on what this resolution
 // exiled, per the permission text. Returns the number of cards granted.
 func grantRemainsExiled(gs *GameState, src *Permanent, text string) int {
+	return grantExiledThisResolution(gs, src, text, GrantWhileInZone)
+}
+
+// grantExiledThisResolution is grantRemainsExiled with an explicit grant
+// lifetime ("until_end_of_turn", "until_end_of_next_turn", while_in_zone).
+func grantExiledThisResolution(gs *GameState, src *Permanent, text, duration string) int {
 	low := strings.ToLower(strings.TrimSpace(text))
 	seat := controllerSeat(src)
 	if gs == nil || seat < 0 || seat >= len(gs.Seats) {
@@ -115,8 +121,11 @@ func grantRemainsExiled(gs *GameState, src *Permanent, text string) int {
 			ManaCost:          -1,
 			RequireController: holder,
 			SourceName:        sourceName(src),
-			Duration:          GrantWhileInZone,
+			Duration:          duration,
 			SpendAnyColor:     anyColor,
+		}
+		if duration != GrantWhileInZone {
+			perm.GrantTurn = gs.Turn
 		}
 		if free {
 			perm.ManaCost = 0
@@ -133,7 +142,8 @@ func grantRemainsExiled(gs *GameState, src *Permanent, text string) int {
 		Source: sourceName(src),
 		Amount: granted,
 		Details: map[string]interface{}{
-			"permission": "play_while_exiled",
+			"permission": "play_exiled",
+			"duration":   duration,
 			"free":       free,
 			"any_color":  anyColor,
 			"to_owner":   toOwner,
@@ -217,4 +227,23 @@ func exileTopOfPlayersLibraryCount(raw string) (int, bool) {
 		n = n*10 + int(ch-'0')
 	}
 	return n, n > 0
+}
+
+// impulseReferentRE: an impulse_play permission whose object is a card an
+// earlier clause exiled ("you may cast that card this turn", "you may play
+// the exiled cards until the end of your next turn", "you may play them
+// this turn").
+//
+// Only the plain shape: an alternative cost ("by paying life …", "by
+// discarding a card rather than …") or a condition ("if it's a spell with
+// …") is not expressible as a grant and keeps the old behaviour.
+var impulseReferentRE = regexp.MustCompile(`^you may (?:cast|play) (?:that card|those cards|the exiled cards?|them|it|that spell)(?: without paying (?:its|their) mana costs?)?(?: this turn| until end of turn| until the end of your next turn)(?: without paying (?:its|their) mana costs?)?(?:,? and (?:mana of any type can be spent|you may spend mana as though it were mana of any (?:color|type)) to cast (?:it|them|that spell|those spells))?\.?$`)
+
+// impulseGrantDuration reads the lifetime off a "this turn" / "until the end
+// of your next turn" permission.
+func impulseGrantDuration(text string) string {
+	if strings.Contains(strings.ToLower(text), "next turn") {
+		return "until_end_of_next_turn"
+	}
+	return "until_end_of_turn"
 }

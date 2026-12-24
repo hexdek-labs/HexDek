@@ -1606,6 +1606,15 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			grantRemainsExiled(gs, src, argText)
 			break
 		}
+		// "You may cast that card this turn" after a clause that DID exile
+		// (Territorial Bruntar, Feral Encounter, Nahiri's Warcrafting …):
+		// grant those cards instead of exiling a further card off the
+		// controller's library. When nothing was exiled this resolution
+		// the old library-top behaviour below stands in for the clause.
+		if impulseReferentRE.MatchString(strings.TrimSpace(argText)) && len(exiledThisResolution(gs)) > 0 {
+			grantExiledThisResolution(gs, src, argText, impulseGrantDuration(argText))
+			break
+		}
 		skipLibraryExile := strings.Contains(argText, "face down") ||
 			strings.Contains(argText, "from your hand") ||
 			strings.Contains(argText, "in your hand") ||
