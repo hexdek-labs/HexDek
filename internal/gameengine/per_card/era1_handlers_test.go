@@ -285,7 +285,8 @@ func TestTheSwarmweaverEra1_ETBSpawnsTwoInsects(t *testing.T) {
 			len(gs.Seats[0].Battlefield)-bfBefore)
 	}
 	tok := gs.Seats[0].Battlefield[len(gs.Seats[0].Battlefield)-1]
-	if !cardHasType(tok.Card, "insect") || !cardHasType(tok.Card, "flying") {
+	// Flying is a keyword, not a type: it is read through the keyword query.
+	if !cardHasType(tok.Card, "insect") || !gs.HasKeywordOf(tok, "flying") {
 		t.Errorf("token should be flying Insect; types=%v", tok.Card.Types)
 	}
 }
