@@ -81,12 +81,12 @@ func runtimeKeywordSources(p *Permanent) []string {
 	// with value 0 still grants. Mirrored exactly to keep this a strict
 	// superset of the flag surface.
 	//
-	// The suffix is folded VERBATIM rather than normalised. HasKeyword
-	// looks up the exact key "kw:"+want, so a stamp written as
-	// "kw:first_strike" and one written as "kw:first strike" are already
-	// two different keys to it; rewriting underscores here would make
-	// this query match keywords the flag surface does not, which is the
-	// opposite of a faithful fold.
+	// The suffix is folded VERBATIM rather than normalised, with one
+	// exception: the underscore spellings of double strike, first strike
+	// and split second fold to the printed name, because HasKeyword now
+	// treats "kw:first_strike" and "kw:first strike" as the same keyword
+	// (keywordSpellings). Rewriting any other underscore would make this
+	// query match keywords the flag surface does not.
 	//
 	// CORRECTED r89 — this comment used to end by claiming the verbatim
 	// fold "keeps provenance tags such as kw:menace_from_gisa from being
@@ -107,6 +107,11 @@ func runtimeKeywordSources(p *Permanent) []string {
 				continue
 			}
 			if kw := strings.TrimSpace(k[len("kw:"):]); kw != "" {
+				// The three underscore spellings of real keywords fold
+				// to the printed name (keywordSpellings); HasKeyword
+				// treats both spellings as the same keyword, so the fold
+				// stays faithful to it. Other tags fold verbatim.
+				kw, _ = keywordSpellings(kw)
 				out = append(out, kw)
 			}
 		}

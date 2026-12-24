@@ -1115,16 +1115,16 @@ func (gs *GameState) HasKeywordOf(p *Permanent, kw string) bool {
 	if gs == nil || p == nil {
 		return false
 	}
-	want := strings.ToLower(strings.TrimSpace(kw))
+	want, _ := keywordSpellings(strings.ToLower(strings.TrimSpace(kw)))
 	chars := GetEffectiveCharacteristics(gs, p)
 	for _, k := range chars.Keywords {
-		if strings.ToLower(strings.TrimSpace(k)) == want {
+		if c, _ := keywordSpellings(strings.ToLower(strings.TrimSpace(k))); c == want {
 			return true
 		}
 	}
 	for _, ab := range chars.Abilities {
 		if k, ok := ab.(*gameast.Keyword); ok {
-			if strings.ToLower(strings.TrimSpace(k.Name)) == want {
+			if c, _ := keywordSpellings(strings.ToLower(strings.TrimSpace(k.Name))); c == want {
 				return true
 			}
 		}

@@ -59,7 +59,7 @@ func (p *Permanent) HasKeyword(name string) bool {
 	// that allocates nothing and stops at the first offending byte when
 	// the string is already trimmed lowercase ASCII, which it nearly
 	// always is (callers pass literals).
-	want := normalizeKeyword(name)
+	want, alt := keywordSpellings(normalizeKeyword(name))
 	// 1) AST-declared keywords.
 	//
 	// r158 — the names are normalized once per AST rather than on every
@@ -76,7 +76,7 @@ func (p *Permanent) HasKeyword(name string) bool {
 		// Level-up band abilities are stored under a "level_bracket:" prefix
 		// (CR §711.2) so they strip cleanly on a band change; recognize them.
 		gl = strings.TrimPrefix(gl, "level_bracket:")
-		if gl == want {
+		if gl == want || (alt != "" && gl == alt) {
 			return true
 		}
 	}
@@ -84,6 +84,11 @@ func (p *Permanent) HasKeyword(name string) bool {
 	if p.Flags != nil {
 		if _, ok := p.Flags["kw:"+want]; ok {
 			return true
+		}
+		if alt != "" {
+			if _, ok := p.Flags["kw:"+alt]; ok {
+				return true
+			}
 		}
 	}
 	// 4) Keyword counters — CR §122.1b: a keyword counter grants that
@@ -95,7 +100,7 @@ func (p *Permanent) HasKeyword(name string) bool {
 	// the named counter type is registered as KeywordGrant — so a "+1/+1"
 	// stack here will never satisfy a HasKeyword("+1/+1") lookup.
 	if p.Counters != nil {
-		if p.Counters[want] > 0 {
+		if p.Counters[want] > 0 || (alt != "" && p.Counters[alt] > 0) {
 			return true
 		}
 		// §122.1b divergent grant: a keyword counter whose TYPE NAME
