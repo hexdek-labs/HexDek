@@ -61,13 +61,21 @@ func registerFetchlands(r *Registry) {
 	for name := range fetchLandDefs {
 		n := name // capture
 		r.OnActivated(n, func(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-			fetchLandActivated(gs, src, n)
+			costsPaid, _ := ctx["from_stack"].(bool)
+			fetchLandActivated(gs, src, n, costsPaid)
 		})
+		// The handler IS the search. Without ownership the printed AST
+		// tutor resolved as well, so every fetch put two lands onto the
+		// battlefield.
+		r.OwnsActivatedEffect(n)
 	}
 }
 
 // fetchLandActivated is the shared activated-ability handler for all fetchlands.
-func fetchLandActivated(gs *gameengine.GameState, src *gameengine.Permanent, cardName string) {
+// costsPaid is true when the ability resolved off the stack: ActivateAbility
+// already tapped, paid the life and sacrificed the land as costs (CR 602.2b),
+// so paying them again here would charge the life twice.
+func fetchLandActivated(gs *gameengine.GameState, src *gameengine.Permanent, cardName string, costsPaid bool) {
 	const slug = "fetchland_activate"
 	if gs == nil || src == nil {
 		return
@@ -83,13 +91,15 @@ func fetchLandActivated(gs *gameengine.GameState, src *gameengine.Permanent, car
 	}
 	s := gs.Seats[seat]
 
-	// Pay life cost.
-	if cfg.LifeCost > 0 {
-		gameengine.LoseLife(gs, seat, cfg.LifeCost, cardName)
-	}
+	if !costsPaid {
+		// Pay life cost.
+		if cfg.LifeCost > 0 {
+			gameengine.LoseLife(gs, seat, cfg.LifeCost, cardName)
+		}
 
-	// Sacrifice self.
-	gameengine.SacrificePermanent(gs, src, "fetchland_activation")
+		// Sacrifice self.
+		gameengine.SacrificePermanent(gs, src, "fetchland_activation")
+	}
 
 	// Search library for a matching land card.
 	foundIdx := -1
