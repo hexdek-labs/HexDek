@@ -75,6 +75,9 @@ func ActivatedOnceEachTurn(perm *Permanent, abilityIdx int) bool {
 // activation enumerator so the AI is never offered an ability that would be
 // refused.
 func ActivationLimitAllows(gs *GameState, perm *Permanent, abilityIdx int) bool {
+	if gs != nil && perm != nil && !activationConditionHolds(gs, perm, abilityIdx) {
+		return false
+	}
 	if gs == nil || perm == nil || !ActivatedOnceEachTurn(perm, abilityIdx) {
 		return true
 	}
@@ -155,4 +158,74 @@ func markAttackedThisTurn(gs *GameState, perm *Permanent) {
 // the current game turn.
 func AttackedThisTurn(gs *GameState, perm *Permanent) bool {
 	return gs != nil && perm != nil && perm.Flags != nil && perm.Flags[attackedTurnFlag] == gs.Turn+1
+}
+
+// Ability-word conditions on activated abilities (#1227). "Threshold —
+// {1}{U}: ..." means the ability works only while you have threshold. The
+// exporter keeps the label in Cost.Extra ("threshold - {1}{u}") and no
+// condition, so the ability worked unconditionally.
+var activationConditionLabels = map[string]func(gs *GameState, seat int) bool{
+	"threshold":     ThresholdActive,
+	"delirium":      DeliriumActive,
+	"metalcraft":    MetalcraftActive,
+	"ferocious":     FerociousActive,
+	"hellbent":      HellbentActive,
+	"coven":         CovenActive,
+	"max speed":     MaxSpeedActive,
+	"raid":          RaidActive,
+	"spell mastery": SpellMasteryActive,
+	"revolt":        RevoltActive,
+	"formidable":    formidableActive,
+	"corrupted":     corruptedActive,
+	"morbid":        func(gs *GameState, _ int) bool { return gs.TurnDeaths > 0 },
+}
+
+// formidableActive: creatures you control have total power 8 or greater.
+func formidableActive(gs *GameState, seat int) bool {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return false
+	}
+	total := 0
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p != nil && !p.PhasedOut && gs.IsCreatureOf(p) {
+			total += gs.PowerOf(p)
+		}
+	}
+	return total >= 8
+}
+
+// corruptedActive: an opponent has three or more poison counters.
+func corruptedActive(gs *GameState, seat int) bool {
+	if gs == nil {
+		return false
+	}
+	for i, s := range gs.Seats {
+		if i != seat && s != nil && !s.Lost && s.PoisonCounters >= 3 {
+			return true
+		}
+	}
+	return false
+}
+
+// activationConditionHolds reports whether an activated ability's
+// ability-word condition (if any) is met. An "ability" whose cost text says
+// "as long as" is a mis-parsed static (Possessed Aven's threshold grant), not
+// an activated ability, and is never activatable.
+func activationConditionHolds(gs *GameState, perm *Permanent, abilityIdx int) bool {
+	if perm.Card == nil || perm.Card.AST == nil || abilityIdx < 0 || abilityIdx >= len(perm.Card.AST.Abilities) {
+		return true
+	}
+	ab, ok := perm.Card.AST.Abilities[abilityIdx].(*gameast.Activated)
+	if !ok || ab == nil {
+		return true
+	}
+	for _, e := range ab.Cost.Extra {
+		if strings.Contains(strings.ToLower(e), "as long as") {
+			return false
+		}
+	}
+	if check, ok := activationConditionLabels[activatedCostLabel(ab)]; ok {
+		return check(gs, perm.Controller)
+	}
+	return true
 }
