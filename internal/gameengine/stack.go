@@ -3463,6 +3463,16 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 			ApplyVanishingFadingETBCounters(gs, perm)
 		}
 
+		// CR 714.3a: a Saga enters with a lore counter (the intrinsic
+		// replacement; chapter I triggers now). The non-cast path
+		// (FirePermanentETBTriggers) did this; the cast path never did, so a
+		// cast Saga reached chapter I a full turn late and every later
+		// chapter with it (tape r2 g104: Summon: Titan cast T15, chapter I
+		// at T19).
+		if perm.IsSaga() && (perm.Flags == nil || perm.Flags["face_down"] == 0) {
+			initSagaLoreCounters(gs, perm)
+		}
+
 		// §702.131 Ascend.
 		CheckAscend(gs, perm.Controller)
 		CheckStoried(gs, perm.Controller)

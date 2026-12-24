@@ -224,6 +224,13 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 	if targetErr != nil {
 		return nil, targetErr
 	}
+	// CR 601.2f-h: flashback replaces only the mana cost; a mandatory
+	// additional cost ("as an additional cost to cast this spell,
+	// sacrifice a creature") is still paid (tape r2 g104 #1941:
+	// Eviscerator's Insight flashed back with no sacrifice).
+	if !CanPayMandatoryAdditionalCosts(gs, seatIdx, card) {
+		return nil, &CastError{Reason: "cannot_pay_additional_cost"}
+	}
 	// Remove from graveyard.
 	if !removeFromZone(seat, card, ZoneGraveyard) {
 		return nil, &CastError{Reason: "not_in_graveyard"}
@@ -249,6 +256,9 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 			},
 		})
 	}
+	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
+	IncrementCastCount(gs, seatIdx)
+	RecordCast(gs, seatIdx, card, chosenX)
 	// Push onto the stack flagged for resolve-time exile.
 	item := &StackItem{
 		Card:       card,
@@ -263,6 +273,9 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 			"flashback":         true,
 			"flashback_cost":    flashbackCost,
 		},
+	}
+	for k, v := range addCostMeta {
+		item.CostMeta[k] = v
 	}
 	PushStackItem(gs, item)
 
@@ -290,7 +303,33 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 		},
 	})
 
-	return &CostPaymentResult{}, nil
+	return &CostPaymentResult{StackItem: item}, nil
+}
+
+// FinishGraveyardCast runs the rest of the cast for a spell that
+// CastFlashback / CastWithEscape put on the stack, the same way CastSpell
+// and CastFromZone finish theirs: the spell becomes cast, so "whenever you
+// cast" abilities trigger (CR 601.2i), storm copies it, then players get
+// priority and the stack resolves. Those entry points stop at the push
+// (their unit tests inspect the pushed item); the game driver used to stop
+// there too, so a flashed-back Faithless Looting triggered nothing and sat
+// on the stack until some later priority round resolved it (tape r2 g102:
+// cast in main phase 1, resolved at end of combat).
+func FinishGraveyardCast(gs *GameState, seatIdx int, item *StackItem) {
+	if gs == nil || item == nil || item.Card == nil {
+		return
+	}
+	card := item.Card
+	fireCastTriggersFromZone(gs, seatIdx, card, ZoneGraveyard)
+	FireCastTriggerObservers(gs, card, seatIdx, false)
+	CheckWardOnTargeting(gs, item)
+	FireHeroicTriggers(gs, item)
+	if HasStormKeyword(card) {
+		ApplyStormCopies(gs, item, seatIdx)
+	}
+	InvokeCastHook(gs, item)
+	PriorityRound(gs)
+	DrainStack(gs)
 }
 
 // SpellFlashbackedThisTurn returns true if any spell was cast for its

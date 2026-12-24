@@ -341,6 +341,8 @@ func CastWithEscape(
 			"zone_cast_keyword":  "escape",
 		},
 	}
+	IncrementCastCount(gs, seatIdx)
+	RecordCast(gs, seatIdx, card, 0)
 	PushStackItem(gs, item)
 
 	// Mark the seat for "if you cast an escape spell this turn"
@@ -369,7 +371,7 @@ func CastWithEscape(
 		},
 	})
 
-	return &CostPaymentResult{ExiledCards: exiled}, nil
+	return &CostPaymentResult{ExiledCards: exiled, StackItem: item}, nil
 }
 
 // ---------------------------------------------------------------------------

@@ -1040,19 +1040,27 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		var moved bool
 		if chosen.CastingFlashback {
 			beforeGY := len(seat.Graveyard)
-			_, err = gameengine.CastFlashback(gs, seatIdx, chosen, -1)
+			var res *gameengine.CostPaymentResult
+			res, err = gameengine.CastFlashback(gs, seatIdx, chosen, -1)
 			moved = err == nil && len(seat.Graveyard) < beforeGY
 			chosen.CastingFlashback = false
 			chosen.CastingEscape = false
+			if err == nil && res != nil {
+				gameengine.FinishGraveyardCast(gs, seatIdx, res.StackItem)
+			}
 		} else if chosen.CastingEscape {
 			// r132 — escape leaves the graveyard like flashback, so the
 			// same zone-aware success test applies; the graveyard also
 			// shrinks by the N cards exiled to pay for it.
 			beforeGY := len(seat.Graveyard)
 			targets := escapeExileTargets(seat, chosen, gameengine.EscapeExileCount(chosen))
-			_, err = gameengine.CastWithEscape(gs, seatIdx, chosen, -1, targets)
+			var res *gameengine.CostPaymentResult
+			res, err = gameengine.CastWithEscape(gs, seatIdx, chosen, -1, targets)
 			moved = err == nil && len(seat.Graveyard) < beforeGY
 			chosen.CastingEscape = false
+			if err == nil && res != nil {
+				gameengine.FinishGraveyardCast(gs, seatIdx, res.StackItem)
+			}
 		} else {
 			before := len(seat.Hand)
 			err = gameengine.CastSpell(gs, seatIdx, chosen, nil)
