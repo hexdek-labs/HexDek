@@ -3,6 +3,8 @@ package gameengine
 import (
 	"strconv"
 	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // attack_trigger_dispatch.go — raw-aware attack-trigger actor classes
@@ -247,6 +249,39 @@ func (s attackTriggerSpec) matchesAttacker(gs *GameState, atk *Permanent) bool {
 	return true
 }
 
+// isAttacksAloneTrigger reports whether an attack trigger is an
+// "attacks alone" trigger ("whenever a creature you control attacks
+// alone"). The exporter writes those with event attack_alone, which
+// event_aliases.go maps to "attack", so without this check they fired once
+// per attacker on every attack (tape r3 g201 #843-#853: Rafiq of the Many
+// three times for a three-creature attack).
+func isAttacksAloneTrigger(ab *gameast.Triggered) bool {
+	if ab == nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(ab.Trigger.Event), "attack_alone") ||
+		strings.Contains(strings.ToLower(ab.Raw), "attacks alone")
+}
+
+// attacksAloneGate: an "attacks alone" trigger fires only when exactly one
+// creature was declared as an attacker (CR 506.5). A bearer whose per_card
+// handler implements the trigger (Rafiq of the Many, Squall, Grunn: a
+// declare_attackers or creature_attacks handler) is left to the handler so
+// the lone attack is not answered twice. Other attack triggers pass.
+func attacksAloneGate(bearer *Permanent, ab *gameast.Triggered, declared []*Permanent) bool {
+	if !isAttacksAloneTrigger(ab) {
+		return true
+	}
+	if len(declared) != 1 {
+		return false
+	}
+	if bearer != nil && bearer.Card != nil &&
+		PerCardOwnsTrigger(bearer.Card.DisplayName(), "declare_attackers", "creature_attacks") {
+		return false
+	}
+	return true
+}
+
 // fireClassifiedAttackTriggers is the classifier-driven replacement for
 // fireAttackTriggers' old pool 2 (the two-substring ally walk), extended
 // with the attached / any-creature / filtered-ally classes. Self-attack
@@ -285,6 +320,9 @@ func fireClassifiedAttackTriggers(gs *GameState, activeSeat int, declared []*Per
 				// firing identically.
 				if !spec.legacy && HasTriggerHook != nil &&
 					HasTriggerHook(perm.Card.DisplayName(), "creature_attacks") {
+					continue
+				}
+				if !attacksAloneGate(perm, ab, declared) {
 					continue
 				}
 				for _, atk := range declared {
