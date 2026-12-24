@@ -330,6 +330,12 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 		AddMana(gs, seat, color, 1, name)
 		return 1, true
 	}
+	// Mox Opal — "Metalcraft — {T}: Add one mana of any color. Activate
+	// only if you control three or more artifacts." It tapped for mana as
+	// the only artifact (tape r3 g202 #23, #1399).
+	if name == "Mox Opal" && !MetalcraftActive(gs, seat.Idx) {
+		return 0, false
+	}
 	if isTalisman(name) || isMox(name) {
 		p.Tapped = true
 		AddMana(gs, seat, "any", 1, name)

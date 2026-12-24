@@ -86,6 +86,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessTutorCountTapped(card)
 	postProcessBuffX(card)
 	postProcessTokenArtifactType(card)
+	postProcessRingTemptsRider(card)
 	return card, d.warnings, nil
 }
 
