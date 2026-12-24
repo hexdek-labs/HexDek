@@ -195,7 +195,7 @@ func fireCombatDamageObserverTriggers(gs *GameState, src *Permanent, amount int,
 				if targetKind == "player" {
 					ctxSeat = targetSeat
 				}
-				withTriggerEventCtx(gs, ctxSeat, amount, func() {
+				withTriggerEventPerm(gs, ctxSeat, amount, src, func() {
 					PushTriggeredAbilityNode(gs, bearer, t)
 				})
 			}

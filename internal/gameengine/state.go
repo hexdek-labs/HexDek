@@ -2862,6 +2862,12 @@ type StackItem struct {
 	HasEventCtx bool
 	EventSeat   int
 	EventAmount int
+	// EventPerm is the trigger event's object when it is not the source
+	// (#1321): the attacking creature for "whenever a creature you control
+	// attacks, it gets +2/+2", the equipped creature for "whenever
+	// equipped creature attacks, put a +1/+1 counter on it". Pronouns
+	// ("it", "that creature") in the effect resolve to it.
+	EventPerm *Permanent
 
 	// chain is the resolution-scoped record behind "equal to that
 	// permanent's mana value" / "the life lost this way" / "that much"

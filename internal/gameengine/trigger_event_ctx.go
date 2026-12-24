@@ -22,6 +22,7 @@ import (
 type triggerEventCtx struct {
 	seat   int
 	amount int
+	perm   *Permanent // the event's object when it is not the source (#1321)
 }
 
 // withTriggerEventCtx runs push with an event context the next
@@ -35,6 +36,32 @@ func withTriggerEventCtx(gs *GameState, seat, amount int, push func()) {
 	gs.pendingTriggerCtx = &triggerEventCtx{seat: seat, amount: amount}
 	push()
 	gs.pendingTriggerCtx = prev
+}
+
+// withTriggerEventPerm is withTriggerEventCtx carrying the event's object
+// (an ally attacker, the equipped creature) for pronoun resolution.
+func withTriggerEventPerm(gs *GameState, seat, amount int, perm *Permanent, push func()) {
+	if gs == nil {
+		push()
+		return
+	}
+	prev := gs.pendingTriggerCtx
+	gs.pendingTriggerCtx = &triggerEventCtx{seat: seat, amount: amount, perm: perm}
+	push()
+	gs.pendingTriggerCtx = prev
+}
+
+// resolvingTriggerEventPerm returns the event object of the innermost
+// resolving item, if that item is a trigger that recorded one.
+func resolvingTriggerEventPerm(gs *GameState) *Permanent {
+	if gs == nil || len(gs.resolvingItems) == 0 {
+		return nil
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil || !it.HasEventCtx {
+		return nil
+	}
+	return it.EventPerm
 }
 
 // resolvingTriggerEvent returns the event context of the innermost
