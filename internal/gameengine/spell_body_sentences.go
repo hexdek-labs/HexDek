@@ -48,6 +48,10 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 	var items []gameast.Effect
 	for j := 0; j < first; j++ {
 		switch a := ast.Abilities[j].(type) {
+		case *gameast.Keyword:
+			if eff := spellKeywordSentence(a); eff != nil {
+				items = append(items, eff)
+			}
 		case *gameast.Static:
 			if a.Modification != nil && a.Modification.ModKind == "if_intervening_tail" {
 				if eff := spellSentenceEffect(a); eff != nil {
@@ -62,7 +66,9 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 	for j := first + 1; j < len(ast.Abilities); j++ {
 		switch a := ast.Abilities[j].(type) {
 		case *gameast.Keyword:
-			continue
+			if eff := spellKeywordSentence(a); eff != nil {
+				items = append(items, eff)
+			}
 		case *gameast.Static:
 			if eff := spellSentenceEffect(a); eff != nil {
 				items = append(items, eff)
@@ -76,6 +82,23 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 		return firstEff
 	}
 	return &gameast.Sequence{Items: items}
+}
+
+// spellKeywordSentence: a keyword action the parser split off as its own
+// Keyword node is a sentence of the spell. "The Ring tempts you." on
+// Ringsight, Soothing of Sméagol, Claim the Precious and ten more spells
+// exported this way, and the spell never tempted (tape r3 g201 #1153, g206
+// #563-#564). Other keywords on a spell (flashback, kicker, cycling ...)
+// are not sentences and stay out.
+func spellKeywordSentence(kw *gameast.Keyword) gameast.Effect {
+	if kw == nil {
+		return nil
+	}
+	switch strings.ToLower(strings.TrimSpace(kw.Name)) {
+	case "the ring tempts you":
+		return &gameast.ModificationEffect{ModKind: "ring_tempts"}
+	}
+	return nil
 }
 
 // spellSentenceEffect converts one later sentence into an effect, or nil
