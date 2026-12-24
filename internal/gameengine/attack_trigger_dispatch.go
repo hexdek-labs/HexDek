@@ -308,7 +308,10 @@ func fireClassifiedAttackTriggers(gs *GameState, activeSeat int, declared []*Per
 						},
 					})
 					if ab.Effect != nil {
-						PushTriggeredAbilityNode(gs, perm, ab)
+						attacker := atk
+						withTriggerEventPerm(gs, -1, 0, attacker, func() {
+							PushTriggeredAbilityNode(gs, perm, ab)
+						})
 					}
 				}
 			}

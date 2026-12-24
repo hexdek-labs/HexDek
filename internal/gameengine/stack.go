@@ -432,6 +432,7 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		item.HasEventCtx = true
 		item.EventSeat = ctx.seat
 		item.EventAmount = ctx.amount
+		item.EventPerm = ctx.perm
 	}
 	if interveningIf != nil {
 		if item.CostMeta == nil {
