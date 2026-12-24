@@ -683,6 +683,12 @@ type GameState struct {
 	pendingTriggers   []*StackItem
 	untapStepTriggers []*StackItem
 
+	// pronounFrames: one entry per resolving Sequence, holding the
+	// permanent its last targeted effect chose, so a later "it" / "that
+	// creature" in the same ability means that permanent (see
+	// pronoun_referent.go).
+	pronounFrames []*Permanent
+
 	// announcedTargets exposes the currently-resolving StackItem's
 	// announcement-time targets (CR §601.2c / §602.2b) to PickTarget so
 	// resolution-time effect handlers honor the targets chosen — and

@@ -263,6 +263,14 @@ func resolveSequence(gs *GameState, src *Permanent, e *gameast.Sequence) {
 		savedOutcome = gs.Flags[flagEffectOutcome]
 		savedPrior = gs.Flags[flagPriorActionOutcome]
 	}
+	if gs != nil {
+		gs.pronounFrames = append(gs.pronounFrames, nil)
+		defer func() {
+			if n := len(gs.pronounFrames); n > 0 {
+				gs.pronounFrames = gs.pronounFrames[:n-1]
+			}
+		}()
+	}
 	for _, item := range e.Items {
 		if gs != nil {
 			gs.Flags[flagEffectOutcome] = int(PriorActionUnknown)
@@ -2276,8 +2284,11 @@ func resolveTap(gs *GameState, src *Permanent, e *gameast.TapEffect) {
 	// permanent and no-op (7 corpus shapes: Chandra's Revolution,
 	// Floodbringer, Mana Leech...). Prefer an UNTAPPED candidate.
 	targets = preferTapState(gs, src, e.Target, targets, false)
-	// Fallback: if no target found, tap the source permanent.
-	if len(targets) == 0 && src != nil {
+	// Fallback: if no target found, tap the source permanent — but never
+	// for a TARGETED or opponent-scoped filter. A targeted effect with no
+	// legal target does nothing (CR 608.2b); Grappling Kraken ("tap target
+	// creature an opponent controls") tapped itself (tape r2 g104 #849).
+	if len(targets) == 0 && src != nil && !e.Target.Targeted && !e.Target.OpponentControls {
 		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
 	}
 	// r179 — success channel. "Tap target untapped creature you control.
