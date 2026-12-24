@@ -2148,23 +2148,47 @@ func exileFromGraveyard(gs *GameState, src *Permanent, e *gameast.Exile) bool {
 	}
 	seat := src.Controller
 
-	// Search own graveyard first, then opponents'.
-	searchSeats := []int{seat}
-	if e.Target.OpponentControls {
+	// "Your graveyard" is the controller's; "an opponent's" is theirs. An
+	// unqualified graveyard exile is graveyard hate, so the opponents'
+	// graveyards come first and the controller's own only as a fallback.
+	// (Searching the controller's own graveyard first made Skullsnatcher
+	// exile its controller's Reconnaissance Mission after hitting an
+	// opponent, tape g7 #1474-#1479.)
+	var searchSeats []int
+	switch {
+	case e.Target.YouControl:
+		searchSeats = []int{seat}
+	case e.Target.OpponentControls:
 		searchSeats = gs.Opponents(seat)
-	} else {
-		// Also check opponent graveyards as a fallback.
-		searchSeats = append(searchSeats, gs.Opponents(seat)...)
+	default:
+		searchSeats = append(gs.Opponents(seat), seat)
 	}
 
+	// "up to two target cards" exiles up to two; the AI takes them from
+	// the first graveyard that has matches.
+	want := 1
+	if (e.Target.Quantifier == "up_to_n" || e.Target.Quantifier == "n") && e.Target.Count != nil {
+		if n, ok := evalNumber(gs, src, e.Target.Count); ok && n > 1 {
+			want = n
+		}
+	}
 	for _, searchSeat := range searchSeats {
-		gy := gs.Seats[searchSeat].Graveyard
-		for _, c := range gy {
-			if cardMatchesFilter(c, e.Target) {
-				MoveCard(gs, c, searchSeat, "graveyard", "exile", "exile-from-gy")
-				return true
+		if searchSeat < 0 || searchSeat >= len(gs.Seats) || gs.Seats[searchSeat] == nil {
+			continue
+		}
+		var picks []*Card
+		for _, c := range gs.Seats[searchSeat].Graveyard {
+			if len(picks) < want && cardMatchesFilter(c, e.Target) {
+				picks = append(picks, c)
 			}
 		}
+		if len(picks) == 0 {
+			continue
+		}
+		for _, c := range picks {
+			MoveCard(gs, c, searchSeat, "graveyard", "exile", "exile-from-gy")
+		}
+		return true
 	}
 	return false
 }

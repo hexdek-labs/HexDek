@@ -731,6 +731,19 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// for static cost modifiers (Thalia, Trinisphere, Helm of Awakening,
 	// medallions, etc.) and applies increases → reductions → minimums.
 	baseCost := CalculateTotalCost(gs, card, seatIdx)
+	// CR 702.66a: delve lets the caster exile cards from their graveyard
+	// to pay generic mana. CalculateTotalCost applies the reduction
+	// (side-effect free); the cards actually leave below, once the cost is
+	// paid. delveSaved is how much of the cost delve covered.
+	delveSaved := 0
+	if HasDelve(card) {
+		if gs.Flags == nil {
+			gs.Flags = map[string]int{}
+		}
+		gs.Flags["_delve_off"] = 1
+		delveSaved = CalculateTotalCost(gs, card, seatIdx) - baseCost
+		delete(gs.Flags, "_delve_off")
+	}
 	chosenX := 0
 
 	// CR §601.2b — cast-time ALTERNATIVE costs (overload / surge / spectacle).
@@ -910,6 +923,13 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		SyncManaAfterSpend(seat)
 	}
 	gs.LastCastManaSpent = cost // §702.191 Increment reads this in the cast-trigger observer
+	// Delve's share of the cost is paid by exiling that many graveyard
+	// cards (only when the printed cost, not an alternative one, was
+	// paid). Murderous Cut used to cost {B} off a 7-card graveyard with
+	// nothing exiled (tape g7 #436-#441).
+	if delveSaved > 0 && len(altCostMeta) == 0 {
+		PayDelve(gs, seatIdx, card, delveSaved)
+	}
 	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
 
 	// CR §702.33 — cast-time optional additional cost (kicker / multikicker).

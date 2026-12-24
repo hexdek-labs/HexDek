@@ -1314,7 +1314,7 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 	// entirely unwired (HasDelve/DelveMaxReduction existed but nothing
 	// called them), so Treasure Cruise / Dig Through Time / Murderous Cut /
 	// Tombstalker / Become Immense all paid full price.
-	if HasDelve(card) {
+	if HasDelve(card) && (gs.Flags == nil || gs.Flags["_delve_off"] == 0) {
 		if delveMax := DelveMaxReduction(gs, seatIdx); delveMax > 0 {
 			mods = append(mods, CostModifier{
 				Kind:   CostModReduction,
