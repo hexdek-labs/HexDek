@@ -3263,6 +3263,11 @@ func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility)
 			continue
 		}
 		t.Permanent.GrantedAbilities = append(t.Permanent.GrantedAbilities, e.AbilityName)
+		// A granted keyword changes what the layer-aware keyword query
+		// (gs.HasKeywordOf, which combat reads) answers; without this the
+		// cached characteristics kept answering "no double strike" after
+		// Rafiq's grant resolved, until some unrelated call invalidated.
+		gs.InvalidateCharacteristicsCache()
 		gs.LogEvent(Event{
 			Kind:   "grant_ability",
 			Source: sourceName(src),

@@ -1075,6 +1075,11 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 			if strings.Contains(strings.ToLower(ab.Trigger.Event), "saddled") && !PermIsSaddled(atk) {
 				continue
 			}
+			// "Attacks alone" (attack_alone, aliased to "attack"): only
+			// when this was the only creature declared (attacksAloneGate).
+			if !attacksAloneGate(atk, ab, declared) {
+				continue
+			}
 			gs.LogEvent(Event{
 				Kind: "trigger_fires", Seat: atk.Controller,
 				Source: atk.Card.DisplayName(),
