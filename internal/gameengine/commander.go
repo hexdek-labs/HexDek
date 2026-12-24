@@ -488,9 +488,25 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	if !CanSupplyColoredPips(p, cmdr) {
 		return &CastError{Reason: "insufficient_colored_mana"}
 	}
-	// Pay the cost — typed pool first, then legacy.
+	// Pay the cost. A printed cost spends its coloured pips from those
+	// colours (the tax is generic), exactly as a hand cast does via
+	// payPrintedSpellMana; paying the whole thing generically spent
+	// {C}{C}{U} for a {G}{U}{R} commander and left the G and R floating.
 	spellType := "creature"
-	if !PayGenericCost(gs, seat, totalCost, spellType, "commander_cast", commanderName) {
+	if cmdr.ManaCostString != "" && !cmdr.CastingBackFace {
+		before := *p
+		if !payPrintedSpellMana(seat, cmdr, totalCost) {
+			return &CastError{Reason: "insufficient_colored_mana"}
+		}
+		gs.LogEvent(Event{
+			Kind: "pay_mana", Seat: seatIdx, Source: commanderName, Amount: totalCost,
+			Details: map[string]interface{}{
+				"reason":     "commander_cast",
+				"breakdown":  poolSpendBreakdown(before, *seat.Mana),
+				"pool_after": seat.ManaPool,
+			},
+		})
+	} else if !PayGenericCost(gs, seat, totalCost, spellType, "commander_cast", commanderName) {
 		seat.ManaPool -= totalCost
 		SyncManaAfterSpend(seat)
 	}

@@ -55,3 +55,22 @@ func printedManaPayment(pool ColoredManaPool, mana string, cost int, spendType s
 	}
 	return payment, true
 }
+
+// poolSpendBreakdown reports, per bucket, how much mana left the pool
+// between before and after (for pay_mana event details).
+func poolSpendBreakdown(before, after ColoredManaPool) map[string]int {
+	out := map[string]int{}
+	for _, b := range []struct {
+		name string
+		n    int
+	}{
+		{"W", before.W - after.W}, {"U", before.U - after.U}, {"B", before.B - after.B},
+		{"R", before.R - after.R}, {"G", before.G - after.G}, {"C", before.C - after.C},
+		{"any", before.Any - after.Any},
+	} {
+		if b.n > 0 {
+			out[b.name] = b.n
+		}
+	}
+	return out
+}
