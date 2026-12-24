@@ -207,8 +207,28 @@ func cyclonicRiftResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			"bounced":  bounced,
 		})
 	} else {
-		// Single target: bounce one nonland permanent you don't control.
+		// Single target: "return target nonland permanent you don't
+		// control". Use the target chosen at cast (tape r2 g101 #945
+		// targeted Lord of the Nazgûl, #951 bounced a Talisman); if it is
+		// no longer legal the spell does nothing (CR 608.2b). Only a cast
+		// with no recorded target falls back to picking one.
 		var target *gameengine.Permanent
+		chosen := false
+		for _, t := range item.Targets {
+			if t.Kind != gameengine.TargetKindPermanent || t.Permanent == nil {
+				continue
+			}
+			chosen = true
+			p := t.Permanent
+			if gameengine.IsEffectivelyOnBattlefield(gs, p) && !p.IsLand() && p.Controller != seat {
+				target = p
+			}
+			break
+		}
+		if chosen && target == nil {
+			emitFail(gs, slug, "Cyclonic Rift", "target_illegal", nil)
+			return
+		}
 		for _, opp := range gs.Opponents(seat) {
 			for _, p := range gs.Seats[opp].Battlefield {
 				if p == nil || p.IsLand() {

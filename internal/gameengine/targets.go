@@ -41,6 +41,15 @@ func PickTargetHarmful(gs *GameState, src *Permanent, f gameast.Filter) []Target
 }
 
 func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful bool) []Target {
+	if ref := pronounReferent(gs, f); ref != nil {
+		return []Target{{Kind: TargetKindPermanent, Permanent: ref, Seat: ref.Controller}}
+	}
+	ts := pickTargetIntentRaw(gs, src, f, harmful)
+	notePronounReferent(gs, f, ts)
+	return ts
+}
+
+func pickTargetIntentRaw(gs *GameState, src *Permanent, f gameast.Filter, harmful bool) []Target {
 	srcSeat := 0
 	if src != nil {
 		srcSeat = src.Controller
