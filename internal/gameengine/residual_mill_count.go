@@ -2,6 +2,7 @@ package gameengine
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -32,7 +33,7 @@ import (
 // wrong player.
 
 var reMillCount = regexp.MustCompile(`^(?:you may have )?` +
-	`(up to one target player|any number of target players each|target player|target opponent|each opponent|each player|defending player|you)` +
+	`(up to one target player|any number of target players each|target player|target opponent|each opponent|each other player|each player|defending player|you)` +
 	` mills? (half (?:their|your) library, rounded (?:up|down)|x cards, where x is .+|cards equal to .+)$`)
 
 // resolveMillCountResidual executes a variable-count mill clause. Returns
@@ -47,7 +48,7 @@ func resolveMillCountResidual(gs *GameState, src *Permanent, raw string) bool {
 	if m == nil {
 		return false
 	}
-	seat := controllerSeat(src)
+	seat := millResolutionController(gs, src)
 	var seats []int
 	switch m[1] {
 	case "target player", "target opponent", "up to one target player", "any number of target players each":
@@ -56,13 +57,11 @@ func resolveMillCountResidual(gs *GameState, src *Permanent, raw string) bool {
 			seats = []int{t}
 		}
 	case "each opponent":
-		seats = gs.Opponents(seat)
+		seats = eachMillSeats(gs, seat, "opponent")
 	case "each player":
-		for i, s := range gs.Seats {
-			if s != nil && !s.Lost {
-				seats = append(seats, i)
-			}
-		}
+		seats = eachMillSeats(gs, seat, "player")
+	case "each other player":
+		seats = eachMillSeats(gs, seat, "other player")
 	case "defending player":
 		if d, ok := AttackerDefender(src); ok {
 			seats = []int{d}
@@ -78,17 +77,17 @@ func resolveMillCountResidual(gs *GameState, src *Permanent, raw string) bool {
 	countSpec := m[2]
 	// Resolve the count for every seat first: a count that cannot be
 	// evaluated must leave the clause unhandled, not mill zero and claim it.
-	counts := make([]int, len(seats))
-	for i, s := range seats {
-		n, ok := millCountFor(gs, src, s, countSpec)
+	counts := make(map[int]int, len(seats))
+	for _, s := range seats {
+		n, ok := millCountFor(gs, src, seat, s, countSpec)
 		if !ok {
 			return false
 		}
-		counts[i] = n
+		counts[s] = n
 	}
 	total := 0
-	for i, s := range seats {
-		total += millSeatN(gs, src, s, counts[i])
+	for _, result := range MillBatchBySeat(gs, seats, func(s int) int { return counts[s] }, src) {
+		total += len(result.Cards)
 	}
 	gs.LogEvent(Event{
 		Kind:   "mill",
@@ -105,7 +104,7 @@ func resolveMillCountResidual(gs *GameState, src *Permanent, raw string) bool {
 }
 
 // millCountFor evaluates the count phrase for the milled player.
-func millCountFor(gs *GameState, src *Permanent, milled int, spec string) (int, bool) {
+func millCountFor(gs *GameState, src *Permanent, controller, milled int, spec string) (int, bool) {
 	if milled < 0 || milled >= len(gs.Seats) || gs.Seats[milled] == nil {
 		return 0, false
 	}
@@ -125,15 +124,14 @@ func millCountFor(gs *GameState, src *Permanent, milled int, spec string) (int, 
 	default:
 		return 0, false
 	}
-	return millBasisCount(gs, src, milled, strings.TrimSpace(basis))
+	return millBasisCount(gs, src, controller, milled, strings.TrimSpace(basis))
 }
 
 var reMillCountersOn = regexp.MustCompile(`^the number of ([a-z+/0-9-]+) counters on (?:this [a-z]+|~|it)$`)
 
 // millBasisCount maps a count basis to a number. "their" / "that player's"
 // mean the milled player; "your" means the source's controller.
-func millBasisCount(gs *GameState, src *Permanent, milled int, basis string) (int, bool) {
-	ctrl := controllerSeat(src)
+func millBasisCount(gs *GameState, src *Permanent, ctrl, milled int, basis string) (int, bool) {
 	switch basis {
 	case "this creature's power", "its power", "~'s power":
 		return gs.PowerOf(src), true
@@ -162,6 +160,12 @@ func millBasisCount(gs *GameState, src *Permanent, milled int, basis string) (in
 	if cm := reMillCountersOn.FindStringSubmatch(basis); cm != nil {
 		return src.Counters[cm[1]], true
 	}
+	if src.Controller != ctrl {
+		// Evaluate controller-relative counts without changing the real source.
+		source := *src
+		source.Controller = ctrl
+		return whereXCount(gs, &source, basis)
+	}
 	return whereXCount(gs, src, basis)
 }
 
@@ -174,4 +178,63 @@ func millSeatN(gs *GameState, src *Permanent, seat, n int) int {
 		milled += len(r.Cards)
 	}
 	return milled
+}
+
+// eachPlayerMillCount matches the complete plain mill instruction. A rider
+// or an unresolved count must not fall back to milling one card per seat.
+var reFixedEachPlayerMill = regexp.MustCompile(`(?i)^each (player|opponent|other player) mills? (a|an|zero|one|two|three|four|five|six|seven|eight|nine|ten|\d+) cards?$`)
+
+func millResolutionController(gs *GameState, src *Permanent) int {
+	seat := controllerSeat(src)
+	if item := gs.currentResolution(); src != nil && item != nil && item.Source == src && (item.Kind == "activated" || item.Kind == "triggered") {
+		return item.Controller
+	}
+	return seat
+}
+
+func eachMillSeats(gs *GameState, controller int, scope string) []int {
+	if scope == "opponent" {
+		return gs.Opponents(controller)
+	}
+	var seats []int
+	for i, s := range gs.Seats {
+		if s == nil || s.Lost || s.LeftGame || (scope == "other player" && i == controller) {
+			continue
+		}
+		seats = append(seats, i)
+	}
+	return seats
+}
+
+func resolveEachPlayerMillEffect(gs *GameState, src *Permanent, raw string) bool {
+	if gs == nil || src == nil {
+		return false
+	}
+	if resolveMillCountResidual(gs, src, raw) {
+		return true
+	}
+	txt := strings.ToLower(strings.TrimRight(strings.TrimSpace(raw), "."))
+	m := reFixedEachPlayerMill.FindStringSubmatch(txt)
+	if m == nil {
+		return false
+	}
+	n := 0
+	switch m[2] {
+	case "a", "an":
+		n = 1
+	case "zero":
+		n = 0
+	default:
+		var err error
+		n, err = strconv.Atoi(m[2])
+		if err != nil {
+			var ok bool
+			n, ok = wordToInt(m[2])
+			if !ok {
+				return false
+			}
+		}
+	}
+	MillBatch(gs, eachMillSeats(gs, millResolutionController(gs, src), m[1]), n, src)
+	return true
 }

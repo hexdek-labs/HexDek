@@ -2008,6 +2008,22 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// Apply an effect to each player. Parse the raw text for common
 		// patterns (draw, mill, discard, life loss/gain).
 		raw := strings.ToLower(modArgString(e.Args, 0))
+		if resolveEachPlayerMillEffect(gs, src, raw) {
+			return
+		}
+		// Do not turn an unrecognized mill count, scope, or rider into one
+		// card per player. Keep the unsupported clause visible for audit.
+		if containsIgnoreCase(raw, "mill") && (!containsIgnoreCase(raw, "draw") ||
+			strings.HasPrefix(raw, "each player mills") || strings.HasPrefix(raw, "each opponent mills") || strings.HasPrefix(raw, "each other player mills")) {
+			gs.LogEvent(Event{Kind: "parser_gap", Seat: controllerSeat(src), Source: sourceName(src), Details: map[string]interface{}{"reason": "unhandled_each_player_mill", "raw": raw}})
+			if src != nil {
+				if src.Flags == nil {
+					src.Flags = map[string]int{}
+				}
+				src.Flags["parser_gap"]++
+			}
+			return
+		}
 		affected := 0
 		for i, s := range gs.Seats {
 			if s == nil || s.LeftGame {
@@ -2015,8 +2031,6 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			}
 			if containsIgnoreCase(raw, "draw") {
 				gs.drawOne(i)
-			} else if containsIgnoreCase(raw, "mill") {
-				gs.millOne(i)
 			} else if containsIgnoreCase(raw, "discard") {
 				discardN(gs, i, 1, "")
 			} else if containsIgnoreCase(raw, "lose") && containsIgnoreCase(raw, "life") {
