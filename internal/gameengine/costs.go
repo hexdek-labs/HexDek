@@ -176,6 +176,11 @@ type AdditionalCost struct {
 // additional cost. CastSpell and CastFromZone use this to drive
 // post-payment effects like evoke sacrifice triggers.
 type CostPaymentResult struct {
+	// StackItem is the spell a push-only cast entry point (CastFlashback,
+	// CastWithEscape) put on the stack. A caller playing a real game
+	// passes it to FinishGraveyardCast to complete the cast.
+	StackItem *StackItem
+
 	// UsedAlternativeCost is true when an alternative cost was chosen
 	// instead of the normal mana cost.
 	UsedAlternativeCost bool

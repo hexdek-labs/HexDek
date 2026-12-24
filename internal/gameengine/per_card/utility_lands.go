@@ -399,7 +399,10 @@ func urzasSagaETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		return
 	}
 	// Chapter I: gains tap for {C}. This is implicit from being a land.
-	perm.AddCounter("lore", 1)
+	// The entering lore counter is the engine's (initSagaLoreCounters, CR
+	// 714.3a); adding a second one here sent Urza's Saga straight to
+	// chapter II the turn it was played (tape r2 g102 #39-#41: a free 0/0
+	// Construct that died).
 	emit(gs, slug, "Urza's Saga", map[string]interface{}{
 		"seat":    perm.Controller,
 		"chapter": 1,
