@@ -2192,6 +2192,7 @@ func registerDefaults() {
 	registerPakoArcaneRetriever(Global())
 	registerPropaganda(Global())
 	registerPurphorosGodOfTheForge(Global())
+	registerGimbalGremlinProdigy(Global())
 	registerRadagastWizardOfWilds(Global())
 	registerRadhaHeirToKeld(Global())
 	registerRaffWeatherlightStalwart(Global())
