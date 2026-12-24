@@ -74,9 +74,9 @@ func ardennCombatTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, c
 	}
 	if attached > 0 {
 		emit(gs, "ardenn_attach", perm.Card.DisplayName(), map[string]interface{}{
-			"seat":      perm.Controller,
-			"target":    bestCreature.Card.DisplayName(),
-			"count":     attached,
+			"seat":   perm.Controller,
+			"target": bestCreature.Card.DisplayName(),
+			"count":  attached,
 		})
 	}
 }
@@ -101,25 +101,18 @@ func coramAttackTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 	if attackerPerm != perm {
 		return
 	}
-	// Each player mills a card. Track milled cards for graveyard casting.
+	// Each player mills a card as one simultaneous instruction.
+	var seats []int
+	for i, s := range gs.Seats {
+		if s != nil && !s.Lost && !s.LeftGame {
+			seats = append(seats, i)
+		}
+	}
 	milled := 0
 	var milledCards []*gameengine.Card
-	for i, s := range gs.Seats {
-		if s == nil || s.Lost {
-			continue
-		}
-		if len(s.Library) > 0 {
-			card := s.Library[0]
-			gameengine.MoveCard(gs, card, i, "library", "graveyard", "mill")
-			milledCards = append(milledCards, card)
-			milled++
-			gs.LogEvent(gameengine.Event{
-				Kind:   "mill",
-				Seat:   i,
-				Source: perm.Card.DisplayName(),
-				Amount: 1,
-			})
-		}
+	for _, result := range gameengine.MillBatch(gs, seats, 1, perm) {
+		milled += len(result.Cards)
+		milledCards = append(milledCards, result.Graveyard...)
 	}
 	// Apply +X/+0 where X is greatest creature power in all graveyards.
 	maxPow := 0
@@ -239,9 +232,9 @@ func coramGraveyardCast(gs *gameengine.GameState, coram *gameengine.Permanent, m
 		Seat:   controller,
 		Source: coram.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"cast_card":    best.DisplayName(),
-			"from_seat":    bestSeatIdx,
-			"rule":         "coram_graveyard_ability",
+			"cast_card": best.DisplayName(),
+			"from_seat": bestSeatIdx,
+			"rule":      "coram_graveyard_ability",
 		},
 	})
 }
@@ -384,8 +377,8 @@ func lumraETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		})
 	}
 	emit(gs, "lumra_etb", perm.Card.DisplayName(), map[string]interface{}{
-		"seat":     seat,
-		"milled":   milled,
+		"seat":      seat,
+		"milled":    milled,
 		"land_buff": landCount,
 	})
 }
@@ -498,8 +491,8 @@ func moraugTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 		},
 	})
 	emit(gs, "moraug_extra_combat", perm.Card.DisplayName(), map[string]interface{}{
-		"seat":           perm.Controller,
-		"extra_combats":  len(gs.PendingExtraCombats),
+		"seat":          perm.Controller,
+		"extra_combats": len(gs.PendingExtraCombats),
 	})
 }
 
@@ -566,8 +559,8 @@ func narsetExileTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 		},
 	})
 	emit(gs, "narset_exile", perm.Card.DisplayName(), map[string]interface{}{
-		"seat":    seat,
-		"exiled":  card.DisplayName(),
+		"seat":   seat,
+		"exiled": card.DisplayName(),
 	})
 }
 
@@ -604,9 +597,9 @@ func obekaCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	}
 	gs.Flags["obeka_extra_upkeeps"] += dmg
 	emit(gs, "obeka_trigger", perm.Card.DisplayName(), map[string]interface{}{
-		"seat":           perm.Controller,
-		"damage":         dmg,
-		"extra_upkeeps":  gs.Flags["obeka_extra_upkeeps"],
+		"seat":          perm.Controller,
+		"damage":        dmg,
+		"extra_upkeeps": gs.Flags["obeka_extra_upkeeps"],
 	})
 }
 
@@ -730,8 +723,8 @@ func ralTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[st
 		},
 	})
 	emit(gs, "ral_copy", perm.Card.DisplayName(), map[string]interface{}{
-		"seat":    seat,
-		"copied":  spellName,
+		"seat":   seat,
+		"copied": spellName,
 	})
 }
 
