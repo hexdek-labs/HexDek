@@ -28,7 +28,6 @@ import (
 // via a next_end_step delayed-trigger cleanup. Pattern mirrors K-9
 // Mark I's unblockable_until_eot grant from batch 1.
 func registerBreOfClanStoutarm(r *Registry) {
-	r.OnTrigger("Bre of Clan Stoutarm", "life_gained", breTrackLifeGained)
 	r.OnTrigger("Bre of Clan Stoutarm", "end_step", breEndStep)
 	r.OnActivated("Bre of Clan Stoutarm", breActivate)
 	// #1140 — handler implements the activated ability; the live
@@ -145,14 +144,15 @@ func breEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[st
 	if perm.Flags == nil {
 		perm.Flags = map[string]int{}
 	}
-	gainKey := breGainKey(gs.Turn)
-	gained := perm.Flags[gainKey]
-	delete(perm.Flags, gainKey)
-	if gained <= 0 {
-		return
-	}
+	delete(perm.Flags, breGainKey(gs.Turn))
 	seat := gs.Seats[perm.Controller]
 	if seat == nil {
+		return
+	}
+	// #1193: life gained this turn is the seat tally (counts gains before
+	// Bre entered).
+	gained := seat.Turn.LifeGained
+	if gained <= 0 {
 		return
 	}
 	landsExiled := 0

@@ -2555,8 +2555,11 @@ func registerDefaults() {
 	// Carnosaur (ETB discover 5) close the rest. Note: Wistfulness +
 	// Deceit are already wired by registerEvokeColorGateFamily above.
 	registerSkitterbeamBattalion(Global())
-	registerMarkovPurifier(Global())
-	registerTivashGloomSummoner(Global())
+	// Markov Purifier and Tivash, Gloom Summoner are owned by
+	// registerLifegainEndStepFamily (lifegain_endstep_family.go). Their
+	// bespoke handlers registered a SECOND end_step trigger, so each
+	// resolved twice (two draws for {2}+{2}; two Demons and the life paid
+	// twice) — removed (#1193).
 	registerCelestialUnicorn(Global())
 	registerGruffTriplets(Global())
 	registerQuicksilverFountain(Global())

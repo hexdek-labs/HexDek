@@ -34,15 +34,10 @@ func zimoneDinaCardDrawn(gs *gameengine.GameState, perm *gameengine.Permanent, c
 	if !ok || drawerSeat != perm.Controller {
 		return
 	}
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	if perm.Flags["zimone_turn"] != gs.Turn {
-		perm.Flags["zimone_turn"] = gs.Turn
-		perm.Flags["zimone_draws"] = 0
-	}
-	perm.Flags["zimone_draws"]++
-	if perm.Flags["zimone_draws"] != 2 {
+	// #1193: "your second card each turn" is the seat's draw ordinal
+	// (Turn.CardsDrawn, reset for every seat each game turn), so draws
+	// before Zimone and Dina entered count.
+	if nth, _ := ctx["nth_this_turn"].(int); nth != 2 {
 		return
 	}
 	target := -1

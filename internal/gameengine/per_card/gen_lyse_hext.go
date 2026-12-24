@@ -61,7 +61,24 @@ func lyseHextSpellCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 			gs.InvalidateCharacteristicsCache()
 		}
 	}
-	perm.Flags["lyse_noncreature_count"]++
+	// #1193: count from the seat's casts this turn (includes noncreature
+	// spells cast before Lyse entered), not a private counter.
+	n := 0
+	for _, rec := range gs.Seats[perm.Controller].Turn.Casts {
+		creature := false
+		for _, ty := range rec.Types {
+			if ty == "creature" {
+				creature = true
+			}
+		}
+		if !creature {
+			n++
+		}
+	}
+	if n < perm.Flags["lyse_noncreature_count"]+1 {
+		n = perm.Flags["lyse_noncreature_count"] + 1
+	}
+	perm.Flags["lyse_noncreature_count"] = n
 	if perm.Flags["lyse_noncreature_count"] >= 2 && !gameengine.HasKeywordFlagGrant(perm, "double_strike", lyseDoubleStrikeMarker) {
 		// r93: the guard was `perm.Flags["kw:double_strike"] == 0` —
 		// "has anyone granted this?" — which both suppressed Lyse's own
