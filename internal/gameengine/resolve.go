@@ -2164,9 +2164,8 @@ func exileFromGraveyard(gs *GameState, src *Permanent, e *gameast.Exile) bool {
 		searchSeats = append(gs.Opponents(seat), seat)
 	}
 
-	// "up to two target cards" exiles up to two (one graveyard; CR 115.1
-	// targets are chosen together, the AI takes them from the first
-	// graveyard that has matches).
+	// "up to two target cards" exiles up to two; the AI takes them from
+	// the first graveyard that has matches.
 	want := 1
 	if (e.Target.Quantifier == "up_to_n" || e.Target.Quantifier == "n") && e.Target.Count != nil {
 		if n, ok := evalNumber(gs, src, e.Target.Count); ok && n > 1 {

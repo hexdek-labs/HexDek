@@ -715,6 +715,7 @@
 702.64	876a48ffa779	Absorb
 702.65	4e74aec9ea35	Aura Swap
 702.66	b9f19ea85b9f	Delve
+702.66a	a09fcaf833fa	Delve
 702.67	e33a47e17853	Fortify
 702.68	54b8a868637a	Frenzy
 702.69	5a78b213789e	Gravestorm
