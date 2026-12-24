@@ -41,6 +41,7 @@ func PickTargetHarmful(gs *GameState, src *Permanent, f gameast.Filter) []Target
 }
 
 func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful bool) []Target {
+	f = narrowToDefendingPlayer(gs, src, f)
 	if ref := pronounReferent(gs, f); ref != nil {
 		return []Target{{Kind: TargetKindPermanent, Permanent: ref, Seat: ref.Controller}}
 	}
@@ -699,6 +700,9 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 	// central filter for target enumeration, mass/untargeted effects, and
 	// scaling counts, so excluding here covers all of those at once.
 	if p != nil && p.PhasedOut {
+		return false
+	}
+	if p != nil && !controllerSeatAllowed(f, p) {
 		return false
 	}
 	if p == nil || p.Card == nil {

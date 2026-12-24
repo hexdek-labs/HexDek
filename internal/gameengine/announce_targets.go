@@ -162,6 +162,7 @@ func AnnounceTargets(gs *GameState, src *Permanent, controller int, f gameast.Fi
 	if seat == nil {
 		return nil
 	}
+	f = narrowToDefendingPlayer(gs, src, f)
 	switch f.Quantifier {
 	case "", "one":
 	default:

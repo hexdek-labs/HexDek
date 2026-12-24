@@ -24,6 +24,10 @@ var (
 	targetYouRE       = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) you control\b`)
 	targetOpponentRE  = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) an opponent controls\b`)
 	targetDontCtrlRE  = regexp.MustCompile(`you don't control|you do not control`)
+	// #1292 (Master of Diversion): "tap target creature defending player
+	// controls" — an opponent's creature, and specifically the defending
+	// player's (the engine narrows "defending_player" to the attacked seat).
+	targetDefendingRE = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) defending player controls\b`)
 	filterType        = reflect.TypeOf(gameast.Filter{})
 )
 
@@ -67,6 +71,12 @@ func recoverTargetController(raw string, root interface{}) {
 	}
 	you := targetYouRE.FindStringSubmatch(r)
 	opp := targetOpponentRE.FindStringSubmatch(r)
+	defending := false
+	if you == nil && opp == nil {
+		if opp = targetDefendingRE.FindStringSubmatch(r); opp != nil {
+			defending = true
+		}
+	}
 	if (you == nil) == (opp == nil) {
 		return
 	}
@@ -101,6 +111,9 @@ func recoverTargetController(raw string, root interface{}) {
 		m = you
 	} else {
 		f.OpponentControls = true
+		if defending {
+			f.Extra = append(f.Extra, "defending_player")
+		}
 	}
 	if m[1] != "" {
 		for _, e := range f.Extra {
