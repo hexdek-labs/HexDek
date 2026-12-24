@@ -568,6 +568,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	// which sacrifices exactly this permanent). nil when the ability has
 	// no sacrifice cost or no announce-time pick ran.
 	var plannedSacrifice *Permanent
+	var plannedVictims []*Permanent
 
 	activationRules := specs.ActivatedAbility(perm.Card.DisplayName(), abilityIdx)
 	if activationRules.SacrificeCreature {
@@ -613,7 +614,10 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	if ab != nil {
 		if _, _, ok := creatureCounterTargetBounds(ab.Effect); ok {
 			if ab.Cost.Sacrifice != nil {
-				plannedSacrifice = FindSacrificeTarget(gs, seatIdx, perm, ab.Cost.Sacrifice)
+				plannedVictims = FindSacrificeVictims(gs, seatIdx, perm, ab)
+				if len(plannedVictims) > 0 {
+					plannedSacrifice = plannedVictims[0]
+				}
 			}
 			picked, err := planCreatureCounterTargets(gs, perm, seatIdx, ab.Effect, targets, plannedSacrifice)
 			if err != nil {
@@ -663,12 +667,15 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			// (FindSacrificeTarget consults the Hat; asking twice could
 			// pick two different victims).
 			if ab.Cost.Sacrifice != nil {
-				plannedSacrifice = FindSacrificeTarget(gs, seatIdx, perm, ab.Cost.Sacrifice)
+				plannedVictims = FindSacrificeVictims(gs, seatIdx, perm, ab)
+				if len(plannedVictims) > 0 {
+					plannedSacrifice = plannedVictims[0]
+				}
 			}
 			rejected := false
 			var picked []Target
-			if plannedSacrifice != nil {
-				picked = AnnounceTargets(gs, perm, seatIdx, filter, plannedSacrifice)
+			if len(plannedVictims) > 0 {
+				picked = AnnounceTargets(gs, perm, seatIdx, filter, plannedVictims...)
 			} else {
 				picked = AnnounceTargets(gs, perm, seatIdx, filter)
 			}
@@ -900,19 +907,29 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			// fall back to a fresh pick for caller-supplied-target paths
 			// (no prediction ran) or if the predicted victim left the
 			// battlefield in between.
-			victim := plannedSacrifice
-			if victim == nil || !permanentOnBattlefield(gs, victim) {
-				victim = FindSacrificeTarget(gs, seatIdx, perm, ab.Cost.Sacrifice)
+			// #1140 follow-up: the full cost — "three Rats", "another
+			// creature", "~" — read from the cost text (sacrifice_cost.go).
+			victims := plannedVictims
+			for _, v := range victims {
+				if !permanentOnBattlefield(gs, v) {
+					victims = nil
+					break
+				}
 			}
-			if victim == nil {
+			if len(victims) == 0 {
+				victims = FindSacrificeVictims(gs, seatIdx, perm, ab)
+			}
+			if len(victims) == 0 {
 				if ab.Cost.Tap {
 					perm.Tapped = false
 				}
 				return &CastError{Reason: "no_sacrifice_target"}
 			}
-			sacrificedPower = gs.PowerOf(victim)
-			SacrificePermanent(gs, victim, "activation_cost")
-			paidSacrifice = victim
+			sacrificedPower = gs.PowerOf(victims[0])
+			for _, v := range victims {
+				SacrificePermanent(gs, v, "activation_cost")
+			}
+			paidSacrifice = victims[0]
 		}
 		// Discard cost — discard N cards from hand. Routes through
 		// DiscardCard so CR §702.35a Madness replacement, §702.187

@@ -2615,7 +2615,7 @@ func buildActivationOptions(gs *gameengine.GameState, seatIdx int, phase string)
 
 			// Sacrifice cost check: must have a valid target to sacrifice.
 			if act.Cost.Sacrifice != nil {
-				if gameengine.FindSacrificeTarget(gs, seatIdx, perm, act.Cost.Sacrifice) == nil {
+				if len(gameengine.FindSacrificeVictims(gs, seatIdx, perm, act)) == 0 {
 					continue
 				}
 			}
