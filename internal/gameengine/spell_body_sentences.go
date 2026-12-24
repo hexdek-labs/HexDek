@@ -1,0 +1,136 @@
+package gameengine
+
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// spell_body_sentences.go — the later sentences of an instant or sorcery
+// (#1293).
+//
+// The parser splits a multi-sentence spell into one Static per sentence:
+//
+//	Torrent of Souls   Static{tse: Reanimate}   Static{ctp_controls_buff}
+//	Seed Spark         Static{tse: Destroy}     Static{if_intervening_tail: {G} spent → 2 Saprolings}
+//	"Gain 3 life. Draw a card."  Static{tse: GainLife}  Static{tse: Draw}
+//
+// typedSpellBodyEffect returned the FIRST body only, so every later
+// sentence was skipped: 1,659 of the 6,977 non-split instants/sorceries in
+// the 2026-12 export carry a second typed_spell_effect, and 488 more
+// sentences are if_intervening_tail gates. The same split on a
+// permanent's triggered/activated ability is already resolved by
+// continuation_statics.go; this is that rule for spells.
+//
+// What is added after the first body, in printed order:
+//   - typed_spell_effect / spell_effect sentences (typed Effect, or a
+//     promotable Modification body);
+//   - if_intervening_tail sentences whose condition the engine can
+//     actually evaluate (spellTailEvaluable). Others stay out, as before:
+//     the handler assumes an unknown condition true, and turning ~450
+//     unevaluable riders on unconditionally would be its own bug.
+//
+// Not touched: modal spells (bulleted modes, modal headers — the following
+// statics are modes, not sentences), statics carrying their own Condition,
+// and everything after a Triggered/Activated node (sentences there belong
+// to that ability). A per_card OnResolve still replaces the whole body.
+
+// spellBodyWithSentences returns the spell body: the first body (at index
+// first) plus the following sentences. With nothing to add it returns
+// firstEff unchanged.
+func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Effect) gameast.Effect {
+	if ast == nil || first < 0 || first >= len(ast.Abilities) || spellHasModes(ast) {
+		return firstEff
+	}
+	items := []gameast.Effect{firstEff}
+	for j := first + 1; j < len(ast.Abilities); j++ {
+		switch a := ast.Abilities[j].(type) {
+		case *gameast.Keyword:
+			continue
+		case *gameast.Static:
+			if eff := spellSentenceEffect(a); eff != nil {
+				items = append(items, eff)
+			}
+		default:
+			// A Triggered/Activated node: what follows is its text.
+			j = len(ast.Abilities)
+		}
+	}
+	if len(items) == 1 {
+		return firstEff
+	}
+	return &gameast.Sequence{Items: items}
+}
+
+// spellSentenceEffect converts one later sentence into an effect, or nil
+// when it is not a sentence of the spell body.
+func spellSentenceEffect(st *gameast.Static) gameast.Effect {
+	if st == nil || st.Modification == nil || st.Condition != nil || len(st.Modification.Args) == 0 {
+		return nil
+	}
+	m := st.Modification
+	switch m.ModKind {
+	case "typed_spell_effect", "spell_effect":
+		switch a := m.Args[0].(type) {
+		case gameast.Effect:
+			if a == nil {
+				return nil
+			}
+			return massBuffSpellBody(a, st.Raw)
+		case *gameast.Modification:
+			if a != nil && a.ModKind != "" && promotableSpellBodyKind(a.ModKind) {
+				return &gameast.ModificationEffect{ModKind: a.ModKind, Args: a.Args}
+			}
+		}
+	case "if_intervening_tail":
+		if spellTailEvaluable(m.Args[0]) {
+			return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
+		}
+	}
+	return nil
+}
+
+// spellTailEvaluable: the tail's condition is one interveningTailAllows can
+// decide for a resolving spell (castModeSatisfied's known modes).
+func spellTailEvaluable(cond interface{}) bool {
+	mode, ok := castModeConditionArg(cond)
+	if !ok {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "kicked", "bargained", "madness_cost_paid", "surge_cost_paid",
+		"from_graveyard", "from_exile", "from_hand":
+		return true
+	}
+	return false
+}
+
+// spellHasModes: bulleted modes or a modal header anywhere on the card.
+func spellHasModes(ast *gameast.CardAST) bool {
+	for _, ab := range ast.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok {
+			continue
+		}
+		raw := strings.TrimSpace(st.Raw)
+		if strings.HasPrefix(raw, "•") || strings.HasPrefix(raw, "- ") {
+			return true
+		}
+		if st.Modification == nil {
+			continue
+		}
+		if strings.HasPrefix(st.Modification.ModKind, "modal") || strings.Contains(st.Modification.ModKind, "spree") {
+			return true
+		}
+		if len(st.Modification.Args) > 0 {
+			if inner, ok := st.Modification.Args[0].(*gameast.Modification); ok && inner != nil &&
+				(strings.HasPrefix(inner.ModKind, "modal") || strings.Contains(inner.ModKind, "spree")) {
+				return true
+			}
+			if eff, ok := st.Modification.Args[0].(gameast.Effect); ok && isModalHeaderEffect(eff) {
+				return true
+			}
+		}
+	}
+	return false
+}

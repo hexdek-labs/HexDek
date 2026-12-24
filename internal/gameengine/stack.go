@@ -1535,7 +1535,7 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 		// invariant impact of un-inerting the family.
 		return nil
 	}
-	for _, ab := range card.AST.Abilities {
+	for i, ab := range card.AST.Abilities {
 		s, ok := ab.(*gameast.Static)
 		if !ok || s.Modification == nil {
 			continue
@@ -1548,7 +1548,8 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 			continue
 		}
 		if eff, ok := s.Modification.Args[0].(gameast.Effect); ok && eff != nil {
-			return massBuffSpellBody(eff, s.Raw)
+			// #1293: the later sentences of the spell resolve too.
+			return spellBodyWithSentences(card.AST, i, massBuffSpellBody(eff, s.Raw))
 		}
 	}
 	// Second pass. The loader decodes a nested {"__ast_type__":
@@ -1564,7 +1565,7 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 	// body; and skip cost / casting-permission statements the parser also
 	// files under typed_spell_effect (Thunderclap's alt_cost_sacrifice
 	// would otherwise resolve as "sacrifice a permanent").
-	for _, ab := range card.AST.Abilities {
+	for i, ab := range card.AST.Abilities {
 		s, ok := ab.(*gameast.Static)
 		if !ok || s.Modification == nil || len(s.Modification.Args) == 0 {
 			continue
@@ -1576,7 +1577,7 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 		if !ok || m == nil || m.ModKind == "" || !promotableSpellBodyKind(m.ModKind) {
 			continue
 		}
-		return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
+		return spellBodyWithSentences(card.AST, i, &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args})
 	}
 	return bareStaticSpellBodyEffect(card)
 }
