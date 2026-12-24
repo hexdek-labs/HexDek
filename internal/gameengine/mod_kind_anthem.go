@@ -1,6 +1,11 @@
 package gameengine
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
 
 // Generic "anthem" modification kind — mass power/toughness modification
 // (CR §613 P/T layer for statics; one-shot until-EOT pumps for spells).
@@ -133,4 +138,61 @@ func anthemKeywordTail(raw string) (scope string, kws []string, ok bool) {
 		return "", nil, false
 	}
 	return detectKeywordGrantStatic(r)
+}
+
+// massBuffSpellBody repairs the exporter's typed body for "attacking
+// creatures get +1/+0 and gain trample until end of turn" (Stampede, Rally
+// the Forces, Volcanic Rush, #1191): a single Buff whose filter quantifier is
+// "one" (so only one attacker was pumped) and no grant for the keyword
+// tail. Any other effect, or raw text that isn't a mass "creatures ... get"
+// pump, is returned unchanged. The AST is never mutated.
+func massBuffSpellBody(eff gameast.Effect, raw string) gameast.Effect {
+	b, ok := eff.(*gameast.Buff)
+	if !ok || b == nil || b.Target.Targeted {
+		return eff
+	}
+	r := strings.ToLower(strings.TrimSpace(raw))
+	if !massBuffRawRE.MatchString(r) {
+		return eff
+	}
+	fixed := *b
+	if fixed.Target.Quantifier == "one" || fixed.Target.Quantifier == "" {
+		fixed.Target.Quantifier = "each"
+	}
+	out := []gameast.Effect{&fixed}
+	if kws := keywordTailWords(r); len(kws) > 0 {
+		for _, kw := range kws {
+			out = append(out, &gameast.GrantAbility{AbilityName: kw, Target: fixed.Target, Duration: "until_end_of_turn"})
+		}
+	}
+	if len(out) == 1 {
+		return out[0]
+	}
+	return &gameast.Sequence{Items: out}
+}
+
+var massBuffRawRE = regexp.MustCompile(`^(?:until end of turn, )?(?:attacking |blocking |other )?creatures (?:you control )?get [+-]\d+/[+-]\d+`)
+
+// keywordTailWords returns the grantable keywords in an "and gain <kw>[,
+// <kw>, and <kw>]" tail, whatever the subject.
+func keywordTailWords(r string) []string {
+	i := strings.Index(r, " and gain ")
+	if i < 0 {
+		return nil
+	}
+	tail := strings.TrimSuffix(strings.TrimSuffix(r[i+len(" and gain "):], "."), " until end of turn")
+	if j := strings.IndexAny(tail, ".;\n\""); j >= 0 {
+		tail = tail[:j]
+	}
+	tail = strings.ReplaceAll(tail, " and ", ",")
+	var kws []string
+	seen := map[string]bool{}
+	for _, part := range strings.Split(tail, ",") {
+		kw := strings.TrimSpace(part)
+		if grantableKeywordVocab[kw] && !seen[kw] {
+			seen[kw] = true
+			kws = append(kws, kw)
+		}
+	}
+	return kws
 }
