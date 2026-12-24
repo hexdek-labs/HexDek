@@ -304,6 +304,9 @@ func CastPlot(gs *GameState, seatIdx int, card *Card) (*CostPaymentResult, error
 	if gs.Turn <= meta.Turn {
 		return nil, &CastError{Reason: "same_turn_as_plot"}
 	}
+	if err := spellCapError(gs, seatIdx, card); err != nil {
+		return nil, err
+	}
 	grant := GetZoneCastGrant(gs, card)
 	if grant == nil || grant.Keyword != "plot" || grant.Zone != ZoneExile {
 		return nil, &CastError{Reason: "no_plot_zone_cast_grant"}

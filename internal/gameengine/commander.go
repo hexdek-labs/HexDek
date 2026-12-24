@@ -467,6 +467,9 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	if drannithBlocksZoneCast(gs, seatIdx) {
 		return &CastError{Reason: "drannith_magistrate"}
 	}
+	if err := spellCapError(gs, seatIdx, cmdr); err != nil {
+		return err
+	}
 
 	// §903.8 cost calc — per-commander cast count.
 	tax := 0

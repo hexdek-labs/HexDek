@@ -1405,6 +1405,10 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 		if isLand(c) {
 			continue
 		}
+		// Rule of Law family (#1189): CastSpell would refuse it.
+		if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
+			continue
+		}
 		// CR §202.1a: cards with no mana cost cannot be cast from hand
 		// via normal casting. Suspend-only cards (Profane Tutor, Ancestral
 		// Vision) have CMC=0 but should only be cast via their suspend
@@ -1508,6 +1512,9 @@ func escapeCandidates(gs *gameengine.GameState, seatIdx, availableMana int) []*g
 		if c.CastingFlashback || isLand(c) || !gameengine.HasEscape(c) {
 			continue
 		}
+		if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
+			continue
+		}
 		cost := gameengine.EscapeCost(c)
 		if cost <= 0 || cost > availableMana {
 			continue
@@ -1589,6 +1596,9 @@ func flashbackCandidates(gs *gameengine.GameState, seatIdx, availableMana int) [
 			continue
 		}
 		c.CastingFlashback = false
+		if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
+			continue
+		}
 		if isLand(c) || !gameengine.HasFlashback(c) {
 			// Grants (Snapcaster / Lier) are CastFlashback's business;
 			// offering only the intrinsic keyword keeps r127 to one

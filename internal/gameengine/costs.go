@@ -736,6 +736,9 @@ func CastSpellWithCosts(
 	if len(gs.Stack) > 0 && OppRestrictsDefenderToSorcerySpeed(gs, seatIdx) {
 		return nil, &CastError{Reason: "sorcery_speed_restriction"}
 	}
+	if err := spellCapError(gs, seatIdx, card); err != nil {
+		return nil, err
+	}
 
 	// Remove from hand. §601.2a.
 	if !removeFromHand(seat, card) {
