@@ -30,8 +30,6 @@ import (
 //     each silently does nothing when its budget is zero or no target
 //     exists.
 func registerBetorAncestorsVoice(r *Registry) {
-	r.OnTrigger("Betor, Ancestor's Voice", "life_gained", betorTrackLifeGained)
-	r.OnTrigger("Betor, Ancestor's Voice", "life_lost", betorTrackLifeLost)
 	r.OnTrigger("Betor, Ancestor's Voice", "end_step", betorEndStep)
 }
 
@@ -92,8 +90,11 @@ func betorEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 	}
 	gainKey := betorGainKey(gs.Turn)
 	lossKey := betorLossKey(gs.Turn)
-	gained := perm.Flags[gainKey]
-	lost := perm.Flags[lossKey]
+	// #1193: "life you gained / lost this turn" is the seat's tally, which
+	// also counts life gained or lost before Betor entered (or before a
+	// flicker). The private per-permanent tally could not see those.
+	gained := seat.Turn.LifeGained
+	lost := seat.Turn.LifeLost
 
 	// Reset turn-scoped counters and prune any older entries.
 	delete(perm.Flags, gainKey)

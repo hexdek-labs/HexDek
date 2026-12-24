@@ -71,13 +71,8 @@ func emryActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityId
 		return
 	}
 	src.Tapped = true
-	if src.Flags == nil {
-		src.Flags = map[string]int{}
-	}
-	if src.Flags["emry_activated_this_turn"] > 0 {
-		emitFail(gs, slug, src.Card.DisplayName(), "already_activated_this_turn", nil)
-		return
-	}
+	// #1192: no "once each turn" gate — the oracle has none; the {T} cost
+	// is the only limit.
 	seat := src.Controller
 	s := gs.Seats[seat]
 	var target *gameengine.Card
@@ -134,7 +129,6 @@ func emryActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityId
 		Duration:          "until_end_of_turn",
 		GrantTurn:         gs.Turn,
 	})
-	src.Flags["emry_activated_this_turn"] = 1
 
 	// Clean up the zone-cast permission at end of turn if not used.
 	targetRef := target

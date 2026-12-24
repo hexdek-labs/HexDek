@@ -335,33 +335,41 @@ func TestEmry_ETBMillsFour(t *testing.T) {
 	}
 }
 
-func TestEmry_ActivateCastFromGrave_OncePerTurn(t *testing.T) {
+// #1192 — Emry's oracle is only "{T}: Choose target artifact card in your
+// graveyard. You may cast that card this turn." The {T} cost is the only
+// limit; the old invented once-per-turn gate made it work once per game.
+func TestEmry_ActivateCastFromGrave_TapIsTheOnlyLimit(t *testing.T) {
 	gs := newGame(t, 2)
+	gs.Turn = 1
 	emry := addPerm(gs, 0, "Emry, Lurker of the Loch", "creature")
-	// Graveyard with an artifact.
 	moxCard := &gameengine.Card{Name: "Mox Opal", Owner: 0, Types: []string{"artifact"}}
 	gs.Seats[0].Graveyard = append(gs.Seats[0].Graveyard, moxCard)
 
-	// First activation succeeds — card stays in graveyard with zone-cast grant.
 	gameengine.InvokeActivatedHook(gs, emry, 0, map[string]interface{}{
 		"target_card": moxCard,
 	})
 	if perm := gameengine.GetZoneCastGrant(gs, moxCard); perm == nil {
-		t.Errorf("expected ZoneCastGrant for Mox Opal after Emry activation")
+		t.Fatalf("expected ZoneCastGrant for Mox Opal after Emry activation")
 	}
 
-	// Untap Emry so the once-per-turn restriction (not tap cost) blocks the
-	// second activation.
-	emry.Tapped = false
-
-	// Add a second artifact and try to activate again — should fail.
+	// Still tapped: no second activation.
 	mox2 := &gameengine.Card{Name: "Mox Jet", Owner: 0, Types: []string{"artifact"}}
 	gs.Seats[0].Graveyard = append(gs.Seats[0].Graveyard, mox2)
 	gameengine.InvokeActivatedHook(gs, emry, 0, map[string]interface{}{
 		"target_card": mox2,
 	})
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Errorf("expected per_card_failed on second activation")
+	if gameengine.GetZoneCastGrant(gs, mox2) != nil {
+		t.Fatalf("tapped Emry activated again")
+	}
+
+	// Next turn, untapped: works again (was refused forever before #1192).
+	gs.Turn = 3
+	emry.Tapped = false
+	gameengine.InvokeActivatedHook(gs, emry, 0, map[string]interface{}{
+		"target_card": mox2,
+	})
+	if gameengine.GetZoneCastGrant(gs, mox2) == nil {
+		t.Fatalf("untapped Emry refused on a later turn")
 	}
 }
 

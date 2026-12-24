@@ -84,6 +84,12 @@ func naduWingedWisdomTargeted(gs *gameengine.GameState, perm *gameengine.Permane
 	if target.Flags == nil {
 		target.Flags = map[string]int{}
 	}
+	// #1192: the count is per game turn — stamp it with gs.Turn so it
+	// starts over every turn instead of capping at two per game.
+	if target.Flags["nadu_target_triggers_turn"] != gs.Turn+1 {
+		target.Flags["nadu_target_triggers_turn"] = gs.Turn + 1
+		target.Flags["nadu_target_triggers_this_turn"] = 0
+	}
 	if target.Flags["nadu_target_triggers_this_turn"] >= 2 {
 		return
 	}

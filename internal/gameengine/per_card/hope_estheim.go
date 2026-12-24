@@ -18,7 +18,6 @@ import (
 //   - end_step_controller / end_step: at controller's end step, mill X
 //     from each living opponent.
 func registerHopeEstheim(r *Registry) {
-	r.OnTrigger("Hope Estheim", "life_gained", hopeEstheimLifeGain)
 	r.OnTrigger("Hope Estheim", "end_step", hopeEstheimEndStep)
 }
 
@@ -58,13 +57,13 @@ func hopeEstheimEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 	} else if gs.Active != perm.Controller {
 		return
 	}
-	if perm.Flags == nil {
+	// #1193: X is the controller's life gained this game turn (seat
+	// tally), including gains before Hope Estheim entered.
+	ctrl := gs.Seats[perm.Controller]
+	if ctrl == nil {
 		return
 	}
-	if perm.Flags["hope_estheim_turn"] != gs.Turn {
-		return
-	}
-	x := perm.Flags["hope_estheim_total"]
+	x := ctrl.Turn.LifeGained
 	if x <= 0 {
 		return
 	}
