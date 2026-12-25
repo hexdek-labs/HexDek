@@ -425,27 +425,19 @@ func urzasSagaLore(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 
 	switch lore {
 	case 2:
-		// Chapter II: create a Construct token. MVP: create a 0/0
-		// artifact creature that gets +1/+1 per artifact (we approximate
-		// by setting base P/T to artifact count).
-		artCount := 0
-		for _, p := range gs.Seats[seat].Battlefield {
-			if p != nil && p.IsArtifact() {
-				artCount++
-			}
-		}
+		// Chapter II: create a Construct token. MVP: the token is made
+		// directly rather than granting the {2},{T} ability. It is a 0/0;
+		// its "+1/+1 for each artifact you control" is applied live by the
+		// layer system (gameengine/construct_token_scaling.go).
 		token := &gameengine.Card{
-			Name:          "Construct Token",
-			Owner:         seat,
-			Types:         []string{"token", "artifact", "creature", "construct"},
-			BasePower:     artCount,
-			BaseToughness: artCount,
+			Name:  "Construct Token",
+			Owner: seat,
+			Types: []string{"token", "artifact", "creature", "construct"},
 		}
 		enterBattlefieldWithETB(gs, seat, token, false)
 		emit(gs, slug, "Urza's Saga", map[string]interface{}{
 			"seat":    seat,
 			"chapter": 2,
-			"size":    artCount,
 		})
 
 	case 3:
