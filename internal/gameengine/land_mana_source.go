@@ -15,12 +15,12 @@ func LandCanProduceColor(card *Card, color string) bool {
 // TapLandForColor is used when the pilot has already committed to a specific pip.
 func TapLandForColor(gs *GameState, seat *Seat, land *Permanent, color string) bool {
 	if seat == nil || land == nil || land.Card == nil || land.Tapped || land.PhasedOut ||
-		land.Controller != seat.Idx || !land.IsLand() || !LandCanProduceColor(land.Card, color) {
+		land.Controller != seat.Idx || !land.IsLand() || !landCanProduceColorOn(gs, land, color) {
 		return false
 	}
 	land.Tapped = true
 	n := 1
-	if landTapIsPainful(land.Card, color) {
+	if landTapIsPainfulOn(gs, land, color) {
 		n = chargeLandTapPain(gs, seat, land, color)
 	}
 	AddMana(gs, seat, color, n, land.Card.DisplayName())
@@ -34,7 +34,7 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 		land.Controller != seat.Idx || !land.IsLand() {
 		return false
 	}
-	mask, colorless := landProducedProfile(land.Card)
+	mask, colorless := landProducedProfileOn(gs, land)
 	if mask == 0 && !colorless {
 		return false
 	}
@@ -66,7 +66,7 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 			continue
 		}
 		score := max(0, want[slot]-floating[slot])
-		painful := landTapIsPainful(land.Card, color)
+		painful := landTapIsPainfulOn(gs, land, color)
 		if score > best || (score == best && selectedPainful && !painful) {
 			selected, best, selectedPainful = color, score, painful
 		}

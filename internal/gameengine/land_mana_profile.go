@@ -48,6 +48,18 @@ type landManaProfile struct {
 	// identFree / identPainful: colours from \"any color in your
 	// commander's color identity\" abilities, before the identity limit.
 	identFree, identPainful uint8
+	// conds: plain-tap abilities that carry an "activate only if …"
+	// restriction (#1280); they count only while the condition holds
+	// (land_mana_conditions.go).
+	conds []landCondAbility
+}
+
+// landCondAbility is one restricted mana ability's contribution.
+type landCondAbility struct {
+	mask      uint8
+	colorless bool
+	painful   bool
+	cond      string // the restriction text, lowercased
 }
 
 const allColorBits = colorBitMaskW | colorBitMaskU | colorBitMaskB | colorBitMaskR | colorBitMaskG
@@ -116,13 +128,21 @@ func landManaProfileOf(c *Card) landManaProfile {
 	if c == nil || c.AST == nil {
 		return prof
 	}
-	selfDmg, restricted, tappedDmg := 0, false, 0
+	selfDmg, tappedDmg := 0, 0
 	manaAbilities := 0
+	// #1280: an "activate only if …" static restricts the mana ability it
+	// follows (Verge lands restrict only their second colour).
+	restrictionOf := map[*gameast.Activated]string{}
+	var lastMana *gameast.Activated
 	for _, ab := range c.AST.Abilities {
 		switch v := ab.(type) {
 		case *gameast.Activated:
+			// The restriction belongs to the ability right before it, mana
+			// or not (Mirrex's restricted ability is its token maker).
+			lastMana = nil
 			if effectProducesMana(v.Effect) && !effectTargets(v.Effect) {
 				manaAbilities++
+				lastMana = v
 			}
 		case *gameast.Static:
 			if v.Modification == nil {
@@ -132,7 +152,9 @@ func landManaProfileOf(c *Card) landManaProfile {
 			case "self_damage":
 				selfDmg = manaRiderAmount(v.Modification.Args)
 			case "activation_restriction":
-				restricted = true
+				if lastMana != nil {
+					restrictionOf[lastMana] = strings.ToLower(strings.TrimSpace(modArgString(v.Modification.Args, 0)))
+				}
 			}
 		case *gameast.Triggered:
 			// City of Brass: "Whenever this land becomes tapped, it deals
@@ -164,9 +186,6 @@ func landManaProfileOf(c *Card) landManaProfile {
 		}
 		identity := strings.Contains(strings.ToLower(act.Raw), "commander's color identity")
 		colored := mask != 0
-		if restricted && colored {
-			continue // "activate only if …" — not modelled for plain taps
-		}
 		life := 0
 		if cost.PayLife != nil {
 			life = *cost.PayLife
@@ -176,6 +195,18 @@ func landManaProfileOf(c *Card) landManaProfile {
 		// lands) or to the card's only mana ability (Ancient Tomb).
 		if selfDmg > 0 && (colored || manaAbilities == 1) {
 			dmg += selfDmg
+		}
+		if cond, ok := restrictionOf[act]; ok {
+			if identity {
+				continue // not modelled together
+			}
+			prof.conds = append(prof.conds, landCondAbility{mask: mask, colorless: colorless,
+				painful: life > 0 || dmg > 0, cond: cond})
+			if life > 0 || dmg > 0 {
+				prof.painDmg = max(prof.painDmg, dmg)
+				prof.payLife = max(prof.payLife, life)
+			}
+			continue
 		}
 		if life > 0 || dmg > 0 {
 			if identity {
