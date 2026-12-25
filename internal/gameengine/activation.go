@@ -682,9 +682,9 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			rejected := false
 			var picked []Target
 			if len(plannedVictims) > 0 {
-				picked = AnnounceTargets(gs, perm, seatIdx, filter, plannedVictims...)
+				picked = AnnounceTargetsForEffect(gs, perm, seatIdx, filter, ab.Effect, plannedVictims...)
 			} else {
-				picked = AnnounceTargets(gs, perm, seatIdx, filter)
+				picked = AnnounceTargetsForEffect(gs, perm, seatIdx, filter, ab.Effect)
 			}
 			if len(picked) > 0 {
 				targets = picked

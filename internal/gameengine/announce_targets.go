@@ -155,6 +155,31 @@ func announceTargetFilter(item *StackItem) (gameast.Filter, bool) {
 // dead before the ability reaches the stack, so the announcement is a
 // wasted activation flagged by the §608.2c legality validator.
 func AnnounceTargets(gs *GameState, src *Permanent, controller int, f gameast.Filter, exclude ...*Permanent) []Target {
+	return announceTargets(gs, src, controller, f, false, exclude...)
+}
+
+// AnnounceTargetsForEffect is AnnounceTargets for a known effect. When the
+// effect harms its target (destroy, exile, damage, bounce), the policy pick
+// used without a Hat prefers an opponent's permanent, the same intent the
+// resolution-time pick (PickTargetHarmful) already uses. With neutral intent
+// an own tapped land and an opponent's land tie at 0 and candidate order
+// picked the controller's own land: Ogre Arsonist's "destroy target land"
+// and Petravark's "exile target land" hit their own controller.
+func AnnounceTargetsForEffect(gs *GameState, src *Permanent, controller int, f gameast.Filter, eff gameast.Effect, exclude ...*Permanent) []Target {
+	return announceTargets(gs, src, controller, f, announceIntentHarmful(eff), exclude...)
+}
+
+// announceIntentHarmful reports whether eff is one of the effects whose
+// resolution picks its target with harmful intent.
+func announceIntentHarmful(eff gameast.Effect) bool {
+	switch eff.(type) {
+	case *gameast.Destroy, *gameast.Exile, *gameast.Damage, *gameast.Bounce:
+		return true
+	}
+	return false
+}
+
+func announceTargets(gs *GameState, src *Permanent, controller int, f gameast.Filter, harmful bool, exclude ...*Permanent) []Target {
 	if gs == nil || controller < 0 || controller >= len(gs.Seats) {
 		return nil
 	}
@@ -249,7 +274,7 @@ func AnnounceTargets(gs *GameState, src *Permanent, controller int, f gameast.Fi
 	if len(legal) == 0 {
 		return nil
 	}
-	choice := policyPickSinglePermanent(legal, controller)
+	choice := policyPickSinglePermanentIntent(legal, controller, harmful)
 	if seat.Hat != nil && len(legal) > 1 {
 		if t := seat.Hat.ChooseTarget(gs, controller, f, legal); targetInLegalSet(t, legal) {
 			choice = t

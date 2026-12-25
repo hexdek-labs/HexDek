@@ -201,7 +201,7 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	gs.Stack = append(gs.Stack, item)
 	if item.Kind == "triggered" && item.Targets == nil {
 		if filter, ok := announceTargetFilter(item); ok {
-			item.Targets = AnnounceTargets(gs, item.Source, item.Controller, filter)
+			item.Targets = AnnounceTargetsForEffect(gs, item.Source, item.Controller, filter, item.Effect)
 		}
 	}
 
@@ -1178,7 +1178,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 				Owner:      card.Owner,
 				Flags:      map[string]int{},
 			}
-			item.Targets = AnnounceTargets(gs, announceSrc, seatIdx, f)
+			item.Targets = AnnounceTargetsForEffect(gs, announceSrc, seatIdx, f, item.Effect)
 		}
 	}
 
