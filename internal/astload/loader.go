@@ -137,7 +137,40 @@ func setFightOneSidedFromRaw(eff gameast.Effect, raw string) {
 	hasBite := strings.Contains(raw, "deals damage equal to")
 	if hasBite && !hasFight {
 		f.OneSided = true
+		biteRecipientFromRaw(f, raw)
 	}
+}
+
+// biteRecipientFromRaw fixes a bite whose damage goes to a player. The
+// export always writes the recipient as "target creature", so "it deals
+// damage equal to its power to target player or planeswalker" (Stalking
+// Vengeance), "... to each opponent" (Heartfire Hero) and "... to any
+// target" (Fireblade Charger) bit a creature instead. Recipients that
+// already name only creatures/planeswalkers are left alone.
+func biteRecipientFromRaw(f *gameast.Fight, raw string) {
+	low := strings.ToLower(raw)
+	i := strings.Index(low, "power to ")
+	if i < 0 {
+		return
+	}
+	dest := strings.TrimSpace(low[i+len("power to "):])
+	if j := strings.IndexAny(dest, ".;"); j >= 0 {
+		dest = strings.TrimSpace(dest[:j])
+	}
+	var nb gameast.Filter
+	switch dest {
+	case "any target", "any other target":
+		nb = gameast.Filter{Base: "any_target", Quantifier: "one", Targeted: true}
+	case "target player or planeswalker":
+		nb = gameast.Filter{Base: "player_or_planeswalker", Quantifier: "one", Targeted: true}
+	case "target player", "target opponent":
+		nb = gameast.Filter{Base: "player", Quantifier: "one", Targeted: true}
+	case "each opponent":
+		nb = gameast.Filter{Base: "opponent", Quantifier: "each"}
+	default:
+		return
+	}
+	f.B = nb
 }
 
 // decoder accumulates per-card warnings so callers don't need to thread a

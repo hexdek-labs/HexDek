@@ -862,13 +862,20 @@ func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string)
 		// Push the trigger onto the stack. We create a phantom permanent
 		// since the original is no longer on the battlefield but we need
 		// a source for controller + card reference on the stack item.
+		// The phantom carries the counters the creature died with: "it
+		// deals damage equal to its power" reads the last known power
+		// (Heartfire Hero's +1/+1 counters), not the printed one.
+		lkiCounters := make(map[string]int, len(perm.Counters))
+		for k, v := range perm.Counters {
+			lkiCounters[k] = v
+		}
 		PushTriggeredAbility(gs, &Permanent{
 			Card:       perm.Card,
 			Controller: perm.Controller,
 			Owner:      perm.Owner,
 			Timestamp:  perm.Timestamp,
 			Flags:      map[string]int{},
-			Counters:   map[string]int{},
+			Counters:   lkiCounters,
 		}, trig.Effect)
 		if gs.CheckEnd() {
 			return

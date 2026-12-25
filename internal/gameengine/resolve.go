@@ -2697,6 +2697,10 @@ func resolveTurnFaceUp(gs *GameState, src *Permanent, e *gameast.TurnFaceUp) {
 }
 
 func resolveFight(gs *GameState, src *Permanent, e *gameast.Fight) {
+	if e.OneSided && biteHitsPlayers(e.B) {
+		resolveBiteToPlayers(gs, src, e)
+		return
+	}
 	aTargets := PickTarget(gs, src, e.A)
 	bTargets := PickTarget(gs, src, e.B)
 	if len(aTargets) == 0 || len(bTargets) == 0 {
@@ -2766,6 +2770,65 @@ func resolveFight(gs *GameState, src *Permanent, e *gameast.Fight) {
 			"a_pow":  aPow,
 			"b_pow":  bPow,
 			"mutual": !e.OneSided,
+		},
+	})
+}
+
+// biteHitsPlayers reports whether a bite's recipient can be a player
+// ("any target", "target player or planeswalker", "each opponent").
+func biteHitsPlayers(b gameast.Filter) bool {
+	return isPlayerFilter(b) || isAnyTargetShape(b)
+}
+
+// resolveBiteToPlayers resolves "it deals damage equal to its power to
+// target player or planeswalker / each opponent / any target". The damage
+// source is the bite's subject; in a death trigger that is the creature
+// that died ("whenever another creature you control dies, it deals damage
+// equal to its power ..." -- Stalking Vengeance), read with its last known
+// power, not the trigger's bearer.
+func resolveBiteToPlayers(gs *GameState, src *Permanent, e *gameast.Fight) {
+	var a *Permanent
+	if isPronounBase(e.A.Base) {
+		if ep := resolvingTriggerEventObject(gs); ep != nil && ep.Card != nil {
+			a = ep
+		}
+	}
+	if a == nil {
+		if ts := PickTarget(gs, src, e.A); len(ts) > 0 {
+			a = ts[0].Permanent
+		}
+	}
+	if a == nil {
+		return
+	}
+	pow := gs.PowerOf(a)
+	if pow <= 0 {
+		return
+	}
+	for _, t := range PickTargetHarmful(gs, src, e.B) {
+		if t.Kind == TargetKindPermanent && t.Permanent == a {
+			continue
+		}
+		dealt := applyDamage(gs, a, t, pow)
+		if dealt <= 0 {
+			continue
+		}
+		if t.Kind == TargetKindPermanent && t.Permanent != nil && keywordActive(gs, a, "deathtouch") {
+			if t.Permanent.Flags == nil {
+				t.Permanent.Flags = map[string]int{}
+			}
+			t.Permanent.Flags["deathtouch_damaged"] = 1
+		}
+		if keywordActive(gs, a, "lifelink") {
+			GainLife(gs, a.Controller, dealt, a.Card.DisplayName())
+		}
+	}
+	gs.LogEvent(Event{
+		Kind:   "bite",
+		Source: sourceName(src),
+		Details: map[string]interface{}{
+			"a":     a.Card.DisplayName(),
+			"a_pow": pow,
 		},
 	})
 }
