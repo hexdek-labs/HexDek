@@ -521,3 +521,14 @@ func PermanentIsCreatureType(gs *GameState, perm *Permanent, creatureType string
 	}
 	return permHasCreatureType(perm, chars, creatureType)
 }
+
+// isAsEntersChoiceMadeOnEntry: an "As this enters, choose a creature type"
+// or "choose a card name" node, which ApplyAsEntersChooseCreatureType /
+// ApplyAsEntersChooseCardName resolve as the permanent enters.
+func isAsEntersChoiceMadeOnEntry(trig *gameast.Triggered) bool {
+	if trig == nil || trig.Trigger.Event != "etb_as" {
+		return false
+	}
+	me, ok := trig.Effect.(*gameast.ModificationEffect)
+	return ok && (isChooseCreatureTypeKind(me.ModKind) || me.ModKind == "choose_card_name_typed")
+}
