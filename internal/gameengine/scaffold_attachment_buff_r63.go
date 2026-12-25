@@ -65,8 +65,13 @@ func registerAttachmentBuffs(gs *GameState, p *Permanent) {
 		return
 	}
 	src := p
-	attachedPred := func(_ *GameState, t *Permanent) bool {
-		return src.AttachedTo != nil && t == src.AttachedTo
+	attachedPred := func(gs *GameState, t *Permanent) bool {
+		// While the attachment is a copy of something else (Saheeli,
+		// Sublime Artificer's −2: Skullclamp becomes a copy of
+		// Swiftfoot Boots until end of turn), its own printed buff is
+		// gone (CR 707.2; tape r8 g706 #337-#344: the copied Skullclamp
+		// still gave +1/-1).
+		return src.AttachedTo != nil && t == src.AttachedTo && !permIsCopyOfSomethingElse(gs, src)
 	}
 	for i, ab := range p.Card.AST.Abilities {
 		st, ok := ab.(*gameast.Static)
@@ -177,4 +182,22 @@ func parseAttachmentKeywords(clause string) []string {
 		}
 	}
 	return out
+}
+
+// permIsCopyOfSomethingElse: a layer-1 copy effect currently applies to p.
+// Its own printed abilities are overwritten, so effects registered from
+// them at ETB no longer function.
+func permIsCopyOfSomethingElse(gs *GameState, p *Permanent) bool {
+	if gs == nil || p == nil {
+		return false
+	}
+	for _, ce := range gs.ContinuousEffects {
+		// A permanent-duration copy (Clone) replaces p.Card, so effects
+		// registered from it are the copied card's own; only a temporary
+		// copy leaves the original card's effects behind.
+		if ce != nil && ce.Layer == LayerCopy && ce.SourcePerm == p && ce.Duration != DurationPermanent {
+			return true
+		}
+	}
+	return false
 }
