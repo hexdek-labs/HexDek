@@ -62,6 +62,7 @@ var evaluableConditionKinds = map[string]bool{
 	"lieutenant":                    true,
 	"card_count_zone":               true,
 	"you_attacked_this_turn":        true,
+	"combat_damage_by_subtype":      true,
 	"kicked":                        true,
 	"was_kicked":                    true,
 	"hellbent":                      true,

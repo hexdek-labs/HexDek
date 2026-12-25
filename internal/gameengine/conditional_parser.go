@@ -194,6 +194,10 @@ var (
 )
 
 // parseConditionText converts condition text into a structured Condition.
+// reCombatDmgBy: "a player was dealt combat damage by a Zombie this turn"
+// (Lost Monarch of Ifnir).
+var reCombatDmgBy = regexp.MustCompile(`^a player was dealt combat damage by an? ([a-z]+) this turn$`)
+
 func parseConditionText(cond string) *gameast.Condition {
 	cond = strings.TrimSpace(strings.ToLower(cond))
 
@@ -288,6 +292,9 @@ func parseConditionText(cond string) *gameast.Condition {
 	}
 	if reAttacked.MatchString(cond) {
 		return &gameast.Condition{Kind: "you_attacked_this_turn"}
+	}
+	if m := reCombatDmgBy.FindStringSubmatch(cond); m != nil {
+		return &gameast.Condition{Kind: "combat_damage_by_subtype", Args: []interface{}{m[1]}}
 	}
 	if reOpponentDiscard.MatchString(cond) {
 		return &gameast.Condition{Kind: "opponent_discarded_this_turn"}
