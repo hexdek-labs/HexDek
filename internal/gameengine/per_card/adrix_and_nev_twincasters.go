@@ -35,8 +35,29 @@ import (
 //   - A game-level guard stops the extra token from being doubled again.
 //   - Ward is handled by the AST keyword pipeline.
 func registerAdrixAndNevTwincasters(r *Registry) {
+	r.OnETB("Adrix and Nev, Twincasters", adrixAndNevETB)
 	r.OnTriggerCollector("Adrix and Nev, Twincasters", "permanent_etb", adrixAndNevDouble)
 }
+
+// adrixAndNevETB registers the would_create_token doubler. Tokens made
+// through the replacement chain are doubled there, so the maker sees all of
+// them: Gimbal, Gremlin Prodigy puts its X counters on every Gremlin,
+// including the doubled ones (tape r6 g501/g503: the copies were made after
+// the fact, got no counters and died at 0/0). The permanent_etb copier
+// below still doubles tokens a per_card maker put onto the battlefield
+// directly.
+func adrixAndNevETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
+	if gs == nil || perm == nil {
+		return
+	}
+	gameengine.RegisterTokenDoublerControllerOnly(gs, perm)
+	if perm.Flags == nil {
+		perm.Flags = map[string]int{}
+	}
+	perm.Flags[adrixDoublerFlag] = 1
+}
+
+const adrixDoublerFlag = "adrix_chain_doubler"
 
 const adrixMintingFlag = "adrix_minting"
 
@@ -59,6 +80,11 @@ func adrixAndNevDouble(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		return
 	}
 	if enteringPerm.Flags != nil && enteringPerm.Flags["adrix_copy"] == 1 {
+		return
+	}
+	// Made by a creation event that went through the would_create_token
+	// chain: the replacement registered at ETB already doubled it.
+	if perm.Flags[adrixDoublerFlag] == 1 && gameengine.TokenChainMinting(gs) {
 		return
 	}
 	// The extra token's own entry re-fires permanent_etb before this
