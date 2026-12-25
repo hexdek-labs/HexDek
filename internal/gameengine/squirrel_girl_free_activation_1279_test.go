@@ -26,6 +26,9 @@ func TestSquirrelGirl_ActivationCostsMana(t *testing.T) {
 	gs := newOnceGame(t)
 	p := addCreature(gs, 0, "The Unbeatable Squirrel Girl", 2, 2)
 	p.Card.AST = ast
+	// Legendary Creature — Squirrel Human Hero: she counts toward her own
+	// X ("the number of Squirrels you control").
+	p.Card.Types = []string{"legendary", "creature", "squirrel", "human", "hero"}
 	p.SummoningSick = false
 
 	countTokens := func() int {

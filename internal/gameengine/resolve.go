@@ -2900,8 +2900,15 @@ func dealFightDamage(gs *GameState, source, target *Permanent, pow int) {
 // -----------------------------------------------------------------------------
 
 func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
-	count, _ := evalNumber(gs, src, &e.Count)
+	count, resolvedCount := evalNumber(gs, src, &e.Count)
 	if count <= 0 {
+		// A counted amount ("create X tokens, where X is the number of
+		// opponents who control more lands than you") that counts zero
+		// creates nothing; the 1-token default is for amounts the parser
+		// left unreadable.
+		if resolvedCount && isCountedAmount(&e.Count) {
+			return
+		}
 		count = 1
 	}
 	controller := 0

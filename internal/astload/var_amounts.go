@@ -172,6 +172,22 @@ func bindVarAmounts(eff gameast.Effect, raw string, selfTrigger bool) {
 		bindAs(&e.Count, "discard")
 	case *gameast.CounterMod:
 		bindAs(&e.Count, "counters")
+	case *gameast.CreateToken:
+		// "create X <tokens>, where X is <phrase>" (Priest of the Blessed
+		// Graf): the exporter writes the count as the bare string "x",
+		// which the engine read as 1.
+		if e.Count.IsStr && strings.EqualFold(e.Count.Str, "x") {
+			if m := cpWhereX.FindStringSubmatch(strings.ToLower(raw)); m != nil {
+				// An object's stat ("where x is the sacrificed creature's
+				// power") is an object_stat amount; anything else is a
+				// counted phrase.
+				if sa := varAmountScaling("equal to "+strings.TrimSpace(m[1]), selfTrigger); sa != nil && sa.ScalingKind == "object_stat" {
+					e.Count = *gameast.NumScaling(sa)
+				} else if sa := cpScaling(1, m[1]); sa != nil {
+					e.Count = *gameast.NumScaling(sa)
+				}
+			}
+		}
 	case *gameast.Sequence:
 		for _, it := range e.Items {
 			bindVarAmounts(it, raw, selfTrigger)

@@ -76,6 +76,17 @@ func evalCountPhrase(gs *GameState, src *Permanent, phrase string) (int, bool) {
 	switch p {
 	case "opponent you have", "opponents you have":
 		return residualLiveOpponents(gs, seat), true
+	case "opponents who control more lands than you", "opponents who control more creatures than you":
+		// Priest of the Blessed Graf / Keeper of the Accord family.
+		land := strings.Contains(p, "lands")
+		mine := cpCountByType(gs, seat, land)
+		n := 0
+		for _, opp := range gs.LivingOpponents(seat) {
+			if cpCountByType(gs, opp, land) > mine {
+				n++
+			}
+		}
+		return n, true
 	case "player", "players":
 		n := 0
 		for i := range gs.Seats {
@@ -343,4 +354,21 @@ func cardHasTypeWord(c *Card, word string) bool {
 		}
 	}
 	return false
+}
+
+// cpCountByType counts the lands (land=true) or creatures seat controls.
+func cpCountByType(gs *GameState, seat int, land bool) int {
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return 0
+	}
+	n := 0
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p == nil || p.PhasedOut {
+			continue
+		}
+		if (land && p.IsLand()) || (!land && p.IsCreature()) {
+			n++
+		}
+	}
+	return n
 }
