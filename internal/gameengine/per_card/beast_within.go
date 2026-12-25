@@ -47,7 +47,25 @@ func beastWithinResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 
-	target := pickBeastWithinTarget(gs, seat)
+	// The target announced at cast time is the one destroyed (tape r6
+	// g505: it announced Tree of Tales and destroyed Talisman of
+	// Hierarchy). A target that left the battlefield makes the spell
+	// fizzle at the engine's resolution gate; the fresh pick is only for
+	// a lazy resolution with nothing announced.
+	var target *gameengine.Permanent
+	announced := false
+	for _, t := range item.Targets {
+		if t.Kind == gameengine.TargetKindPermanent && t.Permanent != nil {
+			announced = true
+			if beastWithinOnBattlefield(gs, t.Permanent) {
+				target = t.Permanent
+			}
+			break
+		}
+	}
+	if target == nil && !announced {
+		target = pickBeastWithinTarget(gs, seat)
+	}
 	if target == nil {
 		emitFail(gs, slug, "Beast Within", "no_valid_target", nil)
 		return
@@ -59,8 +77,10 @@ func beastWithinResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 
 	// Token enters under the destroyed permanent's controller per
 	// oracle text — "its controller creates."
-	gameengine.CreateCreatureToken(gs, targetController, "Beast",
-		[]string{"creature", "beast"}, 3, 3)
+	mintTokens(gs, targetController, 1, nil, false, func() *gameengine.Card {
+		return &gameengine.Card{Name: "Beast", Types: []string{"token", "creature", "beast"},
+			Colors: []string{"G"}, BasePower: 3, BaseToughness: 3}
+	})
 
 	emit(gs, slug, "Beast Within", map[string]interface{}{
 		"seat":              seat,
@@ -103,4 +123,18 @@ func pickBeastWithinTarget(gs *gameengine.GameState, seat int) *gameengine.Perma
 		}
 	}
 	return best
+}
+
+func beastWithinOnBattlefield(gs *gameengine.GameState, p *gameengine.Permanent) bool {
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, q := range s.Battlefield {
+			if q == p {
+				return true
+			}
+		}
+	}
+	return false
 }
