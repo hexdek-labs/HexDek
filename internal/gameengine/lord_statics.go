@@ -240,6 +240,15 @@ func hasSubtypeWord(perm *Permanent, chars *Characteristics, sub string) bool {
 	if perm == nil || perm.Card == nil {
 		return false
 	}
+	// Tokens minted by CreateCreatureToken carry their subtypes only in
+	// Card.Types (no type line), so a lord never buffed them (#1473:
+	// Stridehangar's Thopters). Types holds whole words, so this stays a
+	// whole-word test.
+	for _, ty := range perm.Card.Types {
+		if strings.EqualFold(ty, sub) {
+			return true
+		}
+	}
 	tl := strings.ToLower(perm.Card.TypeLine)
 	if i := strings.Index(tl, "—"); i >= 0 {
 		tl = tl[i+len("—"):]
