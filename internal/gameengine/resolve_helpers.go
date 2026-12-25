@@ -5269,6 +5269,9 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveTokenChoiceResidual(gs, src, raw) {
 		return true
 	}
+	if resolveItsControllerTokensResidual(gs, src, raw) {
+		return true
+	}
 
 	// r179 — card draw / discard / life. Anchored at both ends, so a
 	// compound body ("draw a card, then transform this creature") stays
