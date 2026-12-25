@@ -27,6 +27,7 @@ package outcome
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
 )
@@ -278,6 +279,15 @@ func accumulate(spec BoardSpec, eff gameast.Effect, d *Delta) bool {
 		if !ok || n <= 0 || e.IsCopyOf != nil {
 			return false
 		}
+		// Populate: the exporter renders "populate" as a P/T-less
+		// CreateToken whose only type is copy_token, and the engine runs
+		// the populate resolver for it. The scaffold board never stocks
+		// a creature token, so per CR 701.36b populate creates nothing:
+		// the expected delta is empty (progression then treats the
+		// trigger as unobservable rather than demanding a fire).
+		if isPopulateToken(e) {
+			return true
+		}
 		d.BattlefieldBySeat[spec.Controller] += n
 		if e.Tapped {
 			d.Tapped += n
@@ -516,4 +526,13 @@ func removalCount(spec BoardSpec, f gameast.Filter) (k int, tappedHit int, ok bo
 		tappedHit = want - untapped
 	}
 	return want, tappedHit, true
+}
+
+// isPopulateToken reports whether a CreateToken node is the exporter's
+// rendering of "populate" (no P/T, types exactly ["copy_token"]) — the
+// same shape the engine's resolveCreateToken routes to its populate
+// resolver.
+func isPopulateToken(e *gameast.CreateToken) bool {
+	return e != nil && e.PT == nil && len(e.Types) == 1 &&
+		strings.EqualFold(strings.TrimSpace(e.Types[0]), "copy_token")
 }
