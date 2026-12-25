@@ -86,6 +86,13 @@ func createSimpleArtifactToken(gs *GameState, seatIdx int,
 	if seat == nil {
 		return
 	}
+	// CR §800.4a: a departed seat creates nothing. Without this a Treasure
+	// made for a seat that left the game mid-resolution was minted onto a
+	// battlefield the ZoneConservation census skips (prod "Treasure Token
+	// ... is minted and not ceased but is absent from every zone").
+	if SeatHasLeftGame(gs, seatIdx) {
+		return
+	}
 	token := &Card{
 		Name:     name,
 		Owner:    seatIdx,
