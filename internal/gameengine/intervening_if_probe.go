@@ -197,6 +197,11 @@ func interveningIfStateFalse(gs *GameState, src *Permanent, trig *gameast.Trigge
 func triggerFunctionsFromGraveyard(raw string) bool {
 	r := strings.ToLower(raw)
 	return strings.Contains(r, "this card is in your graveyard") ||
+		// Current templating names the card by its type ("if this
+		// creature is in your graveyard", tape r7 g604: Genesis) or by
+		// the ~ placeholder.
+		strings.Contains(r, "if this creature is in your graveyard") ||
+		strings.Contains(r, "if ~ is in your graveyard") ||
 		strings.Contains(r, "this card is the only creature card in your graveyard") ||
 		strings.Contains(r, "this card from your graveyard")
 }
