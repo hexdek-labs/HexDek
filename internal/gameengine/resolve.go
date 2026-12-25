@@ -3443,6 +3443,14 @@ func tokenName(types []string, pow, tough int) string {
 
 func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
 	targets := PickTarget(gs, src, e.Target)
+	// A targeted creature buff with no legal creature does nothing; the
+	// source is not a stand-in target unless it is itself a creature
+	// (tape r7 g603: Rhonas's Monument, "target creature you control gets
+	// +2/+2", buffed the Monument when its controller had no creature).
+	if len(targets) == 0 && src != nil && e.Target.Targeted &&
+		strings.EqualFold(strings.TrimSpace(e.Target.Base), "creature") && !src.IsCreature() {
+		return
+	}
 	// Fallback: if no target found, apply to source permanent (self-buff).
 	if len(targets) == 0 && src != nil {
 		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
@@ -3522,6 +3530,12 @@ func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
 
 func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility) {
 	targets := PickTarget(gs, src, e.Target)
+	// As in resolveBuff: a targeted creature grant with no legal creature
+	// does nothing rather than land on a noncreature source.
+	if len(targets) == 0 && src != nil && e.Target.Targeted &&
+		strings.EqualFold(strings.TrimSpace(e.Target.Base), "creature") && !src.IsCreature() {
+		return
+	}
 	// Fallback: if no target found, grant to source permanent (self-grant).
 	if len(targets) == 0 && src != nil {
 		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
