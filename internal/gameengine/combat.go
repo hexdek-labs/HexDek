@@ -2990,6 +2990,12 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 			})
 		}
 	}
+	// Auras / Equipment granting a quoted "whenever this creature deals
+	// combat damage to a player, ..." (Staggering Insight;
+	// attached_granted_damage_trigger.go).
+	if targetKind == "player" {
+		fireGrantedCombatDamageTriggers(gs, src, amount, targetSeat)
+	}
 	// #1290: "enchanted / equipped creature deals damage" (the plain,
 	// not combat-only, wording) and the receiving side's "is dealt
 	// damage" / "you're dealt damage" triggers (dealt_damage_triggers.go).
