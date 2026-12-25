@@ -347,6 +347,37 @@ func (p *Permanent) WasDeclaredAttacker() bool { return permFlag(p, flagDeclared
 // player is the next seat clockwise (2-player: the opponent; commander
 // pods: seat (Active+1) % len(Seats) — MVP choice; multi-opponent combat
 // targeting is a Phase 5+ concern).
+// gatherEnteredAttackers appends to attackers every creature of seat that
+// is attacking but missing from the list (put onto the battlefield
+// attacking after the list was built), clearing summoning sickness as the
+// declare-attackers scoop does.
+func gatherEnteredAttackers(gs *GameState, seat int, attackers []*Permanent) []*Permanent {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return attackers
+	}
+	in := make(map[*Permanent]bool, len(attackers))
+	for _, a := range attackers {
+		in[a] = true
+	}
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p == nil || in[p] || !permFlag(p, flagAttacking) {
+			continue
+		}
+		p.SummoningSick = false
+		attackers = append(attackers, p)
+		in[p] = true
+		gs.LogEvent(Event{
+			Kind: "entered_attacking", Seat: seat,
+			Source: p.Card.DisplayName(),
+			Details: map[string]interface{}{
+				"rule":              "508.4",
+				"cleared_summoning": true,
+			},
+		})
+	}
+	return attackers
+}
+
 func CombatPhase(gs *GameState) {
 	if gs == nil || len(gs.Seats) == 0 {
 		return
@@ -391,6 +422,12 @@ func CombatPhase(gs *GameState) {
 	if gs.CheckEnd() {
 		return
 	}
+	// Creatures put onto the battlefield attacking by the attack triggers
+	// that just resolved (mobilize Warriors, Myriad copies) are attacking
+	// creatures too; DeclareAttackers gathered its list before
+	// those triggers resolved (CR 508.4; tape r6 g502: Avenger of the
+	// Fallen).
+	attackers = gatherEnteredAttackers(gs, attacker, attackers)
 
 	// §509 Declare blockers. Multiplayer: each defending seat gets its
 	// own blocker assignment, merged into a single attacker → blockers
@@ -431,6 +468,7 @@ func CombatPhase(gs *GameState) {
 	if gs.CheckEnd() {
 		return
 	}
+	attackers = gatherEnteredAttackers(gs, attacker, attackers)
 
 	// §510 Combat damage step(s). If any attacker or blocker has
 	// first/double strike there are two steps.
