@@ -68,6 +68,20 @@ func bindTutorCountTapped(eff gameast.Effect, raw string) {
 	low := strings.ToLower(raw)
 	switch e := eff.(type) {
 	case *gameast.Tutor:
+		// "put one onto the battlefield tapped and the other into your
+		// hand" (Kodama's Reach, Flare of Cultivation, Navigation Orb,
+		// Troop of Ponies): two cards, split placement. Exported as one
+		// card to the battlefield untapped (tape r5 g406).
+		if strings.Contains(low, "put one onto the battlefield tapped and the other into your hand") &&
+			e.Destination == "battlefield" {
+			if n, ok := e.Count.IntVal(); ok && n == 1 {
+				if m := tutorCountRE.FindStringSubmatch(low); m != nil && tutorNumbers[m[1]] == 2 {
+					e.Count = *gameast.NumInt(2)
+					e.Destination = "split_battlefield_tapped_hand"
+				}
+			}
+			return
+		}
 		if tutorSplitOrPile(low) {
 			return
 		}

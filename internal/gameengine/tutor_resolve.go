@@ -164,7 +164,17 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 
 	// --- 6. Place cards at destination ---
 	found := 0
-	for _, m := range matches {
+	for mi, m := range matches {
+		// "put one onto the battlefield tapped and the other into your
+		// hand" (astload tutor_count_tapped.go): the first found card
+		// enters tapped, the rest go to hand.
+		cardDest := dest
+		if dest == "split_battlefield_tapped_hand" {
+			cardDest = "hand"
+			if mi == 0 {
+				cardDest = "battlefield_tapped"
+			}
+		}
 		if agentController >= 0 {
 			// Opposition Agent (CR 701.19): "You control your opponents
 			// while they're searching their libraries." The Agent's
@@ -209,7 +219,7 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 				},
 			})
 		} else {
-			placeTutoredCard(gs, casterSeat, m.card, dest)
+			placeTutoredCard(gs, casterSeat, m.card, cardDest)
 		}
 		found++
 	}
