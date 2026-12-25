@@ -1,6 +1,9 @@
 package per_card
 
 import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
@@ -398,6 +401,7 @@ func urzasSagaETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	if gs == nil || perm == nil {
 		return
 	}
+	urzasSagaRepairConstructAbility(perm)
 	// Chapter I: gains tap for {C}. This is implicit from being a land.
 	// The entering lore counter is the engine's (initSagaLoreCounters, CR
 	// 714.3a); adding a second one here sent Urza's Saga straight to
@@ -425,16 +429,12 @@ func urzasSagaLore(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 
 	switch lore {
 	case 2:
-		// Chapter II: create a Construct token. MVP: the token is made
-		// directly rather than granting the {2},{T} ability. It is a 0/0;
-		// its "+1/+1 for each artifact you control" is applied live by the
-		// layer system (gameengine/construct_token_scaling.go).
-		mintTokens(gs, seat, 1, perm, false, func() *gameengine.Card {
-			return &gameengine.Card{
-				Name:  "Construct Token",
-				Types: []string{"token", "artifact", "creature", "construct"},
-			}
-		})
+		// Chapter II grants "{2}, {T}: Create a 0/0 colorless Construct
+		// artifact creature token ...". It makes no token itself (tape r7
+		// g603: a free Construct with the Saga untapped). The granted
+		// ability is the card's own Activated node, usable from chapter II
+		// (activation_window_gate.go sagaGainedAbilityReady) with the cost
+		// and token repaired by urzasSagaRepairConstructAbility at ETB.
 		emit(gs, slug, "Urza's Saga", map[string]interface{}{
 			"seat":    seat,
 			"chapter": 2,
@@ -485,5 +485,41 @@ func urzasSagaLore(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 			"found":     foundIdx >= 0,
 			"sacrificed": true,
 		})
+	}
+}
+
+// urzasSagaRepairConstructAbility fixes the exporter's chapter II node on
+// this permanent's own copy of the AST: the "{2}" of "{2}, {T}" is left in
+// Cost.Extra (no mana cost) and the token is typed only "construct", so it
+// would be a free, typeless token. The repaired node costs {2} and {T} and
+// makes the 0/0 artifact creature Construct whose +1/+1 per artifact
+// gameengine/construct_token_scaling.go applies.
+func urzasSagaRepairConstructAbility(perm *gameengine.Permanent) {
+	if perm == nil || perm.Card == nil || perm.Card.AST == nil {
+		return
+	}
+	abs := perm.Card.AST.Abilities
+	for i, ab := range abs {
+		a, ok := ab.(*gameast.Activated)
+		if !ok || a == nil || a.Cost.Mana != nil ||
+			!strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.Raw)), "ii - this saga gains") {
+			continue
+		}
+		fixed := *a
+		fixed.Cost = gameast.Cost{
+			Mana: &gameast.ManaCost{Symbols: []gameast.ManaSymbol{{Raw: "{2}", Generic: 2}}},
+			Tap:  true,
+		}
+		fixed.Effect = &gameast.CreateToken{
+			Count: *gameast.NumInt(1),
+			PT:    &[2]int{0, 0},
+			Types: []string{"artifact", "creature", "construct"},
+			Color: []string{"colorless"},
+		}
+		ast := *perm.Card.AST
+		ast.Abilities = append([]gameast.Ability(nil), abs...)
+		ast.Abilities[i] = &fixed
+		perm.Card.AST = &ast
+		return
 	}
 }

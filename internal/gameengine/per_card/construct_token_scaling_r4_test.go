@@ -14,7 +14,7 @@ import (
 func constructTokens(gs *gameengine.GameState, seat int) []*gameengine.Permanent {
 	var out []*gameengine.Permanent
 	for _, p := range gs.Seats[seat].Battlefield {
-		if p.IsToken() && p.Card.DisplayName() == "Construct Token" {
+		if p.IsToken() && cardHasType(p.Card, "construct") {
 			out = append(out, p)
 		}
 	}
@@ -51,9 +51,16 @@ func TestConstructToken_UrzaLordHighArtificerScalesLive(t *testing.T) {
 func TestConstructToken_UrzasSagaChapterTwoScalesLive(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Active, gs.Phase, gs.Step = 0, "main", "precombat_main"
-	saga := addPerm(gs, 0, "Urza's Saga", "enchantment", "land", "urza's", "saga")
+	// Chapter II grants "{2}, {T}: create a Construct" (tape r7: it used
+	// to mint the token directly); activate the granted ability.
+	saga := urzasSagaPerm(t, gs)
 	saga.Counters["lore"] = 2
 	urzasSagaLore(gs, saga, map[string]interface{}{})
+	gameengine.DrainStack(gs)
+	gameengine.AddMana(gs, gs.Seats[0], "C", 2, "probe")
+	if err := gameengine.ActivateAbility(gs, 0, saga, 1, nil); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
 	gameengine.DrainStack(gs)
 	gameengine.StateBasedActions(gs)
 	toks := constructTokens(gs, 0)

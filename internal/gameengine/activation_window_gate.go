@@ -58,6 +58,9 @@ var (
 // conditions for the ability's restriction sentences. Unknown sentences
 // allow (no guess).
 func activationWindowAllows(gs *GameState, perm *Permanent, abilityIdx int) bool {
+	if !sagaGainedAbilityReady(perm, abilityIdx) {
+		return false
+	}
 	ctrl := perm.Controller
 	for _, r := range activationRestrictionTexts(perm, abilityIdx) {
 		if !restrictionHolds(gs, perm, ctrl, abilityIdx, r) {
@@ -260,4 +263,28 @@ func typesInclude(types []string, want string) bool {
 		}
 	}
 	return false
+}
+
+var sagaGainsChapterRE = regexp.MustCompile(`^(i|ii|iii|iv|v|vi) - this saga gains `)
+
+// sagaGainedAbilityReady gates an ability a Saga chapter grants ("II —
+// This Saga gains '{2}, {T}: ...'", Urza's Saga). The exporter keeps it as
+// an ordinary Activated node, so it was usable before its chapter. It is
+// ready once the Saga has at least that chapter's lore counters (CR
+// 714.2b).
+func sagaGainedAbilityReady(perm *Permanent, abilityIdx int) bool {
+	if perm == nil || perm.Card == nil || perm.Card.AST == nil ||
+		abilityIdx < 0 || abilityIdx >= len(perm.Card.AST.Abilities) {
+		return true
+	}
+	a, ok := perm.Card.AST.Abilities[abilityIdx].(*gameast.Activated)
+	if !ok || a == nil {
+		return true
+	}
+	m := sagaGainsChapterRE.FindStringSubmatch(strings.ToLower(strings.TrimSpace(a.Raw)))
+	if m == nil {
+		return true
+	}
+	need := map[string]int{"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6}[m[1]]
+	return perm.Counters != nil && perm.Counters["lore"] >= need
 }
