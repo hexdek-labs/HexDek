@@ -157,3 +157,25 @@ func resolveMayPayAmount(gs *GameState, src *Permanent) {
 	})
 	reportEffectOutcome(gs, x > 0)
 }
+
+// tokensCreatedTally measures "tokens were made" for the create-token
+// outcome report: tokens counted this turn plus tokens on the battlefield
+// (the token-copy path doesn't bump the turn tally).
+func tokensCreatedTally(gs *GameState) int {
+	if gs == nil {
+		return 0
+	}
+	n := 0
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		n += s.Turn.TokensCreated
+		for _, p := range s.Battlefield {
+			if p != nil && p.IsToken() {
+				n++
+			}
+		}
+	}
+	return n
+}

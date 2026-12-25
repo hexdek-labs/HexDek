@@ -5322,6 +5322,9 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveItsControllerTokensResidual(gs, src, raw) {
 		return true
 	}
+	if resolveTargetOpponentCreatesResidual(gs, src, raw) {
+		return true
+	}
 	if resolveCommanderToHandResidual(gs, src, raw) {
 		return true
 	}
@@ -5349,6 +5352,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// Count-scaled direct damage ("~ deals damage to <target> equal to
 	// <count>") — the biggest structured parsed_tail effect cluster. See
 	// mod_tail_deal_damage_count.go.
+	// "it deals damage to defending player equal to the number of
+	// artifacts they control" (residual_defender_count_damage.go).
+	if resolveDefenderCountDamageResidual(gs, src, raw) {
+		return true
+	}
 	if resolveDealDamageEqualCount(gs, src, raw) {
 		return true
 	}

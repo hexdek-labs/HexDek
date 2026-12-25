@@ -77,7 +77,12 @@ func ResolveEffect(gs *GameState, src *Permanent, effect gameast.Effect) {
 
 	// ---- Tokens / buffs / counters ----
 	case *gameast.CreateToken:
+		// The outcome feeds "when you do" / "if you do" (Generous
+		// Plunderer: "you may create a Treasure token. When you do,
+		// target opponent creates a tapped Treasure token").
+		before := tokensCreatedTally(gs)
 		resolveCreateToken(gs, src, e)
+		reportEffectOutcome(gs, tokensCreatedTally(gs) > before)
 	case *gameast.Buff:
 		resolveBuff(gs, src, e)
 	case *gameast.GrantAbility:
