@@ -108,6 +108,97 @@ func resolvingTriggerEvent(gs *GameState) (seat, amount int, ok bool) {
 	return -1, 0, false
 }
 
+// thatPlayerEventSeat is the living seat the resolving trigger recorded
+// as its event's player, for "that player" references.
+// A trigger that recorded only its event's object (a death observer:
+// "whenever a creature an opponent controls dies, that player loses 2
+// life" -- Massacre Wurm) means that object's controller.
+func thatPlayerEventSeat(gs *GameState) (int, bool) {
+	seat, _, ok := resolvingTriggerEvent(gs)
+	if !ok || seat < 0 {
+		ok = false
+		if ep := resolvingTriggerEventObject(gs); ep != nil {
+			seat, ok = ep.Controller, true
+		}
+	}
+	if !ok || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil || gs.Seats[seat].Lost {
+		return -1, false
+	}
+	return seat, true
+}
+
+// eventObjectOther is the resolving trigger's event object when it is not
+// the trigger's own source.
+func eventObjectOther(gs *GameState, src *Permanent) *Permanent {
+	ep := resolvingTriggerEventObject(gs)
+	if ep == nil || ep == src || ep.Card == nil {
+		return nil
+	}
+	return ep
+}
+
+// eventObjectControllerTarget: "its controller" / "that creature's
+// controller" in a trigger about another object (Archfiend of the Dross,
+// Gimli, Counter of Kills) is that object's controller, not a pick.
+func eventObjectControllerTarget(gs *GameState, src *Permanent, f gameast.Filter) (Target, bool) {
+	ep := eventObjectOther(gs, src)
+	if ep == nil {
+		return Target{}, false
+	}
+	switch f.Base {
+	case "its_controller", "that_creatures_controller":
+	case "that":
+		it := gs.resolvingItems[len(gs.resolvingItems)-1]
+		if it == nil || it.Trigger == nil || !strings.Contains(strings.ToLower(it.Trigger.Raw), "that creature's controller") {
+			return Target{}, false
+		}
+	default:
+		return Target{}, false
+	}
+	if ep.Controller < 0 || ep.Controller >= len(gs.Seats) || gs.Seats[ep.Controller] == nil || gs.Seats[ep.Controller].Lost {
+		return Target{}, false
+	}
+	return Target{Kind: TargetKindSeat, Seat: ep.Controller}, true
+}
+
+// thatPlayerControlsScope reports the event player of the resolving
+// trigger when its text names a permanent "that player controls" and the
+// filter carries no controller scope of its own.
+func thatPlayerControlsScope(gs *GameState, f gameast.Filter) (int, bool) {
+	if f.YouControl || f.OpponentControls || gs == nil || len(gs.resolvingItems) == 0 {
+		return -1, false
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil || it.Trigger == nil || !strings.Contains(strings.ToLower(it.Trigger.Raw), "that player controls") {
+		return -1, false
+	}
+	return thatPlayerEventSeat(gs)
+}
+
+// thatPlayerChooses: the resolving trigger says "of their choice".
+func thatPlayerChooses(gs *GameState) bool {
+	if gs == nil || len(gs.resolvingItems) == 0 {
+		return false
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	return it != nil && it.Trigger != nil && strings.Contains(strings.ToLower(it.Trigger.Raw), "of their choice")
+}
+
+// exileDiedCardFromGraveyard exiles a card that just died from its owner's
+// graveyard. False when it is no longer there (a token, or already moved).
+func exileDiedCardFromGraveyard(gs *GameState, c *Card) bool {
+	if c == nil || c.Owner < 0 || c.Owner >= len(gs.Seats) || gs.Seats[c.Owner] == nil {
+		return false
+	}
+	for _, g := range gs.Seats[c.Owner].Graveyard {
+		if g == c {
+			MoveCard(gs, c, c.Owner, "graveyard", "exile", "exile_died_card")
+			return true
+		}
+	}
+	return false
+}
+
 // resolveLoseHalfLife: "that player loses half their life, rounded
 // up|down" (args[0] = "up" | "down").
 func resolveLoseHalfLife(gs *GameState, src *Permanent, e *gameast.ModificationEffect) bool {

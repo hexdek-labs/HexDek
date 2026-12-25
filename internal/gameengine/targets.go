@@ -52,6 +52,16 @@ func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful b
 		if ep := resolvingTriggerEventPerm(gs); ep != nil && IsEffectivelyOnBattlefield(gs, ep) {
 			return []Target{{Kind: TargetKindPermanent, Permanent: ep, Seat: ep.Controller}}
 		}
+		// A death observer's "it" / "that creature" is the creature that
+		// died. Once it has left the battlefield the pronoun names no
+		// permanent; it never means the observer itself (Patron of the
+		// Vein exiled itself whenever an opponent's creature died).
+		if ep := eventObjectOther(gs, src); ep != nil && !IsEffectivelyOnBattlefield(gs, ep) {
+			return nil
+		}
+	}
+	if t, ok := eventObjectControllerTarget(gs, src, f); ok {
+		return []Target{t}
 	}
 	ts := pickTargetIntentRaw(gs, src, f, harmful)
 	notePronounReferent(gs, f, ts)
@@ -290,7 +300,13 @@ func pickPlayerTarget(gs *GameState, f gameast.Filter, srcSeat int) []Target {
 		// controller. Pick an opponent so the effect (e.g. Fishing Gear's
 		// "exile the top card of that player's library") resolves
 		// against the right seat instead of silently no-op'ing on the
-		// controller's empty zones.
+		// controller's empty zones. When the resolving trigger recorded
+		// its event's player (the active player of an "each player's
+		// upkeep" trigger, the player dealt combat damage), that player
+		// is the one meant.
+		if seat, ok := thatPlayerEventSeat(gs); ok {
+			return []Target{{Kind: TargetKindSeat, Seat: seat}}
+		}
 		opps := gs.Opponents(srcSeat)
 		if len(opps) > 0 {
 			return []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
@@ -298,6 +314,13 @@ func pickPlayerTarget(gs *GameState, f gameast.Filter, srcSeat int) []Target {
 		return []Target{{Kind: TargetKindSeat, Seat: srcSeat}}
 	case "player", "target_player", "target player",
 		"player_or_planeswalker":
+		// "that player" exported as base player + extra "that"
+		// (Gibbering Descent's "that player loses 1 life").
+		if !f.Targeted && filterHasExtra(f, "that") {
+			if seat, ok := thatPlayerEventSeat(gs); ok {
+				return []Target{{Kind: TargetKindSeat, Seat: seat}}
+			}
+		}
 		// Default to opponent when targeted, else controller.
 		if f.Targeted {
 			opps := gs.Opponents(srcSeat)
@@ -333,6 +356,29 @@ func pickPermanentTargetIntent(gs *GameState, f gameast.Filter, srcSeat int, src
 	legal := legalSinglePermanentTargets(gs, f, srcSeat, src)
 	if len(legal) == 0 {
 		return nil
+	}
+	if seat, ok := thatPlayerControlsScope(gs, f); ok {
+		// "destroy target nonartifact creature that player controls of
+		// their choice" (The Abyss): the exporter drops the controller
+		// clause, so keep only that player's permanents; "of their
+		// choice" lets that player choose.
+		var mine []*Permanent
+		kept := legal[:0:0]
+		for _, t := range legal {
+			if t.Permanent != nil && t.Permanent.Controller == seat {
+				kept = append(kept, t)
+				mine = append(mine, t.Permanent)
+			}
+		}
+		if len(kept) == 0 {
+			return nil
+		}
+		legal = kept
+		if thatPlayerChooses(gs) {
+			if v := ChooseForcedSacrifice(gs, seat, mine, sourceName(src)); v != nil {
+				return []Target{{Kind: TargetKindPermanent, Permanent: v, Seat: v.Controller}}
+			}
+		}
 	}
 	best := policyPickSinglePermanentIntent(legal, srcSeat, harmful)
 	result := []Target{best}
