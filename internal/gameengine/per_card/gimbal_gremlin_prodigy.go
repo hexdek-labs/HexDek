@@ -71,7 +71,12 @@ func gimbalDistinctArtifactTokenNames(gs *gameengine.GameState, seat int) int {
 		if p == nil || p.Card == nil || !p.IsToken() || !cardHasType(p.Card, "artifact") {
 			continue
 		}
-		names[strings.ToLower(p.Card.DisplayName())] = true
+		// A token with no name of its own is named for its subtypes plus
+		// "Token" (CR 111.4), but some token makers name a Treasure just
+		// "Treasure": compare without the suffix so one kind of token is
+		// one name (tape r7 g605: Treasure and Treasure Token counted 2).
+		n := strings.ToLower(strings.TrimSpace(p.Card.DisplayName()))
+		names[strings.TrimSuffix(n, " token")] = true
 	}
 	return len(names)
 }
