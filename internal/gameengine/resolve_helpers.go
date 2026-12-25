@@ -2592,10 +2592,31 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// that describe trigger conditions. No game-state mutation; emit
 	// structured events with the raw args for analysis.
 	// -----------------------------------------------------------------
+	case "or_dies_trigger_tail":
+		// "When this creature enters or dies, <effect>": the fragment is
+		// the effect of both triggers (astload/enters_or_dies.go adds the
+		// dies one). Resolve the effect text after the comma (tape r6
+		// g503: Stitcher's Supplier milled nothing).
+		odRaw := strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0)))
+		odTail := odRaw
+		if i := strings.Index(odRaw, ","); i >= 0 {
+			odTail = strings.TrimSpace(odRaw[i+1:])
+		}
+		odResolved := odTail != "" && (resolveStandaloneMill(gs, src, odTail) || resolveResidualByText(gs, src, odTail))
+		gs.LogEvent(Event{
+			Kind:   "trigger_fragment",
+			Seat:   controllerSeat(src),
+			Source: sourceName(src),
+			Details: map[string]interface{}{
+				"fragment_kind": e.ModKind,
+				"args":          e.Args,
+				"resolved":      odResolved,
+			},
+		})
+
 	case "trigger_fragment_upkeep", "trigger_tail_fragment",
 		"ordinal_trigger_tail", "trigger_fragment_step",
-		"trigger_clause", "permanent_trigger_tail",
-		"or_dies_trigger_tail":
+		"trigger_clause", "permanent_trigger_tail":
 		gs.LogEvent(Event{
 			Kind:   "trigger_fragment",
 			Seat:   controllerSeat(src),
