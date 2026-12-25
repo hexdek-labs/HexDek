@@ -2633,6 +2633,18 @@ func registerAnthemPT(gs *GameState, src *Permanent, pow, tough int, disc string
 	})
 }
 
+// parsedTailIsLord reports whether a parsed_tail static is a lord sentence
+// about a class of permanents ("thopters you control get +1/+1"), not one
+// about the bearer ("this creature has protection from ...") or a player.
+func parsedTailIsLord(raw string) bool {
+	r := strings.ToLower(strings.TrimSpace(raw))
+	if strings.HasPrefix(r, "this ") || strings.HasPrefix(r, "~") || strings.HasPrefix(r, "you ") {
+		return false
+	}
+	_, ok := parseLordRaw(r)
+	return ok
+}
+
 // registerAnthemSetPT registers a layer 7b continuous effect that sets base P/T.
 func registerAnthemSetPT(gs *GameState, src *Permanent, pow, tough int, disc string,
 	pred func(*GameState, *Permanent) bool) {
@@ -2740,6 +2752,20 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 			gs.pendingStaticCondition = staticGateFor(st.Condition)
 			registerLordFromRaw(gs, p, st)
 			continue
+		}
+		// "Thopters you control get +1/+1", "Zombies you control get
+		// +1/+0", "white creatures you control get +1/+1": the parser
+		// leaves these as a bare parsed_tail, so they registered nothing
+		// (#1473: Stridehangar Automaton; ~25 cards). The lord grammar
+		// reads them; anything it doesn't fully understand stays inert.
+		if st.Modification.Layer == "" && st.Modification.ModKind == "parsed_tail" && parsedTailIsLord(st.Raw) {
+			{
+				gs.pendingStaticCondition = staticGateFor(st.Condition)
+				if registerLordFromRaw(gs, p, st) {
+					continue
+				}
+				gs.pendingStaticCondition = nil
+			}
 		}
 		// Anthems with a "for each ..." / "as long as ..." rider (#1220):
 		// registered with a live multiplier or condition when the rider is
