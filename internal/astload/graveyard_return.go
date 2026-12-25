@@ -18,7 +18,11 @@ import (
 // graveyard). Mark that Bounce's target "from_graveyard" (and whose
 // graveyard) so the resolver and the cast gate search the graveyard.
 
-var graveyardReturnRE = regexp.MustCompile(`\breturn (?:up to one )?(?:another )?target ([a-z ,/-]*?)cards? from (your|target player's|an opponent's|a) graveyard to (?:your|its owner's|their owner's) hand\b`)
+var graveyardReturnRE = regexp.MustCompile(`\breturn (?:up to one )?(?:another )?target ([a-z ,/-]*?)cards?(?: with mana value (\d+) or (less|greater))? from (your|target player's|an opponent's|a) graveyard to (?:your|its owner's|their owner's) hand\b`)
+
+// courtMonarchBattlefieldRE: Court of Ardenvale's "If you're the monarch,
+// return that permanent card to the battlefield instead."
+var courtMonarchBattlefieldRE = regexp.MustCompile(`\bif you're the monarch, return that (?:permanent )?card to the battlefield instead\b`)
 
 var bounceType = reflect.TypeOf(&gameast.Bounce{})
 
@@ -56,7 +60,24 @@ func postProcessGraveyardReturn(card *gameast.CardAST) {
 			continue
 		}
 		f.Extra = append(f.Extra, "from_graveyard")
-		switch m[2] {
+		// "target permanent card with mana value 3 or less" (Court of
+		// Ardenvale; tape r8 g702 bounced opponents' permanents 8 times
+		// because the rider broke this match).
+		if m[2] != "" && f.ManaValueOp == "" {
+			n := 0
+			for _, ch := range m[2] {
+				n = n*10 + int(ch-'0')
+			}
+			f.ManaValue = &n
+			f.ManaValueOp = "<="
+			if m[3] == "greater" {
+				f.ManaValueOp = ">="
+			}
+		}
+		if cardHasCourtMonarchBattlefield(card) {
+			f.Extra = append(f.Extra, "monarch_to_battlefield")
+		}
+		switch m[4] {
 		case "your":
 			f.YouControl = true
 		case "an opponent's":
@@ -98,4 +119,16 @@ func collectBounces(v reflect.Value, out *[]*gameast.Bounce, depth int) {
 			collectBounces(v.Index(i), out, depth+1)
 		}
 	}
+}
+
+// cardHasCourtMonarchBattlefield reports the Court's monarch upgrade
+// sentence ("if you're the monarch, return that permanent card to the
+// battlefield instead"), exported as a separate if_intervening_tail.
+func cardHasCourtMonarchBattlefield(card *gameast.CardAST) bool {
+	for _, ab := range card.Abilities {
+		if st, ok := ab.(*gameast.Static); ok && courtMonarchBattlefieldRE.MatchString(strings.ToLower(st.Raw)) {
+			return true
+		}
+	}
+	return false
 }
