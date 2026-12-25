@@ -5428,6 +5428,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveRandomFromGraveyardResidual(gs, src, raw) {
 		return true
 	}
+	// "each player chooses a creature or planeswalker they control, then
+	// sacrifices the rest" (Single Combat; residual_choose_sacrifice_rest.go).
+	if resolveChooseSacrificeRestResidual(gs, src, raw) {
+		return true
+	}
 	if resolveZoneMoveResidual(gs, src, raw) {
 		return true
 	}
