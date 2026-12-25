@@ -330,6 +330,16 @@ func CastFromZone(
 		srcSeat = gs.Seats[owner]
 	}
 
+	// CR 601.2f/601.2h — a printed mandatory additional cost ("As an
+	// additional cost to cast this spell, sacrifice an artifact or
+	// creature") is paid on every cast, a free one from exile included
+	// (tape r7 g605: Rashmi's free Deadly Dispute sacrificed nothing).
+	// Mirrors CastSpell.
+	if !CanPayMandatoryAdditionalCosts(gs, seatIdx, card) {
+		addToZone(srcSeat, card, zone)
+		return nil, &CastError{Reason: "cannot_pay_additional_cost"}
+	}
+
 	result := &CostPaymentResult{}
 	// #1260: which colours pay for this spell.
 	zoneSpendBefore := snapshotPool(seat)
@@ -418,6 +428,8 @@ func CastFromZone(
 		result.LifePaid += addResult.LifePaid
 	}
 
+	mandatoryMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
+
 	// Log cast.
 	gs.LogEvent(Event{
 		Kind:   "cast",
@@ -471,6 +483,9 @@ func CastFromZone(
 	}
 	if perm.ExileOnResolve {
 		item.CostMeta["exile_on_resolve"] = true
+	}
+	for k, v := range mandatoryMeta {
+		item.CostMeta[k] = v
 	}
 	stampManaSpent(item, manaSpentSince(zoneSpendBefore, seat))
 	item.CostMeta["zone_cast_keyword"] = perm.Keyword
