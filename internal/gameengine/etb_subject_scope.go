@@ -64,6 +64,9 @@ type etbSubjectSpec struct {
 	// ("with power 2 or less", "of the chosen type", "from your
 	// graveyard", "this turn", "or planeswalker" …).
 	qualified bool
+	// anyTypes: "a creature or artifact", "an artifact or enchantment" —
+	// the permanent needs ONE of these card types (types needs all).
+	anyTypes []string
 }
 
 var etbSubjectCardTypes = map[string]bool{
@@ -203,6 +206,13 @@ func etbSubjectFromRaw(raw, cardName string) etbSubjectSpec {
 	if len(words) == 0 {
 		return etbSubjectSpec{}
 	}
+	// "creature or artifact" (Weftstalker Ardent): a disjunction of two
+	// card types.
+	if len(words) == 3 && words[1] == "or" && etbSubjectCardTypes[words[0]] && etbSubjectCardTypes[words[2]] &&
+		words[0] != "permanent" && words[2] != "permanent" {
+		spec.anyTypes = []string{words[0], words[2]}
+		words = nil
+	}
 	for _, w := range words {
 		switch {
 		case etbSubjectCardTypes[w]:
@@ -266,6 +276,18 @@ func (s etbSubjectSpec) matches(p *Permanent) (match bool, ok bool) {
 			continue
 		}
 		if !p.hasType(t) {
+			return false, true
+		}
+	}
+	if len(s.anyTypes) > 0 {
+		hit := false
+		for _, t := range s.anyTypes {
+			if (t == "creature" && p.IsCreature()) || (t != "creature" && p.hasType(t)) {
+				hit = true
+				break
+			}
+		}
+		if !hit {
 			return false, true
 		}
 	}

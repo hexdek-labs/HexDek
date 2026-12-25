@@ -44,7 +44,13 @@ func observerTriggeredFromAbility(ab gameast.Ability) (*gameast.Triggered, bool)
 	}
 	word, _ := args[0].(string)
 	if word != "landfall" {
-		return nil, false
+		// Any other ability word without a dedicated dispatcher
+		// ("Alliance — Whenever another creature you control enters, …")
+		// is an ordinary observer trigger: the subject in its raw text
+		// decides who it watches (etb_subject_scope.go), and a self-ETB
+		// wording ("Revolt — When this creature enters, …") is filtered
+		// out there as before.
+		return unwrapAbilityWordTriggered(ab), false
 	}
 	if t, ok := args[2].(*gameast.Triggered); ok {
 		return t, true

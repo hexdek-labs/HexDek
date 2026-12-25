@@ -81,11 +81,12 @@ var abilityWordGated = map[string]bool{
 }
 
 var (
-	abilityWordTailRE  = regexp.MustCompile(`^([a-z0-9' !\-]+?) - ((?:when|whenever|at) [^,]+), (.+)$`)
-	abilityWordSelfETB = regexp.MustCompile(`^when (?:this (?:creature|artifact|enchantment|permanent|vehicle|land)|~) enters$`)
-	abilityWordAttacks = regexp.MustCompile(`^whenever (?:this creature|~) attacks$`)
-	abilityWordDies    = regexp.MustCompile(`^when (?:this creature|~) dies$`)
-	abilityWordRollRE  = regexp.MustCompile(`^roll a d(\d+)$`)
+	abilityWordTailRE      = regexp.MustCompile(`^([a-z0-9' !\-]+?) - ((?:when|whenever|at) [^,]+), (.+)$`)
+	abilityWordSelfETB     = regexp.MustCompile(`^when (?:this (?:creature|artifact|enchantment|permanent|vehicle|land)|~) enters$`)
+	abilityWordAttacks     = regexp.MustCompile(`^whenever (?:this creature|~) attacks$`)
+	abilityWordDies        = regexp.MustCompile(`^when (?:this creature|~) dies$`)
+	abilityWordRollRE      = regexp.MustCompile(`^roll a d(\d+)$`)
+	abilityWordObserverETB = regexp.MustCompile(`^whenever (?:a|an|another) (?:nontoken )?(?:creature|artifact|enchantment|land|permanent)(?: or (?:creature|artifact))? you control enters$`)
 )
 
 func abilityWordTrigger(clause string) (gameast.Trigger, bool) {
@@ -96,6 +97,10 @@ func abilityWordTrigger(clause string) (gameast.Trigger, bool) {
 		return gameast.Trigger{Event: "attack"}, true
 	case abilityWordDies.MatchString(clause):
 		return gameast.Trigger{Event: "die"}, true
+	case abilityWordObserverETB.MatchString(clause):
+		// "whenever another creature you control enters" — the subject is
+		// read from the raw clause by the observer walk.
+		return gameast.Trigger{Event: "etb"}, true
 	case clause == "at the beginning of your upkeep":
 		return gameast.Trigger{Event: "phase", Phase: "upkeep"}, true
 	case clause == "at the beginning of your end step":
