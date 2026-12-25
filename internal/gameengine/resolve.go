@@ -4576,10 +4576,27 @@ func keepGreatestSacrificeCandidates(gs *GameState, candidates []*Permanent, by 
 // takes the Treasure when it is offered (mana is the more flexible pick),
 // else the first. PT, colours and keywords mean it is not one of these.
 func createTokenPredefinedKind(e *gameast.CreateToken) (string, bool) {
-	if e == nil || len(e.Types) != 1 || e.PT != nil || len(e.Color) > 0 || len(e.Keywords) > 0 {
+	if e == nil || e.PT != nil || len(e.Color) > 0 || len(e.Keywords) > 0 {
 		return "", false
 	}
-	t := strings.ToLower(strings.TrimSpace(e.Types[0]))
+	// Some exporter rules spell the predefined token's type line out:
+	// Deadly Dispute's "create a Treasure token" is types [treasure,
+	// artifact, token]. Those words add nothing to a predefined token;
+	// left in, the token minted as a blank "treasure artifact token Token"
+	// with no mana ability and a different name from every other Treasure
+	// (tape r7 g605: Gimbal counted it as a second artifact-token name).
+	var types []string
+	for _, ty := range e.Types {
+		switch strings.ToLower(strings.TrimSpace(ty)) {
+		case "artifact", "token":
+			continue
+		}
+		types = append(types, ty)
+	}
+	if len(types) != 1 {
+		return "", false
+	}
+	t := strings.ToLower(strings.TrimSpace(types[0]))
 	if _, ok := residualPredefinedTokens[t]; ok {
 		return t, true
 	}
