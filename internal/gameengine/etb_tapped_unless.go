@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -158,9 +159,12 @@ func entersUntappedConditionMet(gs *GameState, perm *Permanent, cond string) (me
 			return controllerHasLegendaryCreature(gs, seat, green), true
 		}
 		// Mount or vehicle.
-		if strings.Contains(cond, "mount") || strings.Contains(cond, "vehicle") {
+		// Word match: "mountain" contains "mount" (tape r7 g601: Sulfur
+		// Falls entered tapped beside a Tropical Island because "an
+		// Island or a Mountain" read as the Mount/Vehicle condition).
+		if etbUnlessMountWordRE.MatchString(cond) {
 			return controllerControls(gs, seat, func(p *Permanent) bool {
-				return cardHasType(p.Card, "mount") || cardHasType(p.Card, "vehicle")
+				return permanentHasTypeLower(p, "mount") || permanentHasTypeLower(p, "vehicle")
 			}), true
 		}
 		// Basic land(s).
@@ -312,3 +316,5 @@ func controllerHasLegendaryCreature(gs *GameState, seat int, green bool) bool {
 		return false
 	})
 }
+
+var etbUnlessMountWordRE = regexp.MustCompile(`\b(?:mounts?|vehicles?)\b`)
