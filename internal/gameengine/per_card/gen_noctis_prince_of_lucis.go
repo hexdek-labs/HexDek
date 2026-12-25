@@ -36,8 +36,8 @@ import (
 //     emitPartial documents the gap.
 func registerNoctisPrinceOfLucis(r *Registry) {
 	r.OnETB("Noctis, Prince of Lucis", noctisPrinceOfLucisETB)
-	r.OnTrigger("Noctis, Prince of Lucis", "permanent_ltb", noctisRefreshGrants)
-	r.OnTrigger("Noctis, Prince of Lucis", "creature_dies", noctisRefreshGrants)
+	r.OnStateHook("Noctis, Prince of Lucis", "permanent_ltb", noctisRefreshGrants)
+	r.OnStateHook("Noctis, Prince of Lucis", "creature_dies", noctisRefreshGrants)
 	// R52 batch K: finality-counter rider. Every nonland permanent
 	// that ETBs under Noctis's controller and whose Card carries the
 	// "cast_via_noctis" type tag (stamped by the cast pipeline when

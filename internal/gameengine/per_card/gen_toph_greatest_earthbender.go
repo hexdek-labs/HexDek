@@ -25,7 +25,7 @@ import (
 //     controller has on the battlefield, refreshable via permanent_etb.
 func registerTophGreatestEarthbender(r *Registry) {
 	r.OnETB("Toph, Greatest Earthbender", tophETBEarthbendAndAnthem)
-	r.OnTrigger("Toph, Greatest Earthbender", "permanent_etb", tophRefreshLandCreatureAnthem)
+	r.OnStateHook("Toph, Greatest Earthbender", "permanent_etb", tophRefreshLandCreatureAnthem)
 }
 
 func tophETBEarthbendAndAnthem(gs *gameengine.GameState, perm *gameengine.Permanent) {

@@ -44,8 +44,8 @@ func registerSokratesAthenianTeacher(r *Registry) {
 	// start of each of our untap steps (cheapest "tap state may have
 	// changed" tick), and clear it on LTB so a stolen/exiled Sokrates
 	// can't leave stale kw:hexproof on a transient permanent.
-	r.OnTrigger("Sokrates, Athenian Teacher", "upkeep_controller", sokratesUpkeepRefreshHexproof)
-	r.OnTrigger("Sokrates, Athenian Teacher", "permanent_ltb", sokratesLTBClearHexproof)
+	r.OnStateHook("Sokrates, Athenian Teacher", "upkeep_controller", sokratesUpkeepRefreshHexproof)
+	r.OnStateHook("Sokrates, Athenian Teacher", "permanent_ltb", sokratesLTBClearHexproof)
 }
 
 func sokratesUpkeepRefreshHexproof(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -63,14 +63,6 @@ func sokratesUpkeepRefreshHexproof(gs *gameengine.GameState, perm *gameengine.Pe
 }
 
 func sokratesLTBClearHexproof(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs != nil && perm != nil {
-		// R54: drop any dialogue damage-replacement closures this
-		// Sokrates registered. The flag on the targeted creature is
-		// cleared by the EOT flag-sweep regardless of Sokrates'
-		// presence (the printed "until end of turn" duration outlives
-		// the source per CR §611.2c).
-		gs.UnregisterDamageReplacementsForPermanent(perm)
-	}
 	if gs == nil || perm == nil || ctx == nil {
 		return
 	}
@@ -78,6 +70,13 @@ func sokratesLTBClearHexproof(gs *gameengine.GameState, perm *gameengine.Permane
 	if leaving != perm {
 		return
 	}
+	// R54: drop any dialogue damage-replacement closures this Sokrates
+	// registered, when Sokrates itself leaves (this ran on EVERY
+	// permanent leaving, dropping them early). The flag on the targeted
+	// creature is cleared by the EOT flag-sweep regardless of Sokrates'
+	// presence (the printed "until end of turn" duration outlives the
+	// source per CR §611.2c).
+	gs.UnregisterDamageReplacementsForPermanent(perm)
 	if perm.Flags != nil {
 		gameengine.ClearKeywordFlags(gs, perm, "hexproof")
 	}

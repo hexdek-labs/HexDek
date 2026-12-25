@@ -24,8 +24,8 @@ import (
 // grants inert.
 func registerMaestrosAscendancy(r *Registry) {
 	r.OnETB("Maestros Ascendancy", maestrosAscendancyETB)
-	r.OnTrigger("Maestros Ascendancy", "zone_change", maestrosAscendancyRefresh)
-	r.OnTrigger("Maestros Ascendancy", "creature_dies", maestrosAscendancyRefresh)
+	r.OnStateHook("Maestros Ascendancy", "zone_change", maestrosAscendancyRefresh)
+	r.OnStateHook("Maestros Ascendancy", "creature_dies", maestrosAscendancyRefresh)
 }
 
 func maestrosAscendancyETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

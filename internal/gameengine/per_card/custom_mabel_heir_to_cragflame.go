@@ -19,8 +19,8 @@ const mabelMouseAnthemTag = "mabel_mouse_anthem"
 
 func registerMabelHeirToCragflameCustom(r *Registry) {
 	r.OnETB("Mabel, Heir to Cragflame", mabelRefreshAnthemOnETB)
-	r.OnTrigger("Mabel, Heir to Cragflame", "permanent_etb", mabelRefreshAnthemOnEvent)
-	r.OnTrigger("Mabel, Heir to Cragflame", "permanent_ltb", mabelRefreshAnthemOnEvent)
+	r.OnStateHook("Mabel, Heir to Cragflame", "permanent_etb", mabelRefreshAnthemOnEvent)
+	r.OnStateHook("Mabel, Heir to Cragflame", "permanent_ltb", mabelRefreshAnthemOnEvent)
 }
 
 func mabelRefreshAnthemOnETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

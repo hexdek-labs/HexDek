@@ -26,7 +26,7 @@ import (
 // emitPartial: warp-spell-tracking is engine-side TODO.
 func registerAlpharaelStonechosen(r *Registry) {
 	r.OnETB("Alpharael, Stonechosen", alpharaelETBWardStamp)
-	r.OnTrigger("Alpharael, Stonechosen", "permanent_ltb", alpharaelTrackVoid)
+	r.OnStateHook("Alpharael, Stonechosen", "permanent_ltb", alpharaelTrackVoid)
 	r.OnTrigger("Alpharael, Stonechosen", "creature_attacks", alpharaelAttacks)
 }
 

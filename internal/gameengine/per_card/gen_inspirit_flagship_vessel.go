@@ -35,7 +35,7 @@ import (
 //     Phase 8 layers.
 func registerInspiritFlagshipVessel(r *Registry) {
 	r.OnETB("Inspirit, Flagship Vessel", inspiritFlagshipVesselETB)
-	r.OnTrigger("Inspirit, Flagship Vessel", "nonland_permanent_etb", inspiritRefreshArtifactGrants)
+	r.OnStateHook("Inspirit, Flagship Vessel", "nonland_permanent_etb", inspiritRefreshArtifactGrants)
 	r.OnTrigger("Inspirit, Flagship Vessel", "combat_begin", inspiritCombatBeginCounter)
 	// R55: Spacecraft 8+ → flying artifact creature, via R54 Layer 4
 	// (add types) + Layer 6 (kw:flying) primitives. The Spacecraft

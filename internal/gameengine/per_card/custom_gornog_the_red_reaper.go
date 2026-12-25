@@ -35,8 +35,8 @@ const gornogWarriorAnthemTag = "gornog_warrior_attack_anthem"
 func registerGornogTheRedReaperCustom(r *Registry) {
 	r.OnETB("Gornog, the Red Reaper", gornogETBSetBlockRestriction)
 	r.OnTrigger("Gornog, the Red Reaper", "creature_attacks", gornogOnAttack)
-	r.OnTrigger("Gornog, the Red Reaper", "combat_begin", gornogRefreshAnthem)
-	r.OnTrigger("Gornog, the Red Reaper", "end_of_combat", gornogClearAnthem)
+	r.OnStateHook("Gornog, the Red Reaper", "combat_begin", gornogRefreshAnthem)
+	r.OnStateHook("Gornog, the Red Reaper", "end_of_combat", gornogClearAnthem)
 }
 
 func gornogETBSetBlockRestriction(gs *gameengine.GameState, perm *gameengine.Permanent) {

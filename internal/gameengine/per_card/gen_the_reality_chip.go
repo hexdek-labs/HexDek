@@ -38,7 +38,7 @@ func registerTheRealityChip(r *Registry) {
 	// (refcounted via a scan for any other Reality Chip still on the
 	// controller's battlefield) so a removed Chip doesn't leave the
 	// hidden-info visibility hint stuck for downstream consumers.
-	r.OnTrigger("The Reality Chip", "permanent_ltb", theRealityChipLTBClearFlag)
+	r.OnStateHook("The Reality Chip", "permanent_ltb", theRealityChipLTBClearFlag)
 }
 
 func theRealityChipLTBClearFlag(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

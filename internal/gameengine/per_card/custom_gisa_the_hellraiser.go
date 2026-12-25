@@ -27,7 +27,7 @@ const gisaMenaceMarker = "gisa_skeleton_zombie_menace"
 
 func registerGisaTheHellraiserCustom(r *Registry) {
 	r.OnETB("Gisa, the Hellraiser", gisaRefreshAnthemOnETB)
-	r.OnTrigger("Gisa, the Hellraiser", "permanent_etb", gisaRefreshAnthemOnEvent)
+	r.OnStateHook("Gisa, the Hellraiser", "permanent_etb", gisaRefreshAnthemOnEvent)
 	r.OnTrigger("Gisa, the Hellraiser", "permanent_ltb", gisaOwnLTB)
 }
 

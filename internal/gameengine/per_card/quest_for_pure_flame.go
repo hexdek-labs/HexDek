@@ -41,7 +41,7 @@ func registerQuestForPureFlame(r *Registry) {
 	r.OnTrigger("Quest for Pure Flame", "combat_damage_player", questForPureFlameAddCounter)
 	r.OnTrigger("Quest for Pure Flame", "noncombat_damage_to_player", questForPureFlameAddCounter)
 	r.OnActivated("Quest for Pure Flame", questForPureFlameActivate)
-	r.OnTrigger("Quest for Pure Flame", "permanent_ltb", questForPureFlameLTBUnregister)
+	r.OnStateHook("Quest for Pure Flame", "permanent_ltb", questForPureFlameLTBUnregister)
 }
 
 func questForPureFlameAddCounter(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

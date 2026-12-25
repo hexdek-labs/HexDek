@@ -28,7 +28,7 @@ import (
 //     closures keyed off the seat flag.
 func registerCurseOfBloodletting(r *Registry) {
 	r.OnETB("Curse of Bloodletting", curseOfBloodlettingETBAttachAndRegister)
-	r.OnTrigger("Curse of Bloodletting", "permanent_ltb", curseOfBloodlettingLTBUnregister)
+	r.OnStateHook("Curse of Bloodletting", "permanent_ltb", curseOfBloodlettingLTBUnregister)
 }
 
 func curseOfBloodlettingETBAttachAndRegister(gs *gameengine.GameState, perm *gameengine.Permanent) {

@@ -33,7 +33,7 @@ import (
 //   - LTB unregisters the policy and clears the flash flags.
 func registerAluren(r *Registry) {
 	r.OnETB("Aluren", alurenETBRegisterPolicy)
-	r.OnTrigger("Aluren", "permanent_ltb", alurenLTBUnregister)
+	r.OnStateHook("Aluren", "permanent_ltb", alurenLTBUnregister)
 }
 
 func alurenETBRegisterPolicy(gs *gameengine.GameState, perm *gameengine.Permanent) {

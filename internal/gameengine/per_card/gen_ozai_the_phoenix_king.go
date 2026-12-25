@@ -39,7 +39,7 @@ func registerOzaiThePhoenixKing(r *Registry) {
 	// R57: drop the unspent-mana-to-red flag-set scheme and consume
 	// the RegisterManaPoolExemption primitive shipped in R55. LTB
 	// cleans up the exemption.
-	r.OnTrigger("Ozai, the Phoenix King", "permanent_ltb", ozaiLTBUnregister)
+	r.OnStateHook("Ozai, the Phoenix King", "permanent_ltb", ozaiLTBUnregister)
 }
 
 func ozaiLTBUnregister(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

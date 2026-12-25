@@ -24,8 +24,8 @@ import (
 //     when the board state shifts).
 func registerExavaRakdosBloodWitch(r *Registry) {
 	r.OnETB("Exava, Rakdos Blood Witch", exavaETBUnleashAndAnthem)
-	r.OnTrigger("Exava, Rakdos Blood Witch", "permanent_etb", exavaRefreshHasteAnthem)
-	r.OnTrigger("Exava, Rakdos Blood Witch", "creature_dies", exavaRefreshHasteAnthemTrigger)
+	r.OnStateHook("Exava, Rakdos Blood Witch", "permanent_etb", exavaRefreshHasteAnthem)
+	r.OnStateHook("Exava, Rakdos Blood Witch", "creature_dies", exavaRefreshHasteAnthemTrigger)
 }
 
 func exavaETBUnleashAndAnthem(gs *gameengine.GameState, perm *gameengine.Permanent) {

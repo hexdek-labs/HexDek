@@ -32,7 +32,7 @@ const mustardSoldierAnthemMarker = "commander_mustard_soldier_anthem"
 
 func registerCommanderMustardCustom(r *Registry) {
 	r.OnETB("Commander Mustard", mustardRefreshAnthemOnETB)
-	r.OnTrigger("Commander Mustard", "permanent_etb", mustardRefreshAnthemOnEvent)
+	r.OnStateHook("Commander Mustard", "permanent_etb", mustardRefreshAnthemOnEvent)
 	r.OnTrigger("Commander Mustard", "permanent_ltb", mustardOwnLTB)
 }
 

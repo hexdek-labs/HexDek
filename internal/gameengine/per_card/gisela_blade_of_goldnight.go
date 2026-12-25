@@ -28,7 +28,7 @@ import (
 //   - LTB unregisters both via UnregisterDamageReplacementsForPermanent.
 func registerGiselaBladeOfGoldnight(r *Registry) {
 	r.OnETB("Gisela, Blade of Goldnight", giselaBladeETBRegisterReplacements)
-	r.OnTrigger("Gisela, Blade of Goldnight", "permanent_ltb", giselaBladeLTBUnregister)
+	r.OnStateHook("Gisela, Blade of Goldnight", "permanent_ltb", giselaBladeLTBUnregister)
 }
 
 func giselaBladeETBRegisterReplacements(gs *gameengine.GameState, perm *gameengine.Permanent) {

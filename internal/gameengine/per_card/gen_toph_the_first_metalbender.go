@@ -34,7 +34,7 @@ func registerTophTheFirstMetalbender(r *Registry) {
 	// refresh. Note the artifacts gain the "land" subtype but do NOT
 	// gain a tap-for-mana ability (that's a printed clarification, not
 	// a layered effect — they only have the subtype).
-	r.OnTrigger("Toph, the First Metalbender", "permanent_etb", tophFirstMetalbenderRefreshLandGrants)
+	r.OnStateHook("Toph, the First Metalbender", "permanent_etb", tophFirstMetalbenderRefreshLandGrants)
 }
 
 // tophFirstMetalbenderStampLandTypes walks the controller's

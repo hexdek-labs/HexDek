@@ -26,8 +26,8 @@ import (
 //     LTB fires → recompute drops the buff).
 func registerUrilTheMiststalker(r *Registry) {
 	r.OnETB("Uril, the Miststalker", urilTheMiststalkerETB)
-	r.OnTrigger("Uril, the Miststalker", "nonland_permanent_etb", urilRecomputeOnAnyETB)
-	r.OnTrigger("Uril, the Miststalker", "permanent_ltb", urilRecomputeOnAnyLTB)
+	r.OnStateHook("Uril, the Miststalker", "nonland_permanent_etb", urilRecomputeOnAnyETB)
+	r.OnStateHook("Uril, the Miststalker", "permanent_ltb", urilRecomputeOnAnyLTB)
 }
 
 const urilAuraBuffTag = "uril_aura_buff"

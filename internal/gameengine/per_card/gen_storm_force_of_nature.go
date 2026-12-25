@@ -32,7 +32,7 @@ func registerStormForceOfNature(r *Registry) {
 	// fires (e.g. bounced and recast on the same turn), the captured
 	// EffectFn still references the old perm — clearing on LTB here
 	// ensures the grant is correctly retracted on the source's exit.
-	r.OnTrigger("Storm, Force of Nature", "permanent_ltb", stormLTBClearFlag)
+	r.OnStateHook("Storm, Force of Nature", "permanent_ltb", stormLTBClearFlag)
 	// R60 followup: the printed "the next instant or sorcery spell you
 	// cast this turn has storm" requires consuming the per-seat
 	// storm_grant_pending flag at the spell-cast event. Creature /

@@ -29,7 +29,7 @@ func registerTheCapitolineTriad(r *Registry) {
 	r.OnActivated("The Capitoline Triad", capitolineTriadEmblemActivate)
 	// R55: emblem refresh keyed on permanent_etb so future creatures
 	// pick up the 9/9 base after the activated ability has fired.
-	r.OnTrigger("The Capitoline Triad", "permanent_etb", capitolineTriadEmblemRefresh)
+	r.OnStateHook("The Capitoline Triad", "permanent_etb", capitolineTriadEmblemRefresh)
 }
 
 func capitolineTriadETBSetup(gs *gameengine.GameState, perm *gameengine.Permanent) {

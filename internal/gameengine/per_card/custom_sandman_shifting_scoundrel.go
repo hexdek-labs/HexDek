@@ -18,9 +18,9 @@ import (
 // pre-r55 trigger-coverage smoke tests (BatchDR49) still see them.
 func registerSandmanShiftingScoundrelCustom(r *Registry) {
 	r.OnETB("Sandman, Shifting Scoundrel", sandmanRefreshPTOnETB)
-	r.OnTrigger("Sandman, Shifting Scoundrel", "permanent_etb", sandmanRefreshPTOnEvent)
-	r.OnTrigger("Sandman, Shifting Scoundrel", "permanent_ltb", sandmanRefreshPTOnEvent)
-	r.OnTrigger("Sandman, Shifting Scoundrel", "upkeep_controller", sandmanRefreshPTOnEvent)
+	r.OnStateHook("Sandman, Shifting Scoundrel", "permanent_etb", sandmanRefreshPTOnEvent)
+	r.OnStateHook("Sandman, Shifting Scoundrel", "permanent_ltb", sandmanRefreshPTOnEvent)
+	r.OnStateHook("Sandman, Shifting Scoundrel", "upkeep_controller", sandmanRefreshPTOnEvent)
 }
 
 func sandmanRefreshPTOnETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

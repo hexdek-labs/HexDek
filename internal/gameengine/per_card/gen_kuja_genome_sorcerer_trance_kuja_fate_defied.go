@@ -34,8 +34,8 @@ func registerKujaGenomeSorcererTranceKujaFateDefied(r *Registry) {
 	// (only when no OTHER Kuja remains on the controller's
 	// battlefield) so a removed Kuja doesn't leave the Flare-Star
 	// replacement contract active for downstream consumers.
-	r.OnTrigger("Kuja, Genome Sorcerer // Trance Kuja, Fate Defied", "permanent_ltb", kujaLTBClearFlag)
-	r.OnTrigger("Kuja, Genome Sorcerer", "permanent_ltb", kujaLTBClearFlag)
+	r.OnStateHook("Kuja, Genome Sorcerer // Trance Kuja, Fate Defied", "permanent_ltb", kujaLTBClearFlag)
+	r.OnStateHook("Kuja, Genome Sorcerer", "permanent_ltb", kujaLTBClearFlag)
 }
 
 func kujaLTBClearFlag(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

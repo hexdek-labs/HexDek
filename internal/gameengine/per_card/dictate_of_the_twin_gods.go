@@ -22,7 +22,7 @@ import (
 //   - Multiple Dictates / Furnaces stack via independent closures.
 func registerDictateOfTheTwinGods(r *Registry) {
 	r.OnETB("Dictate of the Twin Gods", dictateOfTheTwinGodsETBRegisterReplacement)
-	r.OnTrigger("Dictate of the Twin Gods", "permanent_ltb", dictateOfTheTwinGodsLTBUnregister)
+	r.OnStateHook("Dictate of the Twin Gods", "permanent_ltb", dictateOfTheTwinGodsLTBUnregister)
 }
 
 func dictateOfTheTwinGodsETBRegisterReplacement(gs *gameengine.GameState, perm *gameengine.Permanent) {
