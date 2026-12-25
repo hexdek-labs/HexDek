@@ -86,6 +86,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessSelfThing(card)
 	postProcessTutorCountTapped(card)
 	postProcessBuffX(card)
+	postProcessBuffDuration(card)
 	postProcessTokenArtifactType(card)
 	postProcessSacrificeGreatest(card)
 	postProcessRingTemptsRider(card)
