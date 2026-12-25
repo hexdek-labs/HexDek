@@ -1200,6 +1200,10 @@ func sba704_5n(gs *GameState) bool {
 			reason := ""
 			if !permanentOnBattlefield(gs, tgt) {
 				reason = "equipment_target_gone"
+			} else if tgt == p {
+				// CR 301.5c — an Equipment can't equip itself (#1385: a
+				// Reconfigure creature-Equipment attached to itself).
+				reason = "equipment_attached_to_itself"
 			} else if gs.HasTypeOf(p, "equipment") && !gs.IsCreatureOf(tgt) {
 				// §301.5 — Equipment attaches to creatures.
 				reason = "equipment_non_creature"
