@@ -204,6 +204,9 @@ func restrictedFromAttacking(p *Permanent) bool {
 // clearUntilNextTurnRestrictions ends the "until your next turn"
 // restrictions seat imposed, at the start of seat's turn.
 func clearUntilNextTurnRestrictions(gs *GameState, seat int) {
+	if gs.Flags != nil {
+		delete(gs.Flags, attackTaxUTNTKey(seat))
+	}
 	for _, s := range gs.Seats {
 		if s == nil {
 			continue

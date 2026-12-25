@@ -3019,8 +3019,8 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// -----------------------------------------------------------------
 	case "until_duration_effect":
 		udeRaw := modArgString(e.Args, 0)
-		udeResolved := false
-		if udeRaw != "" {
+		udeResolved := resolveAttackTaxUntilNextTurn(gs, src, udeRaw)
+		if udeRaw != "" && !udeResolved {
 			// Strip the duration prefix to get the effect body.
 			udeBody := udeRaw
 			for _, prefix := range []string{
