@@ -15,15 +15,17 @@ import (
 //
 // Implementation:
 //   - "attack_declared": draw + discard (loot via highest-CMC heuristic).
-//   - "player_would_draw": gate on draw_seat == perm.Controller. Tag
-//     Zombie creatures we control with a UEOT +1/+1 buff. UEOT cleanup
-//     lives in the layers pipeline; we approximate by stamping +1/+1
-//     counters that the engine's end-of-turn cleanup may or may not
-//     remove. emitPartial flags the gap.
+//   - "card_drawn" (every draw, draw step included): gate on drawer_seat
+//     == perm.Controller and give each Zombie creature we control a +1/+1
+//     Modification with Duration until_end_of_turn, which the cleanup
+//     step removes. It used to listen on player_would_draw (effect draws
+//     only) and stamp permanent +1/+1 counters, so the pump never wore
+//     off and stacked turn over turn (tape r5 g404). Owning card_drawn
+//     also keeps the AST draw trigger from firing a second copy.
 //   - Vigilance/menace handled by AST keyword pipeline.
 func registerTemmetNaktamunsWill(r *Registry) {
 	r.OnTrigger("Temmet, Naktamun's Will", "attack_declared", temmetOnAttack)
-	r.OnTrigger("Temmet, Naktamun's Will", "player_would_draw", temmetOnDraw)
+	r.OnTrigger("Temmet, Naktamun's Will", "card_drawn", temmetOnDraw)
 }
 
 func temmetOnAttack(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -80,8 +82,8 @@ func temmetOnDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 	if gs == nil || perm == nil || ctx == nil {
 		return
 	}
-	drawSeat, _ := ctx["draw_seat"].(int)
-	if drawSeat != perm.Controller {
+	drawSeat, ok := ctx["drawer_seat"].(int)
+	if !ok || drawSeat != perm.Controller {
 		return
 	}
 	seat := gs.Seats[perm.Controller]
@@ -90,13 +92,16 @@ func temmetOnDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 	}
 	pumped := 0
 	for _, p := range seat.Battlefield {
-		if p == nil || p.Card == nil || !p.IsCreature() {
+		if p == nil || p.Card == nil || p.PhasedOut || !gs.HasTypeOf(p, "creature") || !gs.HasTypeOf(p, "zombie") {
 			continue
 		}
-		if cardHasType(p.Card, "zombie") {
-			p.AddCounter("+1/+1", 1)
-			pumped++
-		}
+		p.Modifications = append(p.Modifications, gameengine.Modification{
+			Power:     1,
+			Toughness: 1,
+			Duration:  "until_end_of_turn",
+			Timestamp: gs.NextTimestamp(),
+		})
+		pumped++
 	}
 	if pumped > 0 {
 		gs.InvalidateCharacteristicsCache()
@@ -105,6 +110,4 @@ func temmetOnDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 		"seat":   perm.Controller,
 		"pumped": pumped,
 	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"ueot_pump_via_persistent_counter_only_at_end_of_turn_cleanup_not_modeled")
 }
