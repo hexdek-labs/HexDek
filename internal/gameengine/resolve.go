@@ -2119,6 +2119,13 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 			reportEffectOutcome(gs, true)
 			return
 		}
+		// "from your graveyard" with nothing there to return does
+		// nothing: it must not fall through to a battlefield bounce
+		// (tape r8 g702: Court of Ardenvale bounced opponents' creatures).
+		if filterHasExtra(e.Target, "from_graveyard") {
+			reportEffectOutcome(gs, false)
+			return
+		}
 	}
 
 	// CR §603.10 look-back self-recursion: a dies / leaves-the-battlefield
@@ -2303,6 +2310,12 @@ func bounceFromGraveyard(gs *GameState, src *Permanent, e *gameast.Bounce) bool 
 	}
 
 	c := gy[idx]
+
+	// Court of Ardenvale: "If you're the monarch, return that permanent
+	// card to the battlefield instead."
+	if filterHasExtra(e.Target, "monarch_to_battlefield") && IsMonarch(gs, seat) && CardCanEnterBattlefield(c) {
+		return ReanimateCardUnderControl(gs, c, searchSeat, seat, false, sourceName(src))
+	}
 
 	dest := "hand"
 	switch e.To {
