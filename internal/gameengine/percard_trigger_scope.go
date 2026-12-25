@@ -123,6 +123,9 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 		if ent != nil && perCardEnterTypeMismatch(gs, perm, ent) {
 			return true
 		}
+		if ent != nil && perCardChosenTypeMismatch(gs, perm, family, ent) {
+			return true
+		}
 	}
 	scope := perCardEventScope(perm.Card, event, family)
 	switch scope & perCardScopeSeatMask {
@@ -149,6 +152,9 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 			return false
 		}
 		if scope&perCardScopeSelf != 0 && atk != perm {
+			return true
+		}
+		if perCardChosenTypeMismatch(gs, perm, family, atk) {
 			return true
 		}
 		if scope&perCardScopeEquipped != 0 && perm.AttachedTo != nil && atk != perm.AttachedTo {
@@ -694,4 +700,39 @@ func perCardPhaseInterveningIfFalse(gs *GameState, perm *Permanent, family strin
 		falseIfs++
 	}
 	return falseIfs == matching
+}
+
+// perCardChosenTypeMismatch reports whether every trigger condition on
+// perm's card matching this family is about a creature "of the chosen
+// type" and subj isn't one (tape r7 g606: Kindred Discovery, Artificer
+// chosen, triggered for every creature entering or attacking). A card
+// with no chosen type yet, or any matching condition without the
+// rider, keeps the push.
+func perCardChosenTypeMismatch(gs *GameState, perm *Permanent, family string, subj *Permanent) bool {
+	ct := perm.ChosenCreatureType
+	if ct == "" || subj == nil {
+		return false
+	}
+	texts, ok := perCardScopeTexts(perm.Card)
+	if !ok {
+		return false
+	}
+	name := strings.ToLower(perm.Card.DisplayName())
+	short := name
+	if i := strings.IndexByte(short, ','); i > 0 {
+		short = short[:i]
+	}
+	found := 0
+	for _, t := range texts {
+		for _, cond := range triggerConditions(t) {
+			if _, matches := classifyCondition(cond, family, name, short); !matches {
+				continue
+			}
+			if !strings.Contains(cond, " of the chosen type") {
+				return false
+			}
+			found++
+		}
+	}
+	return found > 0 && !PermanentIsCreatureType(gs, subj, ct)
 }
