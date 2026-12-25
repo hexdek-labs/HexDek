@@ -115,6 +115,9 @@ func parseSacrificeSpec(raw string) (sacrificeSpec, bool) {
 // "goblin" into a matcher. Anything else is refused.
 func parseSacrificeNoun(phrase string) (func(*GameState, *Permanent) bool, bool) {
 	var alts []func(*GameState, *Permanent) bool
+	// "two other artifacts and/or creatures" (Mondrak, Keskit): each
+	// victim may be either kind.
+	phrase = strings.ReplaceAll(phrase, " and/or ", " or ")
 	for _, alt := range strings.Split(phrase, " or ") {
 		words := strings.Fields(strings.TrimSpace(alt))
 		if len(words) == 0 {

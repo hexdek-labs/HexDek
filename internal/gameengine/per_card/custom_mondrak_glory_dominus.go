@@ -43,6 +43,9 @@ import (
 func registerMondrakGloryDominus(r *Registry) {
 	r.OnETB("Mondrak, Glory Dominus", mondrakSetTokenDoubler)
 	r.OnActivated("Mondrak, Glory Dominus", mondrakIndestructibleActivate)
+	// The engine pays {1}{W/P}{W/P} and the two sacrifices; the handler
+	// puts the one counter, so the parsed effect must not add a second.
+	r.OwnsActivatedEffect("Mondrak, Glory Dominus", 1)
 }
 
 func mondrakSetTokenDoubler(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -71,6 +74,18 @@ func mondrakIndestructibleActivate(gs *gameengine.GameState, src *gameengine.Per
 	}
 	seat := gs.Seats[src.Controller]
 	if seat == nil {
+		return
+	}
+	if activationCostsPaid(ctx) {
+		// Activated through the engine, which already paid the mana and
+		// sacrificed two other artifacts and/or creatures. Paying again
+		// sacrificed four permanents for one counter (#1399).
+		src.AddCounter("indestructible", 1)
+		gs.InvalidateCharacteristicsCache()
+		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
+			"seat":           src.Controller,
+			"indestructible": src.Counters["indestructible"],
+		})
 		return
 	}
 	const manaCost = 3 // {1}{W/P}{W/P} → 3 generic-equivalent
