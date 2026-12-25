@@ -62,3 +62,21 @@ func TestConvoke_FloatingManaPaysFirst(t *testing.T) {
 		}
 	}
 }
+
+// #1617 follow-up: paying the convoke share with floating mana must not
+// read as a 601.2f-h over-payment (the Hex Judge flagged 8).
+func TestConvoke_FloatingManaPaymentIsLegal(t *testing.T) {
+	for _, mana := range []int{6, 3, 2} {
+		gs, card, _ := convokeGame(t, mana)
+		gs.EventPolicy = EventLogFull
+		gs.Legality = NewLegalityValidator(11)
+		if err := CastSpell(gs, 0, card, nil); err != nil {
+			t.Fatalf("cast with %d mana: %v", mana, err)
+		}
+		for _, v := range gs.Legality.Violations {
+			if v.Rule == "601.2f-h" {
+				t.Fatalf("cast with %d mana: %v", mana, v)
+			}
+		}
+	}
+}

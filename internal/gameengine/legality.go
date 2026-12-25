@@ -724,6 +724,11 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 			}
 			expected += obs.Item.ChosenX
 			if cm != nil {
+				// Convoke reduction the caster paid with mana instead of
+				// tapping creatures (CastSpell pays floating mana first).
+				if d, ok := cm["convoke_declined"].(int); ok {
+					expected += d
+				}
 				if kicks, ok := cm["multikick_count"].(int); ok && kicks > 0 && obs.Card != nil {
 					expected += kicks * KickerCost(obs.Card)
 				}

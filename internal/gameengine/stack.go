@@ -769,6 +769,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// (Clever Concealment paid 2 of its 4 with 6 mana floating and tapped
 	// nothing; tape r8 g702 #1115-#1121).
 	convokeSaved := 0
+	convokeDeclined := 0 // reduction paid with mana instead (legality reads it)
 	if HasConvoke(card) {
 		if gs.Flags == nil {
 			gs.Flags = map[string]int{}
@@ -783,6 +784,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 				use = 0
 			}
 			baseCost += convokeSaved - use
+			convokeDeclined = convokeSaved - use
 			convokeSaved = use
 		}
 	}
@@ -1161,6 +1163,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.CostMeta = map[string]interface{}{}
 		}
 		item.CostMeta[k] = v
+	}
+	if convokeDeclined > 0 && len(altCostMeta) == 0 {
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta["convoke_declined"] = convokeDeclined
 	}
 	if len(altCostMeta) > 0 || boughtBack {
 		if item.CostMeta == nil {
