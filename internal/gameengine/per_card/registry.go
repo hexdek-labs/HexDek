@@ -989,7 +989,14 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 				if gs.Flags != nil && gs.Flags["ended"] == 1 {
 					return
 				}
-				if usesStack && !registration.collect {
+				// A permanent_ltb handler on a card with no printed
+				// leaves-the-battlefield trigger is bookkeeping (the
+				// return of an "until this leaves the battlefield" exile,
+				// a replacement's cleanup): run it now, never on the
+				// stack (tape r6: Gelatinous Cube, Mechanized Warfare).
+				stateHook := registration.collect ||
+					(canonical == "permanent_ltb" && gameengine.PerCardLTBIsStateHook(h.perm))
+				if usesStack && !stateHook {
 					// CR 603.2: an ability triggers when its event happens,
 					// so a "your upkeep" / "whenever you cast" handler never
 					// goes on the stack for another player's event (the
