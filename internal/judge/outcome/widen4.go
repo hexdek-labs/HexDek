@@ -742,9 +742,23 @@ func leafReanimate(spec BoardSpec, e *gameast.Reanimate, d *Delta) bool {
 	default:
 		return false
 	}
-	d.GraveyardBySeat[spec.Controller]--
-	d.BattlefieldBySeat[spec.Controller]++
-	d.PowerSum += scaffoldCreaturePT
-	d.ToughSum += scaffoldCreaturePT
+	// How many cards come back: one by default, every stocked creature
+	// for "all"/"each" (Raise the Past, Storm of Souls). "up to N" and
+	// counted wordings depend on N, which the scaffold doesn't model.
+	n := 1
+	switch e.Query.Quantifier {
+	case "", "one":
+	case "all", "each":
+		n = spec.GraveyardCreatures
+	default:
+		return false
+	}
+	d.GraveyardBySeat[spec.Controller] -= n
+	d.BattlefieldBySeat[spec.Controller] += n
+	d.PowerSum += n * scaffoldCreaturePT
+	d.ToughSum += n * scaffoldCreaturePT
+	if e.Destination == "battlefield_tapped" {
+		d.Tapped += n - 1 // one tap already counted above
+	}
 	return true
 }
