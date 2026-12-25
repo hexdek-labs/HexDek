@@ -909,8 +909,9 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 			}
 		} else {
 			// Fallback: try matching as a type/subtype string (catches "elf",
-			// "zombie", "dragon", etc.).
-			if p.Card != nil && !hasType(p, base) {
+			// "zombie", "dragon", etc.), singular or plural ("All Zombies
+			// gain menace" exports base "zombies" — Lord of the Accursed).
+			if p.Card != nil && !hasType(p, base) && !hasType(p, singularize(base)) {
 				return false
 			}
 		}
@@ -1116,6 +1117,9 @@ var singularIrregulars = map[string]string{
 	"elves": "elf", "dwarves": "dwarf", "wolves": "wolf",
 	"halves": "half", "thieves": "thief", "knives": "knife",
 	"lives": "life", "leaves": "leaf", "selves": "self",
+	// -ie subtypes: the -ies → -y rule below would turn these into
+	// "zomby" / "faery" (Lord of the Accursed's "All Zombies", tape r5).
+	"zombies": "zombie", "faeries": "faerie",
 }
 
 func singularize(s string) string {
