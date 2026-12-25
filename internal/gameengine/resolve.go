@@ -3095,6 +3095,19 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 			mintEvent.FinalCount = i
 			break
 		}
+		// §800.4a: the controller can leave the game partway through this
+		// loop — a token's ETB trigger trips the per-turn trigger cap, the
+		// loop draw ends the game, and CheckEnd removes every seat
+		// (HandleSeatElimination ceases what is on the battlefield at that
+		// moment). Tokens minted after that went onto the departed seat's
+		// battlefield, which the ZoneConservation census skips: "minted
+		// and not ceased but is absent from every zone" (prod, Krenko vs
+		// Intruder Alarm). FireCreateTokenEvent's own gate only runs once,
+		// before the loop.
+		if SeatHasLeftGame(gs, controller) {
+			mintEvent.FinalCount = i
+			break
+		}
 		card := &Card{
 			Name:          tokenName(types, pow, tough),
 			Owner:         controller,
@@ -3251,6 +3264,11 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 		}
 	}
 	for i := 0; i < count; i++ {
+		// §800.4a: stop if the controller left the game mid-loop (see
+		// resolveCreateToken).
+		if SeatHasLeftGame(gs, controller) {
+			break
+		}
 		// InstanceID Phase 5: MintTokenAsCopyOf DeepCopys + clears the
 		// inherited InstanceID + mints a fresh TK ID. Closes the same-
 		// InstanceID duplication leak that drove fabrication detection

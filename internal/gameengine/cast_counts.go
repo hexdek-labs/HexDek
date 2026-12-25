@@ -311,6 +311,11 @@ func createTreasureToken(gs *GameState, seatIdx int) {
 		return
 	}
 	seat := gs.Seats[seatIdx]
+	// CR §800.4a: a departed seat creates nothing (see
+	// createSimpleArtifactToken).
+	if seat == nil || SeatHasLeftGame(gs, seatIdx) {
+		return
+	}
 	token := &Card{
 		Name:  "Treasure Token",
 		Owner: seatIdx,
@@ -390,6 +395,9 @@ func createSimpleCreatureToken(gs *GameState, seatIdx int, name string,
 		return
 	}
 	seat := gs.Seats[seatIdx]
+	if seat == nil || SeatHasLeftGame(gs, seatIdx) {
+		return
+	}
 	types := []string{"token", "creature"}
 	token := &Card{
 		Name:          name,
