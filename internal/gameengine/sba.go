@@ -2499,6 +2499,7 @@ func detachAll(gs *GameState, p *Permanent) {
 		for _, other := range s.Battlefield {
 			if other.AttachedTo == p {
 				other.AttachedTo = nil
+				other.DetachedFrom = p
 			}
 		}
 	}
