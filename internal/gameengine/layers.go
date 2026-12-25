@@ -3055,6 +3055,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// 0/0 Construct tokens: "This creature gets +1/+1 for each artifact
 	// you control" (construct_token_scaling.go).
 	registerConstructArtifactScaling(gs, p)
+	// "creatures you control have protection from the chosen card type"
+	// (chosen_card_type.go).
+	registerChosenCardTypeProtection(gs, p)
 	// Generic AST-driven registration for anthems and keyword grants.
 	registerASTStaticEffects(gs, p)
 	// #1292: "enchanted/equipped creature can't be blocked [and has shroud]".
