@@ -3108,6 +3108,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// mod_kind_aura_loses.go. The §613 layer stack reverts automatically when
 	// the aura (incl. a Storm-minted token Aura) leaves the battlefield.
 	registerAuraLoses(gs, p)
+	// "enchanted permanent is a colorless [Forest] land" (Song of the
+	// Dryads, Imprisoned in the Moon); see aura_becomes_land.go.
+	registerAuraBecomesLand(gs, p)
 	// keyword_grant ("[other] creatures you control have <kw>" anthem) —
 	// same Layer="" bypass; see mod_kind_keyword_grant.go.
 	registerKeywordGrantStatics(gs, p)

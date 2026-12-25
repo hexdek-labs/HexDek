@@ -936,6 +936,11 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 	if p == nil || !p.IsCreature() {
 		return false
 	}
+	// A layer effect can take the creature type away (Song of the Dryads,
+	// Imprisoned in the Moon): it is no longer a creature and can't attack.
+	if gs != nil && !gs.IsCreatureOf(p) {
+		return false
+	}
 	if p.Tapped || p.PhasedOut {
 		return false
 	}
@@ -1531,7 +1536,7 @@ func canBlockGS(gs *GameState, attacker, blocker *Permanent) bool {
 // the profile once and call this; everyone else goes through canBlockGS,
 // which is unchanged in both signature and behaviour.
 func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocker *Permanent) bool {
-	if blocker == nil || !blocker.IsCreature() {
+	if blocker == nil || !blocker.IsCreature() || (gs != nil && !gs.IsCreatureOf(blocker)) {
 		return false
 	}
 	if blocker.Tapped {
