@@ -90,6 +90,15 @@ func abilityIndex(ast *gameast.CardAST, ab gameast.Ability) int {
 		if a == ab {
 			return i
 		}
+		// An ability-word trigger lives inside its Static wrapper
+		// (unwrapAbilityWordTriggered); its later sentences follow the
+		// wrapper.
+		if st, ok := a.(*gameast.Static); ok && st.Modification != nil &&
+			st.Modification.ModKind == "ability_word" && len(st.Modification.Args) >= 3 {
+			if inner, ok := st.Modification.Args[2].(*gameast.Triggered); ok && gameast.Ability(inner) == ab {
+				return i
+			}
+		}
 	}
 	return -1
 }

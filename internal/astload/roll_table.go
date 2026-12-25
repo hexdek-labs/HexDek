@@ -95,6 +95,16 @@ func postProcessRollTable(card *gameast.CardAST) {
 		a.Effect = appendRingTempt(a.Effect, newRollTable(anchorRaw, !effectHasModKind(a.Effect, "roll_die"), rows))
 	case *gameast.Static:
 		m := a.Modification
+		if m != nil && m.ModKind == "ability_word" && len(m.Args) >= 3 {
+			// "Siege Monster — When this creature enters, roll a d20."
+			// (postProcessAbilityWordTail).
+			inner, ok := m.Args[2].(*gameast.Triggered)
+			if !ok || inner == nil {
+				return
+			}
+			inner.Effect = appendRingTempt(inner.Effect, newRollTable(anchorRaw, !effectHasModKind(inner.Effect, "roll_die"), rows))
+			break
+		}
 		if m == nil || (m.ModKind != "typed_spell_effect" && m.ModKind != "spell_effect") || len(m.Args) == 0 {
 			// The rolling sentence is not a resolvable spell sentence
 			// (an unparsed "when this creature enters, roll a d20"):
