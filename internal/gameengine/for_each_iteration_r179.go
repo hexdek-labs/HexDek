@@ -301,10 +301,20 @@ var (
 // Every arm here delegates its count to an existing engine helper where one
 // exists, rather than walking zones inline.
 func forEachIterationCount(gs *GameState, src *Permanent, clause string) (int, bool) {
+	if src == nil {
+		return 0, false
+	}
+	return forEachIterationCountFor(gs, src, src.Controller, clause)
+}
+
+// forEachIterationCountFor is forEachIterationCount with "you" read as
+// seatIdx instead of src's controller ("for each creature that player
+// controls" counts on the affected player's side). Counters on the source
+// still read src.
+func forEachIterationCountFor(gs *GameState, src *Permanent, seatIdx int, clause string) (int, bool) {
 	if gs == nil || src == nil {
 		return 0, false
 	}
-	seatIdx := src.Controller
 	if seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
 		return 0, false
 	}

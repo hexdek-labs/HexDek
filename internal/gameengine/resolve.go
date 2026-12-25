@@ -1748,6 +1748,11 @@ func resolveLoseLife(gs *GameState, src *Permanent, e *gameast.LoseLife) {
 			}
 		}
 	}
+	// #1513 — "loses N life for each <X>": the exporter keeps only N.
+	perEach := ""
+	if n, ok := e.Amount.IntVal(); ok && n > 0 {
+		perEach, _ = loseLifePerEachClause(loseLifePerEachRaw(gs, e), n)
+	}
 	// #1290 — "you gain life equal to the life lost this way".
 	totalLost := 0
 	defer func() {
@@ -1760,6 +1765,14 @@ func resolveLoseLife(gs *GameState, src *Permanent, e *gameast.LoseLife) {
 			continue
 		}
 		perTargetAmount := amount
+		if perEach != "" {
+			if k, ok := loseLifePerEachCount(gs, src, perEach, seat); ok {
+				perTargetAmount = amount * k
+				if perTargetAmount <= 0 {
+					continue
+				}
+			}
+		}
 		if halfPerTarget {
 			if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
 				continue
