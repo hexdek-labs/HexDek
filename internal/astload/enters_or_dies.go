@@ -15,6 +15,14 @@ import (
 // fragment. Add the missing trigger (dies, or leaves the battlefield) with
 // the same effect; the engine resolves the fragment's effect text for both
 // (resolve_helpers.go, or_dies_trigger_tail).
+//
+// "When this artifact enters or is put into a graveyard from the
+// battlefield, draw a card" (Ichor Wellspring; tape r7 g605 #1939-1945)
+// exports the tail as an untyped_effect instead, which nothing resolves,
+// so neither half did anything. It is rewritten to or_dies_trigger_tail
+// and gets the same dies trigger (CR 700.4: "dies" is "is put into a
+// graveyard from the battlefield"; the engine fires "die" for any
+// permanent making that move).
 
 func postProcessEntersOrDies(card *gameast.CardAST) {
 	if card == nil {
@@ -27,13 +35,20 @@ func postProcessEntersOrDies(card *gameast.CardAST) {
 			continue
 		}
 		me, ok := t.Effect.(*gameast.ModificationEffect)
-		if !ok || me.ModKind != "or_dies_trigger_tail" || len(me.Args) == 0 {
+		if !ok || (me.ModKind != "or_dies_trigger_tail" && me.ModKind != "untyped_effect") || len(me.Args) == 0 {
 			continue
 		}
 		tail, _ := me.Args[0].(string)
 		tail = strings.ToLower(strings.TrimSpace(tail))
 		event, rest := "", ""
+		verb := "dies"
 		switch {
+		case strings.HasPrefix(tail, "or is put into a graveyard from the battlefield,"):
+			event, rest = "die", strings.TrimSpace(strings.TrimPrefix(tail, "or is put into a graveyard from the battlefield,"))
+			verb = "is put into a graveyard from the battlefield"
+			me.ModKind = "or_dies_trigger_tail"
+		case me.ModKind != "or_dies_trigger_tail":
+			continue
 		case strings.HasPrefix(tail, "or dies,"):
 			event, rest = "die", strings.TrimSpace(strings.TrimPrefix(tail, "or dies,"))
 		case strings.HasPrefix(tail, "or leaves the battlefield,"):
@@ -44,7 +59,6 @@ func postProcessEntersOrDies(card *gameast.CardAST) {
 		if rest == "" || hasTriggerEvent(card, event) {
 			continue
 		}
-		verb := "dies"
 		if event == "ltb" {
 			verb = "leaves the battlefield"
 		}
