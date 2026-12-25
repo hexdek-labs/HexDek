@@ -59,6 +59,13 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, eff)
 				continue
 			}
+			// "It doesn't untap during its controller's next untap step"
+			// (Frost Titan, Junk Winder, Tamiyo): the thing the ability
+			// just tapped.
+			if st.Modification != nil && st.Modification.ModKind == "pronoun_stun" && st.Condition == nil {
+				out = append(out, &gameast.ModificationEffect{ModKind: "pronoun_stun"})
+				continue
+			}
 			// #1322: "That creature's controller gains life equal to its
 			// power" (Solitude) continues the ability before it.
 			if st.Modification != nil && st.Modification.ModKind == "chain_possessive_controller" && st.Condition == nil {

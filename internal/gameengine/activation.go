@@ -1356,12 +1356,17 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 				Flags:      map[string]int{},
 			}
 		}
+		// One pronoun frame spans the first sentence and its
+		// continuations ("+1: tap target permanent. It doesn't untap
+		// ..." -- Tamiyo, the Moon Sage).
+		frame := pushPronounFrame(gs)
 		ResolveEffect(gs, src, item.Effect)
 		// Later sentences of the same ability, split off by the parser
 		// as typed_spell_effect Statics (continuation_statics.go).
 		if item.Source != nil {
 			resolveContinuations(gs, item.Source, item.AbilityIdx)
 		}
+		popPronounFrame(gs, frame)
 	}
 
 	// Exhaust — mark the ability as permanently used if it's an exhaust

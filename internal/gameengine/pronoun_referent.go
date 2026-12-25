@@ -14,6 +14,24 @@ import "github.com/hexdek/hexdek/internal/gameast"
 // pronoun keeps its old meaning (the source), so self-referencing
 // sequences are unchanged.
 
+// pushPronounFrame opens a pronoun frame and returns the depth to pop
+// back to.
+func pushPronounFrame(gs *GameState) int {
+	if gs == nil {
+		return -1
+	}
+	n := len(gs.pronounFrames)
+	gs.pronounFrames = append(gs.pronounFrames, nil)
+	return n
+}
+
+func popPronounFrame(gs *GameState, depth int) {
+	if gs == nil || depth < 0 || depth > len(gs.pronounFrames) {
+		return
+	}
+	gs.pronounFrames = gs.pronounFrames[:depth]
+}
+
 func isPronounBase(base string) bool {
 	switch base {
 	case "it", "that_creature", "that creature", "that_thing",

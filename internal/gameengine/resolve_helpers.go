@@ -117,6 +117,23 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// next untap step." Sets a flag; the untap-step handler skips
 	// permanents with stun > 0 and decrements after.
 	// -----------------------------------------------------------------
+	case "pronoun_stun":
+		// "It doesn't untap during its controller's next untap step": the
+		// permanent the ability just targeted (pronoun_referent.go).
+		if p := pronounReferent(gs, gameast.Filter{Base: "it"}); p != nil {
+			if p.Flags == nil {
+				p.Flags = map[string]int{}
+			}
+			p.Flags["stun"] = 1
+			gs.LogEvent(Event{
+				Kind:   "stun",
+				Seat:   controllerSeat(src),
+				Source: sourceName(src),
+				Details: map[string]interface{}{
+					"target_card": p.Card.DisplayName(),
+				},
+			})
+		}
 	case "stun_target_next_untap":
 		targets := pickTargetFromModArgs(gs, src, e.Args)
 		for _, t := range targets {
