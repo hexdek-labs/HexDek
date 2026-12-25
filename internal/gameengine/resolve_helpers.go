@@ -4077,8 +4077,16 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				registerPTSwitchUEOT(gs, src)
 			}
 		}
-		// stat_modification is a log-only stub — full stat mods flow through
-		// Modifications and the §613 layer system.
+		// stat_modification carries its clause as raw text ("creatures you
+		// control get +x/+0 until end of turn, where x is the number of
+		// opponents you have" — Embereth Skyblazer). It was a log-only stub
+		// (#1468); the residual P/T matcher executes the wordings it can
+		// decompose and refuses the rest.
+		if e.ModKind == "stat_modification" && len(e.Args) > 0 {
+			if text, ok := e.Args[0].(string); ok && resolveResidualByText(gs, src, text) {
+				break
+			}
+		}
 		gs.LogEvent(Event{
 			Kind:   "stat_change",
 			Seat:   controllerSeat(src),

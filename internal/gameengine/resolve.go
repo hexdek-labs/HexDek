@@ -3797,20 +3797,56 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 		return
 	}
 	seat := src.Controller
-	// Pick the first matching card in the graveyard.
-	gy := gs.Seats[seat].Graveyard
-	idx := -1
-	for i, c := range gy {
-		if cardMatchesFilter(c, e.Query) {
-			idx = i
+	// How many cards: "all <X> cards" returns every match, "up to N /
+	// up to X target <X> cards" returns up to N (Rot Hulk's X is the
+	// number of opponents, Marshal's Anthem's the times it was kicked).
+	// It used to return only the first match whatever the count (#1468).
+	limit := reanimateLimit(gs, src, e.Query)
+	var picks []*Card
+	for _, c := range gs.Seats[seat].Graveyard {
+		if limit >= 0 && len(picks) >= limit {
 			break
 		}
+		if cardMatchesFilter(c, e.Query) {
+			picks = append(picks, c)
+		}
 	}
-	if idx == -1 {
+	if len(picks) == 0 {
 		reportEffectOutcome(gs, false)
 		return
 	}
-	c := gy[idx]
+	returned := false
+	for _, c := range picks {
+		if reanimateOne(gs, src, seat, c, e) {
+			returned = true
+		}
+	}
+	// r179 report-last: after ETB triggers have unwound.
+	reportEffectOutcome(gs, returned)
+}
+
+// reanimateLimit is how many matching cards a Reanimate returns: -1 for
+// "all", the evaluated count for "up to N" / "N", else 1.
+func reanimateLimit(gs *GameState, src *Permanent, q gameast.Filter) int {
+	switch q.Quantifier {
+	case "all":
+		return -1
+	case "up_to_n", "n":
+		if q.Count == nil {
+			return 1
+		}
+		n, _ := evalNumber(gs, src, q.Count)
+		if n < 0 {
+			n = 0
+		}
+		return n
+	}
+	return 1
+}
+
+// reanimateOne returns one graveyard card to the battlefield under seat's
+// control. It reports whether the card arrived.
+func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.Reanimate) bool {
 	removeCardFromZone(gs, seat, c, "graveyard")
 	tapped := e.Destination == "battlefield_tapped"
 	EnsureBattlefieldFrontFace(c)
@@ -3831,8 +3867,7 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 				"rule":        "304.4",
 			},
 		})
-		reportEffectOutcome(gs, false)
-		return
+		return false
 	}
 	// InstanceID gap-walk: reanimate path may race a per_card handler
 	// that already staged a duplicate.
@@ -3858,8 +3893,7 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 			"target_card": c.DisplayName(),
 		},
 	})
-	// r179 report-last: after ETB triggers have unwound.
-	reportEffectOutcome(gs, true)
+	return true
 }
 
 func resolveRecurse(gs *GameState, src *Permanent, e *gameast.Recurse) {

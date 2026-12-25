@@ -80,6 +80,21 @@ func whereXCount(gs *GameState, src *Permanent, low string) (int, bool) {
 	}
 
 	switch {
+	// Rot Hulk, Darksteel Splicer, Embereth Skyblazer — "the number of
+	// opponents you have" (#1468): opponents still in the game.
+	case strings.Contains(low, "opponents you have"), strings.Contains(low, "opponent you have"):
+		return mult * residualLiveOpponents(gs, seat), true
+
+	// Marshal's Anthem — "the number of times this enchantment was kicked"
+	// (multikicker), mirrored onto perm.Flags["multikick_count"] at ETB.
+	case strings.Contains(low, "times this enchantment was kicked"),
+		strings.Contains(low, "times this creature was kicked"),
+		strings.Contains(low, "times it was kicked"):
+		if src.Flags != nil {
+			return mult * src.Flags["multikick_count"], true
+		}
+		return 0, true
+
 	// Thundering Sparkmage — "the number of creatures in your party".
 	case strings.Contains(low, "creatures in your party"), strings.Contains(low, "creature in your party"):
 		return mult * CountParty(gs, seat), true

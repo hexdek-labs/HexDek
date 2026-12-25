@@ -74,6 +74,15 @@ func parseSelfCalcCount(p string) (func(gs *GameState, src *Permanent) int, bool
 			return n
 		}, true
 
+	case strings.Contains(p, "opponents you have"), strings.Contains(p, "opponent you have"):
+		// Embereth Skyblazer (#1468): opponents still in the game.
+		return func(gs *GameState, src *Permanent) int {
+			if src == nil {
+				return 0
+			}
+			return residualLiveOpponents(gs, src.Controller)
+		}, true
+
 	case strings.Contains(p, "your life total"):
 		return func(gs *GameState, src *Permanent) int {
 			if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
