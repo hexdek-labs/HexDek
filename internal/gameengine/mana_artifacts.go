@@ -272,10 +272,14 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 		return 1, true
 	}
 	// Arcane Signet: {T}: Add one mana of any color in your
-	// commander's identity. MVP: add 1 any.
+	// commander's identity (#1280: limited to that identity).
 	if name == "Arcane Signet" {
+		color := identityManaColor(seat, p.Card)
+		if color == "" {
+			return 0, false
+		}
 		p.Tapped = true
-		AddMana(gs, seat, "any", 1, name)
+		AddMana(gs, seat, color, 1, name)
 		return 1, true
 	}
 	// Chromatic Lantern: {T}: Add one mana of any color.
@@ -285,10 +289,14 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 		return 1, true
 	}
 	// Commander's Sphere: {T}: Add one mana of any color in your
-	// commander's identity. MVP: any.
+	// commander's identity (#1280: limited to that identity).
 	if name == "Commander's Sphere" {
+		color := identityManaColor(seat, p.Card)
+		if color == "" {
+			return 0, false
+		}
 		p.Tapped = true
-		AddMana(gs, seat, "any", 1, name)
+		AddMana(gs, seat, color, 1, name)
 		return 1, true
 	}
 	// Signets — "{1}, {T}: Add {X}{Y}". The activated ability costs {1}
