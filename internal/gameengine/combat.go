@@ -2078,6 +2078,13 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 	if len(gs.Seats) == 0 {
 		return
 	}
+	// CR 510.2 / 510.3a: all combat damage in the step is dealt at once,
+	// and what triggered on it goes on the stack only afterwards. Collect
+	// every trigger the step's damage causes in one batch; the old code
+	// resolved each attacker's triggers before the next attacker dealt
+	// its damage. Registered before the lifelink batch so its life-gain
+	// triggers join this batch (defers run last-in, first-out).
+	defer finishCombatDamageTriggerBatch(gs, BeginTriggerBatch(gs))
 	// One lifelink source = one life-gain event for this damage step,
 	// however many recipients it hit (combat_lifelink_batch.go).
 	defer endCombatLifelinkBatch(gs, beginCombatLifelinkBatch(gs))
@@ -2281,6 +2288,18 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 			"hits": playerHits,
 		})
 	}
+}
+
+// finishCombatDamageTriggerBatch closes DealCombatDamageStep's trigger
+// batch. When this step opened the outermost batch and something
+// triggered, state-based actions are checked first, still inside the
+// batch, so dies triggers from lethal combat damage are put on the stack
+// together with the damage triggers (CR 510.3a, 704.3).
+func finishCombatDamageTriggerBatch(gs *GameState, opened bool) {
+	if opened && len(gs.pendingTriggers) > 0 && gs.Flags["_resolve_frame_depth"] == 0 && gs.Flags["ended"] != 1 {
+		StateBasedActions(gs)
+	}
+	EndTriggerBatch(gs, opened)
 }
 
 // applyBandingRedistribution finds bands of creatures that took damage
