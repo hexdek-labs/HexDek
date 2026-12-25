@@ -19,7 +19,7 @@ func TestLayer7SetPT_GreatHallBiblioplex_Animate24Wizard(t *testing.T) {
 	hall := addPerm(gs, 0, "Great Hall of the Biblioplex", "land")
 	gs.Seats[0].ManaPool = 5
 
-	gameengine.InvokeActivatedHook(gs, hall, 2, nil)
+	gameengine.InvokeActivatedHook(gs, hall, 3, nil)
 
 	chars := gameengine.GetEffectiveCharacteristics(gs, hall)
 	if chars.Power != 2 || chars.Toughness != 4 {
