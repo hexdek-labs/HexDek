@@ -415,3 +415,103 @@ func observerCastMatchesByRaw(trig *gameast.Triggered, observer *Permanent, cast
 	}
 	return true // "any"
 }
+
+// isDualLeaveEvent reports the "whenever this creature or another <X>
+// leaves the battlefield / is returned to your hand" events that astload's
+// dual_self_another pass writes (#1483).
+func isDualLeaveEvent(event string) bool {
+	return event == "ltb_or_another" || event == "bounce_or_another"
+}
+
+// dualLeaveMatches decides whether a dual leaves / returned-to-hand trigger
+// on observer fires for leaving moving to toZone. self is true when leaving
+// is the bearer itself (the self walk). The filter is recovered from the raw
+// head, fail-closed:
+//
+//	Splinter, the Mentor   "~ or another nontoken creature you control leaves the battlefield"
+//	Three Tree Scribe      "this creature or another creature you control leaves the battlefield without dying"
+//	Stormfront Riders      "this creature or another creature is returned to your hand from the battlefield"
+func dualLeaveMatches(trig *gameast.Triggered, observer, leaving *Permanent, toZone string, self bool) bool {
+	if trig == nil || observer == nil || leaving == nil || toZone == "battlefield" {
+		return false
+	}
+	r := strings.ToLower(trig.Raw)
+	head := r
+	if i := strings.Index(r, ","); i > 0 {
+		head = r[:i]
+	}
+	i := strings.Index(head, " or another ")
+	if i < 0 {
+		return false
+	}
+	rest := head[i+len(" or another "):]
+	var filter string
+	switch {
+	case strings.Contains(rest, " leaves the battlefield"):
+		j := strings.Index(rest, " leaves the battlefield")
+		filter = rest[:j]
+		tail := strings.TrimSpace(rest[j+len(" leaves the battlefield"):])
+		switch tail {
+		case "":
+		case "without dying":
+			if toZone == "graveyard" {
+				return false
+			}
+		default:
+			return false
+		}
+	case strings.Contains(rest, " is returned to your hand"):
+		filter = rest[:strings.Index(rest, " is returned to your hand")]
+		if toZone != "hand" {
+			return false
+		}
+		owner := leaving.Owner
+		if leaving.Card != nil {
+			owner = leaving.Card.Owner
+		}
+		if owner != observer.Controller {
+			return false
+		}
+	default:
+		return false
+	}
+	words := strings.Fields(filter)
+	youControl := false
+	if n := len(words); n >= 2 && words[n-2] == "you" && words[n-1] == "control" {
+		youControl = true
+		words = words[:n-2]
+	}
+	nontoken := false
+	if len(words) > 0 && words[0] == "nontoken" {
+		nontoken = true
+		words = words[1:]
+	}
+	if len(words) != 1 {
+		return false
+	}
+	if self {
+		return leaving == observer
+	}
+	if leaving == observer {
+		return false
+	}
+	if youControl && leaving.Controller != observer.Controller {
+		return false
+	}
+	if nontoken && leaving.IsToken() {
+		return false
+	}
+	switch kind := words[0]; kind {
+	case "permanent":
+	case "creature", "artifact", "enchantment", "land", "planeswalker":
+		if !leaving.hasType(kind) && (leaving.Card == nil || !cardHasType(leaving.Card, kind)) {
+			return false
+		}
+	default:
+		if leaving.Card == nil ||
+			(!cardHasSubtype(leaving.Card, kind) && !leaving.hasType(kind)) {
+			return false
+		}
+	}
+	return true
+}

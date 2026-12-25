@@ -567,7 +567,7 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 	// 1. Fire self-triggers: scan the dying/leaving permanent's own abilities
 	//    for matching triggers. Per CR §603.10 we look at the state just before
 	//    the zone change (i.e. the permanent's abilities as they were).
-	fireSelfZoneChangeTriggers(gs, perm, events)
+	fireSelfZoneChangeTriggers(gs, perm, events, toZone)
 
 	// 2. Fire observer triggers: scan all permanents on the battlefield for
 	//    triggered abilities that watch for this zone-change event.
@@ -816,7 +816,7 @@ func zoneChangeToTriggerEvents(fromZone, toZone string) []string {
 // fireSelfZoneChangeTriggers fires triggers on the permanent itself (looking
 // back in time per CR §603.10). E.g. "When Kokusho dies, each opponent
 // loses 5 life and you gain life equal to the life lost this way."
-func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string) {
+func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string, toZone string) {
 	if perm == nil || perm.Card == nil || perm.Card.AST == nil {
 		return
 	}
@@ -842,14 +842,24 @@ func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string)
 		}
 
 		trigEvent := strings.ToLower(strings.TrimSpace(trig.Trigger.Event))
-		if !EventMatchesAny(trigEvent, events) {
-			continue
-		}
+		if isDualLeaveEvent(trigEvent) {
+			// "whenever this creature or another <X> leaves the
+			// battlefield [without dying] / is returned to your hand":
+			// the bearer's own exit (#1483).
+			if trig.Trigger.Actor != nil || !EventMatchesAny("ltb", events) ||
+				!dualLeaveMatches(trig, perm, perm, toZone, true) {
+				continue
+			}
+		} else {
+			if !EventMatchesAny(trigEvent, events) {
+				continue
+			}
 
-		// Check if the trigger is self-referencing ("this creature",
-		// "this permanent", or has no actor filter).
-		if !isSelfTrigger(trig) {
-			continue
+			// Check if the trigger is self-referencing ("this creature",
+			// "this permanent", or has no actor filter).
+			if !isSelfTrigger(trig) {
+				continue
+			}
 		}
 
 		// Judge r63 double-fire gate: per_card owns this card's dies
@@ -924,7 +934,7 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 				}
 
 				trigEvent := strings.ToLower(strings.TrimSpace(trig.Trigger.Event))
-				if !EventMatchesAny(trigEvent, events) {
+				if !EventMatchesAny(trigEvent, events) && !isDualLeaveEvent(trigEvent) {
 					continue
 				}
 
@@ -969,6 +979,23 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 					}
 					if HasTriggerHook != nil &&
 						HasTriggerHook(observer.Card.DisplayName(), "creature_dies") {
+						continue
+					}
+					withTriggerEventObject(gs, dyingPerm, func() {
+						PushTriggeredAbilityNode(gs, observer, trig)
+					})
+					if gs.CheckEnd() {
+						return
+					}
+					continue
+				}
+
+				// "whenever this creature or another <X> leaves the
+				// battlefield / is returned to your hand": another <X>
+				// left (#1483). The bearer's own exit is the self walk's.
+				if isDualLeaveEvent(trigEvent) {
+					if trig.Trigger.Actor != nil || fromZone != "battlefield" ||
+						!dualLeaveMatches(trig, observer, dyingPerm, toZone, false) {
 						continue
 					}
 					withTriggerEventObject(gs, dyingPerm, func() {
