@@ -2054,6 +2054,16 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 			reportEffectOutcome(gs, true)
 			return
 		}
+		// "Return target spell or permanent to its owner's hand"
+		// (Venser, Shaper Savant; astload marks it or_permanent): no spell
+		// to return, so a permanent (#1507).
+		if filterHasExtra(e.Target, "or_permanent") {
+			retargeted := *e
+			retargeted.Target.Base = "permanent"
+			retargeted.Target.Extra = nil
+			e = &retargeted
+			base = "permanent"
+		}
 	}
 
 	// Check if this is targeting a card in a graveyard (e.g. Archaeomancer:

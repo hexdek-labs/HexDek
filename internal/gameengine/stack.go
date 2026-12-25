@@ -2450,6 +2450,13 @@ func requiredTargetFilter(item *StackItem) (gameast.Filter, bool) {
 		if filterHasExtra(e.Target, "from_graveyard") {
 			break
 		}
+		// A spell on the stack is not a battlefield target either: like
+		// CounterSpell (below), resolveBounce finds it on the stack. The
+		// gate fizzled "return target spell (or permanent) to its owner's
+		// hand" every time (#1507: Venser, Shaper Savant).
+		if b := normalizeBase(e.Target.Base); b == "spell" || b == "instant_or_sorcery_spell" {
+			break
+		}
 		if isRequiredSingleTargetFilter(e.Target) {
 			return e.Target, true
 		}
