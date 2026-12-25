@@ -1558,6 +1558,10 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 		// invariant impact of un-inerting the family.
 		return nil
 	}
+	// Orphan-header modal spells choose their modes (spell_orphan_modal.go).
+	if eff := orphanModalSpellBody(card.AST); eff != nil {
+		return eff
+	}
 	for i, ab := range card.AST.Abilities {
 		s, ok := ab.(*gameast.Static)
 		if !ok || s.Modification == nil {

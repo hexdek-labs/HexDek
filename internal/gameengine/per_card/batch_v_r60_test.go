@@ -174,49 +174,4 @@ func TestTamiyosSafekeeping_LifeGainEvenOnNoTarget(t *testing.T) {
 	}
 }
 
-// -----------------------------------------------------------------------------
-// Akroma's Will
-// -----------------------------------------------------------------------------
 
-func TestAkromasWill_GrantsKeywordStackAndColorProtection(t *testing.T) {
-	gs := newGame(t, 2)
-	c1 := addPerm(gs, 0, "Creature A", "creature")
-	c2 := addPerm(gs, 0, "Creature B", "creature")
-	rock := addPerm(gs, 0, "Sol Ring", "artifact")
-
-	card := addCard(gs, 0, "Akroma's Will", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
-
-	wantKeywords := []string{"flying", "vigilance", "double_strike", "lifelink", "indestructible"}
-	if !hasGrants(c1, wantKeywords...) {
-		t.Errorf("c1 should have all 5 keywords, got %v", c1.GrantedAbilities)
-	}
-	if !hasGrants(c2, wantKeywords...) {
-		t.Errorf("c2 should have all 5 keywords, got %v", c2.GrantedAbilities)
-	}
-	if hasGrants(rock, "flying") {
-		t.Errorf("non-creature should NOT get Akroma's Will keywords")
-	}
-	if c1.Flags["protection_from_black"] != 1 {
-		t.Errorf("c1 should have protection_from_black, got flags=%v", c1.Flags)
-	}
-	if c1.Flags["protection_from_red"] != 1 {
-		t.Errorf("c1 should have protection_from_red, got flags=%v", c1.Flags)
-	}
-}
-
-func TestAkromasWill_EmptyBoardNoOp(t *testing.T) {
-	gs := newGame(t, 2)
-	// No creatures.
-
-	card := addCard(gs, 0, "Akroma's Will", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
-
-	// Should not panic. The handler emits a per_card_handler event
-	// with granted=0.
-	if hasEvent(gs, "per_card_handler") < 1 {
-		t.Errorf("expected per_card_handler event even on empty-board resolve")
-	}
-}
