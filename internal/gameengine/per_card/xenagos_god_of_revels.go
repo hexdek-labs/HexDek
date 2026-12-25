@@ -39,21 +39,16 @@ func xenagosCombatBegin(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 		return
 	}
 
-	// Devotion gate: must be 7+ across R+G for Xenagos to be a creature
-	// and trigger. Enforce defensively.
-	if dev := countDevotion(seat, "R", "G"); dev < 7 {
-		emitFail(gs, slug, perm.Card.DisplayName(), "devotion_below_seven", map[string]interface{}{
-			"devotion": dev,
-		})
-		return
-	}
+	// No devotion gate here: devotion only decides whether Xenagos itself
+	// is a creature. The beginning-of-combat trigger works either way
+	// (tape r6 g503: it failed every combat with devotion_below_seven).
 
 	var best *gameengine.Permanent
 	for _, p := range seat.Battlefield {
-		if p == nil || p.Card == nil || p == perm || !p.IsCreature() {
+		if p == nil || p.Card == nil || p == perm || p.PhasedOut || !gs.IsCreatureOf(p) {
 			continue
 		}
-		if best == nil || p.Power() > best.Power() {
+		if best == nil || gs.PowerOf(p) > gs.PowerOf(best) {
 			best = p
 		}
 	}
@@ -61,9 +56,10 @@ func xenagosCombatBegin(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 		return
 	}
 
-	x := best.Power()
-	if x <= 0 {
-		x = 1
+	// "+X/+X ... where X is that creature's power" — its current power.
+	x := gs.PowerOf(best)
+	if x < 0 {
+		x = 0
 	}
 	best.Modifications = append(best.Modifications, gameengine.Modification{
 		Power:     x,
