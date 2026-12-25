@@ -17,11 +17,25 @@ func isPlayerAura(card *Card) bool {
 	if specs.PlayerAura(card.DisplayName()) {
 		return true
 	}
+	// An Aura Curse enchants a player. Eight Curses export as a single
+	// "<long-tail:curse_of_...>" node with no Enchant keyword, so Curse of
+	// Bounty was cast with no player, entered unattached and went to the
+	// graveyard (tape r8 g701 #96-#102).
+	if cardHasType(card, "curse") {
+		return true
+	}
 	if card.AST != nil {
 		for _, ability := range card.AST.Abilities {
 			if keyword, ok := ability.(*gameast.Keyword); ok && keyword != nil &&
 				strings.EqualFold(strings.TrimSpace(keyword.Name), "enchant player") {
 				return true
+			}
+			// "<per-card:enchant_player>" / "<per-card:enchant_opponent>"
+			// (Overwhelming Splendor, Maddening Hex, Tenuous Truce).
+			if st, ok := ability.(*gameast.Static); ok && st != nil {
+				if raw := strings.ToLower(st.Raw); strings.Contains(raw, "enchant_player") || strings.Contains(raw, "enchant_opponent") {
+					return true
+				}
 			}
 		}
 	}
