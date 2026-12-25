@@ -94,8 +94,12 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 	// is available. CR §701.19/§401.1 — the searcher freely chooses.
 	lib := gs.Seats[casterSeat].Library
 	matches := []match{}
+	sharesColor, needsShare := tutorSharesColorWithLegend(gs, casterSeat, tutor.Query)
 	for i, c := range lib {
 		if c == nil {
+			continue
+		}
+		if needsShare && !sharesColor(c) {
 			continue
 		}
 		if cardMatchesTutorFilter(c, tutor.Query) {
@@ -721,4 +725,44 @@ func pickBestTutorMatches(matches []match, count int, baseType string) []match {
 type match struct {
 	idx  int
 	card *Card
+}
+
+// tutorSharesColorWithLegend reads Ringsight's "a card that shares a color
+// with a legendary creature you control" from the query's Extra. It returns
+// the per-card test and whether the query has that clause. With no
+// legendary creature (or only colourless ones) nothing qualifies — tape r6
+// g501: Ringsight found Fell the Profane with no legendary creature out.
+func tutorSharesColorWithLegend(gs *GameState, seat int, f gameast.Filter) (func(*Card) bool, bool) {
+	has := false
+	for _, ex := range f.Extra {
+		if strings.Contains(strings.ToLower(ex), "shares a color with a legendary creature you control") {
+			has = true
+			break
+		}
+	}
+	if !has {
+		return nil, false
+	}
+	colors := map[string]bool{}
+	if gs != nil && seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil {
+		for _, p := range gs.Seats[seat].Battlefield {
+			if p == nil || p.PhasedOut || !gs.IsCreatureOf(p) || !gs.HasTypeOf(p, "legendary") && !cardHasType(p.Card, "legendary") {
+				continue
+			}
+			for _, c := range GetEffectiveCharacteristics(gs, p).Colors {
+				colors[strings.ToUpper(c)] = true
+			}
+		}
+	}
+	return func(c *Card) bool {
+		if c == nil {
+			return false
+		}
+		for _, col := range c.Colors {
+			if colors[strings.ToUpper(col)] {
+				return true
+			}
+		}
+		return false
+	}, true
 }
