@@ -362,7 +362,7 @@ func observerETBMatches(trig *gameast.Triggered, observer, entering *Permanent) 
 		}
 	}
 
-	return true
+	return actorQualifiersAllow(trig.Trigger.Actor, observer, entering)
 }
 
 // fireObserverCastTriggers scans all permanents for triggered abilities that
