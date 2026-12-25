@@ -1311,7 +1311,7 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 	// pays for {1} or one mana of that creature's color." Modeled as a
 	// cost reduction equal to the number of untapped creatures the caster
 	// controls (the GreedyHat auto-taps for convoke).
-	if HasConvoke(card) {
+	if HasConvoke(card) && (gs.Flags == nil || gs.Flags["_convoke_off"] == 0) {
 		convokeCount := ConvokeCostReduction(gs, seatIdx)
 		if convokeCount > 0 {
 			mods = append(mods, CostModifier{

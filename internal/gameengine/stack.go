@@ -762,6 +762,30 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		delveSaved = CalculateTotalCost(gs, card, seatIdx) - baseCost
 		delete(gs.Flags, "_delve_off")
 	}
+	// CR 702.51a: convoke lets the caster tap untapped creatures instead
+	// of paying mana. CalculateTotalCost counts every untapped creature as
+	// a reduction; the creatures actually used are tapped below. Mana in
+	// the pool pays first, so creatures stay untapped where they can
+	// (Clever Concealment paid 2 of its 4 with 6 mana floating and tapped
+	// nothing; tape r8 g702 #1115-#1121).
+	convokeSaved := 0
+	if HasConvoke(card) {
+		if gs.Flags == nil {
+			gs.Flags = map[string]int{}
+		}
+		gs.Flags["_convoke_off"] = 1
+		full := CalculateTotalCost(gs, card, seatIdx)
+		delete(gs.Flags, "_convoke_off")
+		convokeSaved = full - baseCost
+		if spare := EnsureTypedPool(seat).Total() - baseCost; spare > 0 && convokeSaved > 0 {
+			use := convokeSaved - spare
+			if use < 0 {
+				use = 0
+			}
+			baseCost += convokeSaved - use
+			convokeSaved = use
+		}
+	}
 	chosenX := 0
 
 	// CR §601.2b — cast-time ALTERNATIVE costs (overload / surge / spectacle).
@@ -959,6 +983,9 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// nothing exiled (tape g7 #436-#441).
 	if delveSaved > 0 && len(altCostMeta) == 0 {
 		PayDelve(gs, seatIdx, card, delveSaved)
+	}
+	if convokeSaved > 0 && len(altCostMeta) == 0 {
+		PayConvoke(gs, seatIdx, card, convokeSaved)
 	}
 	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
 
