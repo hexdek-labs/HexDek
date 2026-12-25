@@ -305,6 +305,9 @@ func fireClassifiedAttackTriggers(gs *GameState, activeSeat int, declared []*Per
 				if fireEnchantedPlayerAttacked(gs, perm, ab, declared) {
 					continue // curse_attacked.go
 				}
+				if fireCurseAttackerTriggers(gs, perm, ab, declared) {
+					continue // curse_attacker.go
+				}
 				spec := classifyAttackTrigger(ab.Raw)
 				switch spec.class {
 				case atkUnknown:
