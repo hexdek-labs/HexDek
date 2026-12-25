@@ -19,7 +19,7 @@ func TestPerCardScopeR5_TemmetOnlyYourDraws(t *testing.T) {
 		"whenever you attack, draw a card, then discard a card",
 		"whenever you draw a card, zombies you control get +1/+1 until end of turn")
 	draw := func(seat int) {
-		gameengine.FireCardTrigger(gs, "player_would_draw", map[string]interface{}{"draw_seat": seat, "count": 1})
+		gameengine.FireCardTrigger(gs, "card_drawn", map[string]interface{}{"seat": seat, "drawer_seat": seat})
 	}
 	draw(1)
 	if got := perCardPushes(gs, "Temmet, Naktamun's Will"); got != 0 {
