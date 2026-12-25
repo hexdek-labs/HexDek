@@ -1,6 +1,8 @@
 package gameengine
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -215,9 +217,54 @@ func derivedETBCounterCount(gs *GameState, perm *Permanent, args []interface{}) 
 		low := strings.ToLower(strings.TrimSpace(s))
 		for _, prefix := range []string{"where_x:", "for_each:", "equal_to:"} {
 			if phrase, found := strings.CutPrefix(low, prefix); found {
-				return evalCountPhrase(gs, perm, phrase)
+				n, ok := evalCountPhrase(gs, perm, phrase)
+				if ok && prefix == "for_each:" {
+					n *= etbForEachMultiplier(perm, phrase)
+				}
+				return n, ok
 			}
 		}
 	}
 	return 0, false
+}
+
+var etbForEachMultiplierRE = regexp.MustCompile(
+	`enters with (a|an|one|two|three|four|five|\d+) [^.]*?counters? on it for each ([^.]+)`)
+
+// etbForEachMultiplier reads the per-each count of "enters with N <kind>
+// counters on it for each <phrase>" off the card's printed static. The
+// exporter stamps the count as "var" and keeps only the for_each phrase,
+// so Hamlet Vanguard ("two +1/+1 counters ... for each other nontoken
+// Human you control") got one counter per Human (tape r7 g606). 1 when no
+// matching sentence is found.
+func etbForEachMultiplier(perm *Permanent, phrase string) int {
+	if perm == nil || perm.Card == nil || perm.Card.AST == nil {
+		return 1
+	}
+	for _, ab := range perm.Card.AST.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil || st.Modification.ModKind != "etb_with_counters" {
+			continue
+		}
+		m := etbForEachMultiplierRE.FindStringSubmatch(strings.ToLower(st.Raw))
+		if m == nil || strings.TrimSpace(m[2]) != phrase {
+			continue
+		}
+		switch m[1] {
+		case "a", "an", "one":
+			return 1
+		case "two":
+			return 2
+		case "three":
+			return 3
+		case "four":
+			return 4
+		case "five":
+			return 5
+		}
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 1
 }
