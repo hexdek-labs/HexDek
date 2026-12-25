@@ -35,6 +35,13 @@ type selfCombatRestrictions struct {
 	// player controls block it" (Tromokratis). A block is legal only when
 	// every creature the defending player controls blocks it.
 	blockedOnlyByAll bool
+	// Qualified "can't be blocked by <X>" / "except by <X>" / "by more
+	// than one creature" / "except by N or more creatures"
+	// (self_block_filters.go).
+	cantBeBlockedBy []blockerPred
+	blockedOnlyBy   []blockerPred
+	maxBlockers     int
+	minBlockers     int
 }
 
 var selfRestrictionSubjects = []string{"this creature ", "~ ", "this permanent ", "this vehicle "}
@@ -56,7 +63,8 @@ func selfCombatRestrictionsOf(gs *GameState, p *Permanent) selfCombatRestriction
 			continue
 		}
 		kind := st.Modification.ModKind
-		if kind != "restriction" && kind != "parsed_tail" {
+		qualified := strings.HasPrefix(kind, "block_restriction_")
+		if kind != "restriction" && kind != "parsed_tail" && !qualified {
 			continue
 		}
 		raw := strings.TrimRight(strings.ToLower(strings.TrimSpace(st.Raw)), ".")
@@ -74,7 +82,7 @@ func selfCombatRestrictionsOf(gs *GameState, p *Permanent) selfCombatRestriction
 			}
 			continue
 		}
-		if kind != "restriction" {
+		if kind != "restriction" && !qualified {
 			continue
 		}
 		for _, subj := range selfRestrictionSubjects {
@@ -93,6 +101,8 @@ func selfCombatRestrictionsOf(gs *GameState, p *Permanent) selfCombatRestriction
 				out.cantAttack = true
 			case "can't be blocked unless all creatures defending player controls block it":
 				out.blockedOnlyByAll = true
+			default:
+				addQualifiedBlockRestriction(&out, rest)
 			}
 			break
 		}
