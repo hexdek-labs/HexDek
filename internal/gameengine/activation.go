@@ -655,7 +655,13 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		// required-target effect set gates here; everything else activates
 		// as before.
 		probe := &StackItem{Source: perm, Effect: ab.Effect}
-		if filter, ok := requiredTargetFilter(probe); ok {
+		filter, ok := requiredTargetFilter(probe)
+		if !ok {
+			// A placeholder ability's target lives only in its oracle
+			// text (placeholder_targets.go).
+			filter, ok = placeholderActivatedTargetFilter(perm.Card, abilityIdx)
+		}
+		if ok {
 			// r62.1 — predict the activation cost's sacrifice victim BEFORE
 			// picking targets, and exclude it from the legal set. A
 			// sacrifice-self ability (Gremlin Mine / Crater Elemental /

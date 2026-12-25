@@ -19,6 +19,11 @@ import "github.com/hexdek/hexdek/internal/gameast"
 // "Destroy target creature. That creature's controller creates …") has at
 // least one legal choice.
 func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) bool {
+	// A placeholder spell's target lives only in its oracle text
+	// (placeholder_targets.go: Reality Shift, Distortion Strike).
+	if f, ok := placeholderSpellTargetFilter(card); ok && !hasLegalCastTarget(gs, seatIdx, card, f) {
+		return false
+	}
 	if eff == nil {
 		return true
 	}
