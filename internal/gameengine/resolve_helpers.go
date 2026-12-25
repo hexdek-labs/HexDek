@@ -5422,6 +5422,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// r179 — zone movement. Nothing in it calls removePermanent or
 	// removeFromZone directly; battlefield exits go through
 	// resolveBounce/resolveExile and everything else through MoveCard.
+	// "return a <type> card at random from your graveyard to ..." (Tomb
+	// Tyrant; residual_random_graveyard.go). The zone-move lane refuses
+	// "at random".
+	if resolveRandomFromGraveyardResidual(gs, src, raw) {
+		return true
+	}
 	if resolveZoneMoveResidual(gs, src, raw) {
 		return true
 	}
