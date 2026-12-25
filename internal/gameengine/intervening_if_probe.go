@@ -43,8 +43,17 @@ func headInterveningIf(trig *gameast.Triggered) *gameast.Condition {
 	if seq, ok := eff.(*gameast.Sequence); ok && len(seq.Items) > 0 {
 		eff = seq.Items[0]
 	}
-	cond, ok := eff.(*gameast.Conditional)
-	if !ok || cond.Condition == nil || cond.ElseBody != nil || cond.Body == nil {
+	var head *gameast.Condition
+	if cond, ok := eff.(*gameast.Conditional); ok && cond.Condition != nil && cond.ElseBody == nil && cond.Body != nil {
+		head = cond.Condition
+	} else if me, ok := eff.(*gameast.ModificationEffect); ok && me.ModKind == "conditional_effect" {
+		// "at the beginning of your end step, if you control four or more
+		// creatures, transform ~" can export as a conditional_effect
+		// carrying the whole "if X, Y" text (tape r6: Growing Rites of
+		// Itlimoc triggered every end step with the condition false).
+		head = conditionalEffectHeadCondition(modArgString(me.Args, 0))
+	}
+	if head == nil {
 		return nil
 	}
 	raw := strings.ToLower(trig.Raw)
@@ -61,7 +70,25 @@ func headInterveningIf(trig *gameast.Triggered) *gameast.Condition {
 	if comma < 0 || !strings.HasPrefix(strings.TrimSpace(raw[comma+1:]), "if ") {
 		return nil
 	}
-	return cond.Condition
+	return head
+}
+
+// conditionalEffectHeadCondition reads X out of a conditional_effect's
+// "if X, Y" text as an "if" condition (the evaluator reparses it).
+func conditionalEffectHeadCondition(text string) *gameast.Condition {
+	t := strings.ToLower(strings.TrimSpace(text))
+	if !strings.HasPrefix(t, "if ") {
+		return nil
+	}
+	comma := strings.Index(t, ",")
+	if comma < 0 {
+		return nil
+	}
+	x := strings.TrimSpace(t[len("if "):comma])
+	if x == "" {
+		return nil
+	}
+	return &gameast.Condition{Kind: "if", Args: []interface{}{x}}
 }
 
 // interveningIfProbeSkipKinds are condition kinds that must not be
