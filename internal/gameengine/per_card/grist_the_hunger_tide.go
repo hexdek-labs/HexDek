@@ -84,17 +84,16 @@ func gristPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
 	insects := 0
 	for iter := 0; iter < 60; iter++ {
 		// Mint a 1/1 B/G Insect token.
-		tokenCard := &gameengine.Card{
-			Name:          "Insect Token",
-			Owner:         seat,
-			BasePower:     1,
-			BaseToughness: 1,
-			Types:         []string{"token", "creature", "insect"},
-			Colors:        []string{"B", "G"},
-			TypeLine:      "Token Creature — Insect",
-		}
-		enterBattlefieldWithETB(gs, seat, tokenCard, false)
-		tokens++
+		tokens += len(mintTokens(gs, seat, 1, src, false, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:          "Insect Token",
+				BasePower:     1,
+				BaseToughness: 1,
+				Types:         []string{"token", "creature", "insect"},
+				Colors:        []string{"B", "G"},
+				TypeLine:      "Token Creature — Insect",
+			}
+		}))
 
 		// Mill 1.
 		if len(s.Library) == 0 {

@@ -190,13 +190,56 @@ func SplitTokenTypeKeywords(types []string) ([]string, []string) {
 	var kws []string
 	out := make([]string, 0, len(types))
 	for _, t := range types {
-		if kw, ok := tokenTypeKeywords[strings.ToLower(strings.TrimSpace(t))]; ok {
+		// "kw:flying" is the Flags spelling; some per_card token literals
+		// list it among the types (Teysa's Spirit, Eowyn's Knights), where
+		// nothing reads it (#1483).
+		if kw, ok := tokenTypeKeywords[strings.TrimPrefix(strings.ToLower(strings.TrimSpace(t)), "kw:")]; ok {
 			kws = append(kws, kw)
 			continue
 		}
 		out = append(out, t)
 	}
 	return out, kws
+}
+
+// NoteTokenCreated does the token bookkeeping for a token permanent that
+// per_card code put onto the battlefield itself (a Card literal through
+// enterBattlefieldWithETB): the per-turn tallies and the token_created
+// trigger, as CreateCreatureToken does for its own tokens (#1483). The
+// would_create_token replacement chain is the caller's, through
+// CreateDoubledTokens.
+func NoteTokenCreated(gs *GameState, perm *Permanent) {
+	if gs == nil || perm == nil || perm.Card == nil {
+		return
+	}
+	seatIdx := perm.Controller
+	if seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return
+	}
+	seat := gs.Seats[seatIdx]
+	seat.Turn.TokensCreated++
+	if cardHasType(perm.Card, "creature") {
+		seat.Turn.CreaturesEntered++
+	}
+	if cardHasType(perm.Card, "artifact") {
+		seat.Turn.ArtifactsEntered++
+	}
+	if cardHasType(perm.Card, "enchantment") {
+		seat.Turn.EnchantmentsEntered++
+	}
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	if gs.Flags["in_token_trigger"] == 0 {
+		gs.Flags["in_token_trigger"] = 1
+		FireCardTrigger(gs, "token_created", map[string]interface{}{
+			"controller_seat": seatIdx,
+			"count":           1,
+			"types":           perm.Card.Types,
+			"source":          perm.Card.DisplayName(),
+		})
+		gs.Flags["in_token_trigger"] = 0
+	}
 }
 
 // CreateCreatureToken drops a creature token with the given name, types,

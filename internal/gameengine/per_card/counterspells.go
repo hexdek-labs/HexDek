@@ -76,14 +76,15 @@ func swanSongResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 
 	// Controller creates a 2/2 blue Bird creature token with flying.
 	if targetController >= 0 && targetController < len(gs.Seats) {
-		bird := &gameengine.Card{
-			Name:          "Bird",
-			Types:         []string{"token", "creature", "bird"},
-			Owner:         targetController,
-			BasePower:     2,
-			BaseToughness: 2,
-		}
-		enterBattlefieldWithETB(gs, targetController, bird, false)
+		mintTokens(gs, targetController, 1, nil, false, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:          "Bird",
+				Types:         []string{"token", "creature", "bird", "flying"},
+				Colors:        []string{"U"},
+				BasePower:     2,
+				BaseToughness: 2,
+			}
+		})
 
 		gs.LogEvent(gameengine.Event{
 			Kind:   "create_token",

@@ -42,15 +42,15 @@ func talrandOnCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 		return
 	}
 
-	token := &gameengine.Card{
-		Name:          "Drake Token",
-		Owner:         perm.Controller,
-		Types:         []string{"creature", "token", "drake", "flying", "pip:U"},
-		Colors:        []string{"U"},
-		BasePower:     2,
-		BaseToughness: 2,
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Drake Token",
+			Types:         []string{"creature", "token", "drake", "flying", "pip:U"},
+			Colors:        []string{"U"},
+			BasePower:     2,
+			BaseToughness: 2,
+		}
+	})
 	gs.LogEvent(gameengine.Event{
 		Kind:   "create_token",
 		Seat:   perm.Controller,

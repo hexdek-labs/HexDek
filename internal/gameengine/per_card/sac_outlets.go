@@ -389,14 +389,15 @@ func woeStriderETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 
 	// Create a 0/1 white Goat creature token.
-	goat := &gameengine.Card{
-		Name:          "Goat",
-		Types:         []string{"token", "creature", "goat"},
-		Owner:         seat,
-		BasePower:     0,
-		BaseToughness: 1,
-	}
-	enterBattlefieldWithETB(gs, seat, goat, false)
+	mintTokens(gs, seat, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Goat",
+			Types:         []string{"token", "creature", "goat"},
+			Colors:        []string{"W"},
+			BasePower:     0,
+			BaseToughness: 1,
+		}
+	})
 
 	emit(gs, slug, "Woe Strider", map[string]interface{}{
 		"seat":  seat,

@@ -15,18 +15,21 @@ import (
 // -----------------------------------------------------------------------------
 
 func TestKrenkoTinStreet_AttackCountersAndTokens(t *testing.T) {
-	gs := newGame(t, 4) // 3 opponents
+	gs := newGame(t, 4) // 3 opponents: the opponent count must not matter
 	krenko := addPerm(gs, 0, "Krenko, Tin Street Kingpin", "creature", "legendary", "goblin")
+	krenko.Card.BasePower, krenko.Card.BaseToughness = 1, 2
 
 	gameengine.FireCardTrigger(gs, "creature_attacks", map[string]interface{}{
 		"attacker_perm": krenko,
 		"attacker_seat": 0,
 	})
 
-	if krenko.Counters["+1/+1"] != 3 {
-		t.Errorf("expected 3 +1/+1 counters (3 opponents), got %d", krenko.Counters["+1/+1"])
+	// "put a +1/+1 counter on it, then create a number of 1/1 red Goblin
+	// creature tokens equal to Krenko's power": one counter, power 2, two
+	// Goblins.
+	if krenko.Counters["+1/+1"] != 1 {
+		t.Errorf("expected 1 +1/+1 counter, got %d", krenko.Counters["+1/+1"])
 	}
-	// Count Goblin tokens minted (in addition to Krenko himself).
 	tokens := 0
 	for _, p := range gs.Seats[0].Battlefield {
 		if p == nil || p == krenko || p.Card == nil {
@@ -34,13 +37,10 @@ func TestKrenkoTinStreet_AttackCountersAndTokens(t *testing.T) {
 		}
 		if p.IsToken() && cardHasType(p.Card, "goblin") {
 			tokens++
-			if !p.Tapped {
-				t.Errorf("Goblin token should be tapped, got Tapped=%v", p.Tapped)
-			}
 		}
 	}
-	if tokens != 3 {
-		t.Errorf("expected 3 Goblin tokens, got %d", tokens)
+	if tokens != 2 {
+		t.Errorf("expected 2 Goblin tokens (Krenko's power after the counter), got %d", tokens)
 	}
 }
 
