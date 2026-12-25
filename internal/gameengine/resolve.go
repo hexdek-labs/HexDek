@@ -927,6 +927,12 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 	// promised by the comment above has read zero on the only box that
 	// runs enough games to populate it. The counter is process-global
 	// and survives into the grinder's periodic line.
+	if gs != nil && gs.Flags != nil && gs.Flags[condProbeFlag] > 0 {
+		// A trigger-time probe (intervening_if_probe.go): not an answer,
+		// and resolution will evaluate (and count) it for real.
+		gs.Flags[condProbeUnknownFlag] = 1
+		return false
+	}
 	bumpConditionUnrecognized(c.Kind)
 	if gs != nil {
 		gs.LogEvent(Event{
