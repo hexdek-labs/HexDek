@@ -274,6 +274,13 @@ func registerLordFromRaw(gs *GameState, src *Permanent, st *gameast.Static) bool
 	if HasETBHook != nil && src.Card != nil && HasETBHook(src.Card.DisplayName()) {
 		return false
 	}
+	// ... including the ones that don't declare ETB ownership (Diregraf
+	// Captain, Lord of the Accursed, Death Baron, Anowon): their handler
+	// marks the permanent when it registers the anthem (tape r5 g403:
+	// Diregraf Captain's +1/+1 applied twice).
+	if src.Flags != nil && src.Flags[PerCardLordStaticFlag] > 0 {
+		return false
+	}
 	spec, ok := parseLordRaw(st.Raw)
 	if !ok {
 		return false
@@ -326,4 +333,34 @@ func registerLordFromRaw(gs *GameState, src *Permanent, st *gameast.Static) bool
 		})
 	}
 	return true
+}
+
+// PerCardLordStaticFlag marks a permanent whose per_card handler registered
+// its own lord anthem, so the raw-sentence lord registration stands down.
+const PerCardLordStaticFlag = "percard_lord_static"
+
+// YieldLordStaticToPerCard is called by a per_card lord handler as it
+// registers the anthem itself: it marks p and removes any raw-sentence lord
+// effect already registered for it, whichever ran first.
+func YieldLordStaticToPerCard(gs *GameState, p *Permanent) {
+	if gs == nil || p == nil {
+		return
+	}
+	if p.Flags == nil {
+		p.Flags = map[string]int{}
+	}
+	p.Flags[PerCardLordStaticFlag] = 1
+	kept := gs.ContinuousEffects[:0]
+	removed := false
+	for _, ce := range gs.ContinuousEffects {
+		if ce != nil && ce.SourcePerm == p && strings.HasPrefix(ce.HandlerID, "ast-lord-") {
+			removed = true
+			continue
+		}
+		kept = append(kept, ce)
+	}
+	gs.ContinuousEffects = kept
+	if removed {
+		gs.InvalidateCharacteristicsCache()
+	}
 }

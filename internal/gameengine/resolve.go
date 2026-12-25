@@ -3543,8 +3543,12 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 		targets = announced.Targets
 	} else {
 		targets = PickTarget(gs, src, targetFilter)
-		// Keep the existing self-counter fallback for the lazy resolution path.
-		if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) {
+		// Keep the existing self-counter fallback for the lazy resolution
+		// path, but not for a filter that names every matching permanent
+		// ("each other Human you control" — Thalia's Lieutenant with no
+		// other Humans put the counter on itself, tape r5 g401).
+		if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) &&
+			!counterFilterExcludesSelfFallback(targetFilter) {
 			targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
 		}
 	}
@@ -4521,4 +4525,18 @@ func createTokenPredefinedKind(e *gameast.CreateToken) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// counterFilterExcludesSelfFallback reports whether an empty pick for f
+// must stay empty rather than fall back to the source permanent: an "each"
+// / "all" filter names every matching permanent, and none means none
+// ("put a +1/+1 counter on each other Human you control"). Single-object
+// "another target ..." picks keep the old fallback; an empty pick there is
+// a no-legal-target question for the stack, not one this answers.
+func counterFilterExcludesSelfFallback(f gameast.Filter) bool {
+	switch strings.ToLower(strings.TrimSpace(f.Quantifier)) {
+	case "each", "all":
+		return true
+	}
+	return false
 }

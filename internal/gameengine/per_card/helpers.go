@@ -511,6 +511,13 @@ func cardCMC(c *gameengine.Card) int {
 			return n
 		}
 	}
+	// A real card carries its printed cost and mana value from the corpus.
+	// The P/T proxy below used to answer for those too, so Reanimate made
+	// its controller lose (power+toughness+1)/2 instead of the mana value
+	// (tape r5 g403: Territory Culler, MV 5, cost 6 life).
+	if c.ManaCostString != "" {
+		return c.EffectiveCMC()
+	}
 	// Proxy for test creatures without cmc: marker.
 	if c.BasePower > 0 || c.BaseToughness > 0 {
 		// Rough: power+toughness divided by 2 (MTG cards are usually
