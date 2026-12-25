@@ -547,6 +547,28 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		}
 		return CheckRaid(gs, src.Controller)
 
+	case "combat_damage_by_subtype":
+		// Turn.CombatDamageBy lists, per controller, the cards that dealt
+		// combat damage to a player this turn.
+		sub := ""
+		if len(c.Args) > 0 {
+			sub, _ = c.Args[0].(string)
+		}
+		if gs == nil || sub == "" {
+			return false
+		}
+		for _, s := range gs.Seats {
+			if s == nil {
+				continue
+			}
+			for _, card := range s.Turn.CombatDamageBy {
+				if cardHasSubtype(card, sub) {
+					return true
+				}
+			}
+		}
+		return false
+
 	case "self_attacked_this_turn":
 		return AttackedThisTurn(gs, src)
 
