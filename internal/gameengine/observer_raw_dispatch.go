@@ -1,6 +1,8 @@
 package gameengine
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -72,6 +74,7 @@ type deathRawSpec struct {
 	anyController bool   // "a creature dies" — no controller gate (Blood Artist)
 	excludesSelf  bool   // "another ..."
 	nontoken      bool   // "a nontoken creature you control dies"
+	opponentOnly  bool   // "a creature an opponent controls dies"
 	subtype       string // single-token subtype ("angel") or ""
 }
 
@@ -134,6 +137,9 @@ func deathSpecFromRaw(raw string) (deathRawSpec, bool) {
 			if strings.HasPrefix(rest, "creature dies") {
 				return deathRawSpec{anyController: true}, true
 			}
+			if strings.HasPrefix(rest, "creature an opponent controls dies") {
+				return deathRawSpec{anyController: true, opponentOnly: true}, true
+			}
 			if strings.HasPrefix(rest, "nontoken creature you control dies") {
 				return deathRawSpec{nontoken: true}, true
 			}
@@ -165,6 +171,9 @@ func observerDeathMatchesByRaw(trig *gameast.Triggered, observer, dying *Permane
 		}
 	}
 	if !spec.anyController && dying.Controller != observer.Controller {
+		return false
+	}
+	if spec.opponentOnly && dying.Controller == observer.Controller {
 		return false
 	}
 	if spec.excludesSelf && dying == observer {
@@ -514,4 +523,41 @@ func dualLeaveMatches(trig *gameast.Triggered, observer, leaving *Permanent, toZ
 		}
 	}
 	return true
+}
+
+// isOpponentCreatureDiesRaw: "whenever a creature an opponent controls
+// dies, ..." (26 corpus cards, filed under opp_creature_event).
+func isOpponentCreatureDiesRaw(raw string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "whenever a creature an opponent controls dies,")
+}
+
+var reDiedObjectToughnessLess = regexp.MustCompile(`^its toughness was less than (\d+)$`)
+
+// diedObjectStatGate evaluates an intervening "if its toughness was less
+// than N" on a death trigger against the creature that died (last known
+// information: its counters stay on the permanent). ok=false when the
+// trigger has no such clause.
+func diedObjectStatGate(raw string, dying *Permanent) (ok, holds bool) {
+	r := strings.ToLower(raw)
+	i := strings.Index(r, " dies, if ")
+	if i < 0 || dying == nil {
+		return false, false
+	}
+	clause := r[i+len(" dies, if "):]
+	if j := strings.Index(clause, ","); j >= 0 {
+		clause = clause[:j]
+	}
+	return evalDiedObjectToughness(strings.TrimSpace(clause), dying)
+}
+
+func evalDiedObjectToughness(clause string, dying *Permanent) (ok, holds bool) {
+	m := reDiedObjectToughnessLess.FindStringSubmatch(clause)
+	if m == nil || dying == nil {
+		return false, false
+	}
+	n, err := strconv.Atoi(m[1])
+	if err != nil {
+		return false, false
+	}
+	return true, dying.Toughness() < n
 }
