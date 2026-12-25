@@ -700,6 +700,9 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 	// silently ignores the must-attack rider when a Hat returns an
 	// incomplete attacker set.
 	chosen = enforceGoadMustAttack(gs, chosen, legal)
+	// "Each opponent must attack you ... with at least one creature each
+	// combat if able" (Trove of Temptation; attack_requirement_player.go).
+	chosen, forcedDefender := enforcePlayerAttackRequirements(gs, chosen, legal, livingOpps)
 
 	// Silent Arbiter: max one attacker per combat.
 	//
@@ -762,6 +765,9 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 		def := pickAttackDefender(gs, p, effectiveOpps)
 		if seat.Hat != nil {
 			def = seat.Hat.ChooseAttackTarget(gs, attackerSeat, p, effectiveOpps)
+		}
+		if fd, ok := forcedDefender[p]; ok {
+			def = fd
 		}
 		setAttackerDefender(p, def)
 
