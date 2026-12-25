@@ -92,22 +92,19 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		}
 
 	// -----------------------------------------------------------------
-	// Phase-out (CR §702.26). "this creature phases out" — toggle the
-	// permanent out of the battlefield. Phase 3 MVP: set a flag so the
-	// untap-step handler knows not to untap it; actual zone-movement
-	// (§702.26a: "treated as though it doesn't exist") is Phase 8.
+	// Phase-out (CR §702.26). "this creature phases out" / "target
+	// creature phases out" (Slip Out the Back's "It phases out"). These
+	// used to stamp Flags["phased_out"], which nothing reads, so the
+	// permanent never phased (tape r5 g402). PhaseOut is the real thing;
+	// PhaseInAll brings it back at its controller's next untap step.
 	// -----------------------------------------------------------------
 	case "phase_out_self":
-		if src != nil {
-			if src.Flags == nil {
-				src.Flags = map[string]int{}
-			}
-			src.Flags["phased_out"] = 1
-			gs.LogEvent(Event{
-				Kind:   "phase_out",
-				Seat:   controllerSeat(src),
-				Source: sourceName(src),
-			})
+		if src != nil && permanentOnBattlefield(gs, src) {
+			PhaseOut(gs, src)
+		}
+	case "phase_out_typed":
+		for _, p := range phaseOutReferents(gs, src, e.Args) {
+			PhaseOut(gs, p)
 		}
 
 	// -----------------------------------------------------------------
@@ -5233,6 +5230,7 @@ var (
 	reResDiscardDraw        = regexp.MustCompile(`(?i)^discard (?:up to (?:one|two|three|four|five|\d+) cards?|all the cards in your hand|(\d+|two|three|four|five|six|seven) cards?)[.,]? (?:then )?draw`)
 	reResDetain             = regexp.MustCompile(`(?i)^detain target`)
 	reResPhaseOut           = regexp.MustCompile(`(?i)^target (?:creature|permanent) phases? out`)
+	reResAttachedPhaseOut   = regexp.MustCompile(`(?i)^(?:equipped|enchanted) (?:creature|permanent) phases? out\.?$`)
 	reResExperience         = regexp.MustCompile(`(?i)^you get an experience counter`)
 	reResOppLoseHalf        = regexp.MustCompile(`(?i)^that player loses half (?:their|his or her) life`)
 	reResDamageToSelf       = regexp.MustCompile(`(?i)^target creature deals damage (?:to itself|equal to its power)`)
@@ -5625,16 +5623,16 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	}
 
 	if reResPhaseOut.MatchString(raw) {
-		targets := pickCreatureTargets(gs, src, true)
-		for _, t := range targets {
-			if t.Kind == TargetKindPermanent && t.Permanent != nil {
-				if t.Permanent.Flags == nil {
-					t.Permanent.Flags = map[string]int{}
-				}
-				t.Permanent.Flags["phased_out"] = 1
-			}
+		for _, p := range phaseOutReferents(gs, src, nil) {
+			PhaseOut(gs, p)
 		}
-		gs.LogEvent(Event{Kind: "phase_out", Seat: seat, Source: sourceName(src)})
+		return true
+	}
+	// Robe of Stars: "{1}{W}: Equipped creature phases out."
+	if reResAttachedPhaseOut.MatchString(raw) {
+		if src != nil && src.AttachedTo != nil && permanentOnBattlefield(gs, src.AttachedTo) {
+			PhaseOut(gs, src.AttachedTo)
+		}
 		return true
 	}
 
@@ -5729,4 +5727,40 @@ func countPerFilter(gs *GameState, seat int, filter string) int {
 	}
 	// Unrecognized filter: dominant default.
 	return countSeat(seat, isCreature)
+}
+
+// phaseOutReferents picks what a "target creature phases out" / "it phases
+// out" sentence names: the permanents the resolving spell or ability
+// announced as targets (Slip Out the Back's "Put a +1/+1 counter on target
+// creature. It phases out."), else the object an earlier part of this
+// resolution acted on, else a fresh pick from the effect's filter hint.
+func phaseOutReferents(gs *GameState, src *Permanent, args []interface{}) []*Permanent {
+	var out []*Permanent
+	if n := len(gs.resolvingItems); n > 0 {
+		if it := gs.resolvingItems[n-1]; it != nil {
+			for _, t := range it.Targets {
+				if t.Kind == TargetKindPermanent && t.Permanent != nil && permanentOnBattlefield(gs, t.Permanent) {
+					out = append(out, t.Permanent)
+				}
+			}
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+	if p := chainReferentPermanent(gs); p != nil {
+		return []*Permanent{p}
+	}
+	var targets []Target
+	if args != nil {
+		targets = pickTargetFromModArgs(gs, src, args)
+	} else {
+		targets = pickCreatureTargets(gs, src, true)
+	}
+	for _, t := range targets {
+		if t.Kind == TargetKindPermanent && t.Permanent != nil && permanentOnBattlefield(gs, t.Permanent) {
+			out = append(out, t.Permanent)
+		}
+	}
+	return out
 }
