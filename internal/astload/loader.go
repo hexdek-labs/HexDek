@@ -88,6 +88,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessTokenArtifactType(card)
 	postProcessSacrificeGreatest(card)
 	postProcessRingTemptsRider(card)
+	postProcessLeaveGraveyardEffect(card)
 	postProcessTargetList(card)
 	return card, d.warnings, nil
 }

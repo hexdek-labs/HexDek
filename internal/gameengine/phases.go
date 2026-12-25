@@ -55,6 +55,7 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 	// then drained. Per-card OnTrigger handlers fired further down also need
 	// to land in the same batch.
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	releaseHeldGroupTriggers(gs)
 	if step == "upkeep" && len(gs.untapStepTriggers) != 0 {
 		gs.pendingTriggers = append(gs.pendingTriggers, gs.untapStepTriggers...)
 		gs.untapStepTriggers = nil
