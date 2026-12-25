@@ -582,6 +582,9 @@ func registerTribalLordStatic(gs *gameengine.GameState, lord *gameengine.Permane
 	if gs == nil || lord == nil || lord.Card == nil {
 		return
 	}
+	// The raw-sentence lord registration (gameengine lord_statics.go)
+	// would add the same anthem again; the per_card one wins.
+	gameengine.YieldLordStaticToPerCard(gs, lord)
 	idBase := disc + ":" + itoa(lord.Timestamp)
 	wrap := func(_ *gameengine.GameState, t *gameengine.Permanent) bool { return pred(t) }
 	isCreatureChars := func(chars *gameengine.Characteristics) bool {

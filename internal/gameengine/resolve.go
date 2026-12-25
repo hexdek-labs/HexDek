@@ -3543,8 +3543,13 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 		targets = announced.Targets
 	} else {
 		targets = PickTarget(gs, src, targetFilter)
-		// Keep the existing self-counter fallback for the lazy resolution path.
-		if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) {
+		// Keep the existing self-counter fallback for the lazy resolution
+		// path, but not for a filter that excludes the source ("each
+		// other Human you control" — Thalia's Lieutenant with no other
+		// Humans put the counter on itself, tape r5 g401) or that names
+		// every matching permanent ("each" / "all": none means none).
+		if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) &&
+			!counterFilterExcludesSelfFallback(targetFilter) {
 			targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
 		}
 	}
@@ -4519,4 +4524,18 @@ func createTokenPredefinedKind(e *gameast.CreateToken) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// counterFilterExcludesSelfFallback reports whether an empty pick for f
+// must stay empty rather than fall back to the source permanent.
+func counterFilterExcludesSelfFallback(f gameast.Filter) bool {
+	base := strings.ToLower(strings.TrimSpace(f.Base))
+	if base == "other" || base == "another" || filterHasExtra(f, "another") {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(f.Quantifier)) {
+	case "each", "all":
+		return true
+	}
+	return false
 }
