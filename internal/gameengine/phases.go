@@ -116,9 +116,13 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 					(precombatMain && PerCardOwnsTrigger(name, "precombat_main_controller")) {
 					continue
 				}
-				// Intervening-if: evaluate the condition now, and again on
-				// resolution (both per §603.4). MVP check: defer condition
-				// until resolution (resolveConditional handles it).
+				// Intervening-if (CR 603.4): checked now, as the step
+				// begins, and again on resolution (resolveConditional).
+				// A false clause means the ability never triggers.
+				if interveningIfFalseAtTrigger(gs, perm, trig) {
+					logInterveningIfSuppressed(gs, perm)
+					continue
+				}
 				toFire = append(toFire, pending{perm: perm, trig: trig})
 			}
 		}
