@@ -66,7 +66,10 @@ func ardennCombatTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, c
 				}
 			}
 		}
-		if !isEquipment || p.AttachedTo != nil {
+		// #1385: an Equipment can't equip itself — a Reconfigure
+		// creature-Equipment (Lion Sash, Lizard Blades) chosen as the best
+		// creature was attached to itself.
+		if !isEquipment || p.AttachedTo != nil || p == bestCreature {
 			continue
 		}
 		p.AttachedTo = bestCreature
