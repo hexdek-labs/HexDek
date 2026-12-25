@@ -80,6 +80,32 @@ func whereXCount(gs *GameState, src *Permanent, low string) (int, bool) {
 	}
 
 	switch {
+	// Priest of the Blessed Graf — "the number of opponents who control
+	// more lands than you".
+	case strings.Contains(low, "opponents who control more lands than you"):
+		mine := countSeatLands(gs, seat, nil, "")
+		n := 0
+		for i, s := range gs.Seats {
+			if i == seat || s == nil || s.Lost || s.LeftGame {
+				continue
+			}
+			if countSeatLands(gs, i, nil, "") > mine {
+				n++
+			}
+		}
+		return mult * n, true
+
+	// Rot Hulk, Darksteel Splicer, Embereth Skyblazer — "the number of
+	// opponents you have".
+	case strings.HasPrefix(low, "the number of opponents you have"):
+		n := 0
+		for i, s := range gs.Seats {
+			if i != seat && s != nil && !s.Lost && !s.LeftGame {
+				n++
+			}
+		}
+		return mult * n, true
+
 	// Thundering Sparkmage — "the number of creatures in your party".
 	case strings.Contains(low, "creatures in your party"), strings.Contains(low, "creature in your party"):
 		return mult * CountParty(gs, seat), true

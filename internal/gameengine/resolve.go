@@ -2902,6 +2902,19 @@ func dealFightDamage(gs *GameState, source, target *Permanent, pow int) {
 func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 	count, _ := evalNumber(gs, src, &e.Count)
 	if count <= 0 {
+		// A count the engine actually computed (a scaling amount, or an
+		// X defined by a recognised "where X is ..." clause) can be 0,
+		// and then no token is created (Priest of the Blessed Graf with
+		// no opponent controlling more lands). Other unresolved amounts
+		// keep the old floor of 1.
+		if e.Count.IsScaling {
+			return
+		}
+		if e.Count.IsStr && strings.EqualFold(e.Count.Str, "x") {
+			if _, ok := evalWhereXClause(gs, src); ok {
+				return
+			}
+		}
 		count = 1
 	}
 	controller := 0
