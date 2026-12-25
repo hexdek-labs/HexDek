@@ -61,6 +61,7 @@ package gameengine
 
 import (
 	"math"
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -2239,6 +2240,9 @@ func dispatchGenericSagaChapter(gs *GameState, perm *Permanent, chapter int) {
 			case string:
 				if a != "" && resolveResidualByText(gs, perm, a) {
 					resolvedAny = true
+				} else if rest, ok := stripChapterAbilityName(a); ok && resolveResidualByText(gs, perm, rest) {
+					// "IV — Mega Flare — This creature deals ..." (#1429)
+					resolvedAny = true
 				}
 			}
 		}
@@ -3619,4 +3623,18 @@ func seatControlsKeyword(seat *Seat, kw string) bool {
 		}
 	}
 	return false
+}
+
+// sagaChapterNameRE matches a named chapter ability's name ("mega flare -
+// ", "stampede! - "), which the residual resolver cannot read past.
+var sagaChapterNameRE = regexp.MustCompile(`^[a-z0-9' !,]+? - `)
+
+// stripChapterAbilityName drops a chapter ability's name prefix.
+func stripChapterAbilityName(text string) (string, bool) {
+	low := strings.ToLower(strings.TrimSpace(text))
+	loc := sagaChapterNameRE.FindStringIndex(low)
+	if loc == nil || loc[1] >= len(low) {
+		return "", false
+	}
+	return low[loc[1]:], true
 }

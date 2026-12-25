@@ -79,6 +79,35 @@ func resolveDealDamageEqualCount(gs *GameState, src *Permanent, raw string) bool
 		return true
 	}
 
+	// "to each opponent" / "to each player" hit every one of them, not
+	// just one (Summon: Bahamut's Mega Flare hit a single opponent).
+	if strings.Contains(tp, "each opponent") || strings.Contains(tp, "each player") {
+		var seats []int
+		if strings.Contains(tp, "each player") {
+			for i, s := range gs.Seats {
+				if s != nil && !s.Lost {
+					seats = append(seats, i)
+				}
+			}
+		} else {
+			seats = gs.LivingOpponents(seat)
+		}
+		for _, t := range seats {
+			if n > 0 {
+				DealDamage(gs, t, n, sourceName(src))
+			}
+			gs.LogEvent(Event{
+				Kind:    "damage",
+				Seat:    seat,
+				Target:  t,
+				Source:  sourceName(src),
+				Amount:  n,
+				Details: map[string]interface{}{"basis": "parsed_tail_count"},
+			})
+		}
+		return true
+	}
+
 	// Player / "any target" / opponent / planeswalker shapes → burn the
 	// highest-life opponent's face (the dominant burn line).
 	target := -1
