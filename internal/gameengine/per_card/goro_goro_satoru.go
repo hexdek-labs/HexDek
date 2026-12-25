@@ -22,10 +22,14 @@ import (
 //     read as summoning sickness: the engine has no per-permanent entry
 //     turn, and during its controller's turn a creature is summoning sick
 //     exactly when it came under that player's control this turn.
-//   - Activated haste-grant uses the layers pipeline — emitPartial.
+//   - The Dragon Spirit is minted through CreateDoubledTokens +
+//     CreateCreatureToken, so token doublers, InstanceID minting and
+//     token_created triggers see it (#1468).
+//   - The {1}{R} haste grant is the AST's (grant_ability, all creatures
+//     you control, until end of turn). The OnActivated stub that logged
+//     it as an unmodeled partial is gone (#1468).
 func registerGoroGoroAndSatoru(r *Registry) {
 	onMatchingCreaturesYouControlDealCombatDamageToAPlayer(r, "Goro-Goro and Satoru", goroGoroEnteredThisTurn, goroGoroCombatDamage)
-	r.OnActivated("Goro-Goro and Satoru", goroGoroHasteGrant)
 }
 
 func goroGoroEnteredThisTurn(_ *gameengine.GameState, src *gameengine.Permanent) bool {
@@ -37,28 +41,20 @@ func goroGoroCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, 
 	if gs == nil || perm == nil {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Dragon Spirit Token",
-		Owner:         perm.Controller,
-		BasePower:     5,
-		BaseToughness: 5,
-		Types:         []string{"token", "creature", "dragon", "spirit", "kw:flying"},
-		Colors:        []string{"R"},
-		TypeLine:      "Token Creature — Dragon Spirit",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	seat := perm.Controller
+	gameengine.CreateDoubledTokens(gs, seat, 1, perm, func() *gameengine.Permanent {
+		tok := gameengine.CreateCreatureToken(gs, seat, "Dragon Spirit Token",
+			[]string{"creature", "dragon", "spirit", "flying"}, 5, 5)
+		if tok != nil {
+			tok.Card.Colors = []string{"R"}
+			tok.Card.TypeLine = "Token Creature — Dragon Spirit"
+		}
+		return tok
+	})
 
 	defender, _ := ctx["defender_seat"].(int)
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":          perm.Controller,
 		"defender_seat": defender,
 	})
-}
-
-func goroGoroHasteGrant(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	if gs == nil || src == nil {
-		return
-	}
-	emitPartial(gs, "goro_goro_haste_grant", src.Card.DisplayName(),
-		"ueot_haste_grant_not_modeled_by_layers_pipeline")
 }
