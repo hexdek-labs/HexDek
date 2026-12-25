@@ -202,6 +202,9 @@ func resolveBecomesCreatureSubject(gs *GameState, src *Permanent, e *gameast.Mod
 		v, _ := pair[1].(string)
 		fields[strings.ToLower(strings.TrimSpace(k))] = strings.ToLower(strings.TrimSpace(v))
 	}
+	if strings.Contains(fields["type"], "power and toughness each equal to its mana value") && fields["pt"] == "" {
+		return animateTargetArtifactByManaValue(gs, src)
+	}
 	pow, tough, ok := parseAnimatePT(fields["pt"])
 	if !ok {
 		return false
@@ -362,6 +365,46 @@ func resolveTargetBecomesType(gs *GameState, src *Permanent, subj string, fields
 			"target":   pick.Card.DisplayName(),
 			"type":     typ,
 			"duration": "until_end_of_turn",
+		},
+	})
+	return true
+}
+
+// animateTargetArtifactByManaValue: "target noncreature artifact becomes
+// an artifact creature with power and toughness each equal to its mana
+// value until end of turn" (Sydri, Galvanic Genius; Karn's Touch; Karn,
+// Silver Golem). The node carries no target, so the target is chosen at
+// resolution: the controller's own noncreature artifact with the greatest
+// mana value (a mana value 0 artifact would die as a 0/0, so it is never
+// picked). Returns false when there is no such artifact.
+func animateTargetArtifactByManaValue(gs *GameState, src *Permanent) bool {
+	seat := controllerSeat(src)
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return false
+	}
+	var pick *Permanent
+	best := 0
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p == nil || p.Card == nil || p.PhasedOut || !p.IsArtifact() || p.IsCreature() {
+			continue
+		}
+		if mv := manaCostOf(p.Card); mv > best {
+			pick, best = p, mv
+		}
+	}
+	if pick == nil {
+		return false
+	}
+	applyAnimateUntilEOT(gs, pick, best, best, []string{"artifact"})
+	gs.LogEvent(Event{
+		Kind:   "animate",
+		Seat:   seat,
+		Source: sourceName(src),
+		Details: map[string]interface{}{
+			"target":    pick.Card.DisplayName(),
+			"power":     best,
+			"toughness": best,
+			"shape":     "becomes_creature_subject_mana_value",
 		},
 	})
 	return true
