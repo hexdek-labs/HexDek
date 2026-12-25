@@ -525,7 +525,15 @@ func fireBeginningOfCombatTriggers(gs *GameState, activeSeat int) {
 		for _, ab := range p.Card.AST.Abilities {
 			t, ok := ab.(*gameast.Triggered)
 			if !ok {
-				continue
+				// Ability-word begin-combat triggers (Lieutenant, Coven,
+				// Ferocious, Formidable: "at the beginning of combat on your
+				// turn, if ...") sit inside a Static{ability_word} wrapper,
+				// as at the upkeep / end-step site (phases.go). Without
+				// the unwrap none of them ever fired (tape r4: Loyal
+				// Apprentice made no Thopter).
+				if t = unwrapAbilityWordTriggered(ab); t == nil {
+					continue
+				}
 			}
 			scope := combatBeginTriggerScope(&t.Trigger)
 			if scope == "" {
