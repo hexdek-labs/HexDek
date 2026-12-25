@@ -63,7 +63,7 @@ func planFixedLandMana(seat *Seat, mana string, cost int, spendType string, land
 			land.Controller != seat.Idx || !land.IsLand() {
 			continue
 		}
-		mask, colorless := landProducedProfile(land.Card)
+		mask, colorless := landProducedProfileOn(nil, land)
 		if colorless {
 			mask |= 1 << manaSlotC
 		}

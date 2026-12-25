@@ -157,7 +157,7 @@ func AvailableColoredManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimate
 			continue
 		}
 		if p.IsLand() {
-			mask, colorless := landProducedProfile(p.Card)
+			mask, colorless := landProducedProfileOn(gs, p)
 			est.addSource(mask, colorless)
 			continue
 		}
