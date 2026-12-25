@@ -42,7 +42,7 @@ func anguishedUnmakingResolve(gs *gameengine.GameState, item *gameengine.StackIt
 		return
 	}
 
-	target := pickAnguishedUnmakingTarget(gs, seat)
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent { return pickAnguishedUnmakingTarget(gs, seat) })
 	if target == nil {
 		emitFail(gs, slug, "Anguished Unmaking", "no_valid_target", nil)
 		// Note: the 3-life cost in the printed text is part of the
