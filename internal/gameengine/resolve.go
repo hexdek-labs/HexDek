@@ -3971,23 +3971,25 @@ func resolveRecurse(gs *GameState, src *Permanent, e *gameast.Recurse) {
 		return
 	}
 	seat := src.Controller
-	gy := gs.Seats[seat].Graveyard
-	idx := -1
-	for i, c := range gy {
-		if cardMatchesFilter(c, e.Query) {
-			idx = i
+	// "Return up to two target ... cards" returns up to two; "all ..."
+	// every match; otherwise one (same count rule as Reanimate).
+	limit := reanimateLimit(gs, src, e.Query)
+	var picks []*Card
+	for _, c := range gs.Seats[seat].Graveyard {
+		if limit >= 0 && len(picks) >= limit {
 			break
 		}
+		if cardMatchesFilter(c, e.Query) {
+			picks = append(picks, c)
+		}
 	}
-	if idx == -1 {
-		return
-	}
-	c := gy[idx]
 	dest := e.Destination
 	if dest == "" {
 		dest = "hand"
 	}
-	MoveCard(gs, c, seat, "graveyard", dest, "recurse")
+	for _, c := range picks {
+		MoveCard(gs, c, seat, "graveyard", dest, "recurse")
+	}
 }
 
 func resolveShuffle(gs *GameState, src *Permanent, e *gameast.Shuffle) {
