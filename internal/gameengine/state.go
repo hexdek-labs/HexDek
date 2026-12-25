@@ -253,6 +253,13 @@ type GameState struct {
 	// finishes folding it in.
 	PendingTokenMintChain []ReplacementRef
 
+	// TokenEventSeq counts token-creation events: FireCreateTokenEvent
+	// bumps it once per "create N tokens" event, before any of them is
+	// made. A token_created observer that applies once per event ("if one
+	// or more tokens would be created ..., those tokens plus an additional
+	// Food" — Peregrin Took) reads it to act once for the whole batch.
+	TokenEventSeq int
+
 	// LastCastManaSpent — transient: the mana paid for the spell currently
 	// being cast, stashed by the main cast path so the Increment keyword
 	// (CR §702.191) can read "the amount of mana spent" in
