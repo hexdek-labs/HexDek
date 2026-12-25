@@ -25,7 +25,7 @@ import (
 // resolveTargetedRestriction reads the subject, the restriction and the
 // duration, and applies it to the right permanent for the right time:
 //
-//	can't be blocked -> "unblockable" granted ability (cleared at cleanup)
+//	can't be blocked -> Flags[unblockable_eot]
 //	can't block      -> Flags[cant_block_eot] / [cant_block_utnt]
 //	can't attack     -> Flags[cant_attack_eot] / [cant_attack_utnt]
 //
@@ -41,6 +41,7 @@ const (
 	flagCantAttackEOT  = "cant_attack_eot"
 	flagCantBlockUTNT  = "cant_block_utnt"
 	flagCantAttackUTNT = "cant_attack_utnt"
+	flagUnblockableEOT = "unblockable_eot"
 )
 
 func resolveTargetedRestriction(gs *GameState, src *Permanent, text string) bool {
@@ -89,8 +90,7 @@ func resolveTargetedRestriction(gs *GameState, src *Permanent, text string) bool
 	}
 	switch verb {
 	case "be blocked":
-		target.GrantedAbilities = append(target.GrantedAbilities, "unblockable")
-		gs.InvalidateCharacteristicsCache()
+		target.Flags[flagUnblockableEOT] = 1
 	case "block":
 		setRestrictionFlag(target, flagCantBlockEOT, flagCantBlockUTNT, dur, seat)
 	case "attack":
@@ -138,7 +138,7 @@ func pickRestrictionTarget(gs *GameState, seat int, ownSide bool, verb string, m
 		if maxPower >= 0 && pow > maxPower {
 			return
 		}
-		if verb == "be blocked" && keywordActive(gs, p, "unblockable") {
+		if verb == "be blocked" && (keywordActive(gs, p, "unblockable") || restrictedFromBeingBlocked(p)) {
 			return
 		}
 		if pow > bestPow {
@@ -168,6 +168,10 @@ func pickRestrictionTarget(gs *GameState, seat int, ownSide bool, verb string, m
 // restriction flags.
 func restrictedFromBlocking(p *Permanent) bool {
 	return p != nil && p.Flags != nil && (p.Flags[flagCantBlockEOT] > 0 || p.Flags[flagCantBlockUTNT] > 0)
+}
+
+func restrictedFromBeingBlocked(p *Permanent) bool {
+	return p != nil && p.Flags != nil && p.Flags[flagUnblockableEOT] > 0
 }
 
 func restrictedFromAttacking(p *Permanent) bool {
