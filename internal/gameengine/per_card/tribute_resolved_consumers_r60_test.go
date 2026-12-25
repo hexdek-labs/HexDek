@@ -157,8 +157,10 @@ func TestOrnitharch_RefusedCreatesTwoBirds(t *testing.T) {
 		}
 		if p.Card.DisplayName() == "Bird Token" {
 			birdsFound++
-			if !cardHasType(p.Card, "kw:flying") {
-				t.Errorf("Bird token missing kw:flying type tag")
+			// The literal lists "kw:flying" among its types; it must
+			// become real flying (#1483), not sit there as a tag.
+			if !gs.HasKeywordOf(p, "flying") {
+				t.Errorf("Bird token has no flying")
 			}
 		}
 	}

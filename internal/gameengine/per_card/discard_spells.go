@@ -274,14 +274,15 @@ func wasteNotTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx m
 	}
 	seat := perm.Controller
 	if cardHasType(card, "creature") {
-		token := &gameengine.Card{
-			Name:          "Zombie",
-			Owner:         seat,
-			BasePower:     2,
-			BaseToughness: 2,
-			Types:         []string{"token", "creature", "zombie"},
-		}
-		enterBattlefieldWithETB(gs, seat, token, false)
+		mintTokens(gs, seat, 1, perm, false, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:          "Zombie",
+				BasePower:     2,
+				BaseToughness: 2,
+				Types:         []string{"token", "creature", "zombie"},
+				Colors:        []string{"B"},
+			}
+		})
 		emit(gs, "waste_not_zombie", "Waste Not", map[string]interface{}{
 			"seat":     seat,
 			"discarded": card.DisplayName(),

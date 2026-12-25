@@ -33,19 +33,16 @@ func armyOfTheDamnedResolve(gs *gameengine.GameState, item *gameengine.StackItem
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	const n = 13
-	for i := 0; i < n; i++ {
-		token := &gameengine.Card{
+	n := len(mintTokens(gs, seat, 13, nil, true /* tapped */, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Zombie Token",
-			Owner:         seat,
 			BasePower:     2,
 			BaseToughness: 2,
 			Types:         []string{"token", "creature", "zombie"},
 			Colors:        []string{"B"},
 			TypeLine:      "Token Creature — Zombie",
 		}
-		enterBattlefieldWithETB(gs, seat, token, true /* tapped */)
-	}
+	}))
 	emit(gs, slug, "Army of the Damned", map[string]interface{}{
 		"seat":   seat,
 		"tokens": n,

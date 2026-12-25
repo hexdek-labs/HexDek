@@ -60,16 +60,16 @@ func teysaOrzhovScionDies(gs *gameengine.GameState, perm *gameengine.Permanent, 
 	if !black {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Spirit Token",
-		Owner:         perm.Controller,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "creature", "spirit", "kw:flying"},
-		Colors:        []string{"W"},
-		TypeLine:      "Token Creature — Spirit",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Spirit Token",
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "creature", "spirit", "flying"},
+			Colors:        []string{"W"},
+			TypeLine:      "Token Creature — Spirit",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,
 		"died": dyingCard.DisplayName(),

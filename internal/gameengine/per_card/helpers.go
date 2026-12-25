@@ -464,6 +464,34 @@ func enterBattlefieldWithETB(gs *gameengine.GameState, seat int, card *gameengin
 	return perm
 }
 
+// mintTokens creates count tokens built by mk under seat's control through
+// the token pipeline: the would_create_token replacement chain (Doubling
+// Season, Parallel Lives, Anointed Procession), the per-turn token tallies
+// and the token_created trigger. Handlers that built a token Card literal and
+// called enterBattlefieldWithETB directly skipped all three (#1483). mk must
+// return a fresh Card on every call; "token" is added to its types if it is
+// missing. src is the permanent creating the tokens (nil for a spell).
+func mintTokens(gs *gameengine.GameState, seat, count int, src *gameengine.Permanent, tapped bool, mk func() *gameengine.Card) []*gameengine.Permanent {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || mk == nil {
+		return nil
+	}
+	return gameengine.CreateDoubledTokens(gs, seat, count, src, func() *gameengine.Permanent {
+		c := mk()
+		if c == nil {
+			return nil
+		}
+		if !cardHasType(c, "token") {
+			c.Types = append([]string{"token"}, c.Types...)
+		}
+		c.Owner = seat
+		p := enterBattlefieldWithETB(gs, seat, c, tapped)
+		if p != nil {
+			gameengine.NoteTokenCreated(gs, p)
+		}
+		return p
+	})
+}
+
 // cardCMC reads the card's mana value. Prefers an explicit "cmc:N"
 // token in Card.Types (test-friendly); falls back to BasePower +
 // BaseToughness as a rough proxy for creatures; else 0.

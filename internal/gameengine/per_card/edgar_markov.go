@@ -55,14 +55,15 @@ func edgarMarkovEminence(gs *gameengine.GameState, perm *gameengine.Permanent, c
 		return
 	}
 
-	token := &gameengine.Card{
-		Name:          "Vampire Token",
-		Owner:         perm.Controller,
-		Types:         []string{"creature", "token", "vampire", "pip:B"},
-		BasePower:     1,
-		BaseToughness: 1,
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Vampire Token",
+			Types:         []string{"creature", "token", "vampire", "pip:B"},
+			Colors:        []string{"B"},
+			BasePower:     1,
+			BaseToughness: 1,
+		}
+	})
 	gs.LogEvent(gameengine.Event{
 		Kind:   "create_token",
 		Seat:   perm.Controller,

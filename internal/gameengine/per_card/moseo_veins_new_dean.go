@@ -37,16 +37,16 @@ func moseoETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	if gs == nil || perm == nil {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Pest Token (Moseo)",
-		Owner:         perm.Controller,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "creature", "pest", "moseo_pest"},
-		Colors:        []string{"B", "G"},
-		TypeLine:      "Token Creature — Pest",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Pest Token (Moseo)",
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "creature", "pest", "moseo_pest"},
+			Colors:        []string{"B", "G"},
+			TypeLine:      "Token Creature — Pest",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,
 	})

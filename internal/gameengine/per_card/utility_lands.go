@@ -429,12 +429,12 @@ func urzasSagaLore(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 		// directly rather than granting the {2},{T} ability. It is a 0/0;
 		// its "+1/+1 for each artifact you control" is applied live by the
 		// layer system (gameengine/construct_token_scaling.go).
-		token := &gameengine.Card{
-			Name:  "Construct Token",
-			Owner: seat,
-			Types: []string{"token", "artifact", "creature", "construct"},
-		}
-		enterBattlefieldWithETB(gs, seat, token, false)
+		mintTokens(gs, seat, 1, perm, false, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:  "Construct Token",
+				Types: []string{"token", "artifact", "creature", "construct"},
+			}
+		})
 		emit(gs, slug, "Urza's Saga", map[string]interface{}{
 			"seat":    seat,
 			"chapter": 2,

@@ -90,17 +90,16 @@ func adelineAttacks(gs *gameengine.GameState, perm *gameengine.Permanent, ctx ma
 		if opp == nil || opp.Lost || i == perm.Controller {
 			continue
 		}
-		token := &gameengine.Card{
-			Name:          "Human Token",
-			Owner:         perm.Controller,
-			BasePower:     1,
-			BaseToughness: 1,
-			Types:         []string{"token", "creature", "human"},
-			Colors:        []string{"W"},
-			TypeLine:      "Token Creature — Human",
-		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, true)
-		tokens++
+		tokens += len(mintTokens(gs, perm.Controller, 1, perm, true, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:          "Human Token",
+				BasePower:     1,
+				BaseToughness: 1,
+				Types:         []string{"token", "creature", "human"},
+				Colors:        []string{"W"},
+				TypeLine:      "Token Creature — Human",
+			}
+		}))
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":   perm.Controller,
