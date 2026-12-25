@@ -220,6 +220,14 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 			if !selfETBTriggerFires(perm, trig) {
 				continue
 			}
+			// "As this enters, choose a creature type / card name" is a
+			// replacement effect (CR 614.1c), made above as the permanent
+			// entered. It is not a trigger: pushing it put an empty
+			// ability on the stack (tape r8: Chronicle of Victory,
+			// Etchings of the Chosen).
+			if isAsEntersChoiceMadeOnEntry(trig) {
+				continue
+			}
 			// Judge r63 double-fire gate: per_card owns this card's
 			// self-ETB (OnETB handler, or an OnTrigger registration on
 			// the etb-family events) — skip the generic AST push or the
