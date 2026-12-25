@@ -948,6 +948,10 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 	if p.Flags != nil && p.Flags["detained"] == 1 {
 		return false
 	}
+	// "target creature can't attack this turn" (targeted_restriction.go).
+	if restrictedFromAttacking(p) {
+		return false
+	}
 	// Kulrath Knight (§508 static): an opponent's counter-bearing creature
 	// can't be declared as an attacker.
 	if lockedByOpponentCounterStatic(gs, p) {
@@ -1313,7 +1317,7 @@ func DeclareBlockers(gs *GameState, attackers []*Permanent, defenderSeat int) ma
 	// try to find a single legal blocker that trades favorably. Menace
 	// requires 2 blockers; chump unless we commit 2+.
 	for _, atk := range attackers {
-		if keywordActive(gs, atk, "unblockable") {
+		if keywordActive(gs, atk, "unblockable") || restrictedFromBeingBlocked(atk) {
 			continue
 		}
 		// Gather candidates.
@@ -1507,7 +1511,7 @@ func newAttackerBlockProfile(gs *GameState, attacker *Permanent) attackerBlockPr
 	self := selfCombatRestrictionsOf(gs, attacker)
 	prof := attackerBlockProfile{
 		flying:      keywordActive(gs, attacker, "flying"),
-		unblockable: keywordActive(gs, attacker, "unblockable") || self.cantBeBlocked,
+		unblockable: keywordActive(gs, attacker, "unblockable") || self.cantBeBlocked || restrictedFromBeingBlocked(attacker),
 		self:        self,
 	}
 	// Landwalk is only consulted on the gs-bearing path; keep the gs-less
@@ -1559,6 +1563,10 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	// reasoning as the life-lock guard living in GainLife/LoseLife.
 	if blocker.Flags != nil {
 		if blocker.Flags["cant_block"] > 0 || blocker.Flags["unleash_cant_block"] > 0 {
+			return false
+		}
+		// "target creature can't block this turn" (targeted_restriction.go).
+		if restrictedFromBlocking(blocker) {
 			return false
 		}
 	}
