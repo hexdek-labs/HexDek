@@ -80,9 +80,16 @@ type ActivatedHandler func(gs *gameengine.GameState, src *gameengine.Permanent, 
 // TriggerHandler fires for a custom game-event trigger.
 type TriggerHandler func(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{})
 
+// TriggerCondition reports whether a per-card triggered ability's printed
+// trigger condition is met by this event (CR 603.2). False keeps the
+// ability off the stack.
+type TriggerCondition func(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool
+
 type triggerRegistration struct {
 	handler TriggerHandler
 	collect bool
+	// when, if set, is checked before the ability goes on the stack.
+	when TriggerCondition
 }
 
 var (
@@ -444,13 +451,22 @@ func (r *Registry) EnumerateOnTriggerRegistrations() []struct {
 // two genuinely distinct abilities registers distinct functions and is
 // unaffected. See /tmp/fable-review/wave1b-doubletax-audit.md.
 func (r *Registry) OnTrigger(cardName, event string, h TriggerHandler) {
-	r.registerTrigger(cardName, event, h, false)
+	r.registerTrigger(cardName, event, h, false, nil)
+}
+
+// OnTriggerIf is OnTrigger with the handler's trigger condition stated
+// up front: when it reports false for an event the ability does not
+// trigger, instead of going on the stack and doing nothing on resolution
+// (CR 603.2). Use it when the printed condition needs more than the
+// text-driven gate (PerCardTriggerOutOfScope) can read.
+func (r *Registry) OnTriggerIf(cardName, event string, h TriggerHandler, when TriggerCondition) {
+	r.registerTrigger(cardName, event, h, false, when)
 }
 
 // OnTriggerCollector registers an event handler that only checks conditions
 // and queues triggered abilities while the event's trigger batch is open.
 func (r *Registry) OnTriggerCollector(cardName, event string, h TriggerHandler) {
-	r.registerTrigger(cardName, event, h, true)
+	r.registerTrigger(cardName, event, h, true, nil)
 }
 
 // OnStateHook registers bookkeeping that is NOT a printed triggered
@@ -463,10 +479,10 @@ func (r *Registry) OnTriggerCollector(cardName, event string, h TriggerHandler) 
 // upkeep — which players could respond to (#1465: The Ancient One, Lyse
 // Hext, Solphim).
 func (r *Registry) OnStateHook(cardName, event string, h TriggerHandler) {
-	r.registerTrigger(cardName, event, h, true)
+	r.registerTrigger(cardName, event, h, true, nil)
 }
 
-func (r *Registry) registerTrigger(cardName, event string, h TriggerHandler, collect bool) {
+func (r *Registry) registerTrigger(cardName, event string, h TriggerHandler, collect bool, when TriggerCondition) {
 	if h == nil {
 		return
 	}
@@ -483,7 +499,7 @@ func (r *Registry) registerTrigger(cardName, event string, h TriggerHandler, col
 			return // same handler already registered for this event
 		}
 	}
-	r.onTrigger[k][canonical] = append(r.onTrigger[k][canonical], triggerRegistration{handler: h, collect: collect})
+	r.onTrigger[k][canonical] = append(r.onTrigger[k][canonical], triggerRegistration{handler: h, collect: collect, when: when})
 	bumpRegistryGeneration()
 }
 
@@ -981,6 +997,9 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 					// at resolution, after a phantom trigger had already
 					// been put on the stack; #1277).
 					if gameengine.PerCardTriggerOutOfScope(gs, h.perm, canonical, ctx) {
+						continue
+					}
+					if registration.when != nil && !registration.when(gs, h.perm, ctx) {
 						continue
 					}
 					// The stack bridge defers these during another resolution.
