@@ -65,10 +65,66 @@ func grantedCombatDamageEffects(gs *GameState, p *Permanent) []string {
 	return out
 }
 
+// soulbondGrantedOpponentDamageEffects returns the effects of "As long as
+// ~ is paired with another creature, each of those creatures has
+// 'Whenever this creature deals damage to an opponent, <effect>.'"
+// (Tandem Lookout; tape r7 g606 #522, #750: the pair hit opponents many
+// times and never drew) that apply to p: p is the soulbond creature or the
+// creature it is paired with.
+func soulbondGrantedOpponentDamageEffects(gs *GameState, p *Permanent) []string {
+	const prefix = `each of those creatures has "whenever this creature deals damage to an opponent, `
+	if gs == nil || p == nil {
+		return nil
+	}
+	var out []string
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, sb := range s.Battlefield {
+			if sb == nil || sb.Card == nil || sb.Card.AST == nil || sb.PhasedOut || !IsPaired(sb) {
+				continue
+			}
+			if sb != p && soulbondPartner(gs, sb) != p {
+				continue
+			}
+			for _, ab := range sb.Card.AST.Abilities {
+				st, ok := ab.(*gameast.Static)
+				if !ok || st.Modification == nil || st.Modification.ModKind != "conditional_static" {
+					continue
+				}
+				raw := strings.ToLower(st.Raw)
+				if !strings.Contains(raw, "is paired with another creature") {
+					continue
+				}
+				i := strings.Index(raw, prefix)
+				if i < 0 {
+					continue
+				}
+				rest := raw[i+len(prefix):]
+				if j := strings.Index(rest, `"`); j >= 0 {
+					rest = rest[:j]
+				}
+				rest = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest), "."))
+				if rest != "" {
+					out = append(out, rest)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // fireGrantedCombatDamageTriggers pushes the attachment-granted
 // "whenever this creature deals combat damage to a player" triggers.
 func fireGrantedCombatDamageTriggers(gs *GameState, src *Permanent, amount, targetSeat int) {
-	for _, eff := range grantedCombatDamageEffects(gs, src) {
+	effs := grantedCombatDamageEffects(gs, src)
+	// Soulbond grants say "deals damage to an opponent": combat damage to
+	// an opponent of the creature's controller counts.
+	if targetSeat >= 0 && targetSeat != src.Controller {
+		effs = append(effs, soulbondGrantedOpponentDamageEffects(gs, src)...)
+	}
+	for _, eff := range effs {
 		trig := &gameast.Triggered{
 			Trigger: gameast.Trigger{Event: "deals_combat_damage"},
 			Effect:  &gameast.ModificationEffect{ModKind: "parsed_effect_residual", Args: []interface{}{eff}},
