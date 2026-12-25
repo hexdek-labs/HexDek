@@ -964,7 +964,7 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 	// Its own printed "This creature can't attack or block.", and "can't
 	// attack unless defending player controls ..." with no such opponent.
 	if self := selfCombatRestrictionsOf(gs, p); self.cantAttack ||
-		(self.attackOnlyIfDefenderControls != nil && gs != nil && len(filterAttackUnlessDefenders(gs, p, gs.LivingOpponents(p.Controller))) == 0) {
+		((self.attackOnlyIfDefenderControls != nil || len(self.attackGates) > 0) && gs != nil && len(filterAttackUnlessDefenders(gs, p, gs.LivingOpponents(p.Controller))) == 0) {
 		return false
 	}
 	if p.Power() <= 0 {
@@ -1575,7 +1575,10 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 		return false
 	}
 	// Its own printed "This creature can't block." (self_combat_restriction.go).
-	if selfCombatRestrictionsOf(gs, blocker).cantBlock {
+	// ... and its own "can't block creatures with <X>" / "can't block
+	// unless <condition>" (self_combat_gates.go, #1468).
+	if bself := selfCombatRestrictionsOf(gs, blocker); bself.cantBlock ||
+		(gs != nil && !blockerMayBlockAttacker(gs, bself, blocker, attacker)) {
 		return false
 	}
 	// #1322: "This creature can't block and can't be blocked" (Changeling

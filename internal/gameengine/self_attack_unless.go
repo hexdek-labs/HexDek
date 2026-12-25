@@ -88,7 +88,10 @@ func defenderObjectPred(word string) func(*Permanent) bool {
 
 // attackAllowedAgainst reports whether p may attack defender under its own
 // "can't attack unless defending player controls ..." static.
-func attackAllowedAgainst(gs *GameState, r selfCombatRestrictions, defender int) bool {
+func attackAllowedAgainst(gs *GameState, r selfCombatRestrictions, p *Permanent, defender int) bool {
+	if !attackGatesAllow(gs, r, p, defender) {
+		return false
+	}
 	if r.attackOnlyIfDefenderControls == nil {
 		return true
 	}
@@ -107,12 +110,12 @@ func attackAllowedAgainst(gs *GameState, r selfCombatRestrictions, defender int)
 // attack. Creatures without the restriction pass through unchanged.
 func filterAttackUnlessDefenders(gs *GameState, p *Permanent, opps []int) []int {
 	r := selfCombatRestrictionsOf(gs, p)
-	if r.attackOnlyIfDefenderControls == nil {
+	if r.attackOnlyIfDefenderControls == nil && len(r.attackGates) == 0 {
 		return opps
 	}
 	out := make([]int, 0, len(opps))
 	for _, d := range opps {
-		if attackAllowedAgainst(gs, r, d) {
+		if attackAllowedAgainst(gs, r, p, d) {
 			out = append(out, d)
 		}
 	}
