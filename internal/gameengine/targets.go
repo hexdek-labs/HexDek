@@ -87,6 +87,18 @@ func pickTargetIntentRaw(gs *GameState, src *Permanent, f gameast.Filter, harmfu
 		return ts
 	}
 
+	// "each opponent" / "each player" spelled in the BASE: several exporter
+	// rules emit Filter{base: each_opponent, quantifier: one} (Gruesome
+	// Fate, Netherborn Phalanx, Stronghold Discipline). The word "each" is
+	// in the base, so it is a fan-out like quantifier "each"; reading it
+	// as a single policy pick hit only one opponent in multiplayer.
+	if !f.Targeted {
+		switch f.Base {
+		case "each_opponent", "each opponent", "each_player", "each player":
+			return allPlayerTargets(gs, f, srcSeat)
+		}
+	}
+
 	// Fan-out quantifiers first. "all" is the parser's quantifier for
 	// untargeted mass effects ("untap all creatures", "destroy all
 	// artifacts", "creatures you control gain haste") — semantically
