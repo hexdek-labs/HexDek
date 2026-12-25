@@ -2076,6 +2076,11 @@ type Permanent struct {
 	// AttachedTo: for Auras/Equipment, the permanent this is attached to.
 	// nil for unattached permanents.
 	AttachedTo *Permanent
+	// DetachedFrom is the permanent this one was last attached to when
+	// that permanent left the battlefield (detachAll): the look-back an
+	// Equipment's "whenever equipped creature dies" needs (CR 603.10a),
+	// since it is already unattached when the dies event fires.
+	DetachedFrom *Permanent
 
 	// Modifications: buffs applied "until end of turn". Phase 8 will handle
 	// the full §613 layer stack; here we just accumulate until-EOT entries.
