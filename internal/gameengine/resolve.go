@@ -4018,7 +4018,23 @@ func reanimateLimit(gs *GameState, src *Permanent, q gameast.Filter) int {
 // reanimateOne returns one graveyard card to the battlefield under seat's
 // control. It reports whether the card arrived.
 func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.Reanimate) bool {
-	return reanimateFrom(gs, src, seat, seat, c, e.Destination == "battlefield_tapped")
+	if !reanimateFrom(gs, src, seat, seat, c, e.Destination == "battlefield_tapped") {
+		return false
+	}
+	// "They gain haste until end of turn" (Wake the Past; folded in by
+	// astload haste_rider.go). GrantedAbilities are cleared at cleanup.
+	for _, m := range e.WithModifications {
+		if m != "haste" {
+			continue
+		}
+		for _, p := range gs.Seats[seat].Battlefield {
+			if p != nil && p.Card == c {
+				p.GrantedAbilities = append(p.GrantedAbilities, "haste")
+				gs.InvalidateCharacteristicsCache()
+			}
+		}
+	}
+	return true
 }
 
 // ReanimateCardUnderControl puts card from fromSeat's graveyard onto the
