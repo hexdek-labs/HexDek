@@ -899,6 +899,10 @@ func PhaseIn(gs *GameState, p *Permanent) {
 			"rule": "702.26",
 		},
 	})
+	// "Whenever ... phases in" (King of the Oathbreakers).
+	defer FireCardTrigger(gs, "permanent_phased_in", map[string]interface{}{
+		"perm": p, "controller_seat": p.Controller,
+	})
 	// §702.26d — indirectly phased attachments phase in too.
 	for _, s := range gs.Seats {
 		if s == nil {
