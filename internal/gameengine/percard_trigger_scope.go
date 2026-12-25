@@ -160,6 +160,10 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 		if scope&perCardScopeOncePerAttack != 0 && atk.WasDeclaredAttacker() && firstDeclaredAttacker(gs, atk.Controller) != atk {
 			return true
 		}
+	case "cast":
+		if perCardCastSubjectMismatch(gs, perm, ctx) {
+			return true
+		}
 	case "die":
 		dying, _ := ctx["perm"].(*Permanent)
 		if dying != nil && scope&perCardScopeSelf != 0 && dying != perm {
