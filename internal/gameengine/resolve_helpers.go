@@ -5298,6 +5298,9 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// compound body ("draw a card, then transform this creature") stays
 	// unmatched and visible on the census rather than having half of it
 	// executed and reported as done. See residual_lifedraw_r179.go.
+	if resolveThatPlayerDiscardsAndResidual(gs, src, raw) {
+		return true
+	}
 	if resolveLifeDrawResidual(gs, src, raw) {
 		return true
 	}
