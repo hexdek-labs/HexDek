@@ -1182,6 +1182,14 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
+	// A placeholder spell (Reality Shift) announces the target its oracle
+	// text names, so its per_card handler finds it in item.Targets.
+	if !counterTargetsAnnounced && len(item.Targets) == 0 && altCostMeta["overloaded"] == nil {
+		if f, ok := placeholderSpellTargetFilter(card); ok {
+			item.Targets = AnnounceTargets(gs, &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner, Flags: map[string]int{}}, seatIdx, f)
+		}
+	}
+
 	if item.Targets == nil {
 		if counter := ExtractCounterSpellNode(item.Effect); counter != nil {
 			if target := findGenericCounterTarget(gs, seatIdx, counter.Target); target != nil {

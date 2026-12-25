@@ -2504,6 +2504,19 @@ func buildInstantCastableList(gs *gameengine.GameState, seatIdx int) []*gameengi
 		if !gameengine.CanPayMandatoryAdditionalCosts(gs, seatIdx, c) {
 			continue
 		}
+		// The same target gates as the main-phase list: a counterspell
+		// needs a spell, a spell that targets a spell or ability needs
+		// something on the stack (#1465 r5: Deflecting Swat cast in an end
+		// step with an empty stack), removal needs a creature.
+		if gameengine.CardHasCounterSpell(c) && !hasCounterableTarget(gs, seatIdx) {
+			continue
+		}
+		if spellNeedsStackTarget(c) && len(gs.Stack) == 0 {
+			continue
+		}
+		if needsTargetCreature(c) && !hasTargetCreature(gs, seatIdx) {
+			continue
+		}
 		out = append(out, c)
 	}
 	return out
@@ -2811,6 +2824,13 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 
 			// "Activate only once each turn" (CR 602.5b): already used.
 			if !gameengine.ActivationLimitAllows(gs, perm, idx) {
+				continue
+			}
+
+			// A required target with no legal choice (CR 602.2b): the
+			// engine rejects the activation, so don't offer it (#1465 r5:
+			// The Black Gate / Minas Morgul with no creature anywhere).
+			if !gameengine.ActivationTargetsAvailable(gs, seatIdx, perm, idx) {
 				continue
 			}
 
