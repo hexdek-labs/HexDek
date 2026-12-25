@@ -31,6 +31,10 @@ type selfCombatRestrictions struct {
 	cantBlock     bool
 	cantBeBlocked bool
 	cantAttack    bool
+	// blockedOnlyByAll: "can't be blocked unless all creatures defending
+	// player controls block it" (Tromokratis). A block is legal only when
+	// every creature the defending player controls blocks it.
+	blockedOnlyByAll bool
 }
 
 var selfRestrictionSubjects = []string{"this creature ", "~ ", "this permanent ", "this vehicle "}
@@ -87,6 +91,8 @@ func selfCombatRestrictionsOf(gs *GameState, p *Permanent) selfCombatRestriction
 				out.cantAttack, out.cantBlock = true, true
 			case "can't attack":
 				out.cantAttack = true
+			case "can't be blocked unless all creatures defending player controls block it":
+				out.blockedOnlyByAll = true
 			}
 			break
 		}

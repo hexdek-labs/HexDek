@@ -1346,6 +1346,12 @@ func DeclareBlockers(gs *GameState, attackers []*Permanent, defenderSeat int) ma
 			assigned = append(assigned, second)
 			used[second] = true
 		}
+		if !allDefendersBlockIfRequired(gs, defenderSeat, atk, assigned) {
+			for _, b := range assigned {
+				used[b] = false
+			}
+			continue
+		}
 		gs.Legality.ObserveBlockDeclaration(gs, defenderSeat, atk, assigned)
 		for _, b := range assigned {
 			commitBlock(b)
@@ -1420,6 +1426,9 @@ func DeclareBlockersMulti(gs *GameState, attackers []*Permanent) map[*Permanent]
 			out[k] = v
 		}
 	}
+	// Blocking flags just changed: "unless it's attacking or blocking"
+	// keyword grants (Tromokratis) read them through the layer system.
+	gs.InvalidateCharacteristicsCache()
 	return out
 }
 
@@ -1732,10 +1741,40 @@ func sanitizeDeclaredBlockers(gs *GameState, defenderSeat int, attacker *Permane
 		dropDeclaredBlocker(gs, defenderSeat, attacker, kept[0], "menace attacker blocked by exactly one creature", "702.111b")
 		kept = kept[:0]
 	}
+	if len(kept) > 0 && !allDefendersBlockIfRequired(gs, defenderSeat, attacker, kept) {
+		for _, b := range kept {
+			dropDeclaredBlocker(gs, defenderSeat, attacker, b, "attacker can't be blocked unless all creatures defending player controls block it", "509.1b")
+		}
+		kept = kept[:0]
+	}
 	if len(kept) == 0 {
 		return nil
 	}
 	return kept
+}
+
+// allDefendersBlockIfRequired reports whether a block of attacker by
+// blockers is legal under "can't be blocked unless all creatures defending
+// player controls block it" (Tromokratis): true when the attacker has no
+// such restriction, or when every creature the defending player controls
+// (tapped ones included) is among the blockers.
+func allDefendersBlockIfRequired(gs *GameState, defenderSeat int, attacker *Permanent, blockers []*Permanent) bool {
+	if !selfCombatRestrictionsOf(gs, attacker).blockedOnlyByAll {
+		return true
+	}
+	if gs == nil || defenderSeat < 0 || defenderSeat >= len(gs.Seats) || gs.Seats[defenderSeat] == nil {
+		return false
+	}
+	in := make(map[*Permanent]bool, len(blockers))
+	for _, b := range blockers {
+		in[b] = true
+	}
+	for _, p := range gs.Seats[defenderSeat].Battlefield {
+		if p != nil && !p.PhasedOut && p.IsCreature() && !in[p] {
+			return false
+		}
+	}
+	return true
 }
 
 func dropDeclaredBlocker(gs *GameState, defenderSeat int, attacker, b *Permanent, reason, rule string) {
