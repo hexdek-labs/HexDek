@@ -3096,6 +3096,9 @@ func ResolveStackTop(gs *GameState) {
 					"stack_id":  item.ID,
 				},
 			})
+		} else if reboundApplies(item) {
+			// Rule 702.88a — rebound (rebound.go).
+			exileWithRebound(gs, item)
 		} else if ShouldReturnToHandOnResolve(item) {
 			// CR §702.27a: if the buyback cost was paid, the spell
 			// returns to its OWNER's hand instead of the graveyard.

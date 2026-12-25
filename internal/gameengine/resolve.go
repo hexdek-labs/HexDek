@@ -1879,6 +1879,15 @@ func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	// Check if this is targeting a spell on the stack (e.g. Ashiok's Erasure).
 	base := normalizeBase(e.Target.Base)
+	// "Exile All Suns' Dawn." — an instant or sorcery exiling itself as
+	// part of its own resolution. The card is on the stack, not the
+	// battlefield, so the permanent path below did nothing and the spell
+	// went to the graveyard (tape r6 g503/g504). Route it to exile when
+	// it finishes resolving.
+	if base == "self" && markResolvingSpellExiled(gs, src) {
+		reportEffectOutcome(gs, true)
+		return
+	}
 	// r179 — success channel. Each early return below fires only when
 	// its sub-handler reported that it DID exile something, so each one
 	// reports success; the battlefield loop at the bottom reports
@@ -4539,4 +4548,25 @@ func counterFilterExcludesSelfFallback(f gameast.Filter) bool {
 		return true
 	}
 	return false
+}
+
+// markResolvingSpellExiled flags the resolving instant/sorcery whose card is
+// src's card to be exiled instead of going to the graveyard. It reports
+// whether it did.
+func markResolvingSpellExiled(gs *GameState, src *Permanent) bool {
+	if gs == nil || src == nil || src.Card == nil || len(gs.resolvingItems) == 0 {
+		return false
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil || it.Card != src.Card || it.IsCopy || permanentOnBattlefield(gs, src) {
+		return false
+	}
+	if !cardHasType(it.Card, "instant") && !cardHasType(it.Card, "sorcery") {
+		return false
+	}
+	if it.CostMeta == nil {
+		it.CostMeta = map[string]interface{}{}
+	}
+	it.CostMeta["exile_on_resolve"] = true
+	return true
 }
