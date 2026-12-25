@@ -50,7 +50,7 @@ func registerInvestigateConsumersR60(r *Registry) {
 	r.OnTrigger("Bygone Bishop", "creature_spell_cast", bygoneBishopCreatureCast)
 	r.OnTrigger("Trail of Evidence", "instant_or_sorcery_cast", trailOfEvidenceCast)
 	r.OnTrigger("Tireless Tracker", "permanent_etb", tirelessTrackerLandETB)
-	r.OnTrigger("Ongoing Investigation", "combat_damage_player", ongoingInvestigationCombatDamage)
+	onCreaturesYouControlDealCombatDamageToAPlayer(r, "Ongoing Investigation", ongoingInvestigationCombatDamage)
 	// Listener.
 	r.OnTrigger("Erdwal Illuminator", "investigate", erdwalIlluminatorInvestigate)
 	// Clue payoff (sacrifice listener).
@@ -293,16 +293,6 @@ func ongoingInvestigationCombatDamage(gs *gameengine.GameState, perm *gameengine
 		// Fall back to "target_seat" for older ctx shapes.
 		defenderSeat, _ = ctx["target_seat"].(int)
 	}
-	// Per-turn, per-defender dedupe.
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	key := "ongoing_invest_fired_" + intToShort(defenderSeat) + "_t"
-	if perm.Flags[key] == gs.Turn+1 {
-		return
-	}
-	perm.Flags[key] = gs.Turn + 1
-
 	runInvestigate(gs, perm, perm.Controller, 1)
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":     perm.Controller,

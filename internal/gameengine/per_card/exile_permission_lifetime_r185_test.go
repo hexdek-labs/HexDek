@@ -35,9 +35,7 @@ func TestExileGrant_OutlivesSourceAndEndsWhenCardLeaves(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			gs := lifetimeGame(t)
 			src := stampCreaturePT(addPerm(gs, 0, name, "creature", "legendary"), 2, 2)
-			gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-				"source_seat": 0, "defender_seat": 1, "target_seat": 1,
-			})
+			fireCombatDamageStep(gs, cdHit(0, 1))
 			gameengine.DrainStack(gs)
 			card := exiledWithGrant(gs)
 			if card == nil {

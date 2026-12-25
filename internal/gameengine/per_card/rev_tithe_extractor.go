@@ -1,8 +1,6 @@
 package per_card
 
 import (
-	"fmt"
-
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
@@ -23,16 +21,10 @@ import (
 // ability ("Whenever you attack ... deathtouch") is the separate
 // you-attack bucket and is intentionally left to that dispatch path.
 //
-// Firing cardinality (CR §510.4): all combat damage is simultaneous, so
-// this trigger fires EXACTLY ONCE per damaged player regardless of how
-// many of your creatures connect. The engine fires combat_damage_player
-// once per (attacker, defending player) pair (combat.go
-// fireCombatDamageTriggers, called per damaging creature), so a naive
-// handler would mint one Treasure + one impulse-exile PER attacker —
-// three creatures into one player would wrongly yield three Treasures and
-// three exiles. We dedupe per (defender, turn) so the batch resolves once
-// per damaged player, mirroring Gonti, Canny Acquisitor's identical
-// "one or more creatures ... deal combat damage" wording.
+// Firing cardinality: all combat damage in a step is dealt at once (CR
+// 510.2), so this triggers once per damaged player per combat damage
+// step, however many of your creatures connect. It is queued from the
+// step event (group_combat_damage.go), not per creature.
 
 func init() {
 	registerRevTitheExtractor(Global())
@@ -43,7 +35,7 @@ func registerRevTitheExtractor(r *Registry) {
 	if r == nil {
 		return
 	}
-	r.OnTrigger("Rev, Tithe Extractor", "combat_damage_player", revTitheExtractorCombatDamage)
+	onCreaturesYouControlDealCombatDamageToAPlayer(r, "Rev, Tithe Extractor", revTitheExtractorCombatDamage)
 }
 
 func revTitheExtractorCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -66,18 +58,6 @@ func revTitheExtractorCombatDamage(gs *gameengine.GameState, perm *gameengine.Pe
 	if defender == nil || defender.Lost {
 		return
 	}
-
-	// De-dupe per (defender, turn): "one or more creatures you control
-	// deal combat damage to a player" fires once per damaged player per
-	// combat damage step, not once per attacker (CR §510.4).
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	dedupe := fmt.Sprintf("rev_dmg_d%d_t%d", defenderSeat, gs.Turn+1)
-	if perm.Flags[dedupe] == 1 {
-		return
-	}
-	perm.Flags[dedupe] = 1
 
 	// "create a Treasure token" — one per damaged player per combat.
 	gameengine.CreateTreasureToken(gs, perm.Controller)

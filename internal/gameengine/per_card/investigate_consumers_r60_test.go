@@ -291,12 +291,7 @@ func TestOngoingInvestigation_InvestigatesOnCombatDamageToPlayer(t *testing.T) {
 	gs := newGame(t, 2)
 	addPerm(gs, 0, "Ongoing Investigation", "enchantment")
 
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat":   0,
-		"source_card":   "Llanowar Elves",
-		"defender_seat": 1,
-		"amount":        2,
-	})
+	fireCombatDamageStep(gs, cdHit(0, 1))
 
 	if countClues(gs, 0) != 1 {
 		t.Errorf("expected 1 Clue from Ongoing Investigation; got %d", countClues(gs, 0))
@@ -310,17 +305,15 @@ func TestOngoingInvestigation_DedupesAcrossMultipleCreaturesSameDefender(t *test
 	// Two of your creatures both hit the same opponent this combat. Oracle
 	// says "one or more creatures ... deal combat damage to a player" — fires
 	// ONCE per defender per combat, not per attacker.
-	for i := 0; i < 3; i++ {
-		gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-			"source_seat":   0,
-			"source_card":   "Attacker",
-			"defender_seat": 1,
-			"amount":        2,
-		})
-	}
+	fireCombatDamageStep(gs, cdHit(0, 1), cdHit(0, 1), cdHit(0, 1))
 
 	if countClues(gs, 0) != 1 {
-		t.Errorf("expected exactly 1 Clue per defender per turn; got %d", countClues(gs, 0))
+		t.Errorf("expected exactly 1 Clue per defender per step; got %d", countClues(gs, 0))
+	}
+	// A second combat damage step (another combat) triggers again.
+	fireCombatDamageStep(gs, cdHit(0, 1))
+	if countClues(gs, 0) != 2 {
+		t.Errorf("a second combat damage step should investigate again; got %d", countClues(gs, 0))
 	}
 }
 
@@ -330,12 +323,7 @@ func TestOngoingInvestigation_IgnoresOpponentDamage(t *testing.T) {
 
 	// Opponent attacks us — source_seat is THEM. Ongoing Investigation
 	// triggers only on YOUR creatures' combat damage.
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat":   1,
-		"source_card":   "Opp Creature",
-		"defender_seat": 0,
-		"amount":        2,
-	})
+	fireCombatDamageStep(gs, cdHit(1, 0))
 
 	if countClues(gs, 0) != 0 {
 		t.Errorf("opp damage must not trigger; got %d clues", countClues(gs, 0))

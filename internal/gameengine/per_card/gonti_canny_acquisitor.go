@@ -1,8 +1,6 @@
 package per_card
 
 import (
-	"fmt"
-
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
@@ -34,7 +32,7 @@ import (
 // downstream consumers but is not separately enforced here — the engine
 // treats ZoneCastPermission casts as cost-flexible enough for AI play.
 func registerGontiCannyAcquisitor(r *Registry) {
-	r.OnTrigger("Gonti, Canny Acquisitor", "combat_damage_player", gontiCombatDamage)
+	onCreaturesYouControlDealCombatDamageToAPlayer(r, "Gonti, Canny Acquisitor", gontiCombatDamage)
 }
 
 func gontiCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -54,18 +52,6 @@ func gontiCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	if defender == nil || defender.Lost {
 		return
 	}
-
-	// De-dupe per (defender, turn) — "one or more creatures... deal
-	// combat damage to a player" is one trigger per damaged player per
-	// combat damage step.
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	dedupe := fmt.Sprintf("gonti_dmg_d%d_t%d", defenderSeat, gs.Turn+1)
-	if perm.Flags[dedupe] == 1 {
-		return
-	}
-	perm.Flags[dedupe] = 1
 
 	if len(defender.Library) == 0 {
 		emitFail(gs, slug, perm.Card.DisplayName(), "library_empty", map[string]interface{}{

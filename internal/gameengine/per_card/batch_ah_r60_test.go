@@ -163,15 +163,12 @@ func TestGrimHireling_CombatDamageCreatesTreasure(t *testing.T) {
 
 	beforeTokens := countTreasuresAH(gs, 0)
 
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat":   0,
-		"defender_seat": 1,
-		"amount":        4,
-	})
+	// Two creatures connect with the same player: one trigger, two Treasures.
+	fireCombatDamageStep(gs, cdHit(0, 1), cdHit(0, 1))
 
 	afterTokens := countTreasuresAH(gs, 0)
-	if afterTokens-beforeTokens != 1 {
-		t.Errorf("Grim Hireling should create 1 Treasure per damage event, got delta %d", afterTokens-beforeTokens)
+	if afterTokens-beforeTokens != 2 {
+		t.Errorf("Grim Hireling creates two Treasures once per damaged player, got delta %d", afterTokens-beforeTokens)
 	}
 }
 
@@ -179,11 +176,7 @@ func TestGrimHireling_OpponentDamageDoesNotCreateTreasure(t *testing.T) {
 	gs := newGame(t, 2)
 	addPerm(gs, 0, "Grim Hireling", "creature", "legendary")
 
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat":   1, // opponent dealing damage — Grim is on seat 0
-		"defender_seat": 0,
-		"amount":        4,
-	})
+	fireCombatDamageStep(gs, cdHit(1, 0)) // opponent's creature hits Grim's controller
 
 	if countTreasuresAH(gs, 0) != 0 {
 		t.Errorf("Grim Hireling must only trigger on OUR creatures' combat damage")
