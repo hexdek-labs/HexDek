@@ -2157,6 +2157,11 @@ type Permanent struct {
 	// cost reducers. A new object (blink, copy) makes its own choice.
 	ChosenCreatureType string
 
+	// ChosenCardType is the lowercase card type named by this permanent's
+	// "choose a card type" ability (Serra's Emissary). Empty when none was
+	// made. See chosen_card_type.go.
+	ChosenCardType string
+
 	// ChosenColor is the WUBRG letter named by this permanent's "choose a
 	// color" ability (the Baldur's Gate lands). Empty when none was made.
 	ChosenColor string

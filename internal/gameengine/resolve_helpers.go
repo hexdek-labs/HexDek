@@ -2780,6 +2780,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// reader yet and stay visible as gaps.
 		if strings.EqualFold(modArgString(e.Args, 0), "color") {
 			resolveChooseColor(gs, src)
+		} else if strings.EqualFold(modArgString(e.Args, 0), "type") && strings.EqualFold(modArgString(e.Args, 1), "card") {
+			resolveChooseCardType(gs, src) // chosen_card_type.go
+		} else if strings.EqualFold(modArgString(e.Args, 0), "type") && strings.EqualFold(modArgString(e.Args, 1), "creature") {
+			resolveChooseCreatureType(gs, src)
 		} else {
 			resolveModificationGap(gs, src, e)
 		}
