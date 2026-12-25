@@ -1,6 +1,72 @@
 package gameengine
 
-import "github.com/hexdek/hexdek/internal/gameast"
+import (
+	"regexp"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// reChooseNGraveyardCreatures is the exporter's "choose-n-gy-creatures"
+// sentence: "choose two target creature cards in your graveyard"
+// (Victimize, Sinister Waltz).
+var reChooseNGraveyardCreatures = regexp.MustCompile(`^choose (a|one|two|three|four|five|\d+) target creature cards? in your graveyards?$`)
+
+// chosenGraveyardCreatureTargetsExist: a spell that chooses N target
+// creature cards in its caster's graveyard needs N of them to be cast
+// (CR 601.2c; #1507: Victimize was cast with one creature card, or none).
+func chosenGraveyardCreatureTargetsExist(gs *GameState, seatIdx int, card *Card) bool {
+	if gs == nil || card == nil || card.AST == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return true
+	}
+	for _, ab := range card.AST.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil || st.Modification.ModKind != "choose-n-gy-creatures" {
+			continue
+		}
+		m := reChooseNGraveyardCreatures.FindStringSubmatch(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(st.Raw)), "."))
+		if m == nil {
+			continue
+		}
+		need, ok := chooseCountWord(m[1])
+		if !ok || need <= 0 {
+			continue
+		}
+		have := 0
+		for _, c := range gs.Seats[seatIdx].Graveyard {
+			if c != nil && cardHasType(c, "creature") {
+				have++
+			}
+		}
+		if have < need {
+			return false
+		}
+	}
+	return true
+}
+
+func chooseCountWord(w string) (int, bool) {
+	switch w {
+	case "a", "one":
+		return 1, true
+	case "two":
+		return 2, true
+	case "three":
+		return 3, true
+	case "four":
+		return 4, true
+	case "five":
+		return 5, true
+	}
+	n := 0
+	for _, r := range w {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n, n > 0
+}
 
 // cast_target_gate.go — #1291: a spell that requires a target can't be
 // cast without one.
@@ -22,6 +88,9 @@ func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameas
 	// A placeholder spell's target lives only in its oracle text
 	// (placeholder_targets.go: Reality Shift, Distortion Strike).
 	if f, ok := placeholderSpellTargetFilter(card); ok && !hasLegalCastTarget(gs, seatIdx, card, f) {
+		return false
+	}
+	if !chosenGraveyardCreatureTargetsExist(gs, seatIdx, card) {
 		return false
 	}
 	if eff == nil {
