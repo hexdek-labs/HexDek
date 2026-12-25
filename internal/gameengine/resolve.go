@@ -4133,6 +4133,9 @@ func resolveLookAt(gs *GameState, src *Permanent, e *gameast.LookAt) {
 
 func resolveReveal(gs *GameState, src *Permanent, e *gameast.Reveal) {
 	count, _ := evalNumber(gs, src, &e.Count)
+	if e.Source == "top_of_library" && count > 0 {
+		gs.lastRevealTop = count // pile_split.go
+	}
 	gs.LogEvent(Event{
 		Kind:   "reveal",
 		Seat:   controllerSeat(src),

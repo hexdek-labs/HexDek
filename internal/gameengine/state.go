@@ -276,6 +276,12 @@ type GameState struct {
 	// Resolvers write here when there isn't a dedicated field yet.
 	Flags map[string]int
 
+	// lastRevealTop / pileMode carry a "reveal the top N cards ... two
+	// piles" spell from its Reveal sentence to its pile distribution
+	// (pile_split.go). 0 means nothing pending.
+	lastRevealTop int
+	pileMode      int
+
 	// lastDieRoll is the result of the most recent roll_die effect,
 	// held for the d20 result table that follows it in the same
 	// resolution (roll_table.go, #1428). 0 means no roll is pending.
