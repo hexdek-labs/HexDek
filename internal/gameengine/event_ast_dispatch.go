@@ -226,10 +226,47 @@ func FireDrawCardASTTriggers(gs *GameState, drawerSeat int) {
 				if !ok || trig.Effect == nil {
 					continue
 				}
+				raw := strings.ToLower(trig.Raw)
+				// "whenever you draw your second card each turn" (54
+				// cards, filed under you_whenever), "whenever an opponent
+				// draws their second card each turn" (Gleaming Splendor;
+				// tape r7 g602) and "whenever a player draws their second
+				// card each turn" carry three different event names and
+				// none of them reached any dispatcher: match the wording,
+				// on the drawer's second draw this turn.
+				if who, ok := secondDrawTriggerWho(raw); ok {
+					if gs.Seats[drawerSeat].Turn.CardsDrawn != 2 {
+						continue
+					}
+					switch who {
+					case "you":
+						if p.Controller != drawerSeat {
+							continue
+						}
+					case "opponent":
+						if p.Controller == drawerSeat {
+							continue
+						}
+					}
+					if HasTriggerHook != nil && HasTriggerHook(p.Card.DisplayName(), "card_drawn") {
+						continue
+					}
+					if p.PhasedOut || IsFaceDown(p) || gs.HasLostAllAbilities(p) {
+						continue
+					}
+					gs.LogEvent(Event{
+						Kind: "trigger_fires", Seat: p.Controller,
+						Source: p.Card.DisplayName(),
+						Details: map[string]interface{}{
+							"event": "second_card_drawn", "rule": "603.2",
+						},
+					})
+					PushTriggeredAbilityNode(gs, p, trig)
+					continue
+				}
 				if !EventEquals(trig.Trigger.Event, "card_drawn") {
 					continue
 				}
-				raw := strings.ToLower(trig.Raw)
 				// CR §614.6 "except the first ... in each draw step" rider is
 				// dropped by the parser (Orcish Bowmasters class) — fail closed.
 				// "your second/third card each turn" is the distinct you_whenever
@@ -482,4 +519,18 @@ func FireCommitCrimeASTTriggers(gs *GameState, seat int) {
 			PushTriggeredAbilityNode(gs, p, trig)
 		}
 	}
+}
+
+// secondDrawTriggerWho recognises the "second card each turn" draw
+// triggers and says whose draw they watch: "you", "opponent" or "any".
+func secondDrawTriggerWho(raw string) (string, bool) {
+	switch {
+	case strings.HasPrefix(raw, "whenever you draw your second card each turn,"):
+		return "you", true
+	case strings.HasPrefix(raw, "whenever an opponent draws their second card each turn,"):
+		return "opponent", true
+	case strings.HasPrefix(raw, "whenever a player draws their second card each turn,"):
+		return "any", true
+	}
+	return "", false
 }
