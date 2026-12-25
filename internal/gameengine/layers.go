@@ -2816,6 +2816,41 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 				return t != src && t.Controller == src.Controller
 			})
 
+		case "each_other_typed_creature_anthem":
+			// Howlpack Alpha, Skeleton Crew, Sporecrown Thallid, Kaheera
+			// (tape r7 g603: Howlpack Alpha's Wolves and Werewolves never
+			// got +1/+1). Only the P/T half is registered here.
+			if types := eachOtherTypedAnthemTypes(st.Raw); len(types) > 0 {
+				pow, tough := extractPT(mod.Args, 1, 1)
+				src := p
+				// The type test reads the layer chars handed to ApplyFn (as
+				// registerChosenTypeAnthem does), never re-entering the
+				// layer system from the predicate.
+				gs.RegisterContinuousEffect(&ContinuousEffect{
+					Layer: LayerPT, Sublayer: "c",
+					Timestamp:      src.Timestamp,
+					SourcePerm:     src,
+					SourceCardName: src.Card.DisplayName(),
+					ControllerSeat: src.Controller,
+					HandlerID:      layerHandlerKey("ast-each-other-typed", src),
+					Predicate: func(_ *GameState, t *Permanent) bool {
+						return t != nil && t != src && t.Controller == src.Controller
+					},
+					ApplyFn: func(_ *GameState, perm *Permanent, chars *Characteristics) {
+						if !charsHaveType(chars.Types, "creature") {
+							return
+						}
+						for _, ty := range types {
+							if permHasCreatureType(perm, chars, ty) {
+								chars.Power += pow
+								chars.Toughness += tough
+								return
+							}
+						}
+					},
+				})
+			}
+
 		case "your_creatures_anthem_bare":
 			pow, tough := extractPT(mod.Args, 1, 1)
 			src := p
@@ -3243,4 +3278,29 @@ func RegisterTarmogoyf(gs *GameState, p *Permanent) {
 			pow := len(seen)
 			return pow, pow + 1
 		})
+}
+
+// eachOtherTypedAnthemTypes reads the creature types of "each other
+// creature you control that's a <t1>, <t2>, or <t3> gets ..." (articles
+// dropped). nil when the sentence doesn't have that shape.
+func eachOtherTypedAnthemTypes(raw string) []string {
+	r := strings.ToLower(raw)
+	i := strings.Index(r, "that's ")
+	j := strings.Index(r, " gets ")
+	if i < 0 || j < i {
+		return nil
+	}
+	list := r[i+len("that's ") : j]
+	list = strings.ReplaceAll(list, ", or ", ", ")
+	list = strings.ReplaceAll(list, " or ", ", ")
+	var out []string
+	for _, w := range strings.Split(list, ",") {
+		w = strings.TrimSpace(w)
+		w = strings.TrimPrefix(strings.TrimPrefix(w, "an "), "a ")
+		if w == "" || strings.Contains(w, " ") {
+			return nil
+		}
+		out = append(out, w)
+	}
+	return out
 }
