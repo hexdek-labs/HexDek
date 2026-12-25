@@ -2241,6 +2241,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 						FirePermanentETBTriggers(gs, p)
 					}
 				}
+			case strings.Contains(argText, "from your graveyard on the bottom of your library") ||
+				strings.Contains(argText, "from your graveyard on top of your library"):
+				// Graveyard to library, the reverse of the mill branch below
+				// (tape r7 g601: Bow of Nylea's "put up to four target
+				// cards from your graveyard on the bottom of your library"
+				// milled a card instead).
+				putGraveyardCardsIntoLibrary(gs, seat, argText)
 			case containsIgnoreCase(argText, "graveyard"):
 				// Put top of library into graveyard (e.g. "put that card
 				// into your graveyard").
@@ -5856,4 +5863,29 @@ func phaseOutReferents(gs *GameState, src *Permanent, args []interface{}) []*Per
 		}
 	}
 	return out
+}
+
+// putGraveyardCardsIntoLibrary moves up to N of seat's graveyard cards to
+// the bottom (or top) of its library: "put up to four target cards from
+// your graveyard on the bottom of your library" (Bow of Nylea), "put
+// another target card from your graveyard on top of your library". The
+// oldest graveyard cards go first.
+func putGraveyardCardsIntoLibrary(gs *GameState, seat int, text string) {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return
+	}
+	n := 1
+	for w, v := range map[string]int{"up to two": 2, "up to three": 3, "up to four": 4, "up to five": 5} {
+		if strings.Contains(text, w) {
+			n = v
+		}
+	}
+	to := "library_bottom"
+	if strings.Contains(text, "on top of your library") {
+		to = "library_top"
+	}
+	s := gs.Seats[seat]
+	for moved := 0; moved < n && len(s.Graveyard) > 0; moved++ {
+		MoveCard(gs, s.Graveyard[0], seat, "graveyard", to, "put_effect")
+	}
 }
