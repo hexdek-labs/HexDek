@@ -426,6 +426,7 @@ func ScanExpiredDurations(gs *GameState, phase, step string) {
 	// decision or invariant check observes it. Uses grantIsLeaked semantics so
 	// in-window grants are never reaped early.
 	SweepLeakedZoneCastGrants(gs)
+	expireCastBans(gs, step)
 
 	// 1) Continuous effects — gs.ContinuousEffects.
 	if len(gs.ContinuousEffects) > 0 {

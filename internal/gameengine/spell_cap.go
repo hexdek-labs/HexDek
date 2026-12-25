@@ -81,6 +81,9 @@ func SpellCapBlocksCast(gs *GameState, seatIdx int, card *Card) (bool, string) {
 	if !CastTimingRestrictionOK(gs, seatIdx, card) {
 		return true, "cast_timing_restriction"
 	}
+	if blocked, src := castBanBlocks(gs, seatIdx, card); blocked {
+		return true, src
+	}
 	caps := activeSpellCaps(gs)
 	if len(caps) == 0 {
 		return false, ""
