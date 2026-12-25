@@ -103,7 +103,7 @@ func cardHasObserverETBCandidate(c *Card) bool {
 		if trig == nil || trig.Effect == nil {
 			continue
 		}
-		if landfall || EventEquals(trig.Trigger.Event, "etb") {
+		if landfall || isObserverETBEvent(trig) {
 			v = true
 			break
 		}
@@ -172,7 +172,7 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 						continue
 					}
 				} else {
-					if !EventEquals(trig.Trigger.Event, "etb") {
+					if !isObserverETBEvent(trig) {
 						continue
 					}
 
@@ -585,4 +585,24 @@ func matchesActorFilter(card *Card, base string) bool {
 	}
 
 	return cardHasType(card, clean)
+}
+
+// isObserverETBEvent: the trigger watches permanents entering. Besides the
+// etb family this is "whenever a token you control enters", which the
+// exporter files under token_event (Junk Winder; tape r7 g605: it never
+// triggered across Clue, Treasure, Food and Gremlin tokens). The
+// token_event wordings about tokens leaving stay out. The subject matcher
+// (etb_subject_scope.go) then checks "a token you control".
+func isObserverETBEvent(trig *gameast.Triggered) bool {
+	if trig == nil {
+		return false
+	}
+	if EventEquals(trig.Trigger.Event, "etb") {
+		return true
+	}
+	if !strings.EqualFold(strings.TrimSpace(trig.Trigger.Event), "token_event") {
+		return false
+	}
+	raw := strings.ToLower(trig.Raw)
+	return strings.Contains(raw, "you control enters") || strings.Contains(raw, "you control enter,")
 }
