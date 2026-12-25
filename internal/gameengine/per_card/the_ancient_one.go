@@ -17,13 +17,9 @@ import (
 //	  this way, target player mills cards equal to its mana value.
 //
 // Implementation (R49 stub port — batch A):
-//   - Descend 8 attack/block restriction: ETB + upkeep + combat_begin +
-//     end_step refresh perm.Flags["cant_attack"] / ["cant_block"] based
-//     on a live count of permanent cards in the controller's graveyard
-//     (creature/artifact/enchantment/land/planeswalker/battle). When
-//     the count is ≥ 8 both flags are cleared; otherwise both are set.
-//     This piggybacks on the engine's standard combat-restriction flag
-//     pipeline rather than introducing a Descend-specific code path.
+//   - Descend 8 attack/block restriction: enforced live by the engine
+//     from the printed static (self_combat_restriction.go). ETB + upkeep
+//     + combat_begin + end_step only record the gate state.
 //   - Activated ability: {2}{U}{B} loot, then trigger a targeted mill
 //     for the discarded card's mana value.
 func registerTheAncientOne(r *Registry) {
@@ -56,19 +52,19 @@ func theAncientOneRefreshRestriction(gs *gameengine.GameState, perm *gameengine.
 	theAncientOneApplyDescendGate(gs, perm)
 }
 
+// theAncientOneApplyDescendGate records whether Descend 8 currently
+// restricts it. The restriction itself is enforced live by the engine from
+// the printed static (self_combat_restriction.go); the old cant_attack /
+// cant_block flags went stale between refreshes, and cant_attack was never
+// read, so it attacked with three permanent cards in the graveyard (#1399).
 func theAncientOneApplyDescendGate(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	if perm.Flags == nil {
 		perm.Flags = map[string]int{}
 	}
-	count := theAncientOnePermanentCardsInYard(gs, perm.Controller)
-	if count >= 8 {
-		delete(perm.Flags, "cant_attack")
-		delete(perm.Flags, "cant_block")
+	if theAncientOnePermanentCardsInYard(gs, perm.Controller) >= 8 {
 		perm.Flags["descend_8_attack_block_restriction"] = 0
 		return
 	}
-	perm.Flags["cant_attack"] = 1
-	perm.Flags["cant_block"] = 1
 	perm.Flags["descend_8_attack_block_restriction"] = 1
 }
 

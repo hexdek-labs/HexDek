@@ -248,7 +248,8 @@ func TestStubsBatchA_LyseHext_NoncreatureSpellsCostOneLess(t *testing.T) {
 	}
 }
 
-// 8. The Ancient One — descend 8 gate toggles cant_attack / cant_block.
+// 8. The Ancient One — the descend 8 gate is recorded (the engine enforces
+// it live from the printed static).
 func TestStubsBatchA_TheAncientOne_DescendGateLocksUnderEight(t *testing.T) {
 	gs := newGame(t, 2)
 	ancient := addPerm(gs, 0, "The Ancient One", "creature", "legendary")
@@ -260,8 +261,8 @@ func TestStubsBatchA_TheAncientOne_DescendGateLocksUnderEight(t *testing.T) {
 	)
 
 	gameengine.InvokeETBHook(gs, ancient)
-	if ancient.Flags["cant_attack"] != 1 || ancient.Flags["cant_block"] != 1 {
-		t.Errorf("expected cant_attack/cant_block set when yard<8, got %v", ancient.Flags)
+	if ancient.Flags["descend_8_attack_block_restriction"] != 1 {
+		t.Errorf("expected the descend gate recorded when yard<8, got %v", ancient.Flags)
 	}
 }
 
@@ -275,8 +276,8 @@ func TestStubsBatchA_TheAncientOne_DescendGateUnlocksAtEight(t *testing.T) {
 	}
 
 	gameengine.InvokeETBHook(gs, ancient)
-	if ancient.Flags["cant_attack"] != 0 || ancient.Flags["cant_block"] != 0 {
-		t.Errorf("expected cant_attack/cant_block cleared when yard>=8, got %v", ancient.Flags)
+	if ancient.Flags["descend_8_attack_block_restriction"] != 0 {
+		t.Errorf("expected the descend gate cleared when yard>=8, got %v", ancient.Flags)
 	}
 }
 
