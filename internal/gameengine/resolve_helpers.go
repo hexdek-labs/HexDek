@@ -5361,6 +5361,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// "Mill three cards. Then you may pay {1} and 3 life. If you do, put a
+	// card from among those cards into your hand" (Ripples of Undeath;
+	// residual_mill_pay_return.go). Ahead of the plain mill arms.
+	if resolveMillPayReturnResidual(gs, src, raw) {
+		return true
+	}
 	// parsed_tail:each_player_mill — "each {player|opponent} mills N cards".
 	if EachPlayerMillFromTail(gs, src, raw) {
 		return true
