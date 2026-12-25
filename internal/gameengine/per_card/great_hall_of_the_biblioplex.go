@@ -15,23 +15,49 @@ import (
 //	with "Whenever you cast an instant or sorcery spell, this creature
 //	gets +1/+0 until end of turn." It's still a land.
 //
-// Implementation (Muninn gap #8 — 111K hits):
-//   - abilityIdx 0 ({T}: Add {C}) is handled by the generic AST land
-//     tap-for-mana pipeline; we no-op so the generic path runs.
-//   - abilityIdx 1 ({T}, Pay 1 life: any color, instant/sorcery only):
-//     tap, lose 1 life, add 1 mana to the pool. The "spend only on
-//     instant or sorcery" restriction is typed-mana enforcement that
-//     the untyped ManaPool can't model; emitPartial.
-//   - abilityIdx 2 ({5}: become 2/4 Wizard with cast-trigger pump):
-//     pay {5}, then emit a partial. Permanent-level type overlays
-//     ("becomes a 2/4 Wizard creature") require the Phase 8 layers
-//     pass that's not yet implemented (see state.go:1042-1051's MVP
-//     note), so we don't mutate the Card's Types slice — that would
-//     pollute every copy of the land. The animation is logged but
-//     not realised on the battlefield; downstream tooling can pick up
-//     the slug for future engine work.
+// Implementation (Muninn gap #8, 111K hits). Ability indices are the
+// AST's: 0 = {T}: Add {C}; 1 = {T}, Pay 1 life: any colour; 2 is the
+// "spend this mana only ..." Static; 3 = the {5} animation.
+//   - 0: handled by the generic land tap-for-mana pipeline; no-op.
+//   - 1: tap, lose 1 life, add 1 mana. The instant/sorcery spend
+//     restriction is not modelled (emitPartial).
+//   - 3: the {5} is paid by ActivateAbility. If the land isn't a
+//     creature, it becomes a 2/4 Wizard creature that is still a land,
+//     with no duration (until it leaves the battlefield), and gains the
+//     quoted cast trigger. The handler owns this ability's effect, so
+//     the AST conditional_effect (which the generic path can't resolve)
+//     doesn't also run.
+//
+// This handler used to key the animation on index 2 (the Static), so a
+// real activation (index 3) hit the default arm, the AST half flagged a
+// parser gap, and the land never animated.
 func registerGreatHallOfTheBiblioplex(r *Registry) {
 	r.OnActivated("Great Hall of the Biblioplex", greatHallOfTheBiblioplexActivated)
+	r.OwnsActivatedEffect("Great Hall of the Biblioplex", greatHallAnimateIdx)
+	r.OnTrigger("Great Hall of the Biblioplex", "instant_or_sorcery_cast", greatHallCastPump)
+}
+
+const (
+	greatHallAnimateIdx = 3
+	greatHallAnimFlag   = "biblioplex_animated"
+)
+
+// greatHallCastPump is the granted "Whenever you cast an instant or
+// sorcery spell, this creature gets +1/+0 until end of turn."
+func greatHallCastPump(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	if gs == nil || perm == nil || perm.Card == nil || ctx == nil {
+		return
+	}
+	if perm.Flags == nil || perm.Flags[greatHallAnimFlag] == 0 || !gs.HasTypeOf(perm, "creature") {
+		return
+	}
+	if casterSeat, _ := ctx["caster_seat"].(int); casterSeat != perm.Controller {
+		return
+	}
+	pumpUntilEOT(gs, perm, 1, 0)
+	emit(gs, "biblioplex_cast_pump", perm.Card.DisplayName(), map[string]interface{}{
+		"seat": perm.Controller,
+	})
 }
 
 func greatHallOfTheBiblioplexActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -63,49 +89,35 @@ func greatHallOfTheBiblioplexActivated(gs *gameengine.GameState, src *gameengine
 		s.ManaPool++
 		gameengine.SyncManaAfterSpend(s)
 		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-			"seat":     seat,
-			"life_paid": 1,
+			"seat":       seat,
+			"life_paid":  1,
 			"mana_added": 1,
 		})
 		emitPartial(gs, slug, src.Card.DisplayName(),
 			"spend_only_on_instant_or_sorcery_typed_mana_restriction_unmodeled")
 
-	case 2:
+	case greatHallAnimateIdx:
 		const slug = "biblioplex_animate_wizard"
-		if s.ManaPool < 5 {
-			emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
-				"seat":      seat,
-				"mana_pool": s.ManaPool,
-			})
-			return
-		}
-		if src.IsCreature() {
+		if gs.HasTypeOf(src, "creature") {
 			emitFail(gs, slug, src.Card.DisplayName(), "already_a_creature", nil)
 			return
 		}
-		s.ManaPool -= 5
-		gameengine.SyncManaAfterSpend(s)
-		// R54 layer-7b port: register the becomes-2/4-Wizard-creature
-		// continuous effect chain. Layer 4 adds "creature" + "wizard"
-		// types in addition to land; Layer 7b sets base P/T to 2/4.
-		// Duration is "until_source_leaves" — printed text doesn't
-		// limit to end of turn, so the animation persists until Great
-		// Hall leaves the battlefield (UnregisterContinuousEffectsForPermanent
-		// auto-cleans then).
+		// Layer 4 adds creature + Wizard (still a land); layer 7b sets
+		// base P/T 2/4. No printed duration: it lasts until the land
+		// leaves the battlefield.
 		gameengine.RegisterAddTypes(gs, src, []string{"creature", "wizard"},
 			gameengine.DurationUntilSourceLeaves, src.Card.DisplayName(), "biblioplex_animate")
 		gameengine.RegisterSetPT(gs, src, 2, 4,
 			gameengine.DurationUntilSourceLeaves, src.Card.DisplayName(), "biblioplex_animate")
+		if src.Flags == nil {
+			src.Flags = map[string]int{}
+		}
+		src.Flags[greatHallAnimFlag] = 1
 		gs.InvalidateCharacteristicsCache()
 		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-			"seat":      seat,
-			"cost":      5,
-			"animated":  "2/4 Wizard creature (still a land)",
-			"layer_4":   []string{"creature", "wizard"},
-			"layer_7b":  [2]int{2, 4},
+			"seat":     seat,
+			"animated": "2/4 Wizard creature (still a land)",
 		})
-		emitPartial(gs, slug, src.Card.DisplayName(),
-			"cast_trigger_plus_1_0_eot_pump_rider_needs_separate_per_card_trigger_wiring")
 
 	default:
 		emitFail(gs, "biblioplex_unknown_ability", src.Card.DisplayName(), "unknown_ability_idx", map[string]interface{}{
