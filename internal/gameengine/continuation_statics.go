@@ -74,6 +74,14 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 		if strings.HasPrefix(raw, "•") || strings.HasPrefix(raw, "- ") {
 			break
 		}
+		// "Assassins, Mercenaries, and Rogues you control have deathtouch
+		// and '...'" (Mari, the Killing Quill) is a static grant, not a
+		// later sentence of the trigger before it: running it as one made
+		// two Treasures every time that trigger resolved.
+		if lr := strings.ToLower(raw); (strings.Contains(lr, " you control have ") || strings.Contains(lr, " you control has ")) &&
+			!strings.Contains(lr, "until end of turn") {
+			break
+		}
 		switch a := st.Modification.Args[0].(type) {
 		case gameast.Effect:
 			out = append(out, a)
