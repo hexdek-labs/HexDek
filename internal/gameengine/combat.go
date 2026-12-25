@@ -2287,6 +2287,7 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 		FireCardTrigger(gs, "combat_damage_players_step", map[string]interface{}{
 			"hits": playerHits,
 		})
+		fireGroupCombatDamageTriggers(gs, playerHits)
 	}
 }
 
@@ -2422,6 +2423,9 @@ type CombatPlayerHit struct {
 	DefenderSeat int
 	Amount       int
 	Subtypes     []string
+	// Source is the creature that dealt the damage, for group triggers
+	// that filter it ("one or more Ninja or Rogue creatures you control").
+	Source *Permanent
 }
 
 // applyCombatDamageToPlayer applies combat damage from src to a player
@@ -2460,6 +2464,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 		DefenderSeat: seatIdx,
 		Amount:       amount,
 		Subtypes:     GetEffectiveCharacteristics(gs, src).Subtypes,
+		Source:       src,
 	}
 	// CR §704.6c / §903.10a — track commander damage. Damage is "dealt"
 	// at this point (post-prevention, post-protection); both the infect
@@ -2766,6 +2771,12 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 			continue
 		}
 		if combatDamageTriggerExcludesBearer(t.Raw) {
+			continue
+		}
+		// "Whenever one or more creatures you control deal combat damage
+		// to a player" is the step's event, not this creature's: it fires
+		// from fireGroupCombatDamageTriggers once the step's damage is done.
+		if isGroupCombatDamageTrigger(t) {
 			continue
 		}
 		// Judge r63 double-fire gate: when per_card owns this card's
