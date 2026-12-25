@@ -276,6 +276,11 @@ type GameState struct {
 	// Resolvers write here when there isn't a dedicated field yet.
 	Flags map[string]int
 
+	// lastDieRoll is the result of the most recent roll_die effect,
+	// held for the d20 result table that follows it in the same
+	// resolution (roll_table.go, #1428). 0 means no roll is pending.
+	lastDieRoll int
+
 	// CommanderFormat gates §704.6c / §704.6d SBAs. When false, those
 	// helpers short-circuit for zero runtime cost.
 	CommanderFormat bool
