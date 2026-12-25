@@ -1,6 +1,7 @@
 package per_card
 
 import (
+	"github.com/hexdek/hexdek/internal/gameast"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameengine"
@@ -521,4 +522,25 @@ func addLoyaltyUnlessPaid(src *gameengine.Permanent, n int, paid bool) {
 		return
 	}
 	src.AddCounter("loyalty", n)
+}
+
+// activatedOrdinal converts an AST ability index (what ActivateAbility
+// passes to OnActivated handlers) into the 0-based position among the
+// card's activated abilities, the numbering some handlers were written
+// against (Walking Ballista's case 0 is "{4}: put a +1/+1 counter", AST
+// index 1). Cards without an AST (unit fixtures) keep the index.
+func activatedOrdinal(src *gameengine.Permanent, astIdx int) int {
+	if src == nil || src.Card == nil || src.Card.AST == nil || astIdx < 0 || astIdx >= len(src.Card.AST.Abilities) {
+		return astIdx
+	}
+	if _, ok := src.Card.AST.Abilities[astIdx].(*gameast.Activated); !ok {
+		return astIdx
+	}
+	n := 0
+	for i := 0; i < astIdx; i++ {
+		if _, ok := src.Card.AST.Abilities[i].(*gameast.Activated); ok {
+			n++
+		}
+	}
+	return n
 }

@@ -28,9 +28,22 @@ import (
 //     Bail if fewer than 2 candidates exist (cost can't be paid).
 func registerIronSpiderStarkUpgrade(r *Registry) {
 	r.OnActivated("Iron Spider, Stark Upgrade", ironSpiderActivated)
+	// #1372 — the draw ability (AST index 2) is done by the handler, which
+	// also pays its counter cost (the engine skips that cost for per_card
+	// cards); the parsed effect drew a second card.
+	r.OwnsActivatedEffect("Iron Spider, Stark Upgrade", 2)
 }
 
 func ironSpiderActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	// #1372 — the dispatcher passes the AST ability index; this handler
+	// numbers the card's activated abilities from 0.
+	abilityIdx = activatedOrdinal(src, abilityIdx)
+	// "{T}: put a +1/+1 counter on each artifact creature and/or Vehicle":
+	// when the engine activated it, it tapped Iron Spider for the cost and
+	// resolves the complete parsed effect (the handler found it tapped).
+	if abilityIdx == 0 && activationCostsPaid(ctx) {
+		return
+	}
 	const slug = "iron_spider_activated"
 	if gs == nil || src == nil || src.Card == nil {
 		return
@@ -79,11 +92,12 @@ func ironSpiderActivated(gs *gameengine.GameState, src *gameengine.Permanent, ab
 		if p == nil || p.Card == nil || !cardHasType(p.Card, "artifact") {
 			continue
 		}
-		if p.Counters == nil || p.Counters["+1/+1"] <= 0 {
-			continue
+		// Two counters may come from one artifact (#1372: it took one
+		// per artifact and failed with two on Iron Spider itself).
+		for removed < 2 && p.Counters != nil && p.Counters["+1/+1"] > 0 {
+			p.Counters["+1/+1"]--
+			removed++
 		}
-		p.Counters["+1/+1"]--
-		removed++
 	}
 	if removed < 2 {
 		// Refund: counters back if we couldn't pay the full cost.
