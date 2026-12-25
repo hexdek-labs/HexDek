@@ -96,6 +96,9 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessAbilityWordTail(card)
 	postProcessRollTable(card)
 	postProcessMassOpponentController(card)
+	if hasPlaceholderAbility(card) {
+		card.OracleText = row.OracleText
+	}
 	return card, d.warnings, nil
 }
 
@@ -1173,4 +1176,34 @@ func previewRaw(raw json.RawMessage, n int) string {
 		return s
 	}
 	return s[:n] + "..."
+}
+
+// hasPlaceholderAbility reports whether card's abilities are (partly) a
+// stand-in for text the parser did not decompose: parse errors, a
+// "<per-card:...>" / "<long-tail:...>" raw, or a "custom" static.
+func hasPlaceholderAbility(card *gameast.CardAST) bool {
+	if card == nil {
+		return false
+	}
+	if len(card.ParseErrors) > 0 {
+		return true
+	}
+	for _, ab := range card.Abilities {
+		raw := ""
+		switch a := ab.(type) {
+		case *gameast.Static:
+			if a.Modification != nil && a.Modification.ModKind == "custom" {
+				return true
+			}
+			raw = a.Raw
+		case *gameast.Triggered:
+			raw = a.Raw
+		case *gameast.Activated:
+			raw = a.Raw
+		}
+		if strings.HasPrefix(strings.TrimSpace(raw), "<") {
+			return true
+		}
+	}
+	return false
 }

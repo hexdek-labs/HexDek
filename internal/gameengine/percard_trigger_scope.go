@@ -47,6 +47,10 @@ const (
 	perCardScopeAlone perCardScope = 1 << 3
 	// "Equipped creature attacks": only the creature it is attached to.
 	perCardScopeEquipped perCardScope = 1 << 4
+	// "Whenever you attack" triggers once per declaration, but the
+	// per_card event fires once per attacking creature: only the first
+	// declared attacker's event triggers it (#1465: Varina).
+	perCardScopeOncePerAttack perCardScope = 1 << 5
 )
 
 const perCardScopeSeatMask = perCardScopeYou | perCardScopeOpp
@@ -146,6 +150,9 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 		if scope&perCardScopeAlone != 0 && !attacksAlone(gs, atk) {
 			return true
 		}
+		if scope&perCardScopeOncePerAttack != 0 && atk.WasDeclaredAttacker() && firstDeclaredAttacker(gs, atk.Controller) != atk {
+			return true
+		}
 	case "die":
 		if dying, _ := ctx["perm"].(*Permanent); dying != nil && scope&perCardScopeSelf != 0 && dying != perm {
 			return true
@@ -168,6 +175,20 @@ func attacksAlone(gs *GameState, atk *Permanent) bool {
 		}
 	}
 	return n == 1
+}
+
+// firstDeclaredAttacker returns the first creature (battlefield order) seat
+// declared as an attacker this combat.
+func firstDeclaredAttacker(gs *GameState, seat int) *Permanent {
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return nil
+	}
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p != nil && p.WasDeclaredAttacker() {
+			return p
+		}
+	}
+	return nil
 }
 
 // perCardEnterTypes are the card types an "enters" trigger subject can
@@ -326,6 +347,40 @@ func perCardEventScope(card *Card, event, family string) perCardScope {
 // card; ok=false when the text is not trustworthy (parse errors, a
 // per-card placeholder).
 func perCardScopeTexts(card *Card) ([]string, bool) {
+	texts, ok := perCardASTTexts(card)
+	if !ok && card.AST.OracleText != "" {
+		return perCardOracleTexts(card.AST.OracleText), true
+	}
+	return texts, ok
+}
+
+// perCardOracleTexts splits printed oracle text into lowercased ability
+// lines with reminder text removed (a keyword's reminder — "Exalted
+// (Whenever a creature you control attacks alone, ...)" — is the
+// engine's keyword, not a per_card trigger).
+func perCardOracleTexts(oracle string) []string {
+	var out []string
+	for _, line := range strings.Split(strings.ToLower(oracle), "\n") {
+		var b strings.Builder
+		depth := 0
+		for _, r := range line {
+			switch {
+			case r == '(':
+				depth++
+			case r == ')' && depth > 0:
+				depth--
+			case depth == 0:
+				b.WriteRune(r)
+			}
+		}
+		if t := strings.TrimSpace(b.String()); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func perCardASTTexts(card *Card) ([]string, bool) {
 	ast := card.AST
 	if len(ast.ParseErrors) > 0 {
 		return nil, false
@@ -372,7 +427,7 @@ func computePerCardEventScope(card *Card, family string) perCardScope {
 		short = short[:i]
 	}
 	found, you, opp := 0, 0, 0
-	shared := perCardScopeSelf | perCardScopeAlone | perCardScopeEquipped
+	shared := perCardScopeSelf | perCardScopeAlone | perCardScopeEquipped | perCardScopeOncePerAttack
 	for _, t := range texts {
 		for _, cond := range triggerConditions(t) {
 			s, matches := classifyCondition(cond, family, name, short)
@@ -475,6 +530,9 @@ func classifyCondition(cond, family, name, short string) (perCardScope, bool) {
 			}
 			if strings.Contains(subject, "attacks alone") {
 				s |= perCardScopeAlone
+			}
+			if strings.HasPrefix(subject, "you attack") {
+				s |= perCardScopeOncePerAttack
 			}
 			return s, true
 		}
