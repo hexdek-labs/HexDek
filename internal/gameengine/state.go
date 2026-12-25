@@ -103,6 +103,10 @@ type GameState struct {
 	// governed by EventPolicy. Tests assert against this slice; future
 	// agents (Phase 10 policy) read it for credit assignment. Always in
 	// chronological order under every policy.
+	// CastBans are resolved "players can't cast <type> spells <duration>"
+	// effects (cast_ban.go).
+	CastBans []CastBan
+
 	EventLog []Event
 
 	// EventPolicy selects the EventLog retention policy (consolidation

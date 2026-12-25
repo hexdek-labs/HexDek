@@ -134,6 +134,19 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				},
 			})
 		}
+	case "opp_cant_cast":
+		// "Your opponents can't cast [noncreature] spells this turn"
+		// (Silence, Permission Denied; cast_ban.go). Static wordings
+		// without a duration are not one-shots and stay unhandled here.
+		if !applyCastBanText(gs, src, "your opponents can't cast "+modArgString(e.Args, 0)) {
+			resolveModificationGap(gs, src, e)
+		}
+	case "cant_cast_typed":
+		// Ranger-Captain of Eos: the args drop the spell types; read the
+		// ability's own sentence.
+		if !castBanFromAbilityText(gs, src) {
+			resolveModificationGap(gs, src, e)
+		}
 	case "stun_target_next_untap":
 		targets := pickTargetFromModArgs(gs, src, e.Args)
 		for _, t := range targets {
@@ -1788,6 +1801,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// "target creature can't block this turn" and friends: the right
 		// permanent for the right time (targeted_restriction.go, #1468).
 		if resolveTargetedRestriction(gs, src, restrictionKind) {
+			break
+		}
+		// "you can't cast spells until your next turn" (Innocuous
+		// Researcher; cast_ban.go).
+		if applyCastBanText(gs, src, restrictionKind) {
 			break
 		}
 		if src != nil {
@@ -5322,6 +5340,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// #1290: a trigger's "that many" is its event amount.
 	raw = substituteEventThatMany(gs, raw)
 	if resolveDrawThenSelfCounter(gs, src, raw) {
+		return true
+	}
+	// "Players can't cast creature or planeswalker spells until the end
+	// of your next turn" (Single Combat; cast_ban.go).
+	if strings.Contains(strings.ToLower(raw), "can't cast") && applyCastBanText(gs, src, raw) {
 		return true
 	}
 	seat := controllerSeat(src)

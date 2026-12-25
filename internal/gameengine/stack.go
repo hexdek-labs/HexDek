@@ -1653,6 +1653,8 @@ var bareStaticSpellBodies = map[string]bool{
 	// unmatched tail logs and does nothing, exactly as before).
 	"anthem":      true,
 	"parsed_tail": true,
+	// "Your opponents can't cast spells this turn." (Silence; cast_ban.go)
+	"opp_cant_cast": true,
 }
 
 // bareStaticSpellBodyEffect builds the spell body from allowlisted bare

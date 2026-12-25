@@ -144,6 +144,13 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 				return gateSpentClause(&gameast.ModificationEffect{ModKind: a.ModKind, Args: a.Args}, st.Raw)
 			}
 		}
+	case "parsed_tail", "opp_cant_cast":
+		// "Players can't cast creature or planeswalker spells until the
+		// end of your next turn." after Single Combat's first sentence
+		// (cast_ban.go). Other parsed_tail sentences stay out.
+		if txt, ok := m.Args[0].(string); ok && (m.ModKind == "opp_cant_cast" || strings.Contains(txt, "can't cast")) {
+			return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
+		}
 	case "chain_possessive_controller":
 		// #1322: "That creature's controller creates a 3/3 green Frog
 		// Lizard creature token." (Rapid Hybridization)

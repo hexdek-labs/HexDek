@@ -289,6 +289,7 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 		// separately.
 		PendingExtraCombats:        append([]PendingExtraCombat(nil), gs.PendingExtraCombats...),
 		ExtraTurns:                 append([]int(nil), gs.ExtraTurns...),
+		CastBans:                   append([]CastBan(nil), gs.CastBans...),
 		CurrentCombatRestriction:   gs.CurrentCombatRestriction,
 		SpellsCastThisTurn:         gs.SpellsCastThisTurn,
 		SpellsCastByActiveLastTurn: gs.SpellsCastByActiveLastTurn,
