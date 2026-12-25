@@ -2907,6 +2907,13 @@ func ResolveStackTop(gs *GameState) {
 			// only THIS effect's self-verdict is read afterwards.
 			clearEffectOutcome(gs)
 		}
+		// One pronoun frame spans a triggered ability's first sentence and
+		// its continuation sentences: "tap target permanent. It doesn't
+		// untap ..." (Frost Titan) names the permanent just tapped.
+		frame := -1
+		if item.Trigger != nil {
+			frame = pushPronounFrame(gs)
+		}
 		ResolveEffect(gs, src, item.Effect)
 		if item.Trigger != nil {
 			// The reflexive verdict is the FIRST sentence's; read it before
@@ -2918,6 +2925,7 @@ func ResolveStackTop(gs *GameState) {
 			gs.Flags[flagEffectOutcome] = int(outcome)
 			fireReflexiveFollower(gs, item)
 		}
+		popPronounFrame(gs, frame)
 	}
 
 	if isSpell && item.Card != nil {

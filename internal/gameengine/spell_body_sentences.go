@@ -122,6 +122,12 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 		}
 		return nil
 	}
+	if m.ModKind == "pronoun_stun" {
+		// "Tap target creature. It doesn't untap during its
+		// controller's next untap step." (Sleep of the Dead, Rush of
+		// Ice, Ojutai's Breath ...)
+		return &gameast.ModificationEffect{ModKind: "pronoun_stun"}
+	}
 	if len(m.Args) == 0 {
 		return nil
 	}
