@@ -194,6 +194,11 @@ func TransformPermanent(gs *GameState, p *Permanent, reason string) bool {
 		"seat":      p.Controller,
 		"perm_name": toName,
 		"from_name": fromName,
+		// The permanent that transformed and the face it is on now, so a
+		// "whenever this creature transforms" handler can tell its own
+		// transform from another permanent's (tape r6 g503: Ulrich).
+		"perm":            p,
+		"now_transformed": p.Transformed,
 	})
 	return true
 }
