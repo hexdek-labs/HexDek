@@ -88,47 +88,24 @@ func primoCreateFractalToken(gs *gameengine.GameState, primo *gameengine.Permane
 	if gs == nil || primo == nil {
 		return
 	}
-	seat := gs.Seats[primo.Controller]
-	if seat == nil {
-		return
-	}
-	tokenCard := &gameengine.Card{
-		Name:          "Fractal Token",
-		Owner:         primo.Controller,
-		Types:         []string{"creature", "token", "fractal", "pip:G", "pip:U"},
-		Colors:        []string{"G", "U"},
-		BasePower:     0,
-		BaseToughness: 0,
-	}
-	token := &gameengine.Permanent{
-		Card:          tokenCard,
-		Controller:    primo.Controller,
-		Owner:         primo.Controller,
-		Tapped:        false,
-		SummoningSick: true,
-		Timestamp:     gs.NextTimestamp(),
-		Counters:      map[string]int{},
-		Flags:         map[string]int{"primo_fractal_token": 1},
-	}
-	if counters > 0 {
-		token.AddCounter("+1/+1", counters)
-	}
-	seat.Battlefield = append(seat.Battlefield, token)
-	gameengine.RegisterReplacementsForPermanent(gs, token)
-	gameengine.FirePermanentETBTriggers(gs, token)
-
-	gs.LogEvent(gameengine.Event{
-		Kind:   "create_token",
-		Seat:   primo.Controller,
-		Source: primo.Card.DisplayName(),
-		Details: map[string]interface{}{
-			"slug":     slug,
-			"token":    "Fractal Token",
-			"power":    0,
-			"tough":    0,
-			"counters": counters,
-			"reason":   "primo_combat_damage",
-		},
+	// Minted through the token pipeline (#1468): it used to append a raw
+	// Permanent, skipping token doublers, InstanceID minting and
+	// token_created triggers. The +1/+1 counters are a separate "put"
+	// after creation, so counter doublers apply; if a replacement creates
+	// more than one Fractal, each gets them.
+	seatIdx := primo.Controller
+	gameengine.CreateDoubledTokens(gs, seatIdx, 1, primo, func() *gameengine.Permanent {
+		tok := gameengine.CreateCreatureToken(gs, seatIdx, "Fractal Token", []string{"creature", "fractal"}, 0, 0)
+		if tok == nil {
+			return nil
+		}
+		tok.Card.Colors = []string{"G", "U"}
+		tok.Card.TypeLine = "Token Creature — Fractal"
+		tok.Flags["primo_fractal_token"] = 1
+		if counters > 0 {
+			gameengine.PutCountersTriggered(gs, tok, "+1/+1", counters, primo)
+		}
+		return tok
 	})
 	emit(gs, slug, primo.Card.DisplayName(), map[string]interface{}{
 		"seat":     primo.Controller,
