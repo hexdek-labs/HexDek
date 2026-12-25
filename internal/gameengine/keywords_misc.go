@@ -2097,6 +2097,7 @@ func TheRingTemptsYou(gs *GameState, seatIdx int) {
 		"seat":  seatIdx,
 		"level": level,
 	})
+	fireRingTemptASTTriggers(gs, seatIdx) // ring_tempt_triggers.go
 }
 
 // GetRingLevel returns the ring level for a seat (0-4).
