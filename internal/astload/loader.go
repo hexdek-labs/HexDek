@@ -93,6 +93,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessTriggerActorQualifiers(card)
 	postProcessCreateANumberOf(card)
 	postProcessRollTable(card)
+	postProcessMassOpponentController(card)
 	return card, d.warnings, nil
 }
 
