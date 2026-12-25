@@ -2043,6 +2043,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// Apply an effect to each player. Parse the raw text for common
 		// patterns (draw, mill, discard, life loss/gain).
 		raw := strings.ToLower(modArgString(e.Args, 0))
+		// The Courts' "If you're the monarch, instead <effect>" upgrade
+		// (court_monarch.go; Court of Ambition drained 3 while its
+		// controller was the monarch — tape r6 g502).
+		if alt, ok := monarchInsteadText(gs, src); ok {
+			raw = alt
+		}
 		if resolveEachPlayerMillEffect(gs, src, raw) {
 			return
 		}
