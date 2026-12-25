@@ -1054,6 +1054,15 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 				break
 			}
 		}
+		// A changeling creature is every creature type.
+		if !hit && p.IsCreature() && permIsChangeling(p) {
+			for _, want := range f.CreatureTypes {
+				if isCreatureTypeWord(want) {
+					hit = true
+					break
+				}
+			}
+		}
 		if !hit {
 			return false
 		}
