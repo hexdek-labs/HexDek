@@ -555,6 +555,14 @@ func cardMatchesTutorFilter(c *Card, f gameast.Filter) bool {
 			if !cardHasType(c, "legendary") && !cardHasType(c, "artifact") && !cardHasType(c, "saga") {
 				return false
 			}
+		case "creature", "artifact", "enchantment", "land", "planeswalker", "instant", "sorcery", "battle":
+			// A card type carried as an adjective: Growing Rites of
+			// Itlimoc's "reveal a creature card" exports base "card" with
+			// Extra ["creature"], and it took Xenagos, the Reveler (a
+			// planeswalker) — tape r6 g503/g505.
+			if !cardHasType(c, exLow) {
+				return false
+			}
 		}
 	}
 
