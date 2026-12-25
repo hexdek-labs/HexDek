@@ -338,6 +338,22 @@ func createTreasureToken(gs *GameState, seatIdx int) {
 	seat.Turn.TokensCreated++
 	seat.Turn.ArtifactsEntered++
 	seat.Turn.TreasuresCreated++
+	// token_created, as createSimpleArtifactToken fires it for Clues /
+	// Food / Blood. Without it Chatterfang, Stridehangar Automaton and
+	// Anointed Procession's trigger never saw a Treasure (#1507).
+	if gs.Flags == nil || gs.Flags["in_token_trigger"] == 0 {
+		if gs.Flags == nil {
+			gs.Flags = map[string]int{}
+		}
+		gs.Flags["in_token_trigger"] = 1
+		FireCardTrigger(gs, "token_created", map[string]interface{}{
+			"controller_seat": seatIdx,
+			"count":           1,
+			"types":           token.Types,
+			"source":          "Treasure Token",
+		})
+		gs.Flags["in_token_trigger"] = 0
+	}
 	gs.LogEvent(Event{
 		Kind:   "create_token",
 		Seat:   seatIdx,
