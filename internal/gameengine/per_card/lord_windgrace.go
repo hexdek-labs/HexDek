@@ -1,31 +1,34 @@
 package per_card
 
 import (
+	"sort"
+
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
 // registerLordWindgrace wires Lord Windgrace.
 //
-// Oracle text (Scryfall, verified 2026-05-01):
+// Oracle text (prod ast_dataset.jsonl):
 //
-//	Legendary Planeswalker — Windgrace. Loyalty 5.
-//	+2: Discard a card. If a land card is discarded this way, return it
-//	    to the battlefield. Otherwise, draw a card.
+//	+2: Discard a card, then draw a card. If a land card is discarded
+//	    this way, draw an additional card.
 //	−3: Return up to two target land cards from your graveyard to the
 //	    battlefield.
-//	−11: Destroy each nonland permanent. Search your library for any
-//	     number of land cards, put them onto the battlefield, then
-//	     shuffle.
+//	−11: Destroy up to six target nonland permanents, then create six
+//	     2/2 green Cat Warrior creature tokens with forestwalk.
 //	Lord Windgrace can be your commander.
 //
-// The engine has no native loyalty-cost framework for planeswalker
-// activations; the handler manages loyalty directly via
-// perm.Counters["loyalty"] += delta (mirrors Tevesh Szat / Dihada).
-//
-// Activation indexing follows oracle order: 0 = +2, 1 = −3, 2 = −11.
+// The handler used to implement different text (+2 returned a discarded
+// land, −11 destroyed every nonland permanent and fetched every land), took
+// its ability number as the position among activated abilities while the
+// dispatcher passes the AST index (so −3 ran the −11), moved loyalty a
+// second time after the engine paid it, and let the parsed effect run as
+// well. It now does each printed ability once and owns it (AST abilities
+// 0, 2 and 3; 1 is the +2's "if a land card ..." sentence).
 func registerLordWindgrace(r *Registry) {
 	r.OnETB("Lord Windgrace", lordWindgraceETB)
 	r.OnActivated("Lord Windgrace", lordWindgraceActivate)
+	r.OwnsActivatedEffect("Lord Windgrace", 0, 2, 3)
 }
 
 func lordWindgraceETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -35,107 +38,67 @@ func lordWindgraceETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	if perm.Counters == nil {
 		perm.Counters = map[string]int{}
 	}
-	perm.Counters["loyalty"] = 5
+	if perm.Counters["loyalty"] == 0 {
+		perm.Counters["loyalty"] = 5
+	}
 }
 
 func lordWindgraceActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	switch abilityIdx {
+	paid := activationCostsPaid(ctx)
+	switch activatedOrdinal(src, abilityIdx) {
 	case 0:
+		addLoyaltyUnlessPaid(src, 2, paid)
 		lordWindgracePlusTwo(gs, src)
 	case 1:
+		addLoyaltyUnlessPaid(src, -3, paid)
 		lordWindgraceMinusThree(gs, src)
 	case 2:
+		addLoyaltyUnlessPaid(src, -11, paid)
 		lordWindgraceMinusEleven(gs, src)
 	}
 }
 
+// +2: Discard a card, then draw a card. If a land card is discarded this
+// way, draw an additional card.
 func lordWindgracePlusTwo(gs *gameengine.GameState, src *gameengine.Permanent) {
-	const slug = "lord_windgrace_plus_two_discard"
-	src.AddCounter("loyalty", 2)
-
+	const slug = "lord_windgrace_plus_two_loot"
 	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
 		return
 	}
 	s := gs.Seats[seat]
-	if s == nil {
-		return
+	discarded, wasLand := "", false
+	if len(s.Hand) > 0 {
+		pick := lordWindgracePickDiscard(s.Hand)
+		discarded, wasLand = pick.DisplayName(), cardHasType(pick, "land")
+		gameengine.DiscardCard(gs, pick, seat)
 	}
-
-	if len(s.Hand) == 0 {
-		// Discarding a card with an empty hand still resolves but discards
-		// nothing; printed text doesn't make discard mandatory beyond "if
-		// you do" semantics, but oracle says "Discard a card." If no card
-		// to discard, the rest of the effect doesn't trigger.
-		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-			"seat":     seat,
-			"loyalty":  src.Counters["loyalty"],
-			"discarded": "",
-			"land":     false,
-			"drew":     false,
-			"reason":   "empty_hand",
-		})
-		return
+	drew := 0
+	if drawOne(gs, seat, src.Card.DisplayName()) != nil {
+		drew++
 	}
-
-	// Choose a card to discard. Prefer lands (so we get the bring-back),
-	// otherwise the lowest-CMC non-land in hand (cheapest fodder).
-	pick := lordWindgracePickDiscard(s.Hand)
-	pickName := pick.DisplayName()
-	wasLand := cardHasType(pick, "land")
-
-	gameengine.DiscardCard(gs, pick, seat)
-
-	drew := false
-	returned := false
-	if wasLand {
-		// Return the discarded land from the graveyard to the battlefield.
-		// The discard moved it to graveyard via the standard MoveCard
-		// pipeline, so it should be there now (unless a §614 replacement
-		// rerouted it — e.g. Necropotence's "discard exiles" replacement,
-		// which DiscardCard handles by routing to exile; in that case the
-		// land is in exile and this lookup misses, which matches rules:
-		// "If a land card is discarded this way" — but the card was sent
-		// to exile, not graveyard, so it isn't returnable from there).
-		if cardInZone(s.Graveyard, pick) {
-			gameengine.MoveCard(gs, pick, seat, "graveyard", "battlefield", "lord_windgrace_plus_two")
-			returned = true
-		}
-	} else {
-		if drawOne(gs, seat, src.Card.DisplayName()) != nil {
-			drew = true
-		}
+	if wasLand && drawOne(gs, seat, src.Card.DisplayName()) != nil {
+		drew++
 	}
-
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":      seat,
 		"loyalty":   src.Counters["loyalty"],
-		"discarded": pickName,
+		"discarded": discarded,
 		"land":      wasLand,
-		"returned":  returned,
 		"drew":      drew,
 	})
 }
 
 func lordWindgraceMinusThree(gs *gameengine.GameState, src *gameengine.Permanent) {
 	const slug = "lord_windgrace_minus_three_recur_lands"
-	src.AddCounter("loyalty", -3)
-
 	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
 		return
 	}
 	s := gs.Seats[seat]
-	if s == nil {
-		return
-	}
-
-	// Pick up to two land cards from controller's graveyard. Prefer
-	// non-basic lands (utility / dual lands are usually higher impact than
-	// basics), tiebreak by traversal order.
 	picks := lordWindgracePickGraveyardLands(s.Graveyard, 2)
 	if len(picks) == 0 {
 		emitFail(gs, slug, src.Card.DisplayName(), "no_lands_in_graveyard", map[string]interface{}{
@@ -144,109 +107,67 @@ func lordWindgraceMinusThree(gs *gameengine.GameState, src *gameengine.Permanent
 		})
 		return
 	}
-
 	returnedNames := make([]string, 0, len(picks))
 	for _, c := range picks {
 		gameengine.MoveCard(gs, c, seat, "graveyard", "battlefield", "lord_windgrace_minus_three")
 		returnedNames = append(returnedNames, c.DisplayName())
 	}
-
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":     seat,
 		"loyalty":  src.Counters["loyalty"],
 		"returned": returnedNames,
-		"count":    len(returnedNames),
 	})
 }
 
+// −11: Destroy up to six target nonland permanents, then create six 2/2
+// green Cat Warrior creature tokens with forestwalk. The targets are the
+// opponents' six most expensive nonland permanents.
 func lordWindgraceMinusEleven(gs *gameengine.GameState, src *gameengine.Permanent) {
-	const slug = "lord_windgrace_minus_eleven_apocalypse"
-	src.AddCounter("loyalty", -11)
-
+	const slug = "lord_windgrace_minus_eleven"
 	seat := src.Controller
-
-	// 1. Destroy each nonland permanent across all seats.
-	var victims []*gameengine.Permanent
-	for _, sp := range gs.Seats {
-		if sp == nil {
+	var targets []*gameengine.Permanent
+	for i, sp := range gs.Seats {
+		if sp == nil || i == seat {
 			continue
 		}
 		for _, p := range sp.Battlefield {
-			if p == nil || p.Card == nil {
+			if p == nil || p.Card == nil || p.IsLand() || p.PhasedOut {
 				continue
 			}
-			if p.IsLand() {
-				continue
-			}
-			victims = append(victims, p)
+			targets = append(targets, p)
 		}
 	}
+	sort.SliceStable(targets, func(a, b int) bool { return cardCMC(targets[a].Card) > cardCMC(targets[b].Card) })
+	if len(targets) > 6 {
+		targets = targets[:6]
+	}
 	destroyed := 0
-	for _, p := range victims {
+	for _, p := range targets {
 		if gameengine.DestroyPermanent(gs, p, src) {
 			destroyed++
 		}
 	}
-
-	// 2. Search library for any number of land cards, put them onto the
-	//    battlefield, then shuffle. MVP: take every land in library.
-	if seat < 0 || seat >= len(gs.Seats) {
-		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-			"seat":      seat,
-			"destroyed": destroyed,
-			"fetched":   0,
-		})
-		return
-	}
-	s := gs.Seats[seat]
-	if s == nil {
-		return
-	}
-
-	var fetched []*gameengine.Card
-	keep := s.Library[:0]
-	for _, c := range s.Library {
-		if c != nil && cardHasType(c, "land") {
-			fetched = append(fetched, c)
-			continue
+	for i := 0; i < 6; i++ {
+		tok := gameengine.CreateCreatureToken(gs, seat, "Cat Warrior", []string{"creature", "cat", "warrior"}, 2, 2)
+		if tok != nil {
+			if tok.Card != nil {
+				tok.Card.Colors = []string{"G"}
+			}
+			gameengine.SetKeywordFlags(gs, tok, "forestwalk")
 		}
-		keep = append(keep, c)
 	}
-	s.Library = keep
-
-	for _, c := range fetched {
-		// Card has already been removed from the library above; skip
-		// MoveCard's removal pass and create the permanent directly.
-		// Fire zone-change triggers manually so etb dispatch &
-		// observers see the entry.
-		enterBattlefieldWithETB(gs, seat, c, false)
-	}
-	shuffleLibraryPerCard(gs, seat)
-
-	gs.LogEvent(gameengine.Event{
-		Kind:   "search_library",
-		Seat:   seat,
-		Source: src.Card.DisplayName(),
-		Details: map[string]interface{}{
-			"reason":      "lord_windgrace_minus_eleven",
-			"destination": "battlefield",
-			"found_count": len(fetched),
-		},
-	})
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":      seat,
 		"loyalty":   src.Counters["loyalty"],
 		"destroyed": destroyed,
-		"fetched":   len(fetched),
+		"tokens":    6,
 	})
 	_ = gs.CheckEnd()
 }
 
-// lordWindgracePickDiscard returns the card to discard for the +2 ability.
-// Strict order:
-//  1. First land in hand (always optimal — gets returned to battlefield).
-//  2. Lowest-CMC non-land card otherwise (cheapest fodder; you draw a
-//     replacement so this is a slight upgrade).
+// lordWindgracePickDiscard returns the card to discard for the +2 ability:
+// a land if there is one (it draws an extra card), otherwise the cheapest
+// card.
 func lordWindgracePickDiscard(hand []*gameengine.Card) *gameengine.Card {
 	for _, c := range hand {
 		if c != nil && cardHasType(c, "land") {
