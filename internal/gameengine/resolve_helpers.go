@@ -2389,6 +2389,24 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			})
 			return
 		}
+		// "If this is the first time this ability has resolved this turn,
+		// ..." (Teething Wurmlet; astload folds it into its trigger).
+		if strings.EqualFold(strings.TrimSpace(iitCond), "this is the first time this ability has resolved this turn") {
+			if !firstResolutionThisTurn(gs, src) {
+				gs.LogEvent(Event{
+					Kind:   "if_intervening_tail",
+					Seat:   controllerSeat(src),
+					Source: sourceName(src),
+					Details: map[string]interface{}{
+						"condition": iitCond,
+						"body":      iitBody,
+						"resolved":  false,
+						"reason":    "not_first_resolution_this_turn",
+					},
+				})
+				return
+			}
+		}
 		if iitBody != "" {
 			iitResolved = resolveResidualByText(gs, src, iitBody)
 		}
