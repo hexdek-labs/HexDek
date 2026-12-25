@@ -1149,6 +1149,14 @@ func (gs *GameState) HasKeywordOf(p *Permanent, kw string) bool {
 // layers (Blood Moon, Humility, etc.). Duration defaults to permanent
 // for Clone; callers can pass a different duration (Cytoshape = EOT).
 func CopyPermanentLayered(gs *GameState, target, source *Permanent, duration string) {
+	CopyPermanentLayeredWithTypes(gs, target, source, duration)
+}
+
+// CopyPermanentLayeredWithTypes is CopyPermanentLayered with an
+// exception that adds card types to the copy (CR 707.9b: "except it's an
+// artifact in addition to its other types" is part of the copy effect —
+// Saheeli, Sublime Artificer).
+func CopyPermanentLayeredWithTypes(gs *GameState, target, source *Permanent, duration string, extraTypes ...string) {
 	if gs == nil || target == nil || source == nil {
 		return
 	}
@@ -1168,6 +1176,11 @@ func CopyPermanentLayered(gs *GameState, target, source *Permanent, duration str
 		chars.BasePower = srcBase.BasePower
 		chars.BaseToughness = srcBase.BaseToughness
 		chars.Types = append([]string(nil), srcBase.Types...)
+		for _, t := range extraTypes {
+			if !charsHaveType(chars.Types, t) {
+				chars.Types = append(chars.Types, t)
+			}
+		}
 		chars.Subtypes = append([]string(nil), srcBase.Subtypes...)
 		chars.Supertypes = append([]string(nil), srcBase.Supertypes...)
 		chars.Colors = append([]string(nil), srcBase.Colors...)
