@@ -169,6 +169,28 @@ func pickGrantSubjects(gs *GameState, src *Permanent, subject string) []*Permane
 		return out
 	}
 
+	// "<Subtype>s you control" ("Humans you control gain hexproof and
+	// indestructible until end of turn" — Jirina, Dauntless General; tape
+	// r6 g502): own creatures of that creature type.
+	if m := reSubtypeYouControl.FindStringSubmatch(subject); m != nil && !grantNonSubtypeNouns[m[1]] {
+		var out []*Permanent
+		for _, p := range bf {
+			if p == nil || p.PhasedOut || !gs.IsCreatureOf(p) {
+				continue
+			}
+			if p == src && strings.HasPrefix(subject, "other ") {
+				continue
+			}
+			for _, sub := range singularCandidates(m[1]) {
+				if gs.HasTypeOf(p, sub) {
+					out = append(out, p)
+					break
+				}
+			}
+		}
+		return out
+	}
+
 	// Single-target grant: pick own highest-power creature.
 	if strings.Contains(subject, "creature") || subject == "~" ||
 		strings.Contains(subject, "this creature") || strings.Contains(subject, "that creature") ||
@@ -188,6 +210,15 @@ func pickGrantSubjects(gs *GameState, src *Permanent, subject string) []*Permane
 		}
 	}
 	return nil
+}
+
+var reSubtypeYouControl = regexp.MustCompile(`^(?:other )?([a-z]+s) you control$`)
+
+// grantNonSubtypeNouns are plural nouns before "you control" that are not
+// creature types; their grants stay unhandled here.
+var grantNonSubtypeNouns = map[string]bool{
+	"permanents": true, "artifacts": true, "enchantments": true, "lands": true,
+	"planeswalkers": true, "tokens": true, "nontokens": true, "battles": true,
 }
 
 func permHasGranted(p *Permanent, kw string) bool {
