@@ -3102,7 +3102,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		for _, a := range e.Args {
 			if kw, ok := a.(string); ok {
 				kw = strings.ToLower(strings.TrimSpace(kw))
-				if grantableKeywordVocab[kw] {
+				// "protection from each color" / "from <color>" (Akroma's
+				// Will; tape r7 g601 #2018 granted only lifelink and
+				// indestructible): the granted keyword is read back by
+				// protectionProfileGS through the effective keywords.
+				if grantableKeywordVocab[kw] || strings.HasPrefix(kw, "protection from ") {
 					ckKws = append(ckKws, kw)
 				}
 			}
