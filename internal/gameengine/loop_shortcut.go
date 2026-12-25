@@ -323,7 +323,7 @@ func (ld *loopDetector) projectAndApply(gs *GameState) bool {
 			if toRemove > len(s.Battlefield) {
 				toRemove = len(s.Battlefield)
 			}
-			s.Battlefield = s.Battlefield[:len(s.Battlefield)-toRemove]
+			removeProjectedPermanents(gs, i, toRemove)
 		}
 	}
 
@@ -412,5 +412,44 @@ func evacuateStackSpellsToGraveyard(gs *GameState, reason string) {
 				"rule":   "727",
 			},
 		})
+	}
+}
+
+// removeProjectedPermanents takes n permanents off seat's battlefield for a
+// projected loop whose per-cycle permanent delta is negative. The old code
+// truncated the slice, which dropped the last n permanents (real cards
+// included) from every zone with no cease record (#1483). The projection
+// collapses N cycles into one mutation and deliberately skips observer
+// triggers, so this still uses the trigger-free exit, but every object ends
+// up somewhere legal: tokens go first (newest first) and cease to exist
+// (CR 704.5d); real cards then go to their owner's graveyard.
+func removeProjectedPermanents(gs *GameState, seat, n int) {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil || n <= 0 {
+		return
+	}
+	bf := gs.Seats[seat].Battlefield
+	victims := make([]*Permanent, 0, n)
+	for pass := 0; pass < 2 && len(victims) < n; pass++ {
+		wantToken := pass == 0
+		for j := len(bf) - 1; j >= 0 && len(victims) < n; j-- {
+			p := bf[j]
+			if p == nil || p.IsToken() != wantToken {
+				continue
+			}
+			victims = append(victims, p)
+		}
+	}
+	for _, p := range victims {
+		card := p.Card
+		token := p.IsToken()
+		removePermanentFromBattlefield(gs, p)
+		if token || card == nil {
+			continue
+		}
+		owner := card.Owner
+		if owner < 0 || owner >= len(gs.Seats) || gs.Seats[owner] == nil {
+			owner = seat
+		}
+		gs.Seats[owner].Graveyard = append(gs.Seats[owner].Graveyard, card)
 	}
 }
