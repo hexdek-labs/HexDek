@@ -1005,6 +1005,9 @@ func observerTriggerMatches(trig *gameast.Triggered, observer *Permanent, dying 
 	if trig.Trigger.Actor == nil {
 		return false // no actor = self-trigger, handled elsewhere
 	}
+	if !actorQualifiersAllow(trig.Trigger.Actor, observer, dying) {
+		return false
+	}
 
 	base := strings.ToLower(trig.Trigger.Actor.Base)
 
