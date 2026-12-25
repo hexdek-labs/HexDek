@@ -42,6 +42,9 @@ type selfCombatRestrictions struct {
 	blockedOnlyBy   []blockerPred
 	maxBlockers     int
 	minBlockers     int
+	// attackOnlyIfDefenderControls: "can't attack unless defending player
+	// controls <X>" (self_attack_unless.go).
+	attackOnlyIfDefenderControls func(*Permanent) bool
 }
 
 var selfRestrictionSubjects = []string{"this creature ", "~ ", "this permanent ", "this vehicle "}
@@ -102,6 +105,12 @@ func selfCombatRestrictionsOf(gs *GameState, p *Permanent) selfCombatRestriction
 			case "can't be blocked unless all creatures defending player controls block it":
 				out.blockedOnlyByAll = true
 			default:
+				if m := reAttackUnlessDefender.FindStringSubmatch(rest); m != nil {
+					if p, ok := parseDefenderControlsPhrase(m[1]); ok {
+						out.attackOnlyIfDefenderControls = p
+					}
+					break
+				}
 				addQualifiedBlockRestriction(&out, rest)
 			}
 			break

@@ -712,7 +712,15 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 		// doing so empties it. Both the default heuristic and the Hat
 		// callback see the filtered list so the rule holds regardless
 		// of Hat compliance.
-		effectiveOpps := filterGoaderFromDefenders(gs, p, livingOpps)
+		// "can't attack unless defending player controls ..." narrows the
+		// pool to the players it may attack (self_attack_unless.go).
+		effectiveOpps := filterGoaderFromDefenders(gs, p, filterAttackUnlessDefenders(gs, p, livingOpps))
+		if len(effectiveOpps) == 0 {
+			setPermFlag(p, flagDeclaredAttacker, false)
+			setPermFlag(p, flagAttacking, false)
+			setPermFlag(p, flagAttackedThisCombat, false)
+			continue
+		}
 		def := pickAttackDefender(gs, p, effectiveOpps)
 		if seat.Hat != nil {
 			def = seat.Hat.ChooseAttackTarget(gs, attackerSeat, p, effectiveOpps)
@@ -949,8 +957,10 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 	if attachmentRestrictionsOn(gs, p).cantAttack {
 		return false
 	}
-	// Its own printed "This creature can't attack or block.".
-	if selfCombatRestrictionsOf(gs, p).cantAttack {
+	// Its own printed "This creature can't attack or block.", and "can't
+	// attack unless defending player controls ..." with no such opponent.
+	if self := selfCombatRestrictionsOf(gs, p); self.cantAttack ||
+		(self.attackOnlyIfDefenderControls != nil && gs != nil && len(filterAttackUnlessDefenders(gs, p, gs.LivingOpponents(p.Controller))) == 0) {
 		return false
 	}
 	if p.Power() <= 0 {
