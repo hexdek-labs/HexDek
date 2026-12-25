@@ -2444,6 +2444,12 @@ func requiredTargetFilter(item *StackItem) (gameast.Filter, bool) {
 			return e.Target, true
 		}
 	case *gameast.Bounce:
+		// A card in a graveyard ("return target card from your graveyard
+		// to your hand") is not a battlefield target; the cast gate checks
+		// the graveyard (cast_target_gate.go) and resolution searches it.
+		if filterHasExtra(e.Target, "from_graveyard") {
+			break
+		}
 		if isRequiredSingleTargetFilter(e.Target) {
 			return e.Target, true
 		}

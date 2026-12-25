@@ -2060,7 +2060,7 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// "return instant or sorcery card from your graveyard to your hand").
 	// Instants and sorceries can't be on the battlefield as permanents, so
 	// when the filter base is instant/sorcery, search the graveyard instead.
-	if isGraveyardBounceFilter(base) {
+	if isGraveyardBounceFilter(base) || filterHasExtra(e.Target, "from_graveyard") {
 		if bounceFromGraveyard(gs, src, e) {
 			reportEffectOutcome(gs, true)
 			return
@@ -2222,13 +2222,26 @@ func bounceFromGraveyard(gs *GameState, src *Permanent, e *gameast.Bounce) bool 
 		searchSeat = opps[0]
 	}
 
-	// Find a matching card.
+	// Find a matching card. "Return target card from your graveyard"
+	// (#1465 r5: Regrowth) picks the best one — the highest mana value,
+	// nonland first — rather than whatever went there first.
 	gy := gs.Seats[searchSeat].Graveyard
 	idx := -1
+	best := -1
 	for i, c := range gy {
-		if cardMatchesFilter(c, e.Target) {
+		if c == nil || !cardMatchesFilter(c, e.Target) {
+			continue
+		}
+		if !filterHasExtra(e.Target, "from_graveyard") {
 			idx = i
 			break
+		}
+		score := manaCostOf(c) + 1
+		if cardHasType(c, "land") {
+			score = 0
+		}
+		if score > best {
+			best, idx = score, i
 		}
 	}
 	if idx == -1 {
