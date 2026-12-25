@@ -959,6 +959,27 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 					continue
 				}
 
+				// "whenever this creature or another <X> dies": the
+				// bearer's own death went through the self walk; here
+				// another <X> died.
+				if trig.Trigger.Actor == nil && trigEvent == "die_or_another" {
+					if fromZone != "battlefield" || toZone != "graveyard" ||
+						!observerDualDeathMatches(trig, observer, dyingPerm) {
+						continue
+					}
+					if HasTriggerHook != nil &&
+						HasTriggerHook(observer.Card.DisplayName(), "creature_dies") {
+						continue
+					}
+					withTriggerEventObject(gs, dyingPerm, func() {
+						PushTriggeredAbilityNode(gs, observer, trig)
+					})
+					if gs.CheckEnd() {
+						return
+					}
+					continue
+				}
+
 				// Must NOT be a self-trigger (those were handled above).
 				if isSelfTrigger(trig) {
 					continue

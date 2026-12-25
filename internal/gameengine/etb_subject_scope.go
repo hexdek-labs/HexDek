@@ -67,6 +67,9 @@ type etbSubjectSpec struct {
 	// anyTypes: "a creature or artifact", "an artifact or enchantment" —
 	// the permanent needs ONE of these card types (types needs all).
 	anyTypes []string
+	// dualSelf: "whenever ~ or another <filter> enters" — fires on the
+	// bearer's own entry AND on another permanent matching the filter.
+	dualSelf bool
 }
 
 var etbSubjectCardTypes = map[string]bool{
@@ -133,9 +136,24 @@ func etbSubjectFromRaw(raw, cardName string) etbSubjectSpec {
 		(name != "" && strings.HasPrefix(subject, name)) ||
 		(short != "" && len(short) >= 3 && strings.HasPrefix(subject, short))
 	if isSelfRef {
-		// "whenever ~ or another creature you control enters" is a dual
-		// self+ally trigger; both walks keep their historical handling.
-		if strings.Contains(subject, " or another ") || strings.Contains(subject, " or one or more other ") {
+		// "whenever ~ or another <filter> enters" is a dual self+ally
+		// trigger: the self walk fires on the bearer's own entry and the
+		// observer walk on another permanent matching <filter>. A dual
+		// trigger about something other than entering ("~ or another
+		// creature you control dies") is not an entry trigger at all; it
+		// used to fire off the bearer's own entry.
+		if i := strings.Index(subject, " or another "); i >= 0 {
+			inner := etbSubjectFromRaw("whenever "+subject[i+len(" or "):], "")
+			switch inner.kind {
+			case etbSubjObserver:
+				inner.dualSelf = true
+				return inner
+			case etbSubjNotEnter:
+				return inner
+			}
+			return etbSubjectSpec{}
+		}
+		if strings.Contains(subject, " or one or more other ") {
 			return etbSubjectSpec{}
 		}
 		if !entersWord {
@@ -365,6 +383,9 @@ func selfETBTriggerFires(perm *Permanent, trig *gameast.Triggered) bool {
 				return false
 			}
 		case etbSubjObserver:
+			if spec.dualSelf {
+				return true
+			}
 			if spec.excludesSelf || spec.who == "opp" {
 				return false
 			}

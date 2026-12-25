@@ -111,6 +111,21 @@ func deathSpecFromRaw(raw string) (deathRawSpec, bool) {
 				return deathRawSpec{excludesSelf: true, subtype: word}, true
 			}
 		}
+		// Any controller: "another creature dies", "another nontoken
+		// creature dies", "another zombie dies" (Vengeful Dead,
+		// Rotlung Reanimator, Minotaur, Roxxon CEO).
+		switch {
+		case strings.HasPrefix(rest, "creature dies"):
+			return deathRawSpec{excludesSelf: true, anyController: true}, true
+		case strings.HasPrefix(rest, "nontoken creature dies"):
+			return deathRawSpec{excludesSelf: true, anyController: true, nontoken: true}, true
+		}
+		if j := strings.Index(rest, " dies"); j > 0 {
+			word := rest[:j]
+			if !strings.Contains(word, " ") {
+				return deathRawSpec{excludesSelf: true, anyController: true, subtype: word}, true
+			}
+		}
 		return none, false
 	}
 	for _, lead := range []string{"whenever a ", "whenever an "} {
@@ -165,6 +180,26 @@ func observerDeathMatchesByRaw(trig *gameast.Triggered, observer, dying *Permane
 		}
 	}
 	return true
+}
+
+// observerDualDeathMatches matches the observer half of a "whenever this
+// creature or another <X> dies" trigger (event die_or_another) against
+// another permanent dying; the bearer's own death is the self walk's.
+func observerDualDeathMatches(trig *gameast.Triggered, observer, dying *Permanent) bool {
+	if trig == nil || observer == nil || dying == nil || observer == dying {
+		return false
+	}
+	r := strings.ToLower(trig.Raw)
+	head := r
+	if i := strings.Index(r, ","); i > 0 {
+		head = r[:i]
+	}
+	i := strings.Index(head, " or another ")
+	if i < 0 {
+		return false
+	}
+	synth := &gameast.Triggered{Raw: "whenever " + r[i+len(" or "):]}
+	return observerDeathMatchesByRaw(synth, observer, dying)
 }
 
 // dualSelfObserverEvents fire BOTH when the bearer itself acts and when

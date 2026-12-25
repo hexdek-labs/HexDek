@@ -3459,7 +3459,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 				// instead of 2 (live grinder OUTCOME over-count). Same class as
 				// the 22 cards listed in the etb_dispatch.go gate.
 				if name := card.DisplayName(); (HasETBHook != nil && HasETBHook(name)) ||
-					PerCardOwnsTrigger(name, "permanent_etb", "etb") {
+					PerCardOwnsTrigger(name, "permanent_etb", "etb", "nonland_permanent_etb", "creature_etb") {
 					continue
 				}
 				// CR §614 — consult would_fire_etb_trigger so Panharmonicon

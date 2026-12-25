@@ -194,7 +194,8 @@ func TestETBSubjectFromRaw_Classification(t *testing.T) {
 		{"whenever a land enters under an opponent's control, ~ deals 2 damage", etbSubjObserver, "opp", false},
 		{"whenever one or more other creatures you control enter, draw a card", etbSubjObserver, "you", true},
 		{"whenever a nontoken creature you control dies, draw a card", etbSubjNotEnter, "", false},
-		{"whenever this creature or another creature you control enters, scry 1", etbSubjUnknown, "", false},
+		// Dual self + ally: an observer spec flagged dualSelf (the self walk fires on the bearer's own entry).
+		{"whenever this creature or another creature you control enters, scry 1", etbSubjObserver, "you", true},
 		{"landfall — whenever a land you control enters, you gain 1 life", etbSubjObserver, "you", false},
 	}
 	for _, tc := range cases {
