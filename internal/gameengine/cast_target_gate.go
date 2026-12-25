@@ -93,6 +93,10 @@ func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameas
 	if !chosenGraveyardCreatureTargetsExist(gs, seatIdx, card) {
 		return false
 	}
+	// An Aura spell targets what it will enchant (aura_cast_gate.go).
+	if !auraCastTargetExists(gs, seatIdx, card) {
+		return false
+	}
 	if eff == nil {
 		return true
 	}
