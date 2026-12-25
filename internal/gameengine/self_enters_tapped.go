@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"fmt"
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
@@ -41,13 +42,23 @@ func ApplySelfEntersTapped(gs *GameState, perm *Permanent) {
 			continue
 		}
 		k := st.Modification.ModKind
-		if k != "self_enters_tapped" && k != "enters_tapped" {
-			continue
-		}
-		// Only the unconditional, zero-arg form. The "enters prepared"
-		// mis-bucket carries Args == ["prepared"]; leave it alone.
-		if len(st.Modification.Args) != 0 {
-			continue
+		if k == "custom" {
+			// The exporter's long-tail keys for an unconditional
+			// "<this> enters tapped" (Minas Morgul, Dark Fortress;
+			// Manascape Refractor). Tape r5 g401/g406: Minas Morgul
+			// entered untapped and tapped for {B} the same turn.
+			if len(st.Modification.Args) != 1 || !customSelfEntersTappedKeys[fmt.Sprint(st.Modification.Args[0])] {
+				continue
+			}
+		} else {
+			if k != "self_enters_tapped" && k != "enters_tapped" {
+				continue
+			}
+			// Only the unconditional, zero-arg form. The "enters prepared"
+			// mis-bucket carries Args == ["prepared"]; leave it alone.
+			if len(st.Modification.Args) != 0 {
+				continue
+			}
 		}
 		if perm.Flags == nil {
 			perm.Flags = map[string]int{}
@@ -65,4 +76,11 @@ func ApplySelfEntersTapped(gs *GameState, perm *Permanent) {
 		})
 		return
 	}
+}
+
+// customSelfEntersTappedKeys are the "custom" long-tail keys whose printed
+// sentence is exactly "<this permanent> enters tapped."
+var customSelfEntersTappedKeys = map[string]bool{
+	"minas_morgul_etb_tapped": true,
+	"etb_tapped_self":         true,
 }
