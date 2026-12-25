@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -107,5 +108,43 @@ func registerAttachmentRestrictionGrants(gs *GameState, p *Permanent) {
 		if r.shroud {
 			registerKeywordGrant(gs, p, "shroud", "ast-attach-restrict-shroud", attached)
 		}
+	}
+}
+
+// reAttachedUnblockableTail: "Enchanted creature gets +1/+0 and can't be
+// blocked" (Aether Tunnel), "Equipped creature has ward {2}, is an Assassin
+// in addition to its other types, and can't be blocked" (Brotherhood
+// Regalia), "Equipped creature has hexproof and can't be blocked". The
+// buff / grant halves are exported as aura_buff / equip_grant, which carry
+// the "can't be blocked" only in the sentence, so it was dropped (tape r6
+// g502: Lyse Hext carried both and was blocked). Only the bare tail is
+// read; "can't be blocked by ..." / "except by ..." / "as long as ..." are
+// left alone.
+var reAttachedUnblockableTail = regexp.MustCompile(`^(?:enchanted|equipped) creature .+,? and can't be blocked$`)
+
+// registerAttachedUnblockableTail grants unblockable to whatever p is
+// attached to when one of p's attachment statics ends in "and can't be
+// blocked". Restriction kinds are registered by
+// registerAttachmentRestrictionGrants.
+func registerAttachedUnblockableTail(gs *GameState, p *Permanent) {
+	if gs == nil || p == nil || p.Card == nil || p.Card.AST == nil {
+		return
+	}
+	for _, ab := range p.Card.AST.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil || st.Condition != nil {
+			continue
+		}
+		if k := st.Modification.ModKind; k == "aura_restriction" || k == "equip_restriction" {
+			continue
+		}
+		raw := strings.TrimRight(strings.ToLower(strings.TrimSpace(st.Raw)), ".")
+		if !reAttachedUnblockableTail.MatchString(raw) {
+			continue
+		}
+		src := p
+		attached := func(_ *GameState, t *Permanent) bool { return src.AttachedTo != nil && t == src.AttachedTo }
+		registerKeywordGrant(gs, p, "unblockable", "ast-attach-tail-unblockable", attached)
+		return
 	}
 }
