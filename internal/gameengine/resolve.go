@@ -3901,8 +3901,23 @@ func reanimateLimit(gs *GameState, src *Permanent, q gameast.Filter) int {
 // reanimateOne returns one graveyard card to the battlefield under seat's
 // control. It reports whether the card arrived.
 func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.Reanimate) bool {
-	removeCardFromZone(gs, seat, c, "graveyard")
-	tapped := e.Destination == "battlefield_tapped"
+	return reanimateFrom(gs, src, seat, seat, c, e.Destination == "battlefield_tapped")
+}
+
+// ReanimateCardUnderControl puts card from fromSeat's graveyard onto the
+// battlefield under controller's control ("put a creature card from a
+// graveyard onto the battlefield under your control" — Extract from
+// Darkness). It reports whether the card arrived.
+func ReanimateCardUnderControl(gs *GameState, card *Card, fromSeat, controller int, tapped bool, source string) bool {
+	if gs == nil || card == nil || fromSeat < 0 || fromSeat >= len(gs.Seats) || controller < 0 || controller >= len(gs.Seats) {
+		return false
+	}
+	src := &Permanent{Card: &Card{Name: source}, Controller: controller, Owner: controller, Flags: map[string]int{}}
+	return reanimateFrom(gs, src, fromSeat, controller, card, tapped)
+}
+
+func reanimateFrom(gs *GameState, src *Permanent, fromSeat, seat int, c *Card, tapped bool) bool {
+	removeCardFromZone(gs, fromSeat, c, "graveyard")
 	EnsureBattlefieldFrontFace(c)
 	// CR 304.4 / 307.1: instants and sorceries cannot enter the
 	// battlefield. The reanimate query may be unconstrained (e.g.
@@ -3910,7 +3925,7 @@ func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.R
 	// Abrupt Decay; refuse the placement and leave the card in its
 	// graveyard so the §205 SBA never sees it as a permanent.
 	if !CardCanEnterBattlefield(c) {
-		gs.moveToZone(seat, c, "graveyard")
+		gs.moveToZone(fromSeat, c, "graveyard")
 		gs.LogEvent(Event{
 			Kind:   "reanimate_refused",
 			Seat:   seat,
@@ -3929,6 +3944,7 @@ func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.R
 	p := &Permanent{
 		Card:          c,
 		Controller:    seat,
+		Owner:         c.Owner,
 		Tapped:        tapped,
 		SummoningSick: true,
 		Timestamp:     gs.NextTimestamp(),
