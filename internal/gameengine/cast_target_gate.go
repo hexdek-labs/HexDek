@@ -27,6 +27,10 @@ func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameas
 		effs = seq.Items
 	}
 	for _, e := range effs {
+		if b, ok := e.(*gameast.Bounce); ok && filterHasExtra(b.Target, "from_graveyard") &&
+			!graveyardReturnTargetExists(gs, seatIdx, b.Target) {
+			return false
+		}
 		if f, ok := announceTargetFilter(&StackItem{Effect: e, Card: card, Controller: seatIdx}); ok &&
 			!hasLegalCastTarget(gs, seatIdx, card, f) {
 			return false
@@ -66,4 +70,23 @@ func hasLegalCastTarget(gs *GameState, seatIdx int, card *Card, f gameast.Filter
 		return len(legalAnyTargets(gs, seatIdx, src)) > 0
 	}
 	return len(legalSinglePermanentTargets(gs, f, seatIdx, src)) > 0 || cardTargetInGraveyard(gs, seatIdx, f)
+}
+
+// graveyardReturnTargetExists: a "return target [X] card from your
+// graveyard to your hand" spell needs a matching card in that graveyard.
+func graveyardReturnTargetExists(gs *GameState, seatIdx int, f gameast.Filter) bool {
+	if gs == nil {
+		return true
+	}
+	for i, s := range gs.Seats {
+		if s == nil || s.LeftGame || (f.YouControl && i != seatIdx) || (f.OpponentControls && i == seatIdx) {
+			continue
+		}
+		for _, c := range s.Graveyard {
+			if cardMatchesFilter(c, f) {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -96,6 +96,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessAbilityWordTail(card)
 	postProcessRollTable(card)
 	postProcessMassOpponentController(card)
+	postProcessGraveyardReturn(card)
 	if hasPlaceholderAbility(card) {
 		card.OracleText = row.OracleText
 	}
