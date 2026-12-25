@@ -126,6 +126,29 @@ func restrictionHolds(gs *GameState, perm *Permanent, ctrl, abilityIdx int, r st
 			if !opponentHasPoison(gs, ctrl, 3) {
 				return false
 			}
+		case strings.Contains(r, "only if you created a token this turn"):
+			// Idol of Oblivion (tape r5 g403: ten illegal draws).
+			if seat.Turn.TokensCreated <= 0 {
+				return false
+			}
+		case strings.Contains(r, "only if you have the city's blessing"):
+			if !HasCitysBlessing(gs, ctrl) {
+				return false
+			}
+		case strings.Contains(r, "only if you attacked this turn"):
+			if !seat.Turn.Attacked {
+				return false
+			}
+		case strings.Contains(r, "only if you've cast a noncreature spell this turn"):
+			if !castThisTurnMatching(seat, func(types []string) bool { return !typesInclude(types, "creature") }) {
+				return false
+			}
+		case strings.Contains(r, "only if you've cast an instant or sorcery spell this turn"):
+			if !castThisTurnMatching(seat, func(types []string) bool {
+				return typesInclude(types, "instant") || typesInclude(types, "sorcery")
+			}) {
+				return false
+			}
 		}
 		if m := totalPowerRE.FindStringSubmatch(r); m != nil {
 			n, _ := strconv.Atoi(m[1])
@@ -217,4 +240,24 @@ func markActivationWindowUse(gs *GameState, perm *Permanent, abilityIdx int) {
 			perm.Flags[usesCountKey(abilityIdx)] = n + 1
 		}
 	}
+}
+
+// castThisTurnMatching reports whether seat cast a spell this turn whose
+// types satisfy pred.
+func castThisTurnMatching(seat *Seat, pred func([]string) bool) bool {
+	for _, c := range seat.Turn.Casts {
+		if pred(c.Types) {
+			return true
+		}
+	}
+	return false
+}
+
+func typesInclude(types []string, want string) bool {
+	for _, t := range types {
+		if strings.EqualFold(t, want) {
+			return true
+		}
+	}
+	return false
 }
