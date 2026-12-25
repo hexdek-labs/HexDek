@@ -1,6 +1,10 @@
 package gameengine
 
-import "strings"
+import (
+	"regexp"
+	"strconv"
+	"strings"
+)
 
 // mod_kind_self_calc_pt.go — generic handler for the `self_calculated_pt`
 // static scaffold KIND: a characteristic-defining ability that sets this
@@ -26,7 +30,10 @@ import "strings"
 type selfCalcSpec struct {
 	setPower     bool
 	setToughness bool
-	count        func(gs *GameState, src *Permanent) int
+	// toughPlus: "its toughness is equal to that number plus N"
+	// (Cosmogoyf, Lhurgoyf, Polygoyf ...).
+	toughPlus int
+	count     func(gs *GameState, src *Permanent) int
 }
 
 // parseSelfCalcSpec parses the raw phrase into which stats it defines and
@@ -39,6 +46,13 @@ func parseSelfCalcSpec(phrase string) (selfCalcSpec, bool) {
 		spec.setPower, spec.setToughness = true, true
 	case strings.Contains(p, "power is equal"), strings.Contains(p, "power are equal"):
 		spec.setPower = true
+		// "... and its toughness is equal to that number plus 1": the
+		// toughness half was dropped, leaving Cosmogoyf at its printed
+		// toughness 0 and dying to SBA (tape r7 g604).
+		if m := selfCalcThatNumberPlusRE.FindStringSubmatch(p); m != nil {
+			spec.setToughness = true
+			spec.toughPlus = selfCalcSmallNumber(m[1])
+		}
 	case strings.Contains(p, "toughness is equal"), strings.Contains(p, "toughness are equal"):
 		spec.setToughness = true
 	default:
@@ -89,6 +103,27 @@ func parseSelfCalcCount(p string) (func(gs *GameState, src *Permanent) int, bool
 				return 0
 			}
 			return gs.Seats[src.Controller].Life
+		}, true
+
+	case strings.Contains(p, "cards you own in exile"):
+		// Cosmogoyf: every exiled card its controller owns, whichever
+		// seat's exile zone holds it.
+		return func(gs *GameState, src *Permanent) int {
+			if src == nil {
+				return 0
+			}
+			n := 0
+			for _, s := range gs.Seats {
+				if s == nil {
+					continue
+				}
+				for _, c := range s.Exile {
+					if c != nil && c.Owner == src.Controller {
+						n++
+					}
+				}
+			}
+			return n
 		}, true
 
 	case strings.Contains(p, "cards in your hand"):
@@ -283,8 +318,8 @@ func registerSelfCalcPTStatic(gs *GameState, p *Permanent, args []interface{}) {
 			chars.BasePower = n
 		}
 		if spec.setToughness {
-			chars.Toughness = n
-			chars.BaseToughness = n
+			chars.Toughness = n + spec.toughPlus
+			chars.BaseToughness = n + spec.toughPlus
 		}
 	}
 	gs.RegisterContinuousEffect(&ContinuousEffect{
@@ -297,4 +332,19 @@ func registerSelfCalcPTStatic(gs *GameState, p *Permanent, args []interface{}) {
 		Predicate:      func(_ *GameState, t *Permanent) bool { return t == src },
 		ApplyFn:        applyFn,
 	})
+}
+
+var selfCalcThatNumberPlusRE = regexp.MustCompile(`toughness is equal to that number plus (\d+|one|two|three)`)
+
+func selfCalcSmallNumber(w string) int {
+	switch w {
+	case "one":
+		return 1
+	case "two":
+		return 2
+	case "three":
+		return 3
+	}
+	n, _ := strconv.Atoi(w)
+	return n
 }
