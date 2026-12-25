@@ -885,8 +885,14 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			// ability was free and its effect read X = 0. The activator
 			// takes the largest X its pool affords; the chosen X is locked
 			// on the stack item for the effect.
+			xColors := []string(nil)
 			if xs := manaCostXCount(ab.Cost.Mana); xs > 0 {
 				activationX = max(0, (seat.ManaPool-cost)/xs)
+				// "Spend only black mana on X" (Crypt Rats, #1291): X is
+				// at most the allowed-colour mana in the pool.
+				if xColors = xSpendColors(perm.Card); len(xColors) > 0 {
+					activationX = min(activationX, restrictedXCap(seat, xColors)/xs)
+				}
 				cost += activationX * xs
 			}
 			if seat.ManaPool < cost {
@@ -896,7 +902,16 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				}
 				return &CastError{Reason: "insufficient_mana"}
 			}
-			seat.ManaPool -= cost
+			if len(xColors) > 0 && activationX > 0 {
+				// Pay X from the allowed colours first, then the rest.
+				xs := manaCostXCount(ab.Cost.Mana)
+				p := EnsureTypedPool(seat)
+				payXFromColors(p, xColors, activationX*xs, "activation")
+				seat.ManaPool = p.Total()
+				seat.ManaPool -= cost - activationX*xs
+			} else {
+				seat.ManaPool -= cost
+			}
 			SyncManaAfterSpend(seat)
 			if cost > 0 {
 				gs.LogEvent(Event{
