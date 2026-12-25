@@ -798,6 +798,14 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 			}
 			reg.mu.RUnlock()
 		}
+		// A permanent that has lost all its abilities (Song of the Dryads,
+		// Imprisoned in the Moon, Humility) has no triggered abilities to
+		// fire (tape r7 g605: Rashmi and Ragavan kept triggering as an
+		// enchanted Forest). Checked only once a handler exists, so the
+		// common no-handler path pays nothing.
+		if len(handlers) > 0 && onAnySeatBattlefield(gs, perm) && gs.HasLostAllAbilities(perm) {
+			return
+		}
 		if len(handlers) > 0 {
 			hitsBySeat[seatIdx] = append(hitsBySeat[seatIdx], hit{perm: perm, hs: handlers})
 		}
