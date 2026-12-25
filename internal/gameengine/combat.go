@@ -3337,7 +3337,7 @@ func propagandaTaxFor(gs *GameState, defendingSeat int) int {
 	if seat == nil {
 		return 0
 	}
-	tax := 0
+	tax := attackTaxUntilNextTurn(gs, defendingSeat)
 	for _, p := range seat.Battlefield {
 		if p == nil || p.Card == nil {
 			continue
