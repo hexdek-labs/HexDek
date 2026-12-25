@@ -94,12 +94,43 @@ func registerAttachmentBuffs(gs *GameState, p *Permanent) {
 		// string arg is found and no keyword is granted.
 		clause := firstStringArg(mod.Args)
 		if clause == "" {
+			// "Enchanted creature gets +2/+2, has first strike and
+			// vigilance, and is a legendary Soldier ..." exports as a plain
+			// aura_buff with the keyword clause left in the raw text only
+			// (tape r8 g702: Super-Soldier Serum).
+			clause = attachmentRawHasClause(st.Raw)
+		}
+		if clause == "" {
 			continue
 		}
 		for _, kw := range parseAttachmentKeywords(clause) {
 			registerKeywordGrant(gs, p, kw, "ast-attach-kw-"+disc+"-"+kw, attachedPred)
 		}
 	}
+}
+
+// attachmentRawHasClause returns the keyword list after "has" in an
+// attachment buff's raw text ("gets +2/+2, has first strike and vigilance,
+// and is a legendary soldier ..." -> "first strike and vigilance").
+func attachmentRawHasClause(raw string) string {
+	low := strings.ToLower(raw)
+	i := strings.Index(low, ", has ")
+	if i < 0 {
+		i = strings.Index(low, " and has ")
+		if i < 0 {
+			return ""
+		}
+		i += len(" and has ")
+	} else {
+		i += len(", has ")
+	}
+	rest := low[i:]
+	for _, stop := range []string{", and is ", ", and ", " and is ", "."} {
+		if j := strings.Index(rest, stop); j >= 0 {
+			rest = rest[:j]
+		}
+	}
+	return strings.TrimSpace(rest)
 }
 
 // firstStringArg returns the first string element of args (the keyword
@@ -126,9 +157,21 @@ func parseAttachmentKeywords(clause string) []string {
 	clause = strings.ReplaceAll(clause, " and ", ",")
 	var out []string
 	seen := map[string]bool{}
+	protection := false
 	for _, part := range strings.Split(clause, ",") {
 		k := strings.TrimSpace(part)
-		if attachmentGrantableKeywords[k] && !seen[k] {
+		// "protection from creatures", "protection from white and from
+		// black": granted as the keyword text the protection profile
+		// reads (protection_granted.go). Tape r8 g702: Unquestioned
+		// Authority's protection from creatures was dropped.
+		if strings.HasPrefix(k, "protection from ") {
+			protection = true
+		} else if protection && strings.HasPrefix(k, "from ") {
+			k = "protection " + k
+		} else {
+			protection = false
+		}
+		if (attachmentGrantableKeywords[k] || strings.HasPrefix(k, "protection from ")) && !seen[k] {
 			out = append(out, k)
 			seen[k] = true
 		}

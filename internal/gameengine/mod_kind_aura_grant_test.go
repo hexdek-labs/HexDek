@@ -36,14 +36,22 @@ func TestAuraGrant_KeywordHonoredAlongsideLosesClause(t *testing.T) {
 	}
 }
 
-func TestAuraGrant_SkipsProtectionAndNonKeywords(t *testing.T) {
+func TestAuraGrant_GrantsProtection(t *testing.T) {
 	gs := newFixtureGame(t)
 	bear := addBattlefield(gs, 0, "Bear", 2, 2, "creature")
-	// "protection from green and from blue" — not a bare evergreen keyword;
-	// must be skipped, not injected as a garbage keyword string.
+	// "protection from green and from blue" is granted as the keyword text
+	// the protection profile reads (tape r8: Unquestioned Authority's
+	// protection from creatures used to be dropped here).
 	attachBuffPerm(gs, 0, "Shield", "aura_grant", bear, "protection from green and from blue", enchantedFilter("enchanted_creature"))
-	if gs.HasKeywordOf(bear, "protection from green") || gs.HasKeywordOf(bear, "protection") {
-		t.Fatalf("aura_grant: protection clause must be skipped, not granted")
+	green := addBattlefield(gs, 1, "Elf", 1, 1, "creature")
+	green.Card.Colors = []string{"G"}
+	red := addBattlefield(gs, 1, "Goblin", 1, 1, "creature")
+	red.Card.Colors = []string{"R"}
+	if !attackerHasProtectionFromGS(gs, bear, green) {
+		t.Fatal("aura_grant: bear should have protection from green")
+	}
+	if attackerHasProtectionFromGS(gs, bear, red) {
+		t.Fatal("aura_grant: protection from green and blue must not cover red")
 	}
 }
 
