@@ -116,7 +116,7 @@ func TestScaffold_ParseAttachmentKeywords(t *testing.T) {
 	}{
 		{"trample", []string{"trample"}},
 		{"trample and lifelink", []string{"trample", "lifelink"}},
-		{"protection from white", nil}, // not whitelisted
+		{"protection from white", []string{"protection from white"}}, // read by protection_granted.go (tape r8)
 		{`first strike and "whenever ..."`, []string{"first strike"}},
 		{"flying, vigilance and haste", []string{"flying", "vigilance", "haste"}},
 	}
