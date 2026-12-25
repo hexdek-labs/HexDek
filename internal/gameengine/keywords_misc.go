@@ -2223,6 +2223,14 @@ func dispatchGenericSagaChapter(gs *GameState, perm *Permanent, chapter int) {
 	if PerCardOwnsTrigger(perm.Card.DisplayName(), "lore_counter_added") {
 		return
 	}
+	// prevResolved: whether the chapter's previous sentence did something.
+	// "III — You may discard a card. When you do, return target creature or
+	// land card from your graveyard to your hand" (Awaken the Honored Dead)
+	// exports the reflexive half as its own chapter-III static; it resolved
+	// as an unmatched residual (tape r7 g604 #2216-2220: the discard
+	// happened, nothing returned). It happens only if the sentence before
+	// it was done (CR 603.12).
+	prevResolved := false
 	for _, ab := range perm.Card.AST.Abilities {
 		st, ok := ab.(*gameast.Static)
 		if !ok || st.Modification == nil || st.Modification.ModKind != "saga_chapter" {
@@ -2234,6 +2242,14 @@ func dispatchGenericSagaChapter(gs *GameState, perm *Permanent, chapter int) {
 		}
 		resolvedAny := false
 		for _, arg := range args[1:] {
+			if a, ok := arg.(string); ok {
+				if rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(a)), "when you do, "); ok {
+					if prevResolved && resolveResidualByText(gs, perm, rest) {
+						resolvedAny = true
+					}
+					continue
+				}
+			}
 			switch a := arg.(type) {
 			case gameast.Effect:
 				ResolveEffect(gs, perm, a)
@@ -2247,6 +2263,7 @@ func dispatchGenericSagaChapter(gs *GameState, perm *Permanent, chapter int) {
 				}
 			}
 		}
+		prevResolved = resolvedAny
 		gs.LogEvent(Event{
 			Kind:   "saga_chapter_generic",
 			Seat:   perm.Controller,
