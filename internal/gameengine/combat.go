@@ -1891,6 +1891,11 @@ func attackerHasProtectionFromGS(gs *GameState, protected, source *Permanent) bo
 	if protected == nil || source == nil {
 		return false
 	}
+	// Protection from a player (True-Name Nemesis): every object that
+	// player controls (chosen_player.go).
+	if hasProtectionFromPlayer(protected, source.Controller) {
+		return true
+	}
 	// #1220: with a GameState, granted protection (a lord's "and have
 	// protection from black") and creature-type protection count too.
 	var prot, protTypes, protSubtypes map[string]struct{}

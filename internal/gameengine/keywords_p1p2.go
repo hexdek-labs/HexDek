@@ -715,6 +715,9 @@ func CanBeTargetedBy(gs *GameState, perm *Permanent, seatIdx int) bool {
 	if HasHexproof(gs, perm) && perm.Controller != seatIdx {
 		return false // Opponents can't target.
 	}
+	if hasProtectionFromPlayer(perm, seatIdx) {
+		return false // chosen_player.go
+	}
 	return true
 }
 

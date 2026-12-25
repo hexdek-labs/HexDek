@@ -563,6 +563,7 @@
 702.16b	7f0881a9ed80	Protection
 702.16d	9e97fea8611a	Protection
 702.16e	122ed7555a52	Protection
+702.16k	f0d3982c71cb	Protection
 702.17	61f0b46f2905	Reach
 702.171	636700400f40	Saddle
 702.171a	cf2caf9d79c4	Saddle
