@@ -445,6 +445,7 @@ func ScanExpiredDurations(gs *GameState, phase, step string) {
 					delete(p.Flags, flagCantBlockEOT)
 					delete(p.Flags, flagCantAttackEOT)
 					delete(p.Flags, flagUnblockableEOT)
+					delete(p.Flags, flagUnblockableBySeatEOT)
 				}
 				// §702.171 — saddled wears off at end of turn.
 				if p.Flags != nil && p.Flags["saddled"] != 0 {

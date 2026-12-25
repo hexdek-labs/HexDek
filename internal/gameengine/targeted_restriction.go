@@ -42,7 +42,30 @@ const (
 	flagCantBlockUTNT  = "cant_block_utnt"
 	flagCantAttackUTNT = "cant_attack_utnt"
 	flagUnblockableEOT = "unblockable_eot"
+	// flagUnblockableBySeatEOT holds seat+1 of the player whose creatures
+	// can't block this creature this turn (The Black Gate).
+	flagUnblockableBySeatEOT = "unblockable_by_seat_eot"
 )
+
+// SetUnblockableBySeatEOT makes p unblockable by creatures seat controls
+// until end of turn ("target creature can't be blocked by creatures that
+// player controls this turn": The Black Gate). Cleared at cleanup.
+func SetUnblockableBySeatEOT(p *Permanent, seat int) {
+	if p == nil || seat < 0 {
+		return
+	}
+	if p.Flags == nil {
+		p.Flags = map[string]int{}
+	}
+	p.Flags[flagUnblockableBySeatEOT] = seat + 1
+}
+
+// unblockableBySeat reports whether attacker can't be blocked by creatures
+// seat controls this turn.
+func unblockableBySeat(attacker *Permanent, seat int) bool {
+	return attacker != nil && attacker.Flags != nil && seat >= 0 &&
+		attacker.Flags[flagUnblockableBySeatEOT] == seat+1
+}
 
 func resolveTargetedRestriction(gs *GameState, src *Permanent, text string) bool {
 	if gs == nil {
