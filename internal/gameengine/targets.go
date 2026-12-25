@@ -949,6 +949,12 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 			if p.IsToken() {
 				return false
 			}
+		case "token":
+			// "copy of target artifact token you control" (astload
+			// token_copy_target.go; Worldwalker Helm).
+			if !p.IsToken() {
+				return false
+			}
 		case "nonbasic", "non-basic":
 			if hasType(p, "basic") {
 				return false

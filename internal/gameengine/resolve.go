@@ -3274,13 +3274,19 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 		}
 	}
 	if copySource == nil {
-		// Fallback: scan for any creature/permanent on the battlefield.
+		// Fallback: scan for a permanent on the battlefield, but only one
+		// the copy filter accepts. It used to take ANY permanent, so
+		// Worldwalker Helm's "copy of target artifact token you control"
+		// copied Sol Ring when there was no artifact token (tape r6 g505).
 		for _, s := range gs.Seats {
 			if s == nil {
 				continue
 			}
 			for _, p := range s.Battlefield {
 				if p == nil || (src != nil && p == src) {
+					continue
+				}
+				if filterHasExtra(*e.IsCopyOf, "token") && !p.IsToken() {
 					continue
 				}
 				copySource = p
