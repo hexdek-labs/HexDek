@@ -59,23 +59,14 @@ func urzaETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 
 	// Create a 0/0 colorless Construct artifact creature token.
-	tok := gameengine.CreateCreatureToken(gs, seat, "Construct Token",
+	// Its "+1/+1 for each artifact you control" is applied live by the
+	// layer system (gameengine/construct_token_scaling.go).
+	gameengine.CreateCreatureToken(gs, seat, "Construct Token",
 		[]string{"artifact", "creature", "construct"}, 0, 0)
-	if tok != nil {
-		// Flag the token so the engine's characteristics cache / layer
-		// system can apply the "+1/+1 for each artifact you control"
-		// static ability when that subsystem is implemented.
-		if tok.Flags == nil {
-			tok.Flags = map[string]int{}
-		}
-		tok.Flags["construct_artifact_scaling"] = 1
-	}
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": seat,
 	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"construct_plus_one_per_artifact_static_not_dynamically_enforced_flag_set")
 }
 
 func urzaActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {

@@ -108,26 +108,12 @@ func urzaChiefEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 	if seat == nil || seat.Lost {
 		return
 	}
-	// Bake the "+1/+1 per artifact you control" anthem in at creation.
-	// Counts include the token itself once it ETBs as an artifact, which
-	// would normally be a +1 for itself; the printed wording on Urza's
-	// token is "for each artifact you control" (the token included), so
-	// pre-include +1 for self after ETB.
-	artifacts := 0
-	for _, p := range seat.Battlefield {
-		if p != nil && p.IsArtifact() {
-			artifacts++
-		}
-	}
-	// Token is itself an artifact creature, so it adds 1 to the count
-	// upon entering. Bake in (artifacts + 1) for "+1/+1 per artifact".
-	boost := artifacts + 1
+	// A 0/0 Construct: its "+1/+1 for each artifact you control" is
+	// applied live by the layer system (construct_token_scaling.go).
 	token := &gameengine.Card{
-		Name:          "Construct Token",
-		Owner:         perm.Controller,
-		Types:         []string{"token", "artifact", "creature", "construct"},
-		BasePower:     boost,
-		BaseToughness: boost,
+		Name:  "Construct Token",
+		Owner: perm.Controller,
+		Types: []string{"token", "artifact", "creature", "construct"},
 	}
 	enterBattlefieldWithETB(gs, perm.Controller, token, false)
 	gs.LogEvent(gameengine.Event{
@@ -137,18 +123,11 @@ func urzaChiefEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 		Details: map[string]interface{}{
 			"token":       "Construct Token",
 			"reason":      "urza_chief_end_step",
-			"power":       boost,
-			"tough":       boost,
-			"anthem_base": "+1/+1 per artifact you control",
 		},
 	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":          perm.Controller,
-		"artifacts_pre": artifacts,
-		"token_pt":      boost,
+		"seat": perm.Controller,
 	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"construct_token_anthem_baked_at_creation_not_dynamic_per_artifact")
 }
 
 func urzaChiefHasGrantedMenace(p *gameengine.Permanent) bool {
