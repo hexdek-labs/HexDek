@@ -1298,6 +1298,15 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 		}
 	}
 
+	// Granted affinity — "Spells you cast have affinity for artifacts"
+	// (Sami, Wildcat Captain) and the typed variants ("Creature and
+	// planeswalker spells you cast have affinity for artifacts").
+	// Exported as Static{grant_affinity, [spell types, counted type]},
+	// which nothing read. Each instance is its own reduction (CR 702.41b).
+	for _, g := range grantedAffinities(gs, card, seatIdx) {
+		mods = append(mods, g)
+	}
+
 	// §702.51 — Convoke: "Each creature you tap while casting this spell
 	// pays for {1} or one mana of that creature's color." Modeled as a
 	// cost reduction equal to the number of untapped creatures the caster

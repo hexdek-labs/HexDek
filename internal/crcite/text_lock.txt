@@ -679,6 +679,7 @@
 702.40a	c01bce828c69	Storm
 702.40b	895424ab2011	Storm
 702.41	7abf927b88bc	Affinity
+702.41b	d5cb9af18290	Affinity
 702.42	d91ca6910929	Entwine
 702.42a	02026ba1ba5f	Entwine
 702.43	0642a9e08dbe	Modular
