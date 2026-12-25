@@ -3009,6 +3009,17 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		return
 	}
 
+	// "Populate" exports as CreateToken{types: [copy_token]} (the
+	// exporter's populate rule). Minted literally it was a blank 0/0
+	// "copy_token" (tape r6 g502: Muster the Departed). Populate it: a
+	// copy of a creature token you control (CR 701.36).
+	if e.PT == nil && len(e.Types) == 1 && strings.EqualFold(strings.TrimSpace(e.Types[0]), "copy_token") {
+		for i := 0; i < count; i++ {
+			resolveModificationEffect(gs, src, &gameast.ModificationEffect{ModKind: "populate"})
+		}
+		return
+	}
+
 	// A predefined artifact token ("create a Treasure token", and the
 	// choice "create a Food token or a Treasure token" — Tireless
 	// Provisioner) is minted as that token, with its type line and
