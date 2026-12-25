@@ -34,6 +34,8 @@ package gameengine
 
 import (
 	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // CostModifierKind discriminates cost modifier types.
@@ -1216,6 +1218,18 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 		}
 	}
 
+	// Vivid — "This spell costs {1} less to cast for each color among
+	// permanents you control" (Wildvine Pummeler, Rime Chill). Exports
+	// as Static{cost_reduce_per_color_among, [N, "permanents you
+	// control"]}, which nothing read.
+	if n := colorAmongSelfReduction(gs, card, seatIdx); n > 0 {
+		mods = append(mods, CostModifier{
+			Kind:   CostModReduction,
+			Amount: n,
+			Source: "vivid",
+		})
+	}
+
 	// §702.41 — Affinity for artifacts: "This spell costs {1} less to
 	// cast for each artifact you control." Checked on the CARD being
 	// cast, not on a battlefield permanent.
@@ -1480,4 +1494,30 @@ func cardHasSubtype(card *Card, subtype string) bool {
 		return true
 	}
 	return false
+}
+
+// colorAmongSelfReduction is the reduction a card's own
+// cost_reduce_per_color_among static gives: N for each color among
+// permanents its caster controls.
+func colorAmongSelfReduction(gs *GameState, card *Card, seatIdx int) int {
+	if gs == nil || card == nil || card.AST == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return 0
+	}
+	for _, ab := range card.AST.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil || st.Modification.ModKind != "cost_reduce_per_color_among" {
+			continue
+		}
+		per := 1
+		if len(st.Modification.Args) > 0 {
+			switch v := st.Modification.Args[0].(type) {
+			case int:
+				per = v
+			case float64:
+				per = int(v)
+			}
+		}
+		return per * forEachDistinctColors(gs, seatIdx, false)
+	}
+	return 0
 }
