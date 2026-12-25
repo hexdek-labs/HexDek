@@ -587,6 +587,8 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 			if observer != nil {
 				observer(gs, perm)
 			}
+			// "Whenever one or more [other] creatures die" (dies_group_triggers.go).
+			fireDiesGroupTriggers(gs, perm)
 			// CR §702.46 — Soulshift: return a Spirit from graveyard to hand.
 			CheckSoulshift(gs, perm)
 			// CR §702.92 / §702.93 — Persist / Undying return-on-death. Each
@@ -933,6 +935,11 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 				// payoff — they were silent. Match from the raw wording on a
 				// real §700.4 death (battlefield → graveyard). r63 PROGRESSION
 				// saturation fix; mirrors the observer-ETB raw dispatch.
+				// "Whenever one or more ... die" fires once per group from
+				// dies_group_triggers.go, not once per creature here.
+				if isDiesGroupTrigger(trig) {
+					continue
+				}
 				if trig.Trigger.Actor == nil && isObserverDeathEvent(trigEvent) &&
 					fromZone == "battlefield" && toZone == "graveyard" {
 					if !observerDeathMatchesByRaw(trig, observer, dyingPerm) {
