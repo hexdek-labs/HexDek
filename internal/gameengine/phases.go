@@ -116,6 +116,15 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 					(precombatMain && PerCardOwnsTrigger(name, "precombat_main_controller")) {
 					continue
 				}
+				// "each player's <step>" cards with a hand-written phase
+				// handler under any of the step event names (Howling Mine,
+				// Nekusar, Bottomless Pit, Braids, ...) keep the handler
+				// only.
+				if strings.EqualFold(strings.TrimSpace(trig.Trigger.Phase), "player") &&
+					PerCardOwnsTrigger(perm.Card.DisplayName(), "upkeep", "upkeep_controller", "upkeep_start",
+						"draw_step", "draw_step_controller", "end_step", "end_step_controller", "precombat_main_controller") {
+					continue
+				}
 				// Intervening-if (CR 603.4): checked now, as the step
 				// begins, and again on resolution (resolveConditional).
 				// A false clause means the ability never triggers.
@@ -280,6 +289,15 @@ func triggerMatchesPhaseStepRaw(t *gameast.Trigger, phase, step, raw string) boo
 	if triggerMatchesPhaseStep(t, phase, step) {
 		return true
 	}
+	// "At the beginning of each player's upkeep / draw step / end step /
+	// first main phase" exports with Phase "player": the step survives
+	// only in the raw clause, so 108 corpus triggers (Copper Tablet,
+	// Woebringer Demon, Defiler of Souls, Kami of the Crescent Moon, ...)
+	// matched no step and never fired (tape r7 g604: Defiler of Souls).
+	// The "each player's" scope is read by triggerControllerMatchesRaw.
+	if strings.EqualFold(strings.TrimSpace(t.Phase), "player") {
+		return eachPlayersStepMatches(raw, phase, step)
+	}
 	ev := strings.ToLower(strings.TrimSpace(t.Event))
 	if ev != "beginning_of_ordinal_step" {
 		return false
@@ -294,6 +312,28 @@ func triggerMatchesPhaseStepRaw(t *gameast.Trigger, phase, step, raw string) boo
 	// Second main phase — fires at the postcombat main boundary.
 	if strings.Contains(r, "second main phase") {
 		return ph == "postcombat_main"
+	}
+	return false
+}
+
+// eachPlayersStepMatches reads the step out of an "at the beginning of
+// each player's <step>," clause.
+func eachPlayersStepMatches(raw, phase, step string) bool {
+	r := strings.ToLower(raw)
+	if i := strings.Index(r, ","); i >= 0 {
+		r = r[:i]
+	}
+	ph := strings.ToLower(strings.TrimSpace(phase))
+	st := strings.ToLower(strings.TrimSpace(step))
+	switch {
+	case strings.Contains(r, "each player's upkeep"):
+		return st == "upkeep"
+	case strings.Contains(r, "each player's draw step"):
+		return st == "draw"
+	case strings.Contains(r, "each player's end step"):
+		return st == "end" || st == "end_step" || st == "end_of_turn"
+	case strings.Contains(r, "each player's first main phase"), strings.Contains(r, "each player's precombat main phase"):
+		return isPrecombatMainBoundary(ph, st)
 	}
 	return false
 }
