@@ -41,6 +41,7 @@ package gameengine
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -476,13 +477,30 @@ func payUnlessCost(gs *GameState, controllerSeat int, amount int) {
 	SyncManaAfterSpend(seat)
 }
 
+var counterUnlessPerEachRE = regexp.MustCompile(`unless its controller pays \{(\d+)\} for each ([^.;,]+)`)
+
 var counterUnlessXRE = regexp.MustCompile(`unless its controller pays \{x\},? where x is ([^.;]+)`)
 
 // counterUnlessXAmount recovers "counter target spell unless its controller
 // pays {X}, where X is <count>" (Spell Rupture), which the exporter renders
 // as a CounterSpell with no unless cost, i.e. a hard counter.
 func counterUnlessXAmount(gs *GameState, src *Permanent, e *gameast.CounterSpell) (int, bool) {
-	m := counterUnlessXRE.FindStringSubmatch(strings.ToLower(resolvingNodeRaw(gs, e)))
+	raw := strings.ToLower(resolvingNodeRaw(gs, e))
+	// "unless its controller pays {1} for each card in your graveyard"
+	// (Countervailing Winds; tape r8 g704: a {0} tax countered as a hard
+	// counter). Only counts the phrase grammar understands.
+	if m := counterUnlessPerEachRE.FindStringSubmatch(raw); m != nil {
+		per, err := strconv.Atoi(m[1])
+		if err != nil {
+			return 0, false
+		}
+		n, ok := evalCountPhrase(gs, src, strings.TrimSpace(m[2]))
+		if !ok || n < 0 {
+			return 0, false
+		}
+		return per * n, true
+	}
+	m := counterUnlessXRE.FindStringSubmatch(raw)
 	if m == nil {
 		return 0, false
 	}
