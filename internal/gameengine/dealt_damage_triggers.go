@@ -333,6 +333,12 @@ func pushDamageTrigger(gs *GameState, bearer *Permanent, t *gameast.Triggered, c
 	if damageEffectRecipientUnresolvable(t.Effect) {
 		return
 	}
+	// "... deals damage to an opponent" means an opponent of the
+	// trigger's controller (tape r8 g702: Curiosity's controller drew when
+	// the creature it enchanted damaged that same player).
+	if ctxSeat >= 0 && ctxSeat == bearer.Controller && strings.Contains(combatDamageTriggerHead(t.Raw), " to an opponent") {
+		return
+	}
 	// A receiver trigger whose own resolution damaged its own bearer
 	// (Boros Reckoner pointed at itself) is not re-dispatched: without a
 	// player to stop it, that feedback never terminates.
