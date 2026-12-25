@@ -106,3 +106,12 @@ func TestWiden6_SuspendCountersOutOfScope(t *testing.T) {
 			Target: gameast.Filter{Base: "self"}},
 	}})
 }
+
+func TestWiden6_ReanimateAnyGraveyardAllIsOutOfScope(t *testing.T) {
+	// "return all creature cards" (Raise the Past, Storm of Souls) brings
+	// back more than the one card the any-graveyard model predicts.
+	mustSkip(t, "any-graveyard-all", &gameast.Reanimate{
+		Query:    gameast.Filter{Base: "creature_card", Quantifier: "all"},
+		FromZone: "any_graveyard", Destination: "battlefield", Controller: "you",
+	})
+}

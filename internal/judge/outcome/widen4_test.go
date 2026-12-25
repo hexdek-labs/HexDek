@@ -166,6 +166,14 @@ func TestWiden4_FightAndManaAndGraveyard(t *testing.T) {
 	mustPass(t, "recurse", &gameast.Recurse{
 		Query: gameast.Filter{Base: "creature_card", Targeted: true},
 	})
+	// "Return all creature cards" brings back every stocked card, not one
+	// (Raise the Past, Storm of Souls); "up to N" depends on N: skip.
+	mustPass(t, "reanimate-all", &gameast.Reanimate{
+		Query: gameast.Filter{Base: "creature_card", Quantifier: "all"},
+	})
+	mustSkip(t, "reanimate-up-to", &gameast.Reanimate{
+		Query: gameast.Filter{Base: "creature_card", Quantifier: "up_to_n", Count: gameast.NumInt(2)},
+	})
 	// Reanimation riders move more state than the plain return: skip.
 	mustSkip(t, "reanimate-with-mods", &gameast.Reanimate{
 		Query:             gameast.Filter{Base: "creature_card"},

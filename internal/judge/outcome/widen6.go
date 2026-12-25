@@ -117,6 +117,11 @@ func expandSetValuedLeaf6(spec BoardSpec, eff gameast.Effect, prefixes []*Delta)
 		if len(e.WithModifications) > 0 {
 			return nil, true, false
 		}
+		// "Return all ..." / "up to N ..." bring back more than one card
+		// (which graveyards, and how many, depends on the wording).
+		if q := e.Query.Quantifier; q != "" && q != "one" {
+			return nil, true, false
+		}
 		base := normBase(e.Query.Base)
 		if base != "creature_card" && base != "creature card" && base != "creature" && base != "card" {
 			return nil, true, false
