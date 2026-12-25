@@ -26,8 +26,8 @@ import (
 //   - OnTrigger("upkeep_controller"): if the snapshot flag is set and the
 //     dream counter count is below 7, add one dream counter (capped).
 //   - OnActivated handles both activated abilities by abilityIdx:
-//       0 → remove a dream counter, add {C}.
-//       1 → remove a dream counter, install a 1-damage prevention shield
+//       1 → remove a dream counter, add {C}.
+//       2 → remove a dream counter, install a 1-damage prevention shield
 //           on Rasputin until end of turn.
 //     Both abilities pay their own cost (decrement the dream counter)
 //     and emitFail when no counters are available.
@@ -36,7 +36,17 @@ func registerRasputinDreamweaver(r *Registry) {
 	r.OnTrigger("Rasputin Dreamweaver", "untap_step", rasputinUntapSnapshot)
 	r.OnTrigger("Rasputin Dreamweaver", "upkeep_controller", rasputinUpkeep)
 	r.OnActivated("Rasputin Dreamweaver", rasputinActivate)
+	r.OwnsActivatedEffect("Rasputin Dreamweaver", rasputinManaIdx, rasputinPreventIdx)
 }
+
+// AST ability indices: 0 is the "enters with seven dream counters"
+// Static, so the two activated abilities are 1 (mana) and 2 (prevent).
+// The handler used to number them 0 and 1, so the mana ability ran the
+// prevention branch and the prevention ability did nothing.
+const (
+	rasputinManaIdx    = 1
+	rasputinPreventIdx = 2
+)
 
 func rasputinETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	const slug = "rasputin_dream_counters"
@@ -111,7 +121,7 @@ func rasputinActivate(gs *gameengine.GameState, src *gameengine.Permanent, abili
 		return
 	}
 	switch abilityIdx {
-	case 0:
+	case rasputinManaIdx:
 		const slug = "rasputin_mana_ability"
 		if src.Counters["dream"] <= 0 {
 			emitFail(gs, slug, src.Card.DisplayName(), "no_dream_counters", nil)
@@ -128,7 +138,7 @@ func rasputinActivate(gs *gameengine.GameState, src *gameengine.Permanent, abili
 			"color":     "C",
 			"remaining": src.Counters["dream"],
 		})
-	case 1:
+	case rasputinPreventIdx:
 		const slug = "rasputin_prevention_ability"
 		if src.Counters["dream"] <= 0 {
 			emitFail(gs, slug, src.Card.DisplayName(), "no_dream_counters", nil)
