@@ -14,47 +14,29 @@ import (
 //	{1}{R}: Creatures you control gain haste until end of turn.
 //
 // Implementation:
-//   - "combat_damage_player": gate on damage_seat == perm.Controller and
-//     check that the source perm entered this turn (perm.Flags["entered_turn"] == gs.Turn,
-//     or fall back to ETB summoning-sick proxy). Once-per-combat via
-//     turn-keyed flag on Goro-Goro himself.
+//   - The trigger runs on the combat damage step event: once per player
+//     dealt damage by creatures Goro-Goro's controller controls that
+//     entered this turn, per step (#1442; it used to run per creature
+//     that connected and de-duplicate once per turn, and it read a
+//     "damage_seat" key the event never carried). "Entered this turn" is
+//     read as summoning sickness: the engine has no per-permanent entry
+//     turn, and during its controller's turn a creature is summoning sick
+//     exactly when it came under that player's control this turn.
 //   - Activated haste-grant uses the layers pipeline — emitPartial.
 func registerGoroGoroAndSatoru(r *Registry) {
-	r.OnTrigger("Goro-Goro and Satoru", "combat_damage_player", goroGoroCombatDamage)
+	onMatchingCreaturesYouControlDealCombatDamageToAPlayer(r, "Goro-Goro and Satoru", goroGoroEnteredThisTurn, goroGoroCombatDamage)
 	r.OnActivated("Goro-Goro and Satoru", goroGoroHasteGrant)
+}
+
+func goroGoroEnteredThisTurn(_ *gameengine.GameState, src *gameengine.Permanent) bool {
+	return src != nil && src.SummoningSick
 }
 
 func goroGoroCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	const slug = "goro_goro_dragon_token"
-	if gs == nil || perm == nil || ctx == nil {
+	if gs == nil || perm == nil {
 		return
 	}
-	dmgSeat, _ := ctx["damage_seat"].(int)
-	if dmgSeat != perm.Controller {
-		return
-	}
-	src, _ := ctx["source_perm"].(*gameengine.Permanent)
-	if src == nil || src.Controller != perm.Controller {
-		return
-	}
-	// Did this attacker enter this turn? We treat summoning sickness as a
-	// proxy for "entered this turn" since the engine doesn't expose a
-	// separate entered_turn field on every perm.
-	if !src.SummoningSick {
-		// Fall back to checking a Flags entry.
-		if src.Flags == nil || src.Flags["entered_turn"] != gs.Turn {
-			return
-		}
-	}
-	// Once per combat phase per turn.
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	if perm.Flags["goro_token_turn"] == gs.Turn {
-		return
-	}
-	perm.Flags["goro_token_turn"] = gs.Turn
-
 	token := &gameengine.Card{
 		Name:          "Dragon Spirit Token",
 		Owner:         perm.Controller,
@@ -66,9 +48,10 @@ func goroGoroCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, 
 	}
 	enterBattlefieldWithETB(gs, perm.Controller, token, false)
 
+	defender, _ := ctx["defender_seat"].(int)
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":   perm.Controller,
-		"source": src.Card.DisplayName(),
+		"seat":          perm.Controller,
+		"defender_seat": defender,
 	})
 }
 

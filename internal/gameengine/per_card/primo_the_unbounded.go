@@ -21,19 +21,30 @@ import (
 //   - OnCast: capture StackItem.ChosenX into gs.Flags["_primo_x_<seat>"]
 //     so the ETB hook (which doesn't see the stack item) can read it.
 //   - ETB: read the X flag (consume it), add 2X +1/+1 counters.
-//   - "combat_damage_player": gate on source controlled by Primo's
-//     controller and source's BasePower == 0. The ctx exposes
-//     source_card (string name), so we look the source up on the
-//     controller's battlefield. Accumulate the damage on Primo.Flags
-//     ["primo_pending_damage"] and register a one-shot end_of_combat
-//     delayed trigger (only on first accumulation per combat) that
-//     drains the accumulator into a single Fractal token. This
-//     captures the "one or more...deal combat damage...create a 0/0
-//     Fractal" aggregation faithfully.
+//   - The combat trigger runs on the combat damage step event: once per
+//     player dealt damage by creatures Primo's controller controls with
+//     base power 0, per step, making one Fractal with that much damage in
+//     +1/+1 counters (#1442). It used to run per creature that connected
+//     and pool the damage into one end-of-combat token.
 func registerPrimoTheUnbounded(r *Registry) {
 	r.OnCast("Primo, the Unbounded", primoOnCast)
 	r.OnETB("Primo, the Unbounded", primoETB)
-	r.OnTrigger("Primo, the Unbounded", "combat_damage_player", primoCombatDamage)
+	onMatchingCreaturesYouControlDealCombatDamageToAPlayer(r, "Primo, the Unbounded", primoBasePower0, primoCombatDamage)
+}
+
+func primoBasePower0(gs *gameengine.GameState, src *gameengine.Permanent) bool {
+	return src != nil && gameengine.GetEffectiveCharacteristics(gs, src).BasePower == 0
+}
+
+func primoCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	if gs == nil || perm == nil {
+		return
+	}
+	amount, _ := ctx["amount"].(int)
+	if amount <= 0 {
+		return
+	}
+	primoCreateFractalToken(gs, perm, amount)
 }
 
 func primoOnCast(gs *gameengine.GameState, item *gameengine.StackItem) {
@@ -67,93 +78,9 @@ func primoETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		perm.AddCounter("+1/+1", counters)
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"x_value":      x,
+		"x_value":        x,
 		"counters_added": counters,
 	})
-}
-
-func primoCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "primo_the_unbounded_fractal_token"
-	if gs == nil || perm == nil || ctx == nil {
-		return
-	}
-	sourceSeat, _ := ctx["source_seat"].(int)
-	if sourceSeat != perm.Controller {
-		return
-	}
-	sourceCard, _ := ctx["source_card"].(string)
-	amount, _ := ctx["amount"].(int)
-	if amount <= 0 {
-		return
-	}
-	if !primoSourceIsBasePower0(gs, perm.Controller, sourceCard) {
-		return
-	}
-
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	priorPending := perm.Flags["primo_pending_damage"]
-	perm.Flags["primo_pending_damage"] = priorPending + amount
-
-	// Register the end_of_combat token-creation delayed trigger only on the
-	// first accumulation in this combat. The trigger drains the accumulator
-	// into a single Fractal token, faithfully capturing "one or more... deal
-	// combat damage" → ONE token sized by TOTAL damage.
-	if priorPending == 0 {
-		gs.RegisterDelayedTrigger(&gameengine.DelayedTrigger{
-			TriggerAt:      "end_of_combat",
-			ControllerSeat: perm.Controller,
-			SourceCardName: perm.Card.DisplayName(),
-			OneShot:        true,
-			EffectFn: func(gs *gameengine.GameState) {
-				if perm == nil || perm.Flags == nil {
-					return
-				}
-				total := perm.Flags["primo_pending_damage"]
-				perm.Flags["primo_pending_damage"] = 0
-				if total <= 0 {
-					return
-				}
-				primoCreateFractalToken(gs, perm, total)
-			},
-		})
-	}
-
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":             perm.Controller,
-		"source_card":      sourceCard,
-		"damage":           amount,
-		"pending_total":    perm.Flags["primo_pending_damage"],
-	})
-}
-
-// primoSourceIsBasePower0 returns true if the named source card is on the
-// controller's battlefield and has BasePower == 0. We look up by display
-// name because combat_damage_player ctx exposes the source as a string.
-func primoSourceIsBasePower0(gs *gameengine.GameState, seatIdx int, name string) bool {
-	if gs == nil || name == "" {
-		return false
-	}
-	if seatIdx < 0 || seatIdx >= len(gs.Seats) {
-		return false
-	}
-	seat := gs.Seats[seatIdx]
-	if seat == nil {
-		return false
-	}
-	for _, p := range seat.Battlefield {
-		if p == nil || p.Card == nil || !p.IsCreature() {
-			continue
-		}
-		if p.Card.DisplayName() != name {
-			continue
-		}
-		if p.Card.BasePower == 0 {
-			return true
-		}
-	}
-	return false
 }
 
 func primoCreateFractalToken(gs *gameengine.GameState, primo *gameengine.Permanent, counters int) {

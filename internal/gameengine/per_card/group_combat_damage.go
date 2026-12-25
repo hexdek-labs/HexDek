@@ -56,12 +56,25 @@ func groupCombatDamageHits(gs *gameengine.GameState, ctx map[string]interface{},
 // player": queued once per player dealt damage by creatures its
 // controller controls, with source_seat, defender_seat and amount in ctx.
 func onCreaturesYouControlDealCombatDamageToAPlayer(r *Registry, name string, resolve TriggerHandler) {
+	onMatchingCreaturesYouControlDealCombatDamageToAPlayer(r, name, nil, resolve)
+}
+
+// onMatchingCreaturesYouControlDealCombatDamageToAPlayer is
+// onCreaturesYouControlDealCombatDamageToAPlayer restricted to source
+// creatures match accepts ("one or more outlaws you control", "... with
+// power 7 or greater", "... that entered this turn"). amount in ctx is
+// the damage those creatures dealt that player. A nil match accepts every
+// creature.
+func onMatchingCreaturesYouControlDealCombatDamageToAPlayer(r *Registry, name string, match func(gs *gameengine.GameState, src *gameengine.Permanent) bool, resolve TriggerHandler) {
 	r.OnTriggerCollector(name, "combat_damage_players_step", func(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 		if gs == nil || perm == nil || ctx == nil {
 			return
 		}
 		for _, g := range groupCombatDamageHits(gs, ctx, func(h gameengine.CombatPlayerHit) bool {
-			return h.SourceSeat == perm.Controller
+			if h.SourceSeat != perm.Controller {
+				return false
+			}
+			return match == nil || (h.Source != nil && match(gs, h.Source))
 		}) {
 			gameengine.QueuePerCardTrigger(gs, perm, resolve, map[string]interface{}{
 				"source_seat":   perm.Controller,

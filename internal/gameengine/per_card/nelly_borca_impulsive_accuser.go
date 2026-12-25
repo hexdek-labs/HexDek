@@ -16,10 +16,10 @@ import (
 //	those creatures each draw a card.
 //
 // Suspect/goad continuous flags are stamped on a target creature; the
-// shared-draw clause is wired through combat_damage_player.
+// shared-draw clause is wired through the combat damage step event.
 func registerNellyBorcaImpulsiveAccuser(r *Registry) {
 	r.OnTrigger("Nelly Borca, Impulsive Accuser", "attacks", nellySuspect)
-	r.OnTrigger("Nelly Borca, Impulsive Accuser", "combat_damage_player", nellySharedDraw)
+	r.OnTriggerCollector("Nelly Borca, Impulsive Accuser", "combat_damage_players_step", nellySharedDrawCollect)
 }
 
 func nellySuspect(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -78,40 +78,43 @@ func nellySuspect(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 	})
 }
 
-func nellySharedDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "nelly_shared_draw"
+// nellySharedDrawCollect: "Whenever one or more creatures an opponent
+// controls deal combat damage to one or more of your opponents, you and the
+// controller of those creatures each draw a card." Runs on the combat
+// damage step event, once per opponent whose creatures dealt such damage,
+// per step (#1442; it used to run per creature that connected and
+// de-duplicate once per turn).
+func nellySharedDrawCollect(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	if gs == nil || perm == nil || ctx == nil {
 		return
 	}
+	hits, _ := ctx["hits"].([]gameengine.CombatPlayerHit)
+	bySource := map[int]bool{}
+	for _, h := range hits {
+		if h.Amount <= 0 || h.SourceSeat == perm.Controller || h.DefenderSeat == perm.Controller {
+			continue
+		}
+		bySource[h.SourceSeat] = true
+	}
+	for _, s := range gameengine.APNAPOrder(gs) {
+		if bySource[s] {
+			gameengine.QueuePerCardTrigger(gs, perm, nellySharedDraw, map[string]interface{}{"source_seat": s})
+		}
+	}
+}
+
+func nellySharedDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	const slug = "nelly_shared_draw"
+	if gs == nil || perm == nil {
+		return
+	}
 	sourceSeat, _ := ctx["source_seat"].(int)
-	defenderSeat, _ := ctx["defender_seat"].(int)
-	if sourceSeat == perm.Controller {
-		return
-	}
-	if defenderSeat == perm.Controller {
-		return
-	}
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	gateKey := "nelly_drew_turn"
-	if perm.Flags[gateKey] == gs.Turn {
-		return
-	}
-	perm.Flags[gateKey] = gs.Turn
-	mySeat := gs.Seats[perm.Controller]
-	if mySeat != nil && len(mySeat.Library) > 0 {
-		c := mySeat.Library[0]
-		gameengine.MoveCard(gs, c, perm.Controller, "library", "hand", "draw")
-	}
-	srcSeat := gs.Seats[sourceSeat]
-	if srcSeat != nil && len(srcSeat.Library) > 0 {
-		c := srcSeat.Library[0]
-		gameengine.MoveCard(gs, c, sourceSeat, "library", "hand", "draw")
+	gameengine.DrawCards(gs, perm.Controller, 1, perm)
+	if sourceSeat >= 0 && sourceSeat < len(gs.Seats) && gs.Seats[sourceSeat] != nil && !gs.Seats[sourceSeat].Lost {
+		gameengine.DrawCards(gs, sourceSeat, 1, perm)
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":      perm.Controller,
-		"src_seat":  sourceSeat,
-		"defender":  defenderSeat,
+		"seat":     perm.Controller,
+		"src_seat": sourceSeat,
 	})
 }

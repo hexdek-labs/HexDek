@@ -208,6 +208,10 @@ func commitBlock(p *Permanent) {
 	p.Flags[flagBlockCommitCount]++
 }
 
+// flagCombatPhasesThisTurn (gs.Flags) counts the combat phases begun this
+// turn; ResetTurnTallies clears it.
+const flagCombatPhasesThisTurn = "combat_phases_this_turn"
+
 // Canonical combat-state flag keys.
 const (
 	flagAttacking          = "attacking"
@@ -348,6 +352,14 @@ func CombatPhase(gs *GameState) {
 		return
 	}
 	attacker := gs.Active
+
+	// Count combat phases this turn: "if it's the first combat phase of
+	// the turn" (first_combat_phase; Tifa, Martial Artist) reads it. It
+	// was read but never written, so every combat counted as the first.
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	gs.Flags[flagCombatPhasesThisTurn]++
 
 	// §507 Beginning of combat step.
 	gs.Phase, gs.Step = "combat", "begin_of_combat"
