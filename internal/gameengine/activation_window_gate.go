@@ -61,6 +61,9 @@ func activationWindowAllows(gs *GameState, perm *Permanent, abilityIdx int) bool
 	if !sagaGainedAbilityReady(perm, abilityIdx) {
 		return false
 	}
+	if graveyardOnlyActivated(perm, abilityIdx) {
+		return false
+	}
 	ctrl := perm.Controller
 	for _, r := range activationRestrictionTexts(perm, abilityIdx) {
 		if !restrictionHolds(gs, perm, ctrl, abilityIdx, r) {
@@ -287,4 +290,26 @@ func sagaGainedAbilityReady(perm *Permanent, abilityIdx int) bool {
 	}
 	need := map[string]int{"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6}[m[1]]
 	return perm.Counters != nil && perm.Counters["lore"] >= need
+}
+
+// graveyardOnlyActivated reports an ability whose cost exiles "this card
+// from your graveyard" (Renew, Kheru Goldkeeper; Scavenge-style text): it
+// can be activated only while the card is in the graveyard, never from
+// the battlefield (tape r8 g704: Renew was activated from the battlefield
+// and exiled the permanent).
+func graveyardOnlyActivated(perm *Permanent, abilityIdx int) bool {
+	if perm == nil || perm.Card == nil || perm.Card.AST == nil ||
+		abilityIdx < 0 || abilityIdx >= len(perm.Card.AST.Abilities) {
+		return false
+	}
+	a, ok := perm.Card.AST.Abilities[abilityIdx].(*gameast.Activated)
+	if !ok || a == nil {
+		return false
+	}
+	raw := strings.ToLower(a.Raw)
+	if i := strings.Index(raw, ":"); i >= 0 {
+		raw = raw[:i]
+	}
+	return strings.Contains(raw, "exile this card from your graveyard") ||
+		strings.Contains(raw, "exile ~ from your graveyard")
 }
