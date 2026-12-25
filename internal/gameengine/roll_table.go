@@ -139,7 +139,7 @@ func rollTableModifierValue(gs *GameState, src *Permanent, modifier string) int 
 // rollTableResolveText resolves one sentence of a row by text, reporting
 // a parser_gap when the text resolver does not recognise it.
 func rollTableResolveText(gs *GameState, src *Permanent, text string) {
-	if resolveResidualByText(gs, src, text) || rollTableResolveClauses(gs, src, text) {
+	if rollTableResolveClauses(gs, src, text) || resolveResidualByText(gs, src, text) {
 		return
 	}
 	if src != nil {
@@ -164,6 +164,7 @@ var (
 	rollTableScryRE        = regexp.MustCompile(`^scry (\w+)$`)
 	rollTableOppLoseRE     = regexp.MustCompile(`^each opponent loses (\w+) life$`)
 	rollTableEachDrawRE    = regexp.MustCompile(`^each player draws (\w+) cards?$`)
+	rollTableSacRE         = regexp.MustCompile(`^each (opponent|player) sacrifices (\w+) (nonland permanent|permanent|creature|artifact|enchantment|land)s?$`)
 )
 
 // rollTableResolveClauses resolves a compound row ("scry 2, then draw two
@@ -222,6 +223,10 @@ func rollTableCount(w string) (int, bool) {
 // shape the residual resolver recognises (checked on a throwaway copy is
 // not possible, so only the self-contained single-verb forms qualify).
 func rollTableClauseKnown(c string) bool {
+	if m := rollTableSacRE.FindStringSubmatch(c); m != nil {
+		_, ok := rollTableCount(m[2])
+		return ok
+	}
 	for _, re := range []*regexp.Regexp{rollTableScryRE, rollTableOppLoseRE, rollTableEachDrawRE} {
 		if m := re.FindStringSubmatch(c); m != nil {
 			_, ok := rollTableCount(m[1])
@@ -251,6 +256,35 @@ func rollTableRunClause(gs *GameState, src *Permanent, c string) bool {
 		}
 		return true
 	}
+	if m := rollTableSacRE.FindStringSubmatch(c); m != nil {
+		n, _ := rollTableCount(m[2])
+		var seats []int
+		if m[1] == "player" {
+			for _, p := range apnapOrder(gs) {
+				if gs.Seats[p] != nil && !gs.Seats[p].Lost {
+					seats = append(seats, p)
+				}
+			}
+		} else {
+			seats = gs.LivingOpponents(seat)
+		}
+		for _, p := range seats {
+			for i := 0; i < n; i++ {
+				var cands []*Permanent
+				for _, q := range gs.Seats[p].Battlefield {
+					if q != nil && !q.PhasedOut && rollTableSacMatches(q, m[3]) {
+						cands = append(cands, q)
+					}
+				}
+				victim := ChooseForcedSacrifice(gs, p, cands, "roll_table")
+				if victim == nil {
+					break
+				}
+				SacrificePermanent(gs, victim, "roll_table")
+			}
+		}
+		return true
+	}
 	if m := rollTableEachDrawRE.FindStringSubmatch(c); m != nil {
 		n, _ := rollTableCount(m[1])
 		for _, p := range apnapOrder(gs) {
@@ -259,6 +293,24 @@ func rollTableRunClause(gs *GameState, src *Permanent, c string) bool {
 			}
 		}
 		return true
+	}
+	return false
+}
+
+func rollTableSacMatches(q *Permanent, kind string) bool {
+	switch kind {
+	case "permanent":
+		return true
+	case "nonland permanent":
+		return !q.IsLand()
+	case "creature":
+		return q.IsCreature()
+	case "artifact":
+		return q.IsArtifact()
+	case "enchantment":
+		return q.IsEnchantment()
+	case "land":
+		return q.IsLand()
 	}
 	return false
 }
