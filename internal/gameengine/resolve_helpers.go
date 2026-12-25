@@ -3405,26 +3405,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				sides = v
 			}
 		}
-		result := 1
-		if gs.Rng != nil {
-			result = gs.Rng.Intn(sides) + 1
-		}
-		gs.LogEvent(Event{
-			Kind:   "roll_die",
-			Seat:   controllerSeat(src),
-			Source: sourceName(src),
-			Amount: result,
-			Details: map[string]interface{}{
-				"sides": sides,
-			},
-		})
+		gs.lastDieRoll = rollDieEffect(gs, src, sides)
 
-		// Dispatch per-card trigger so dice-matters cards can react.
-		FireCardTrigger(gs, "roll_dice", map[string]interface{}{
-			"seat":   controllerSeat(src),
-			"result": result,
-			"sides":  sides,
-		})
+	// roll_table — a d20 result table folded together by the loader
+	// (astload/roll_table.go, #1428).
+	case "roll_table":
+		resolveRollTable(gs, src, e)
 
 	// -----------------------------------------------------------------
 	// for_each_scaling (19) — "for each X" scaling modifier. Structural
