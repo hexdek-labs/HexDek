@@ -248,7 +248,21 @@ func parsePTKeywordClause(raw string) (ptkwPlan, bool) {
 	}
 
 	var subject string
-	if m := rePTKWDelta.FindStringSubmatch(s); m != nil {
+	// "<subject> gains <kw> and gets +N/+M" is tried first: the lazy
+	// subject of rePTKWDelta would otherwise swallow "... gains trample
+	// and" and the subject would never classify (Summon: Titan III,
+	// tape r8 g703 #565-#566: saga_chapter_generic resolved=false).
+	if m := rePTKWGrantThenDelta.FindStringSubmatch(s); m != nil {
+		subject = strings.TrimSpace(m[1])
+		plan.HasPT = true
+		plan.Keywords = parseGrantableKeywords(m[2])
+		if len(plan.Keywords) == 0 {
+			return plan, false
+		}
+		if !parsePTKWDelta(&plan, m[3], m[4]) {
+			return plan, false
+		}
+	} else if m := rePTKWDelta.FindStringSubmatch(s); m != nil {
 		subject = strings.TrimSpace(m[1])
 		plan.HasPT = true
 		if !parsePTKWDelta(&plan, m[2], m[3]) {
@@ -266,16 +280,6 @@ func parsePTKeywordClause(raw string) (ptkwPlan, bool) {
 			if len(plan.Keywords) == 0 {
 				return plan, false
 			}
-		}
-	} else if m := rePTKWGrantThenDelta.FindStringSubmatch(s); m != nil {
-		subject = strings.TrimSpace(m[1])
-		plan.HasPT = true
-		plan.Keywords = parseGrantableKeywords(m[2])
-		if len(plan.Keywords) == 0 {
-			return plan, false
-		}
-		if !parsePTKWDelta(&plan, m[3], m[4]) {
-			return plan, false
 		}
 	} else if plan.Condition != "" {
 		// Keyword-only grant. Unconditional until-EOT keyword grants are
@@ -497,6 +501,11 @@ func classifyPTKWSubject(sub string) (kind ptkwSubjectKind, excludeSelf bool, fi
 	k, ok := ptkwSubjects[sub]
 	if !ok {
 		return ptkwNone, false, "", ""
+	}
+	// "another target creature you control" / "another creature" never
+	// picks the source (Summon: Titan pumped itself).
+	if strings.HasPrefix(sub, "another ") {
+		excludeSelf = true
 	}
 	if forceMass {
 		switch k {
