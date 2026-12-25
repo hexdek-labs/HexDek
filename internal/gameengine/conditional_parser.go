@@ -188,6 +188,7 @@ var (
 	// are handled by reSelfNotCast below.
 	reYouCastIt    = regexp.MustCompile(`^you cast (?:it|this|~|this (?:creature|spell|permanent))(?: from your hand)?$`)
 	reSelfWasCast  = regexp.MustCompile(`^(?:it|~|this (?:creature|spell|permanent)) was cast(?: from your hand)?$`)
+	reSelfAttacked = regexp.MustCompile(`^(?:it|~|this (?:creature|permanent)) attacked this turn$`)
 	reSelfNotCast  = regexp.MustCompile(`^(?:(?:it|~|this (?:creature|spell|permanent)) (?:wasn'?t|was not) cast|you (?:didn'?t|did not) cast (?:it|this|~))$`)
 	reCastFromHand = regexp.MustCompile(`from your hand`)
 )
@@ -211,6 +212,13 @@ func parseConditionText(cond string) *gameast.Condition {
 	// "it wasn't cast" / "you didn't cast it" — inverse.
 	if reSelfNotCast.MatchString(cond) {
 		return &gameast.Condition{Kind: "self_was_not_cast"}
+	}
+
+	// "this creature attacked this turn" (Riders of the Mark): the source
+	// itself attacked, not merely its controller (that is raid's "you
+	// attacked this turn").
+	if reSelfAttacked.MatchString(cond) {
+		return &gameast.Condition{Kind: "self_attacked_this_turn"}
 	}
 
 	// "you gained life this turn" (Sproutback Trudge, Lunar Hatchling …):

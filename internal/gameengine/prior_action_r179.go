@@ -138,6 +138,11 @@ func priorActionReportingKind(item gameast.Effect) bool {
 		*gameast.Discard, *gameast.TapEffect, *gameast.Reanimate,
 		*gameast.Bounce, *gameast.Draw, *gameast.Destroy:
 		return true
+	case *gameast.Conditional:
+		// "If <gate>, <action>. If you do, ..." — a gated reporting
+		// action with no else branch: a false gate reports Failed
+		// (resolveConditional), a true one reports through the body.
+		return e != nil && e.ElseBody == nil && e.Body != nil && priorActionReportingKind(e.Body)
 	case *gameast.ModificationEffect:
 		// Two Modification kinds whose entire arm is a delegation to a
 		// wired resolver, so they inherit the channel exactly:
