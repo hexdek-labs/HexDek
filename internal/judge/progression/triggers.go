@@ -168,6 +168,51 @@ func expectedFireSet(spec outcome.BoardSpec, eff gameast.Effect) ([]*outcome.Del
 	return set, true
 }
 
+// fireExpectation is the set of deltas a FIRE scenario may legally
+// produce for t, or nil when the effect is outside the interpreter's
+// scope. A trigger with an intervening "if" (CR 603.4) may also produce
+// no change at all: the engine checks the condition when the event
+// happens and the ability does not trigger when it is false. The scaffold
+// board does not stock those conditions (a black permanent, an artifact,
+// another Knight ...), so "did not trigger" is accepted alongside the
+// effect's own deltas. A fire with a wrong amount still matches neither.
+func fireExpectation(spec outcome.BoardSpec, t *gameast.Triggered) []*outcome.Delta {
+	set, ok := expectedFireSet(spec, t.Effect)
+	if !ok {
+		return nil
+	}
+	if hasInterveningIf(t) {
+		set = append(set, outcome.NewDelta())
+	}
+	return set
+}
+
+// hasInterveningIf reports whether t's text puts an "if" clause directly
+// after its trigger condition ("when this creature enters, if you control
+// a black permanent, ..."), the CR 603.4 intervening-if form. The parser
+// usually leaves Triggered.InterveningIf nil and renders the clause as a
+// Conditional effect, so the text is the reliable signal. A trailing
+// "..., do X if Y" is an ordinary conditional and does not count.
+func hasInterveningIf(t *gameast.Triggered) bool {
+	if t == nil {
+		return false
+	}
+	if t.InterveningIf != nil {
+		return true
+	}
+	raw := strings.ToLower(strings.TrimSpace(t.Raw))
+	// Ability-word / flavor-word prefix ("Raid — when ...").
+	if i := strings.Index(raw, " — "); i >= 0 && i < 40 {
+		raw = strings.TrimSpace(raw[i+len(" — "):])
+	}
+	if !strings.HasPrefix(raw, "when ") && !strings.HasPrefix(raw, "whenever ") &&
+		!strings.HasPrefix(raw, "at the beginning of ") {
+		return false
+	}
+	comma := strings.IndexByte(raw, ',')
+	return comma >= 0 && strings.HasPrefix(strings.TrimSpace(raw[comma+1:]), "if ")
+}
+
 // CheckTrigger runs the FIRE and PHANTOM scenarios for one in-scope
 // (card, trigger) pair. Returns findings (nil = pass) and ran=false if
 // the pair is out of scope.
@@ -215,8 +260,8 @@ func CheckTrigger(cardName string, t *gameast.Triggered) ([]*Finding, bool) {
 	if event == "die" {
 		effSpec.SrcIsCreature = false
 	}
-	expectedSet, ok := expectedFireSet(effSpec, t.Effect)
-	if !ok {
+	expectedSet := fireExpectation(effSpec, t)
+	if expectedSet == nil {
 		return nil, false
 	}
 
