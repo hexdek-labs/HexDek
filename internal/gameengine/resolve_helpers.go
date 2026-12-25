@@ -4006,12 +4006,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		chosenOption := "first"
 		seat := controllerSeat(src)
 		if e.ModKind == "choose_player" {
-			// Pick the first opponent as the chosen player.
-			if seat >= 0 && seat < len(gs.Seats) {
-				opps := gs.Opponents(seat)
-				if len(opps) > 0 {
-					chosenOption = fmt.Sprintf("seat_%d", opps[0])
-				}
+			// "As this enters, choose a player" (True-Name Nemesis): the
+			// opponent with the most creature power, remembered on the
+			// permanent (chosen_player.go).
+			if opp := chooseThreateningOpponent(gs, seat); opp >= 0 {
+				chosenOption = fmt.Sprintf("seat_%d", opp)
+				setChosenPlayer(src, opp)
 			}
 		} else if e.ModKind == "you_choose_nonland_card" {
 			// Pick the first nonland card from the target's hand (sim heuristic).
