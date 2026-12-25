@@ -53,7 +53,7 @@ func chainOfVaporResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	target := pickBestOppNonlandPermanent(gs, seat)
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent { return pickBestOppNonlandPermanent(gs, seat) })
 	if target == nil {
 		emitFail(gs, slug, "Chain of Vapor", "no_opponent_nonland_permanent", map[string]interface{}{"seat": seat})
 		return

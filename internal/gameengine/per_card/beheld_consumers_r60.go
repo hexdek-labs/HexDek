@@ -156,7 +156,7 @@ func osseousExhaleResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 	if gs == nil || item == nil {
 		return
 	}
-	target := pickBestOppCreature(gs, item.Controller)
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent { return pickBestOppCreature(gs, item.Controller) })
 	if target == nil {
 		emitFail(gs, slug, "Osseous Exhale", "no_target", map[string]interface{}{
 			"seat": item.Controller,

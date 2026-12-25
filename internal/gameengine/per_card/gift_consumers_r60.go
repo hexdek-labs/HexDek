@@ -159,7 +159,7 @@ func bloomingBlastResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 	if promised {
 		gameengine.ResolveGift(gs, item)
 	}
-	target := pickBestOppCreature(gs, item.Controller)
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent { return pickBestOppCreature(gs, item.Controller) })
 	if target == nil {
 		emitFail(gs, slug, "Blooming Blast", "no_target", map[string]interface{}{
 			"seat":     item.Controller,
@@ -294,7 +294,7 @@ func nocturnalHungerResolve(gs *gameengine.GameState, item *gameengine.StackItem
 	if promised {
 		gameengine.ResolveGift(gs, item)
 	}
-	target := pickBestOppCreature(gs, item.Controller)
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent { return pickBestOppCreature(gs, item.Controller) })
 	if target == nil {
 		emitFail(gs, slug, "Nocturnal Hunger", "no_target_creature", map[string]interface{}{
 			"seat":     item.Controller,

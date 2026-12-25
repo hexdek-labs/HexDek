@@ -40,7 +40,26 @@ func abradeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 	seat := item.Controller
 
-	if art := bestOpponentArtifact(gs, seat); art != nil {
+	// The announced target decides the mode (#1513 sweep, as #1514): an
+	// artifact is destroyed, a creature takes 3. Re-picking here could hit
+	// a different permanent from the one Abrade was aimed at.
+	art, crt := bestOpponentArtifact(gs, seat), (*gameengine.Permanent)(nil)
+	if p, announced := announcedPermanentTarget(gs, item); announced {
+		art = nil
+		switch {
+		case p == nil:
+			emitFail(gs, slug, "Abrade", "target_gone", nil)
+			return
+		case cardHasType(p.Card, "artifact"):
+			art = p
+		default:
+			crt = p
+		}
+	} else if art == nil {
+		crt = bestThreeDamageCreatureTarget(gs, seat)
+	}
+
+	if art != nil {
 		name := art.Card.DisplayName()
 		gameengine.DestroyPermanent(gs, art, nil)
 		emit(gs, slug, "Abrade", map[string]interface{}{
@@ -50,7 +69,7 @@ func abradeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 
-	if c := bestThreeDamageCreatureTarget(gs, seat); c != nil {
+	if c := crt; c != nil {
 		c.MarkedDamage += 3
 		gs.InvalidateCharacteristicsCache()
 		gs.LogEvent(gameengine.Event{
