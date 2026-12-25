@@ -892,6 +892,15 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				// at most the allowed-colour mana in the pool.
 				if xColors = xSpendColors(perm.Card); len(xColors) > 0 {
 					activationX = min(activationX, restrictedXCap(seat, xColors)/xs)
+					if activationX == 0 {
+						// No mana of the allowed colour: an X=0 activation
+						// does nothing and costs nothing, and was repeated
+						// dozens of times a turn.
+						if ab.Cost.Tap {
+							perm.Tapped = false
+						}
+						return &CastError{Reason: "insufficient_colored_mana"}
+					}
 				}
 				cost += activationX * xs
 			}
