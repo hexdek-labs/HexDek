@@ -1,6 +1,8 @@
 package gameengine
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -373,6 +375,14 @@ func selfETBTriggerFires(perm *Permanent, trig *gameast.Triggered) bool {
 	if graveyardOnlyTrigger(trig.Raw) {
 		return false
 	}
+	// A structured observer actor ("whenever a legendary creature you
+	// control with mana value 4 or greater enters", Faramir) fires off the
+	// bearer's own entry only if the bearer itself matches it (tape r7
+	// g606: Faramir, mana value 3, made itself the monarch).
+	if trig.Trigger.Actor != nil && perm != nil && perm.Card != nil &&
+		etbSubjectFromRaw(trig.Raw, perm.Card.DisplayName()).kind == etbSubjObserver {
+		return observerETBMatches(trig, perm, perm)
+	}
 	if trig.Trigger.Actor == nil && perm != nil && perm.Card != nil {
 		spec := etbSubjectFromRaw(trig.Raw, perm.Card.DisplayName())
 		switch spec.kind {
@@ -461,4 +471,29 @@ func refreshDevotionGateFor(gs *GameState, p *Permanent) {
 func graveyardOnlyTrigger(raw string) bool {
 	r := strings.ToLower(raw)
 	return strings.Contains(r, "this card from your graveyard") || strings.Contains(r, "~ from your graveyard to the battlefield")
+}
+
+var etbHeadManaValueRE = regexp.MustCompile(`with mana value (\d+) or (greater|less)`)
+
+// etbHeadManaValueAllows applies a "with mana value N or greater/less"
+// rider in the trigger condition, which the exporter drops from the actor
+// filter (Faramir, Steward of Gondor). True when there is no such rider or
+// the actor filter already carries a structured mana-value test.
+func etbHeadManaValueAllows(trig *gameast.Triggered, entering *Permanent) bool {
+	if trig == nil || entering == nil || entering.Card == nil {
+		return true
+	}
+	if a := trig.Trigger.Actor; a != nil && a.ManaValueOp != "" && a.ManaValue != nil {
+		return true
+	}
+	m := etbHeadManaValueRE.FindStringSubmatch(etbTriggerHead(trig.Raw))
+	if m == nil {
+		return true
+	}
+	n, _ := strconv.Atoi(m[1])
+	mv := manaCostOf(entering.Card)
+	if m[2] == "greater" {
+		return mv >= n
+	}
+	return mv <= n
 }
