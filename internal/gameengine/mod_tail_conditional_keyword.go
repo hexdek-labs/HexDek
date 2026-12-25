@@ -35,6 +35,9 @@ import (
 var reTailCondKw = regexp.MustCompile(
 	`(?i)^(?:this creature|this permanent|~) has (.+?) as long as you control (a|an|another) (.+?)\.?$`)
 
+var reTailKwUnlessCombat = regexp.MustCompile(
+	`(?i)^(?:this creature|this permanent|~) has (.+?) unless it's attacking( or blocking)?\.?$`)
+
 var colorWord = map[string]string{
 	"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G",
 }
@@ -62,6 +65,22 @@ func registerConditionalKeywordTails(gs *GameState, p *Permanent) {
 			}
 		}
 		raw = stripAbilityWordPrefix(strings.ToLower(strings.TrimSpace(raw)))
+		if um := reTailKwUnlessCombat.FindStringSubmatch(raw); um != nil {
+			// "~ has hexproof unless it's attacking or blocking"
+			// (Tromokratis) / "unless it's attacking".
+			orBlocking := um[2] != ""
+			disc := itoaLayers(i)
+			for _, kw := range parseAttachmentKeywords(um[1]) {
+				pred := func(_ *GameState, t *Permanent) bool {
+					if t != src {
+						return false
+					}
+					return !t.IsAttacking() && !(orBlocking && t.IsBlocking())
+				}
+				registerKeywordGrant(gs, p, kw, "ast-unless-combat-kw-"+disc+"-"+kw, pred)
+			}
+			continue
+		}
 		m := reTailCondKw.FindStringSubmatch(raw)
 		if m == nil {
 			continue
@@ -188,7 +207,9 @@ func parseSingleControlMatcher(phrase string) (func(*GameState, *Permanent) bool
 			}, true
 		}
 		if colorless {
-			return func(_ *GameState, q *Permanent) bool { return q.IsCreature() && q.Card != nil && len(q.Card.Colors) == 0 }, true
+			return func(_ *GameState, q *Permanent) bool {
+				return q.IsCreature() && q.Card != nil && len(q.Card.Colors) == 0
+			}, true
 		}
 		return func(_ *GameState, q *Permanent) bool { return q.IsCreature() }, true
 	case head == "artifact":
