@@ -934,6 +934,13 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 				}
 
 				trigEvent := strings.ToLower(strings.TrimSpace(trig.Trigger.Event))
+				// "whenever a creature an opponent controls dies" is filed
+				// under opp_creature_event (aliased to etb), so it never met
+				// a death (observer_raw_dispatch.go; Massacre Girl, Known
+				// Killer, tape r7 g602).
+				if trigEvent == "opp_creature_event" && isOpponentCreatureDiesRaw(trig.Raw) {
+					trigEvent = "creature_dies"
+				}
 				if !EventMatchesAny(trigEvent, events) && !isDualLeaveEvent(trigEvent) {
 					continue
 				}
@@ -957,6 +964,11 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 					}
 					if HasTriggerHook != nil &&
 						HasTriggerHook(observer.Card.DisplayName(), "creature_dies") {
+						continue
+					}
+					// Intervening "if its toughness was less than N" (CR
+					// 603.4): checked as it triggers too.
+					if ok, holds := diedObjectStatGate(trig.Raw, dyingPerm); ok && !holds {
 						continue
 					}
 					// #1290: "its toughness" is the creature that died.

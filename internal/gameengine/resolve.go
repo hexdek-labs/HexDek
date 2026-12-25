@@ -492,6 +492,15 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 	// map to something we can answer honestly returns nil and falls
 	// through to the fail-closed default below, still counted under its
 	// original kind. See condition_if_reparse_r178.go.
+	if rawConditionKinds[c.Kind] && len(c.Args) > 0 {
+		// "if its toughness was less than 1" on a death trigger reads the
+		// creature that died (Massacre Girl, Known Killer).
+		if txt, ok := c.Args[0].(string); ok {
+			if ok, holds := evalDiedObjectToughness(strings.ToLower(strings.TrimSpace(txt)), resolvingTriggerEventObject(gs)); ok {
+				return holds
+			}
+		}
+	}
 	if rawConditionKinds[c.Kind] {
 		if inner := reparseRawCondition(c); inner != nil {
 			return evalCondition(gs, src, inner)
