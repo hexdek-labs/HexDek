@@ -2009,6 +2009,14 @@ func PriorityRound(gs *GameState) {
 			var commanderFree bool
 			if isCounter {
 				cost, commanderFree = ResponseCounterCost(gs, resp.Card, seat)
+				// The whole spell resolves, not only its counter
+				// sentence: "Counter target noncreature spell. Its
+				// controller creates two Treasure tokens." (An Offer You
+				// Can't Refuse; tape r8 g705 #337-#347 gave no Treasures
+				// when cast in response, though CastSpell's path did).
+				if full := collectSpellEffect(resp.Card); full != nil && ExtractCounterSpellNode(full) != nil {
+					respEffect = full
+				}
 				resp.Effect = respEffect
 				if commanderFree {
 					if resp.CostMeta == nil {
