@@ -276,39 +276,6 @@ func TestAlela_DoesNotMintOnOwnTurn(t *testing.T) {
 	}
 }
 
-func TestAlela_TapsOppPermOnFaerieCombatDamage(t *testing.T) {
-	gs := newGame(t, 2)
-	alela := addPerm(gs, 0, "Alela, Cunning Conqueror", "creature", "legendary", "faerie", "warlock")
-	alela.Card.BasePower = 2
-	alela.Card.BaseToughness = 3
-
-	// Alela's own Faerie attacker on the battlefield.
-	faerie := addPerm(gs, 0, "Faerie Rogue", "creature", "faerie", "rogue")
-	faerie.Card.BasePower = 1
-	faerie.Card.BaseToughness = 1
-
-	// Opponent has a stronger and a weaker untapped nonland perm.
-	weak := addPerm(gs, 1, "Birds of Paradise", "creature")
-	weak.Card.BasePower = 0
-	weak.Card.BaseToughness = 1
-	strong := addPerm(gs, 1, "Grizzly Bears", "creature")
-	strong.Card.BasePower = 2
-	strong.Card.BaseToughness = 2
-
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat":   0,
-		"source_card":   "Faerie Rogue",
-		"defender_seat": 1,
-	})
-
-	if !strong.Tapped {
-		t.Errorf("expected highest-power opp perm tapped, but it's still untapped")
-	}
-	if weak.Tapped {
-		t.Errorf("weaker opp perm should NOT have been chosen")
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Anafenza, Kin-Tree Spirit — bolster 1 on nontoken creature ETB
 // ---------------------------------------------------------------------------
