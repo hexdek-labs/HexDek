@@ -107,6 +107,9 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 	if eff := remainsExiledStaticEffect(st); eff != nil {
 		return eff // #1190
 	}
+	if eff := itsControllerLifeEffect(st); eff != nil {
+		return eff // "Its controller gains 4 life" (its_controller_life.go)
+	}
 	if st == nil || st.Modification == nil || st.Condition != nil {
 		return nil
 	}

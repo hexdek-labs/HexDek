@@ -85,6 +85,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 
 	// #1322: "That creature's controller creates a 3/3 Frog Lizard" /
 	// "... gains life equal to its power" (chain_possessive_controller.go).
+	case "its_controller_life":
+		if !resolveItsControllerLife(gs, src, e) {
+			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"handled": false}})
+		}
 	case "chain_possessive_controller":
 		if !resolveChainPossessiveController(gs, src, e) {
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),

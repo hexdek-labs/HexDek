@@ -54,6 +54,11 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, eff)
 				continue
 			}
+			// "Its controller gains/loses N life" (its_controller_life.go).
+			if eff := itsControllerLifeEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 			// #1322: "That creature's controller gains life equal to its
 			// power" (Solitude) continues the ability before it.
 			if st.Modification != nil && st.Modification.ModKind == "chain_possessive_controller" && st.Condition == nil {
