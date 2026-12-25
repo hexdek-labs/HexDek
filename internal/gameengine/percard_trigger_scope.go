@@ -90,6 +90,9 @@ func perCardScopeEventClass(event string) (seatKey, family string) {
 		return "drawer_seat", "draw"
 	case "card_discarded":
 		return "discarder_seat", "discard"
+	case "artifact_sacrificed", "creature_sacrificed", "permanent_sacrificed", "food_sacrificed":
+		// The sacrificed permanent's controller is the one who sacrificed it.
+		return "controller_seat", "sacrifice"
 	}
 	return "", ""
 }
@@ -615,6 +618,17 @@ func classifyCondition(cond, family, name, short string) (perCardScope, bool) {
 			return perCardScopeYou, true
 		case strings.HasPrefix(subject, "an opponent"+verb), strings.HasPrefix(subject, "each opponent"+verb),
 			strings.HasPrefix(subject, "one or more opponents"+verb):
+			return perCardScopeOpp, true
+		}
+		return perCardScopeUnknown, true
+	case "sacrifice":
+		if !strings.Contains(" "+subject, " sacrifice") {
+			return perCardScopeUnknown, false
+		}
+		switch {
+		case strings.HasPrefix(subject, "you sacrifice"):
+			return perCardScopeYou, true
+		case strings.HasPrefix(subject, "an opponent sacrifices"), strings.HasPrefix(subject, "one or more opponents sacrifice"):
 			return perCardScopeOpp, true
 		}
 		return perCardScopeUnknown, true
