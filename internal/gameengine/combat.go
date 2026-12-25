@@ -929,6 +929,10 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 	if attachmentRestrictionsOn(gs, p).cantAttack {
 		return false
 	}
+	// Its own printed "This creature can't attack or block.".
+	if selfCombatRestrictionsOf(gs, p).cantAttack {
+		return false
+	}
 	if p.Power() <= 0 {
 		return false
 	}
@@ -1460,7 +1464,7 @@ func newAttackerBlockProfile(gs *GameState, attacker *Permanent) attackerBlockPr
 	}
 	prof := attackerBlockProfile{
 		flying:      keywordActive(gs, attacker, "flying"),
-		unblockable: keywordActive(gs, attacker, "unblockable"),
+		unblockable: keywordActive(gs, attacker, "unblockable") || selfCombatRestrictionsOf(gs, attacker).cantBeBlocked,
 	}
 	// Landwalk is only consulted on the gs-bearing path; keep the gs-less
 	// legacy CanBlock(nil, …) callers paying nothing for it.
@@ -1516,6 +1520,10 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	}
 	// #1292: an attached Aura/Equipment that says "can't block" (Pacifism).
 	if attachmentRestrictionsOn(gs, blocker).cantBlock {
+		return false
+	}
+	// Its own printed "This creature can't block." (self_combat_restriction.go).
+	if selfCombatRestrictionsOf(gs, blocker).cantBlock {
 		return false
 	}
 	// #1322: "This creature can't block and can't be blocked" (Changeling
