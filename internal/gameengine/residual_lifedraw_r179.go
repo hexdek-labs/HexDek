@@ -51,6 +51,13 @@ var (
 	// "you lose 2 life".
 	reLDLoseLife = regexp.MustCompile(`(?i)^you lose ` + ldNum + ` life\.?$`)
 
+	// "each opponent loses N life" / "... and you gain M life" (Vengeful
+	// Dead, Cruel Celebrant) and "you draw N cards and you lose M life"
+	// (Midnight Entourage, Undead Augur): the drain / Phyrexian-draw
+	// shapes of the "this creature or another <X> dies" triggers.
+	reLDEachOppLoses = regexp.MustCompile(`(?i)^each opponent loses ` + ldNum + ` life(?: and you gain ` + ldNum + ` life)?\.?$`)
+	reLDDrawAndLose  = regexp.MustCompile(`(?i)^(?:you )?draw ` + ldNum + ` cards? and you lose ` + ldNum + ` life\.?$`)
+
 	// "you lose half your life, rounded up". The rounding direction must be
 	// stated explicitly — an unqualified "half your life" is left unmatched
 	// rather than guessed.
@@ -143,6 +150,43 @@ func resolveLifeDrawResidual(gs *GameState, src *Permanent, raw string) bool {
 		}
 		drawn := ldDrawN(gs, seat, n)
 		gs.LogEvent(Event{Kind: "draw", Seat: seat, Source: srcName, Amount: len(drawn)})
+		return true
+	}
+
+	// --- each opponent loses N life [and you gain M life] ---------------
+	if m := reLDEachOppLoses.FindStringSubmatch(raw); m != nil {
+		n, ok := ldCount(m[1])
+		if !ok || n <= 0 {
+			return false
+		}
+		gain := 0
+		if m[2] != "" {
+			if gain, ok = ldCount(m[2]); !ok {
+				return false
+			}
+		}
+		for i, o := range gs.Seats {
+			if i == seat || o == nil || o.Lost || o.LeftGame {
+				continue
+			}
+			LoseLife(gs, i, n, srcName)
+		}
+		if gain > 0 {
+			GainLife(gs, seat, gain, srcName)
+		}
+		return true
+	}
+
+	// --- you draw N cards and you lose M life ---------------------------
+	if m := reLDDrawAndLose.FindStringSubmatch(raw); m != nil {
+		n, ok := ldCount(m[1])
+		lose, ok2 := ldCount(m[2])
+		if !ok || !ok2 || n <= 0 || lose <= 0 {
+			return false
+		}
+		drawn := ldDrawN(gs, seat, n)
+		gs.LogEvent(Event{Kind: "draw", Seat: seat, Source: srcName, Amount: len(drawn)})
+		LoseLife(gs, seat, lose, srcName)
 		return true
 	}
 

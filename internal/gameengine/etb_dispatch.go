@@ -224,7 +224,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 			// printed ability resolves twice (PROGRESSION findings:
 			// Gyruda, Thraben Inspector, Omnath, 19 more).
 			if name := perm.Card.DisplayName(); (HasETBHook != nil && HasETBHook(name)) ||
-				PerCardOwnsTrigger(name, "permanent_etb", "etb") {
+				PerCardOwnsTrigger(name, "permanent_etb", "etb", "nonland_permanent_etb", "creature_etb") {
 				continue
 			}
 			// CR §614 — consult the would_fire_etb_trigger replacement

@@ -237,6 +237,10 @@ var eventAliasTable = map[string][]string{
 	"etb_or_ltb":          {"etb", "ltb"},
 	"etb_or_die":          {"etb", "die"},
 	"die_self_or_ally":    {"die"},
+	// "whenever this creature or another <X> dies" (astload
+	// dual_self_another.go): fires on the bearer's own death (self walk)
+	// and on another <X> dying (observer walk, observerDualDeathMatches).
+	"die_or_another":      {"die"},
 
 	// -----------------------------------------------------------------------
 	// Block aliases — fireBlockTriggers dispatches "block" and "blocked"
