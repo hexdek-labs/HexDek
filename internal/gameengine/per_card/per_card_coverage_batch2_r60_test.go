@@ -379,43 +379,6 @@ func TestPerCardCoverageBatch2_ArchangelOfTithes_LTBClearsTaxFlags(t *testing.T)
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Akroma's Will — mass anthem + keyword grant
-// ---------------------------------------------------------------------------
-
-func TestPerCardCoverageBatch2_AkromasWill_GrantsKeywordsAndProtectionToOwnCreatures(t *testing.T) {
-	gs := newGame(t, 2)
-	bear := addPerm(gs, 0, "Grizzly Bears", "creature")
-	rock := addPerm(gs, 0, "Sol Ring", "artifact") // non-creature, should NOT get grants
-	oppBear := addPerm(gs, 1, "Goblin Guide", "creature")
-
-	card := &gameengine.Card{Name: "Akroma's Will", Owner: 0, Types: []string{"sorcery"}}
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
-
-	expected := []string{"flying", "vigilance", "double_strike", "lifelink", "indestructible"}
-	for _, kw := range expected {
-		found := false
-		for _, g := range bear.GrantedAbilities {
-			if g == kw {
-				found = true
-				break
-			}
-		}
-		if !found {
-			t.Errorf("expected Grizzly Bears to gain %s, got %v", kw, bear.GrantedAbilities)
-		}
-	}
-	if bear.Flags["protection_from_black"] != 1 || bear.Flags["protection_from_red"] != 1 {
-		t.Errorf("expected protection flags on bear, got %v", bear.Flags)
-	}
-	if len(rock.GrantedAbilities) != 0 {
-		t.Errorf("non-creature should not get grants, got %v", rock.GrantedAbilities)
-	}
-	if len(oppBear.GrantedAbilities) != 0 {
-		t.Errorf("opponent creature should not get grants, got %v", oppBear.GrantedAbilities)
-	}
-}
 
 // ---------------------------------------------------------------------------
 // Adeline, Resplendent Cathar — per-opponent Human token on attack

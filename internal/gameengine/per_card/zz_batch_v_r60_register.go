@@ -6,7 +6,6 @@ package per_card
 //   - Mother of Runes ({W} 1/1 — tap, single creature protection from color)
 //   - Selfless Spirit ({1}{W} 2/1 — sac, mass indestructible)
 //   - Tamiyo's Safekeeping ({1}{G} instant — single perm hexproof + indestructible + 2 life)
-//   - Akroma's Will ({3}{W} sorcery — mass anthem + protection from B/R)
 //
 // Pattern mirrors zz_batch_u_r60_register.go: init() registers
 // against the global registry and adds a Reset hook so handlers
@@ -29,5 +28,4 @@ func RegisterBatchVR60(r *Registry) {
 	registerMotherOfRunes(r)
 	registerSelflessSpirit(r)
 	registerTamiyosSafekeeping(r)
-	registerAkromasWill(r)
 }
