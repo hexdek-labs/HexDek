@@ -56,6 +56,24 @@ func parseSelfCalcSpec(phrase string) (selfCalcSpec, bool) {
 // parseSelfCalcCount maps a recognized count phrase to a counter func.
 func parseSelfCalcCount(p string) (func(gs *GameState, src *Permanent) int, bool) {
 	switch {
+	case strings.Contains(p, "total mana value of other permanents you control"),
+		strings.Contains(p, "total mana value of permanents you control"):
+		// Summon: Bahamut's Mega Flare.
+		others := strings.Contains(p, "other permanents")
+		return func(gs *GameState, src *Permanent) int {
+			if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) || gs.Seats[src.Controller] == nil {
+				return 0
+			}
+			n := 0
+			for _, q := range gs.Seats[src.Controller].Battlefield {
+				if q == nil || q.Card == nil || q.PhasedOut || (others && q == src) {
+					continue
+				}
+				n += manaCostOf(q.Card)
+			}
+			return n
+		}, true
+
 	case strings.Contains(p, "your life total"):
 		return func(gs *GameState, src *Permanent) int {
 			if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
