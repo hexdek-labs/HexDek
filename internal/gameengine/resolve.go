@@ -499,6 +499,14 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 			if ok, holds := evalDiedObjectToughness(strings.ToLower(strings.TrimSpace(txt)), resolvingTriggerEventObject(gs)); ok {
 				return holds
 			}
+			// Formidable and friends: "if creatures you control have
+			// total power N or greater" (tape r8 g706: Surrak, the Hunt
+			// Caller logged condition_unrecognized and granted nothing).
+			if m := totalPowerRE.FindStringSubmatch(strings.ToLower(txt)); m != nil && src != nil &&
+				src.Controller >= 0 && src.Controller < len(gs.Seats) && gs.Seats[src.Controller] != nil {
+				n, _ := strconv.Atoi(m[1])
+				return totalPowerControlled(gs, src.Controller) >= n
+			}
 		}
 	}
 	if rawConditionKinds[c.Kind] {
