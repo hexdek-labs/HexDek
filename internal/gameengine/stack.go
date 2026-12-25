@@ -3497,7 +3497,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 				// CR §614 — consult would_fire_etb_trigger so Panharmonicon
 				// and friends can add additional firings. See parallel fix
 				// in etb_dispatch.go::FirePermanentETBTriggers.
-				n, cancelled := FireETBTriggerEvent(gs, perm)
+				n, cancelled := FireETBTriggerEventFor(gs, perm, perm)
 				if cancelled {
 					continue
 				}
