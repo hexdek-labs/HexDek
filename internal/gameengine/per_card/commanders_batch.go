@@ -26,7 +26,11 @@ import (
 // ---------------------------------------------------------------------------
 
 func registerArdenn(r *Registry) {
-	r.OnTrigger("Ardenn, Intrepid Archaeologist", "upkeep_controller", ardennCombatTrigger)
+	// "At the beginning of combat on your turn" — it was registered on
+	// the upkeep, so it attached in every player's upkeep (and the
+	// printed combat trigger pushed an empty AST effect; #1465).
+	// Registering on combat_begin also suppresses that AST push.
+	r.OnTrigger("Ardenn, Intrepid Archaeologist", "combat_begin", ardennCombatTrigger)
 }
 
 func ardennCombatTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
