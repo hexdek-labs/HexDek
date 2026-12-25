@@ -25,13 +25,19 @@ var (
 var loseLifeWordNum = map[string]int{"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
 
 // loseLifePerEachRaw returns the printed text the resolving LoseLife node
-// came from: the resolving triggered/activated ability's text, or for a
-// spell the sentence (typed_spell_effect Static) whose body is e.
+// came from (resolvingNodeRaw).
 func loseLifePerEachRaw(gs *GameState, e *gameast.LoseLife) string {
+	return resolvingNodeRaw(gs, e)
+}
+
+// resolvingNodeRaw returns the printed text a resolving effect node came
+// from: the resolving triggered/activated ability's text, or for a spell
+// the sentence (typed_spell_effect Static) whose body is node.
+func resolvingNodeRaw(gs *GameState, node gameast.Effect) string {
 	if raw := resolvingAbilityRaw(gs); raw != "" {
 		return raw
 	}
-	if gs == nil || len(gs.resolvingItems) == 0 {
+	if gs == nil || node == nil || len(gs.resolvingItems) == 0 {
 		return ""
 	}
 	item := gs.resolvingItems[len(gs.resolvingItems)-1]
@@ -43,7 +49,7 @@ func loseLifePerEachRaw(gs *GameState, e *gameast.LoseLife) string {
 		if !ok || st.Modification == nil || len(st.Modification.Args) == 0 {
 			continue
 		}
-		if body, ok := st.Modification.Args[0].(*gameast.LoseLife); ok && body == e {
+		if body, ok := st.Modification.Args[0].(gameast.Effect); ok && body == node {
 			return st.Raw
 		}
 	}

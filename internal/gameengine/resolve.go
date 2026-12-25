@@ -4125,6 +4125,12 @@ func resolveCounterSpell(gs *GameState, src *Permanent, e *gameast.CounterSpell)
 	// runs for counterspells that DON'T have a per-card handler.
 	casterSeat := controllerSeat(src)
 
+	if e.Unless == nil {
+		if n, ok := counterUnlessXAmount(gs, src, e); ok {
+			resolveCounterSpellGenericN(gs, casterSeat, e, n)
+			return
+		}
+	}
 	ResolveCounterSpellGeneric(gs, casterSeat, e)
 }
 

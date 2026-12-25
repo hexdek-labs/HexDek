@@ -40,6 +40,7 @@ package gameengine
 //   for Lifeforce, "blue" for certain color-hosers).
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -57,6 +58,13 @@ import (
 // The caller (resolve.go) is responsible for checking whether a per-card
 // snowflake handler exists before calling this function.
 func ResolveCounterSpellGeneric(gs *GameState, casterSeat int, cs *gameast.CounterSpell) bool {
+	return resolveCounterSpellGenericN(gs, casterSeat, cs, -1)
+}
+
+// resolveCounterSpellGenericN is ResolveCounterSpellGeneric with an
+// explicit "unless its controller pays {N}" amount recovered from the
+// card text (unlessN >= 0); unlessN < 0 reads cs.Unless.
+func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.CounterSpell, unlessN int) bool {
 	if gs == nil || cs == nil {
 		return false
 	}
@@ -92,7 +100,23 @@ func ResolveCounterSpellGeneric(gs *GameState, casterSeat int, cs *gameast.Count
 	}
 
 	// --- 3. Handle "unless pay" condition ---
-	if cs.Unless != nil && cs.Unless.Mana != nil {
+	// An amount of 0 ("pays {X}" with X = 0, Spell Rupture with no
+	// creatures) is always paid: the spell is not countered.
+	if unlessN >= 0 {
+		if unlessN == 0 || canPayUnlessCost(gs, target.Controller, unlessN) {
+			payUnlessCost(gs, target.Controller, unlessN)
+			gs.LogEvent(Event{
+				Kind:   "counter_spell_paid",
+				Seat:   target.Controller,
+				Source: "generic_counter",
+				Details: map[string]interface{}{
+					"paid_amount": unlessN,
+					"target_card": stackItemName(target),
+				},
+			})
+			return false
+		}
+	} else if cs.Unless != nil && cs.Unless.Mana != nil {
 		unlessCost := cs.Unless.Mana.CMC()
 		if unlessCost > 0 && canPayUnlessCost(gs, target.Controller, unlessCost) {
 			// Target's controller pays the cost.
@@ -450,4 +474,21 @@ func payUnlessCost(gs *GameState, controllerSeat int, amount int) {
 		seat.ManaPool = 0
 	}
 	SyncManaAfterSpend(seat)
+}
+
+var counterUnlessXRE = regexp.MustCompile(`unless its controller pays \{x\},? where x is ([^.;]+)`)
+
+// counterUnlessXAmount recovers "counter target spell unless its controller
+// pays {X}, where X is <count>" (Spell Rupture), which the exporter renders
+// as a CounterSpell with no unless cost, i.e. a hard counter.
+func counterUnlessXAmount(gs *GameState, src *Permanent, e *gameast.CounterSpell) (int, bool) {
+	m := counterUnlessXRE.FindStringSubmatch(strings.ToLower(resolvingNodeRaw(gs, e)))
+	if m == nil {
+		return 0, false
+	}
+	n, ok := residualTokenCount(gs, src, controllerSeat(src), strings.TrimSpace(m[1]))
+	if !ok || n < 0 {
+		return 0, false
+	}
+	return n, true
 }
