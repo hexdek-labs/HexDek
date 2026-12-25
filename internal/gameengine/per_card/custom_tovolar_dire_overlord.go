@@ -16,23 +16,16 @@ import (
 // controller's battlefield and transform every Human Werewolf (DFC
 // front face). The TransformPermanent call mirrors the cecil_paladin
 // pattern.
-func registerTovolarDireOverlordCustom(r *Registry) {
-	r.OnTrigger("Tovolar, Dire Overlord", "upkeep_controller", tovolarTransformHumanWerewolves)
-	r.OnTrigger("Tovolar, Dire Overlord // Tovolar, the Midnight Scourge", "upkeep_controller", tovolarTransformHumanWerewolves)
-}
+//
+// #1507: the rider is part of the same triggered ability, so the upkeep
+// handler (tovolar_dire_overlord.go) calls it after making it night. A
+// second upkeep registration put a second trigger on the stack every
+// upkeep, gated on an is_night flag nothing cleared.
+func registerTovolarDireOverlordCustom(r *Registry) {}
 
 func tovolarTransformHumanWerewolves(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	const slug = "tovolar_transform_human_werewolves"
-	if gs == nil || perm == nil || ctx == nil || perm.Card == nil {
-		return
-	}
-	activeSeat, _ := ctx["active_seat"].(int)
-	if activeSeat != perm.Controller {
-		return
-	}
-	// Only fire when the night flip happened. Hand-written upkeep
-	// handler sets is_night=1 only after counting ≥3 wolves/werewolves.
-	if gs.Flags == nil || gs.Flags["is_night"] != 1 {
+	if gs == nil || perm == nil || perm.Card == nil {
 		return
 	}
 	seat := gs.Seats[perm.Controller]

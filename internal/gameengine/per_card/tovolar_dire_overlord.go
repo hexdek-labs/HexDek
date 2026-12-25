@@ -25,40 +25,67 @@ import (
 //	  trample until end of turn.
 //	Nightbound
 //
-// Implementation:
-//   - "creature_combat_damage_to_player" trigger gated to attacker
-//     being controlled by Tovolar's controller and a Wolf/Werewolf:
-//     draw a card.
-//   - Upkeep trigger gated to active_seat == controller AND day/night
-//     state: count Wolves/Werewolves and flip game-state to night via
-//     gs.Flags["is_night"] = 1. Transformation of Human Werewolves is
-//     emitPartial.
-//   - Daybound/Nightbound transformation is engine-side state.
+// Both triggers state their condition up front (OnTriggerIf, CR 603.2 /
+// 603.4), so neither goes on the stack for another player's creature or
+// upkeep, nor in Tovolar's controller's upkeep with fewer than three
+// Wolves/Werewolves (#1507, tape r6 g503). The combat-damage event carries
+// the damage source as "source_perm"; the handler read "attacker_perm",
+// which that event never sets, so it never drew (#1507).
 func registerTovolarDireOverlord(r *Registry) {
-	r.OnTrigger("Tovolar, Dire Overlord", "creature_combat_damage_to_player", tovolarOnCombatDamage)
-	r.OnTrigger("Tovolar, Dire Overlord // Tovolar, the Midnight Scourge", "creature_combat_damage_to_player", tovolarOnCombatDamage)
-	r.OnTrigger("Tovolar, Dire Overlord", "upkeep_controller", tovolarUpkeepNight)
-	r.OnTrigger("Tovolar, Dire Overlord // Tovolar, the Midnight Scourge", "upkeep_controller", tovolarUpkeepNight)
+	for _, name := range []string{"Tovolar, Dire Overlord", "Tovolar, Dire Overlord // Tovolar, the Midnight Scourge"} {
+		r.OnTriggerIf(name, "creature_combat_damage_to_player", tovolarOnCombatDamage, tovolarCombatDamageCondition)
+		r.OnTriggerIf(name, "upkeep_controller", tovolarUpkeepNight, tovolarUpkeepCondition)
+	}
+}
+
+// tovolarDamageSource is the creature that dealt the combat damage.
+func tovolarDamageSource(ctx map[string]interface{}) *gameengine.Permanent {
+	if p, _ := ctx["source_perm"].(*gameengine.Permanent); p != nil {
+		return p
+	}
+	p, _ := ctx["attacker_perm"].(*gameengine.Permanent)
+	return p
+}
+
+func tovolarIsWolfOrWerewolf(gs *gameengine.GameState, p *gameengine.Permanent) bool {
+	return p != nil && p.Card != nil && (gs.HasTypeOf(p, "wolf") || gs.HasTypeOf(p, "werewolf"))
+}
+
+func tovolarCombatDamageCondition(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if gs == nil || perm == nil || ctx == nil {
+		return false
+	}
+	src := tovolarDamageSource(ctx)
+	return src != nil && src.Controller == perm.Controller && tovolarIsWolfOrWerewolf(gs, src)
+}
+
+func tovolarWolfCount(gs *gameengine.GameState, seat int) int {
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return 0
+	}
+	n := 0
+	for _, p := range gs.Seats[seat].Battlefield {
+		if tovolarIsWolfOrWerewolf(gs, p) {
+			n++
+		}
+	}
+	return n
+}
+
+func tovolarUpkeepCondition(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if gs == nil || perm == nil || ctx == nil {
+		return false
+	}
+	activeSeat, ok := ctx["active_seat"].(int)
+	return ok && activeSeat == perm.Controller && tovolarWolfCount(gs, perm.Controller) >= 3
 }
 
 func tovolarOnCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	const slug = "tovolar_combat_damage_draw"
-	if gs == nil || perm == nil || ctx == nil {
+	if !tovolarCombatDamageCondition(gs, perm, ctx) {
 		return
 	}
-	atk, _ := ctx["attacker_perm"].(*gameengine.Permanent)
-	if atk == nil {
-		return
-	}
-	if atk.Controller != perm.Controller {
-		return
-	}
-	if atk.Card == nil {
-		return
-	}
-	if !cardHasTypeAny(atk.Card, "wolf", "werewolf") {
-		return
-	}
+	atk := tovolarDamageSource(ctx)
 	drawOne(gs, perm.Controller, perm.Card.DisplayName())
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":     perm.Controller,
@@ -68,39 +95,15 @@ func tovolarOnCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent,
 
 func tovolarUpkeepNight(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	const slug = "tovolar_upkeep_night"
-	if gs == nil || perm == nil || ctx == nil {
+	// Intervening if, checked again on resolution (CR 603.4).
+	if !tovolarUpkeepCondition(gs, perm, ctx) {
 		return
 	}
-	activeSeat, _ := ctx["active_seat"].(int)
-	if activeSeat != perm.Controller {
-		return
-	}
-	seat := gs.Seats[perm.Controller]
-	if seat == nil {
-		return
-	}
-	count := 0
-	for _, p := range seat.Battlefield {
-		if p == nil || p.Card == nil {
-			continue
-		}
-		if cardHasTypeAny(p.Card, "wolf", "werewolf") {
-			count++
-		}
-	}
-	if count < 3 {
-		return
-	}
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["is_night"] = 1
+	count := tovolarWolfCount(gs, perm.Controller)
+	gameengine.SetDayNight(gs, gameengine.DayNightNight, "tovolar_dire_overlord", "731")
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":  perm.Controller,
 		"count": count,
 	})
-	// Human-Werewolf transformation rider is wired in
-	// custom_tovolar_dire_overlord.go (R50 batchH) — runs after we
-	// flip is_night and calls TransformPermanent on every own DFC
-	// Human Werewolf front face.
+	tovolarTransformHumanWerewolves(gs, perm, ctx)
 }
