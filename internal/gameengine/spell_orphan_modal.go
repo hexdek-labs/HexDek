@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -22,8 +23,10 @@ import (
 // "you may choose the same mode more than once" lets a mode repeat (CR
 // 700.2d), and "if you control a commander ..., you may choose both
 // instead" picks both when the caster controls a commander (checked as
-// the spell resolves, not as it is cast). Other "choose both instead"
-// conditions (kicked, teamwork, descended) are not evaluated and pick one.
+// the spell resolves, not as it is cast). "Choose ... instead" upgrades
+// on other conditions (kicked, descended, controlling a Wizard) upgrade
+// the pick when the condition is one evalCondition answers (#1442);
+// teamwork and the like still pick the base number.
 
 var orphanModalPick = map[string]int{
 	"choose one":   1,
@@ -67,6 +70,8 @@ func orphanModalSpellBody(ast *gameast.CardAST) gameast.Effect {
 		return nil
 	}
 	repeatable, bothWithCommander := false, false
+	var insteadCond *gameast.Condition
+	insteadPick := 0
 	for j := hdr + 1; j < len(ast.Abilities); j++ {
 		st, ok := ast.Abilities[j].(*gameast.Static)
 		if !ok {
@@ -81,6 +86,15 @@ func orphanModalSpellBody(ast *gameast.CardAST) gameast.Effect {
 		}
 		if strings.Contains(raw, "control a commander") && strings.Contains(raw, "choose both") {
 			bothWithCommander = true
+		} else if m := reModalInstead.FindStringSubmatch(strings.TrimSpace(raw)); m != nil && insteadCond == nil {
+			// "if this spell was kicked, choose any number instead",
+			// "if you descended this turn, you may choose both instead",
+			// "if you control a wizard ..., you may choose two instead".
+			// Only a condition the engine can answer upgrades the pick.
+			if cond := parseConditionText(m[1]); cond != nil && StaticConditionIsEvaluable(cond) {
+				insteadCond = cond
+				insteadPick = modalInsteadCounts[m[2]]
+			}
 		}
 	}
 	var options []gameast.Effect
@@ -115,8 +129,23 @@ func orphanModalSpellBody(ast *gameast.CardAST) gameast.Effect {
 			ElseBody:  choice(1),
 		}
 	}
+	if insteadCond != nil {
+		n := insteadPick
+		if n <= 0 || n > len(options) {
+			n = len(options) // "both" / "any number"
+		}
+		if n > pick {
+			return &gameast.Conditional{Condition: insteadCond, Body: choice(n), ElseBody: choice(pick)}
+		}
+	}
 	return choice(pick)
 }
+
+// reModalInstead matches a modal spell's "choose ... instead" upgrade.
+var reModalInstead = regexp.MustCompile(`^if (.+?)(?: as you cast this spell)?, (?:you may )?choose (both|any number|two|three) instead$`)
+
+// modalInsteadCounts: 0 means every mode.
+var modalInsteadCounts = map[string]int{"both": 0, "any number": 0, "two": 2, "three": 3}
 
 func modArgStringAbility(args []interface{}, i int) string {
 	if i < 0 || i >= len(args) {

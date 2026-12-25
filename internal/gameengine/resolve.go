@@ -579,6 +579,17 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 			return false
 		}
 		kickCount := src.Flags["kicked"]
+		if kickCount == 0 {
+			// A resolving instant or sorcery is a synthetic permanent with
+			// no flags; its kick lives on the StackItem's CostMeta.
+			if item := currentResolvingSpell(gs, src); item != nil && item.CostMeta != nil {
+				if n, ok := item.CostMeta["multikick_count"].(int); ok && n > 0 {
+					kickCount = n
+				} else if k, _ := item.CostMeta["kicked"].(bool); k {
+					kickCount = 1
+				}
+			}
+		}
 		needed := 1
 		if len(c.Args) > 0 {
 			needed, _ = asInt(c.Args[0])
