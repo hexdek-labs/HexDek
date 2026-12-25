@@ -3111,6 +3111,8 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		EffectsApplied: gs.PendingTokenMintChain,
 	}
 	gs.PendingTokenMintChain = nil
+	beginTokenChainMint(gs)
+	defer endTokenChainMint(gs)
 	for i := 0; i < count; i++ {
 		// r166 — the wall-clock backstop, INSIDE the per-token loop.
 		//
@@ -3312,6 +3314,8 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 			SourceInstanceID: copySource.Card.InstanceID,
 		}
 	}
+	beginTokenChainMint(gs)
+	defer endTokenChainMint(gs)
 	for i := 0; i < count; i++ {
 		// §800.4a: stop if the controller left the game mid-loop (see
 		// resolveCreateToken).

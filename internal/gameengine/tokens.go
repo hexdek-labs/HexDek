@@ -161,12 +161,41 @@ func CreateDoubledTokens(gs *GameState, seat, count int, src *Permanent, mkOne f
 		return nil
 	}
 	out := make([]*Permanent, 0, n)
+	beginTokenChainMint(gs)
+	defer endTokenChainMint(gs)
 	for i := 0; i < n; i++ {
 		if p := mkOne(); p != nil {
 			out = append(out, p)
 		}
 	}
 	return out
+}
+
+const tokenChainMintFlag = "_token_chain_minting"
+
+// beginTokenChainMint / endTokenChainMint bracket the minting loop of a
+// token-creation event that went through the would_create_token chain, so
+// an observer of entering tokens can tell those apart from tokens a
+// per_card maker put onto the battlefield directly (Adrix and Nev doubles
+// the chain through its replacement and the rest by copying).
+func beginTokenChainMint(gs *GameState) {
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	gs.Flags[tokenChainMintFlag]++
+}
+
+func endTokenChainMint(gs *GameState) {
+	if gs.Flags != nil && gs.Flags[tokenChainMintFlag] > 0 {
+		gs.Flags[tokenChainMintFlag]--
+	}
+}
+
+// TokenChainMinting reports whether the token now entering is being made by
+// a token-creation event that already went through the would_create_token
+// replacement chain.
+func TokenChainMinting(gs *GameState) bool {
+	return gs != nil && gs.Flags != nil && gs.Flags[tokenChainMintFlag] > 0
 }
 
 // tokenTypeKeywords are the keywords per_card callers list among a token's
