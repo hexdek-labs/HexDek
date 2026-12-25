@@ -108,7 +108,8 @@ func CountPermanentsByType(gs *GameState, seatIdx int, typeStr string) int {
 		}
 		ok := true
 		for _, want := range parts {
-			if !permanentHasTypeLower(p, want) {
+			if !permanentHasTypeLower(p, want) &&
+				!(isCreatureTypeWord(want) && p.IsCreature() && permIsChangeling(p)) {
 				ok = false
 				break
 			}
