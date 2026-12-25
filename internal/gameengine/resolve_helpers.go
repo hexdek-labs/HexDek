@@ -3407,6 +3407,28 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		}
 		gs.lastDieRoll = rollDieEffect(gs, src, sides)
 
+	// Fact or Fiction piles (pile_split.go).
+	case "opp_separates_piles":
+		gs.pileMode = pileModeOpponentSplits
+	case "opp_choose":
+		if modArgString(e.Args, 0) == "pile" {
+			gs.pileMode = pileModeOpponentChooses
+			break
+		}
+		logUnhandledModification(gs, src, e)
+	case "pile_split_distribution":
+		if !resolvePileSplitDistribution(gs, src, e) {
+			gs.LogEvent(Event{
+				Kind:   "parser_gap",
+				Seat:   controllerSeat(src),
+				Source: sourceName(src),
+				Details: map[string]interface{}{
+					"snippet": "pile_split_distribution",
+					"reason":  "unresolved_pile_split",
+				},
+			})
+		}
+
 	// roll_table — a d20 result table folded together by the loader
 	// (astload/roll_table.go, #1428).
 	case "roll_table":
