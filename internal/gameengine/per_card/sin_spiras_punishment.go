@@ -89,16 +89,18 @@ func sinSpirasPunishmentApply(gs *gameengine.GameState, perm *gameengine.Permane
 		// MoveCard handles the graveyard removal. Prior manual splice
 		// before this call was redundant (Wave 2 final-audit cleanup).
 		gameengine.MoveCard(gs, card, perm.Controller, "graveyard", "exile", "sin_spiras_punishment")
-		token := &gameengine.Card{
-			Name:          card.DisplayName() + " Token",
-			Owner:         perm.Controller,
-			BasePower:     card.BasePower,
-			BaseToughness: card.BaseToughness,
-			Types:         append([]string{"token"}, card.Types...),
-			Colors:        append([]string{}, card.Colors...),
-			TypeLine:      "Token " + card.TypeLine,
-		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, true)
+		// A token copy copies the card's copiable values (CR 707.2): its
+		// name, mana cost and abilities. The hand-built token used to
+		// carry only P/T, types and colors under the name "<card> Token",
+		// so its triggered abilities never fired, a Saga copy got no lore
+		// counter and no working chapters, and a 9-drop copy had mana
+		// value 0 (tape r8 g703, g704: Icetill Explorer, Kheru
+		// Goldkeeper, Summon: Titan, Necropolis Fiend). Token doublers
+		// apply (mintTokens).
+		src := card
+		mintTokens(gs, perm.Controller, 1, perm, true, func() *gameengine.Card {
+			return gameengine.MintTokenAsCopyOf(gs, src, perm.Controller, "")
+		})
 		created = append(created, card.DisplayName())
 		if !isLand {
 			break
