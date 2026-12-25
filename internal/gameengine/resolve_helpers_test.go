@@ -17,8 +17,10 @@ func TestModificationEffect_PhaseOutSelf(t *testing.T) {
 	e := &gameast.ModificationEffect{ModKind: "phase_out_self"}
 	ResolveEffect(gs, src, e)
 
-	if src.Flags["phased_out"] != 1 {
-		t.Errorf("expected phased_out flag=1, got %d", src.Flags["phased_out"])
+	// The permanent really phases out (it used to only get an unread
+	// Flags["phased_out"] stamp; tape r5).
+	if !src.PhasedOut {
+		t.Errorf("expected Mist Dragon to be phased out")
 	}
 	if countEvents(gs, "phase_out") != 1 {
 		t.Errorf("expected 1 phase_out event, got %d", countEvents(gs, "phase_out"))
