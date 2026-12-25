@@ -1641,6 +1641,9 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	if prof.unblockable {
 		return false
 	}
+	if unblockableBySeat(attacker, blocker.Controller) {
+		return false
+	}
 	// The attacker's own "can't be blocked by <X>" / "except by <X>".
 	if gs != nil && !blockerAllowedBySelfRestrictions(gs, prof.self, attacker, blocker) {
 		return false
