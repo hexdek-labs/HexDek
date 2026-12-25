@@ -113,6 +113,7 @@ func TestManaSpent_SeedSpark(t *testing.T) {
 	}{{"Wxxx", 0}, {"WGxx", 2}} {
 		gs := newSpentGame(t)
 		card := spentCard(t, gs, 0, spentRowSeedSpark)
+		addBattlefield(gs, 1, "Ornithopter", 0, 2, "artifact") // a legal target (#1291 cast gate)
 		fillPool(gs, 0, tc.pool)
 		if err := CastSpell(gs, 0, card, nil); err != nil {
 			t.Fatalf("%s: cast: %v", tc.pool, err)
@@ -272,6 +273,7 @@ func TestManaSpent_UncastPermanentHasNoRecord(t *testing.T) {
 func TestManaSpent_AnyColourManaCounts(t *testing.T) {
 	gs := newSpentGame(t)
 	card := spentCard(t, gs, 0, spentRowSeedSpark)
+	addBattlefield(gs, 1, "Ornithopter", 0, 2, "artifact") // a legal target (#1291 cast gate)
 	fillPool(gs, 0, "W*xx")
 	if err := CastSpell(gs, 0, card, nil); err != nil {
 		t.Fatalf("cast: %v", err)

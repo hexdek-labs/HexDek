@@ -139,7 +139,11 @@ func TestVarAmount_ChainDoesNotLeakAcrossResolutions(t *testing.T) {
 	sbCast(t, gs, &Card{Name: "Feed the Swarm", Owner: 0, Types: []string{"sorcery"}, ManaCostString: "{1}{B}", CMC: 2,
 		AST: varAST(t, "Feed the Swarm")}, 2)
 	before := gs.Seats[0].Life
-	// Second Feed the Swarm with nothing to destroy: fizzles, loses nothing.
+	// Second Feed the Swarm destroys a mana value 0 creature: it must
+	// lose 0, not the first spell's 10. (With nothing to destroy it can no
+	// longer be cast at all — #1291 cast-time target gate.)
+	ench := addBattlefield(gs, 1, "Ornithopter", 0, 2, "artifact", "creature")
+	ench.Card.CMC = 0
 	sbCast(t, gs, &Card{Name: "Feed the Swarm", Owner: 0, Types: []string{"sorcery"}, ManaCostString: "{1}{B}", CMC: 2,
 		AST: varAST(t, "Feed the Swarm")}, 2)
 	if gs.Seats[0].Life != before {

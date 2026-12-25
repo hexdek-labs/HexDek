@@ -703,6 +703,13 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			return err
 		}
 	}
+	// #1291: a spell with a required target can't be cast when there is
+	// no legal target for it (CR 601.2c); it used to be cast and then
+	// fizzle (Rapid Hybridization with no creature anywhere).
+	if len(targets) == 0 && !counterTargetsAnnounced && !optionalMill && !HasOverload(card) &&
+		!requiredCastTargetsExist(gs, seatIdx, card, eff) {
+		return &CastError{Reason: "no_legal_target"}
+	}
 
 	// Remove from hand. CR §601.2a places the card on the stack (it leaves
 	// its origin zone) as the first step of casting.

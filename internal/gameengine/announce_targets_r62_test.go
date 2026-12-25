@@ -135,10 +135,11 @@ func TestAnnounce_WardFiresOnLivePath(t *testing.T) {
 	}
 }
 
-// TestAnnounce_NoLegalTargetKeepsLazyFizzle: when no legal target exists at
-// announcement, Targets stays empty and the r61 PR-3 lazy fizzle gate
-// applies unchanged — the cast itself still succeeds (card is spent).
-func TestAnnounce_NoLegalTargetKeepsLazyFizzle(t *testing.T) {
+// TestAnnounce_NoLegalTargetRefusesCast: with no legal target at
+// announcement a spell that requires one can't be cast (CR 601.2c, #1291).
+// It used to be cast and fizzle; now the cast is refused before any cost
+// is paid and the card stays in hand.
+func TestAnnounce_NoLegalTargetRefusesCast(t *testing.T) {
 	gs := newFixtureGame(t)
 	gs.Active = 0
 	gs.Seats[0].ManaPool = 2
@@ -149,20 +150,20 @@ func TestAnnounce_NoLegalTargetKeepsLazyFizzle(t *testing.T) {
 			Target: gameast.Filter{Base: "creature", Targeted: true},
 		}, "instant")
 
-	if err := CastSpell(gs, 0, doom, nil); err != nil {
-		t.Fatalf("CastSpell should still succeed with no legal target (lazy fizzle handles it): %v", err)
+	if err := CastSpell(gs, 0, doom, nil); err == nil {
+		t.Fatalf("CastSpell succeeded with no legal target")
 	}
-	if countEvents(gs, "fizzle") == 0 {
-		t.Fatalf("expected the §608.2b fizzle event on resolution")
-	}
-	inGrave := false
-	for _, c := range gs.Seats[0].Graveyard {
+	inHand := false
+	for _, c := range gs.Seats[0].Hand {
 		if c == doom {
-			inGrave = true
+			inHand = true
 		}
 	}
-	if !inGrave {
-		t.Fatalf("fizzled spell should be in owner's graveyard")
+	if !inHand {
+		t.Fatalf("refused spell should stay in hand")
+	}
+	if gs.Seats[0].ManaPool != 2 {
+		t.Fatalf("mana pool %d, want 2 (nothing paid)", gs.Seats[0].ManaPool)
 	}
 }
 
