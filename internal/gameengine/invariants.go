@@ -759,11 +759,12 @@ func checkPhasedOutExclusion(gs *GameState) error {
 			if p == nil || !p.PhasedOut {
 				continue
 			}
-			// A phased-out permanent should never have MarkedDamage applied
-			// by SBAs. If it does, something is counting it.
+			// A phased-out permanent can't be dealt damage. Damage marked
+			// before it phased out stays until cleanup (CR 514.2), so only
+			// damage beyond what it had when it phased out is a violation.
 			// Layer-aware creature predicate (gs.IsCreatureOf, not the base
 			// p.IsCreature) — matches the engine's SBA view per CR 613.
-			if gs.IsCreatureOf(p) && p.MarkedDamage > 0 {
+			if gs.IsCreatureOf(p) && p.MarkedDamage > p.Flags[flagPhasedOutDamage] {
 				name := "<unknown>"
 				if p.Card != nil {
 					name = p.Card.DisplayName()

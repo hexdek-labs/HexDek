@@ -744,6 +744,9 @@ func PhaseOut(gs *GameState, p *Permanent) {
 		return
 	}
 	p.PhasedOut = true
+	notePhasedOutDamage(p)
+	// CR 506.4: a permanent that phases out is removed from combat.
+	removePhasedOutFromCombat(p)
 	cardName := "<unknown>"
 	if p.Card != nil {
 		cardName = p.Card.DisplayName()
@@ -769,6 +772,8 @@ func PhaseOut(gs *GameState, p *Permanent) {
 		for _, att := range s.Battlefield {
 			if att.AttachedTo == p && !att.PhasedOut {
 				att.PhasedOut = true
+				notePhasedOutDamage(att)
+				removePhasedOutFromCombat(att)
 				attName := "<unknown>"
 				if att.Card != nil {
 					attName = att.Card.DisplayName()
@@ -785,6 +790,30 @@ func PhaseOut(gs *GameState, p *Permanent) {
 			}
 		}
 	}
+}
+
+// flagPhasedOutDamage records the damage marked on a permanent when it
+// phased out. That damage legitimately stays until the cleanup step (CR
+// 514.2 removes damage from phased-out permanents too); only damage
+// beyond it was dealt while phased out (PhasedOutExclusion invariant).
+const flagPhasedOutDamage = "phased_out_marked_damage"
+
+func notePhasedOutDamage(p *Permanent) {
+	if p.Flags == nil {
+		p.Flags = map[string]int{}
+	}
+	p.Flags[flagPhasedOutDamage] = p.MarkedDamage
+}
+
+// removePhasedOutFromCombat clears p's attacking / blocking status
+// (CR 506.4). A creature it was blocking stays blocked.
+func removePhasedOutFromCombat(p *Permanent) {
+	if p == nil || p.Flags == nil {
+		return
+	}
+	setPermFlag(p, flagAttacking, false)
+	setPermFlag(p, flagBlocking, false)
+	setAttackerDefender(p, -1)
 }
 
 // PhaseIn clears the PhasedOut flag on a permanent so it re-enters

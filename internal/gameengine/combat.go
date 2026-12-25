@@ -2387,9 +2387,11 @@ func dealsInStep(gs *GameState, p *Permanent, firstStrike bool) bool {
 	return !fs || ds
 }
 
-// alive reports whether p is still on its controller's battlefield.
+// alive reports whether p is still on its controller's battlefield. A
+// phased-out permanent is treated as though it doesn't exist (CR 702.26b):
+// it neither deals nor is dealt combat damage.
 func alive(gs *GameState, p *Permanent) bool {
-	if gs == nil || p == nil {
+	if gs == nil || p == nil || p.PhasedOut {
 		return false
 	}
 	if p.Controller < 0 || p.Controller >= len(gs.Seats) {
