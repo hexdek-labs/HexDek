@@ -880,10 +880,12 @@ func runPool(cfg TournamentConfig, workers, maxTurns int, gameTimeout time.Durat
 	totalConcessions := 0
 	var crashLogs []string
 	totalTurns := 0
+	parserGaps := map[string]int{}
 
 	for o := range outcomes {
 		totalGames++
 		totalTurns += o.Turns
+		mergeParserGaps(parserGaps, o.ParserGapSnippets)
 		totalConcessions += o.Concessions
 		if o.CrashErr != "" {
 			crashes++
@@ -1008,6 +1010,7 @@ func runPool(cfg TournamentConfig, workers, maxTurns int, gameTimeout time.Durat
 		CommanderNames:         commanderNames,
 		WinsByCommander:        winsByCmdr,
 		GamesPlayedByCommander: gamesByCmdr,
+		ParserGapSnippets:      parserGaps,
 	}
 	if elapsed.Seconds() > 0 {
 		result.GamesPerSecond = float64(totalGames) / elapsed.Seconds()
@@ -1201,8 +1204,10 @@ func runLazyPool(cfg TournamentConfig, workers, maxTurns int, gameTimeout time.D
 
 	totalGames := 0
 	var crashLogs []string
+	parserGaps := map[string]int{}
 	for out := range outcomes {
 		totalGames++
+		mergeParserGaps(parserGaps, out.ParserGapSnippets)
 		for _, idx := range out.deckIdxs {
 			name := cmdrNames[idx]
 			stats[name].games++
@@ -1305,6 +1310,7 @@ func runLazyPool(cfg TournamentConfig, workers, maxTurns int, gameTimeout time.D
 		CommanderNames:         commanderNames,
 		WinsByCommander:        winsByCmdr,
 		GamesPlayedByCommander: gamesByCmdr,
+		ParserGapSnippets:      parserGaps,
 	}
 	if elapsed.Seconds() > 0 {
 		result.GamesPerSecond = float64(totalGames) / elapsed.Seconds()
@@ -1459,4 +1465,14 @@ func nextLivingSeat(gs *gameengine.GameState) int {
 		}
 	}
 	return gs.Active
+}
+
+// mergeParserGaps adds one game's parser_gap snippet counts into the
+// tournament total. The rotate path aggregates them in aggregate.go; the
+// pool and lazy-pool paths dropped them, so --pool --audit reported no
+// parser gaps at all (#1429).
+func mergeParserGaps(dst, src map[string]int) {
+	for k, v := range src {
+		dst[k] += v
+	}
 }
