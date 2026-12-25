@@ -1202,6 +1202,7 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 	}
 	fireClassifiedAttackTriggers(gs, activeSeat, declared, declaredSet)
 	fireYouAttackTriggers(gs, activeSeat, declared)
+	fireAttacksYouTriggers(gs, declared)
 }
 
 // pickAttackDefender returns the seat index this attacker should attack.
