@@ -27,8 +27,8 @@ import (
 //     reads this flag and skips matching targets per CR §603.6.
 func registerTheMasterMultiplied(r *Registry) {
 	r.OnETB("The Master, Multiplied", theMasterMultipliedETB)
-	r.OnTrigger("The Master, Multiplied", "permanent_etb", theMasterMultipliedRefresh)
-	r.OnTrigger("The Master, Multiplied", "permanent_ltb", theMasterMultipliedLTBCleanup)
+	r.OnStateHook("The Master, Multiplied", "permanent_etb", theMasterMultipliedRefresh)
+	r.OnStateHook("The Master, Multiplied", "permanent_ltb", theMasterMultipliedLTBCleanup)
 }
 
 func theMasterMultipliedETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

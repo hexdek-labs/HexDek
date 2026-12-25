@@ -26,8 +26,8 @@ func registerNerivHeartOfTheStorm(r *Registry) {
 	r.OnETB("Neriv, Heart of the Storm", nerivETBSetSeatFlag)
 	r.OwnsETBTrigger("Neriv, Heart of the Storm")
 	r.OnTrigger("Neriv, Heart of the Storm", "permanent_etb", nerivStampEnteringCreature)
-	r.OnTrigger("Neriv, Heart of the Storm", "end_step", nerivClearMarkers)
-	r.OnTrigger("Neriv, Heart of the Storm", "permanent_ltb", nerivLTBClearFlags)
+	r.OnStateHook("Neriv, Heart of the Storm", "end_step", nerivClearMarkers)
+	r.OnStateHook("Neriv, Heart of the Storm", "permanent_ltb", nerivLTBClearFlags)
 }
 
 func nerivLTBClearFlags(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

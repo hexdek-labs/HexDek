@@ -37,8 +37,8 @@ func registerNecroticOoze(r *Registry) {
 	r.OnActivated("Necrotic Ooze", necroticOozeActivate)
 	// Refresh granted abilities when any creature enters or leaves a
 	// graveyard (dies, mill, reanimate, exile-from-GY, etc.).
-	r.OnTrigger("Necrotic Ooze", "creature_dies", necroticOozeRefresh)
-	r.OnTrigger("Necrotic Ooze", "zone_change", necroticOozeRefresh)
+	r.OnStateHook("Necrotic Ooze", "creature_dies", necroticOozeRefresh)
+	r.OnStateHook("Necrotic Ooze", "zone_change", necroticOozeRefresh)
 }
 
 var necroticOozeGrants sync.Map

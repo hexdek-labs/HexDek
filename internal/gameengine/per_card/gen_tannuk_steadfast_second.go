@@ -25,8 +25,8 @@ import (
 //     the warp-grant seat flag.
 func registerTannukSteadfastSecond(r *Registry) {
 	r.OnETB("Tannuk, Steadfast Second", tannukETBHasteAnthem)
-	r.OnTrigger("Tannuk, Steadfast Second", "permanent_etb", tannukRefreshHaste)
-	r.OnTrigger("Tannuk, Steadfast Second", "permanent_ltb", tannukLTBCleanup)
+	r.OnStateHook("Tannuk, Steadfast Second", "permanent_etb", tannukRefreshHaste)
+	r.OnStateHook("Tannuk, Steadfast Second", "permanent_ltb", tannukLTBCleanup)
 }
 
 // tannukLTBClearFlag is a kept-alive alias for the pre-merge function

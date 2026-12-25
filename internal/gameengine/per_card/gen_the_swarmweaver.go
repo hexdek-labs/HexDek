@@ -29,8 +29,8 @@ import (
 func registerTheSwarmweaver(r *Registry) {
 	r.OnETB("The Swarmweaver", theSwarmweaverETB)
 	r.OwnsETBTrigger("The Swarmweaver")
-	r.OnTrigger("The Swarmweaver", "upkeep_controller", theSwarmweaverRefresh)
-	r.OnTrigger("The Swarmweaver", "end_step", theSwarmweaverRefresh)
+	r.OnStateHook("The Swarmweaver", "upkeep_controller", theSwarmweaverRefresh)
+	r.OnStateHook("The Swarmweaver", "end_step", theSwarmweaverRefresh)
 }
 
 func theSwarmweaverETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

@@ -30,7 +30,7 @@ func registerArchelosLagoonMystic(r *Registry) {
 	// R50 batch G: LTB hook clears the game-level archelos_tapped_seat
 	// + archelos_etb_mode flags so a removed Archelos doesn't leave the
 	// ETB-tap replacement contract active for downstream consumers.
-	r.OnTrigger("Archelos, Lagoon Mystic", "permanent_ltb", archelosLTBClearFlag)
+	r.OnStateHook("Archelos, Lagoon Mystic", "permanent_ltb", archelosLTBClearFlag)
 }
 
 func archelosLTBClearFlag(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

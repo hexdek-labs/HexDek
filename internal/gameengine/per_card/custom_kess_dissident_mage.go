@@ -41,8 +41,8 @@ import (
 // via the ExileOnResolve flag.
 func registerKessDissidentMageCustom(r *Registry) {
 	r.OnETB("Kess, Dissident Mage", kessETB)
-	r.OnTrigger("Kess, Dissident Mage", "zone_change", kessRefreshGrants)
-	r.OnTrigger("Kess, Dissident Mage", "creature_dies", kessRefreshGrants)
+	r.OnStateHook("Kess, Dissident Mage", "zone_change", kessRefreshGrants)
+	r.OnStateHook("Kess, Dissident Mage", "creature_dies", kessRefreshGrants)
 }
 
 func kessETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

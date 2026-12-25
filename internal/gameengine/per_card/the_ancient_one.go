@@ -24,9 +24,9 @@ import (
 //     for the discarded card's mana value.
 func registerTheAncientOne(r *Registry) {
 	r.OnETB("The Ancient One", theAncientOneETB)
-	r.OnTrigger("The Ancient One", "upkeep_controller", theAncientOneRefreshRestriction)
-	r.OnTrigger("The Ancient One", "combat_begin", theAncientOneRefreshRestriction)
-	r.OnTrigger("The Ancient One", "end_step", theAncientOneRefreshRestriction)
+	r.OnStateHook("The Ancient One", "upkeep_controller", theAncientOneRefreshRestriction)
+	r.OnStateHook("The Ancient One", "combat_begin", theAncientOneRefreshRestriction)
+	r.OnStateHook("The Ancient One", "end_step", theAncientOneRefreshRestriction)
 	r.OnActivated("The Ancient One", theAncientOneActivated)
 	// The handler is the whole {2}{U}{B} ability (loot + the mill trigger);
 	// without this the parsed draw-then-discard ran too and one activation

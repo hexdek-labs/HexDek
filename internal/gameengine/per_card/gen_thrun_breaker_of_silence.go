@@ -42,7 +42,7 @@ import (
 func registerThrunBreakerOfSilence(r *Registry) {
 	r.OnCast("Thrun, Breaker of Silence", thrunCastUncounterable)
 	r.OnETB("Thrun, Breaker of Silence", thrunETBStampIndestructible)
-	r.OnTrigger("Thrun, Breaker of Silence", "upkeep", thrunUpkeepRefreshIndestructible)
+	r.OnStateHook("Thrun, Breaker of Silence", "upkeep", thrunUpkeepRefreshIndestructible)
 }
 
 func thrunCastUncounterable(gs *gameengine.GameState, item *gameengine.StackItem) {

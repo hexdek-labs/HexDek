@@ -29,8 +29,8 @@ import (
 func registerCynetteJellyDrover(r *Registry) {
 	r.OnETB("Cynette, Jelly Drover", cynetteJellyDroverETB)
 	r.OnTrigger("Cynette, Jelly Drover", "creature_dies", cynetteOnDies)
-	r.OnTrigger("Cynette, Jelly Drover", "nonland_permanent_etb", cynetteRecompute)
-	r.OnTrigger("Cynette, Jelly Drover", "permanent_ltb", cynetteRecompute)
+	r.OnStateHook("Cynette, Jelly Drover", "nonland_permanent_etb", cynetteRecompute)
+	r.OnStateHook("Cynette, Jelly Drover", "permanent_ltb", cynetteRecompute)
 }
 
 const cynetteFlyingBuffTag = "cynette_flying_buff"

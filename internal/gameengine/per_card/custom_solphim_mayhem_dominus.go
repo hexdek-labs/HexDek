@@ -31,7 +31,7 @@ import (
 func registerSolphimMayhemDominus(r *Registry) {
 	r.OnETB("Solphim, Mayhem Dominus", solphimSetDamageDoublerFlag)
 	r.OnActivated("Solphim, Mayhem Dominus", solphimIndestructibleActivate)
-	r.OnTrigger("Solphim, Mayhem Dominus", "permanent_ltb", solphimLTBUnregister)
+	r.OnStateHook("Solphim, Mayhem Dominus", "permanent_ltb", solphimLTBUnregister)
 }
 
 func solphimLTBUnregister(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

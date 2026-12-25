@@ -453,6 +453,19 @@ func (r *Registry) OnTriggerCollector(cardName, event string, h TriggerHandler) 
 	r.registerTrigger(cardName, event, h, true)
 }
 
+// OnStateHook registers bookkeeping that is NOT a printed triggered
+// ability: refreshing the state a static ability reads ("as long as ...",
+// "creatures you control have ..."), or unregistering a replacement /
+// grant when the card leaves the battlefield. It runs immediately when
+// the event happens and never goes on the stack. Registering it with
+// OnTrigger put a do-nothing triggered ability on the stack for every
+// matching event — every permanent leaving the battlefield, every
+// upkeep — which players could respond to (#1465: The Ancient One, Lyse
+// Hext, Solphim).
+func (r *Registry) OnStateHook(cardName, event string, h TriggerHandler) {
+	r.registerTrigger(cardName, event, h, true)
+}
+
 func (r *Registry) registerTrigger(cardName, event string, h TriggerHandler, collect bool) {
 	if h == nil {
 		return

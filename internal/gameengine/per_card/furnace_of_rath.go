@@ -26,7 +26,7 @@ import (
 //     double damage" effect.
 func registerFurnaceOfRath(r *Registry) {
 	r.OnETB("Furnace of Rath", furnaceOfRathETBRegisterReplacement)
-	r.OnTrigger("Furnace of Rath", "permanent_ltb", furnaceOfRathLTBUnregister)
+	r.OnStateHook("Furnace of Rath", "permanent_ltb", furnaceOfRathLTBUnregister)
 }
 
 func furnaceOfRathETBRegisterReplacement(gs *gameengine.GameState, perm *gameengine.Permanent) {

@@ -31,7 +31,7 @@ func registerNaduWingedWisdom(r *Registry) {
 	// R51 batch I: LTB clears the nadu_grant_active seat flag so a
 	// removed Nadu doesn't leave the granted-target-trigger contract
 	// active for downstream consumers.
-	r.OnTrigger("Nadu, Winged Wisdom", "permanent_ltb", naduLTBClearFlag)
+	r.OnStateHook("Nadu, Winged Wisdom", "permanent_ltb", naduLTBClearFlag)
 }
 
 func naduLTBClearFlag(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

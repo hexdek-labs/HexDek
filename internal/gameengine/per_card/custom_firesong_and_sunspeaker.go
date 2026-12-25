@@ -27,7 +27,7 @@ import (
 // the rare case where a non-Firesong red I/S deals damage on the same
 // turn after a Firesong red I/S resolved).
 func registerFiresongAndSunspeakerCustom(r *Registry) {
-	r.OnTrigger("Firesong and Sunspeaker", "instant_or_sorcery_cast", firesongTrackRedCast)
+	r.OnStateHook("Firesong and Sunspeaker", "instant_or_sorcery_cast", firesongTrackRedCast)
 	r.OnTrigger("Firesong and Sunspeaker", "noncombat_damage_to_player", firesongLifelinkOnPlayer)
 	r.OnTrigger("Firesong and Sunspeaker", "noncombat_damage_to_creature", firesongLifelinkOnCreature)
 }

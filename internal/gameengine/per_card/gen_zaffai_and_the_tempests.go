@@ -30,12 +30,12 @@ import (
 //     refresh fires exactly once per Zaffai-turn.
 func registerZaffaiAndTheTempests(r *Registry) {
 	r.OnETB("Zaffai and the Tempests", zaffaiAndTheTempestsETB)
-	r.OnTrigger("Zaffai and the Tempests", "upkeep", zaffaiUpkeepRefresh)
+	r.OnStateHook("Zaffai and the Tempests", "upkeep", zaffaiUpkeepRefresh)
 	r.OnTrigger("Zaffai and the Tempests", "spell_cast", zaffaiSpellCastConsume)
 	// R51 batch I: LTB clears the alt-cost grant flag + any stale
 	// per-turn used markers so a removed Zaffai doesn't leave the
 	// once-per-turn free-cast contract active for downstream consumers.
-	r.OnTrigger("Zaffai and the Tempests", "permanent_ltb", zaffaiLTBClearFlags)
+	r.OnStateHook("Zaffai and the Tempests", "permanent_ltb", zaffaiLTBClearFlags)
 }
 
 func zaffaiLTBClearFlags(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

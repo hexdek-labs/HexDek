@@ -16,8 +16,8 @@ const rienneMulticolorAnthemTag = "rienne_multicolor_anthem"
 
 func registerRienneAngelOfRebirthCustom(r *Registry) {
 	r.OnETB("Rienne, Angel of Rebirth", rienneRefreshAnthemOnETB)
-	r.OnTrigger("Rienne, Angel of Rebirth", "permanent_etb", rienneRefreshAnthemOnEvent)
-	r.OnTrigger("Rienne, Angel of Rebirth", "permanent_ltb", rienneRefreshAnthemOnEvent)
+	r.OnStateHook("Rienne, Angel of Rebirth", "permanent_etb", rienneRefreshAnthemOnEvent)
+	r.OnStateHook("Rienne, Angel of Rebirth", "permanent_ltb", rienneRefreshAnthemOnEvent)
 }
 
 func rienneRefreshAnthemOnETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

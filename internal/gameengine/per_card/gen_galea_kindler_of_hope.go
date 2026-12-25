@@ -31,7 +31,7 @@ import (
 //     post-resolve attach step.
 func registerGaleaKindlerOfHope(r *Registry) {
 	r.OnETB("Galea, Kindler of Hope", galeaKindlerOfHopeETB)
-	r.OnTrigger("Galea, Kindler of Hope", "card_drawn", galeaRefreshTopGrant)
+	r.OnStateHook("Galea, Kindler of Hope", "card_drawn", galeaRefreshTopGrant)
 	// R52 batch K: when an Equipment ETBs under Galea's controller and
 	// the Card carries the "cast_via_galea" tag (stamped by the cast
 	// pipeline when the library-top permission was used), auto-attach

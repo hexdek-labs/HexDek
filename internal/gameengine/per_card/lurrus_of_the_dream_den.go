@@ -34,8 +34,8 @@ import (
 //     oncePerTurnConsumed gate on SourceTimestamp.
 func registerLurrus(r *Registry) {
 	r.OnETB("Lurrus of the Dream-Den", lurrusETB)
-	r.OnTrigger("Lurrus of the Dream-Den", "zone_change", lurrusRefreshGrants)
-	r.OnTrigger("Lurrus of the Dream-Den", "creature_dies", lurrusRefreshGrants)
+	r.OnStateHook("Lurrus of the Dream-Den", "zone_change", lurrusRefreshGrants)
+	r.OnStateHook("Lurrus of the Dream-Den", "creature_dies", lurrusRefreshGrants)
 }
 
 func lurrusETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

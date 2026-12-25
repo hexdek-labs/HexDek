@@ -34,7 +34,7 @@ func registerCecilyHauntedMage(r *Registry) {
 	// when no OTHER Cecily remains on the controller's battlefield)
 	// so the cleanup-step max-hand-size scanner reverts to the 7-card
 	// default once Cecily leaves play.
-	r.OnTrigger("Cecily, Haunted Mage", "permanent_ltb", cecilyLTBClearFlag)
+	r.OnStateHook("Cecily, Haunted Mage", "permanent_ltb", cecilyLTBClearFlag)
 }
 
 func cecilyLTBClearFlag(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

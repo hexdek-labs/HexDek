@@ -31,7 +31,7 @@ import (
 //     the actual replacement registry, not the flag.
 func registerTorbranThaneOfRedFell(r *Registry) {
 	r.OnETB("Torbran, Thane of Red Fell", torbranETBRegisterReplacement)
-	r.OnTrigger("Torbran, Thane of Red Fell", "permanent_ltb", torbranLTBUnregister)
+	r.OnStateHook("Torbran, Thane of Red Fell", "permanent_ltb", torbranLTBUnregister)
 }
 
 func torbranETBRegisterReplacement(gs *gameengine.GameState, perm *gameengine.Permanent) {

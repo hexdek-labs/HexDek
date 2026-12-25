@@ -29,7 +29,7 @@ func registerKruphixGodOfHorizons(r *Registry) {
 	// R50 batch G: LTB hook clears the seat + game flags so a
 	// stolen / exiled Kruphix doesn't leave permanent no-max-hand-size
 	// + unspent-mana-to-colorless effects on the controller.
-	r.OnTrigger("Kruphix, God of Horizons", "permanent_ltb", kruphixLTBClearFlags)
+	r.OnStateHook("Kruphix, God of Horizons", "permanent_ltb", kruphixLTBClearFlags)
 }
 
 func kruphixLTBClearFlags(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

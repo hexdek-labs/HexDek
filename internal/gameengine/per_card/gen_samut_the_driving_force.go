@@ -27,13 +27,13 @@ import (
 func registerSamutTheDrivingForce(r *Registry) {
 	r.OnETB("Samut, the Driving Force", samutETBInitSpeed)
 	r.OnTrigger("Samut, the Driving Force", "life_lost", samutOnOpponentLoseLife)
-	r.OnTrigger("Samut, the Driving Force", "upkeep_controller", samutClearTurnGate)
+	r.OnStateHook("Samut, the Driving Force", "upkeep_controller", samutClearTurnGate)
 	// R51 batch I: LTB clears the per-turn speed-bump gate so a Samut
 	// that left mid-turn doesn't leave the gate stuck for the rest of
 	// the turn. The "speed" counter itself is intentionally preserved
 	// — speed is a player property (CR start-your-engines) that
 	// persists past the source's leaving.
-	r.OnTrigger("Samut, the Driving Force", "permanent_ltb", samutLTBClearTurnGate)
+	r.OnStateHook("Samut, the Driving Force", "permanent_ltb", samutLTBClearTurnGate)
 }
 
 func samutLTBClearTurnGate(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

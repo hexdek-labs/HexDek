@@ -32,8 +32,8 @@ import (
 func registerUnderworldBreach(r *Registry) {
 	r.OnETB("Underworld Breach", underworldBreachETB)
 	// Refresh escape grants when cards enter the controller's graveyard.
-	r.OnTrigger("Underworld Breach", "zone_change", underworldBreachRefresh)
-	r.OnTrigger("Underworld Breach", "creature_dies", underworldBreachRefresh)
+	r.OnStateHook("Underworld Breach", "zone_change", underworldBreachRefresh)
+	r.OnStateHook("Underworld Breach", "creature_dies", underworldBreachRefresh)
 }
 
 func underworldBreachETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

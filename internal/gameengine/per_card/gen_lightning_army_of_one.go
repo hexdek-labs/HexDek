@@ -37,7 +37,7 @@ import (
 //     would deal damage to that player" is a per-defender state).
 func registerLightningArmyOfOne(r *Registry) {
 	r.OnTrigger("Lightning, Army of One", "combat_damage_to_player", lightningStaggerArm)
-	r.OnTrigger("Lightning, Army of One", "permanent_ltb", lightningLTBUnregister)
+	r.OnStateHook("Lightning, Army of One", "permanent_ltb", lightningLTBUnregister)
 }
 
 func lightningLTBUnregister(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

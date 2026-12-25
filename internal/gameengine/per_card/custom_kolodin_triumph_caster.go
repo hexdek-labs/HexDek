@@ -22,7 +22,7 @@ const kolodinHasteMarker = "kolodin_mount_vehicle_haste"
 
 func registerKolodinTriumphCasterCustom(r *Registry) {
 	r.OnETB("Kolodin, Triumph Caster", kolodinRefreshAnthemOnETB)
-	r.OnTrigger("Kolodin, Triumph Caster", "permanent_etb", kolodinRefreshAnthemOnEvent)
+	r.OnStateHook("Kolodin, Triumph Caster", "permanent_etb", kolodinRefreshAnthemOnEvent)
 	r.OnTrigger("Kolodin, Triumph Caster", "permanent_ltb", kolodinOwnLTB)
 }
 

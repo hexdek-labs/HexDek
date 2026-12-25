@@ -19,8 +19,8 @@ const jodahLegendaryAnthemTag = "jodah_legendary_anthem"
 
 func registerJodahTheUnifierCustom(r *Registry) {
 	r.OnETB("Jodah, the Unifier", jodahRefreshAnthemOnETB)
-	r.OnTrigger("Jodah, the Unifier", "permanent_etb", jodahRefreshAnthemOnEvent)
-	r.OnTrigger("Jodah, the Unifier", "permanent_ltb", jodahRefreshAnthemOnEvent)
+	r.OnStateHook("Jodah, the Unifier", "permanent_etb", jodahRefreshAnthemOnEvent)
+	r.OnStateHook("Jodah, the Unifier", "permanent_ltb", jodahRefreshAnthemOnEvent)
 }
 
 func jodahRefreshAnthemOnETB(gs *gameengine.GameState, perm *gameengine.Permanent) {

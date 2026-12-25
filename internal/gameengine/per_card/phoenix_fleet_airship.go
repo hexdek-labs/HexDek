@@ -31,8 +31,8 @@ func registerPhoenixFleetAirship(r *Registry) {
 	// Refresh on ETB (self + each Airship token spawn) and on
 	// permanent_ltb (a copy dying may drop us below 8).
 	r.OnETB("Phoenix Fleet Airship", phoenixFleetAirshipCheckThreshold)
-	r.OnTrigger("Phoenix Fleet Airship", "permanent_etb", phoenixFleetAirshipRefreshOnEvent)
-	r.OnTrigger("Phoenix Fleet Airship", "permanent_ltb", phoenixFleetAirshipRefreshOnEvent)
+	r.OnStateHook("Phoenix Fleet Airship", "permanent_etb", phoenixFleetAirshipRefreshOnEvent)
+	r.OnStateHook("Phoenix Fleet Airship", "permanent_ltb", phoenixFleetAirshipRefreshOnEvent)
 }
 
 func phoenixFleetAirshipRefreshOnEvent(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

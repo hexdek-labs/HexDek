@@ -25,8 +25,8 @@ import (
 // the cast pipeline — engine-side TODO. We expose the cast-count to
 // any downstream observers.
 func registerLyseHext(r *Registry) {
-	r.OnTrigger("Lyse Hext", "spell_cast", lyseHextSpellCast)
-	r.OnTrigger("Lyse Hext", "combat_begin", lyseHextResetIfStale)
+	r.OnStateHook("Lyse Hext", "spell_cast", lyseHextSpellCast)
+	r.OnStateHook("Lyse Hext", "combat_begin", lyseHextResetIfStale)
 }
 
 func lyseHextSpellCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
