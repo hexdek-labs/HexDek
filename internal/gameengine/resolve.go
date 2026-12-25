@@ -2977,6 +2977,16 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		return
 	}
 
+	// A predefined artifact token ("create a Treasure token", and the
+	// choice "create a Food token or a Treasure token" — Tireless
+	// Provisioner) is minted as that token, with its type line and
+	// built-in ability. The generic path below made a typeless
+	// "treasure Token" / "food token or a treasure Token" (tape r5 g405).
+	if kind, ok := createTokenPredefinedKind(e); ok {
+		mintResidualPredefined(gs, src, controller, &residualTokenSpec{predefined: kind, tapped: e.Tapped}, count)
+		return
+	}
+
 	pow, tough := 0, 0
 	if e.PT != nil {
 		pow = e.PT[0]
@@ -4450,4 +4460,34 @@ func keepGreatestSacrificeCandidates(gs *GameState, candidates []*Permanent, by 
 		}
 	}
 	return out
+}
+
+// createTokenPredefinedKind reports the predefined artifact token a
+// structured CreateToken names: a single "treasure" / "food" / ... type, or
+// a "<x> token or a <y>" choice between two of them, where the controller
+// takes the Treasure when it is offered (mana is the more flexible pick),
+// else the first. PT, colours and keywords mean it is not one of these.
+func createTokenPredefinedKind(e *gameast.CreateToken) (string, bool) {
+	if e == nil || len(e.Types) != 1 || e.PT != nil || len(e.Color) > 0 || len(e.Keywords) > 0 {
+		return "", false
+	}
+	t := strings.ToLower(strings.TrimSpace(e.Types[0]))
+	if _, ok := residualPredefinedTokens[t]; ok {
+		return t, true
+	}
+	if i := strings.Index(t, " token or "); i > 0 {
+		a := t[:i]
+		b := strings.TrimSpace(t[i+len(" token or "):])
+		b = strings.TrimPrefix(strings.TrimPrefix(b, "an "), "a ")
+		b = strings.TrimSuffix(b, " token")
+		_, okA := residualPredefinedTokens[a]
+		_, okB := residualPredefinedTokens[b]
+		if okA && okB {
+			if b == "treasure" {
+				return b, true
+			}
+			return a, true
+		}
+	}
+	return "", false
 }
