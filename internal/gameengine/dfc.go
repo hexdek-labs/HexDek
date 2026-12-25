@@ -174,6 +174,12 @@ func TransformPermanent(gs *GameState, p *Permanent, reason string) bool {
 	p.Transformed = !p.Transformed
 	// §712.8 — new timestamp.
 	p.Timestamp = gs.NextTimestamp()
+	// The face's static abilities turn over with it: the old face's
+	// layer effects go away and the new face's register (tape r7 g603:
+	// Howlpack Alpha's Wolf/Werewolf anthem never applied after Mayor of
+	// Avabruck transformed). Effects with a duration (an "until end of
+	// turn" from one of its abilities) are not face statics and stay.
+	reregisterFaceStatics(gs, p)
 	// §613 re-tagging: invalidate the cached characteristics so the
 	// next read picks up the swap.
 	gs.InvalidateCharacteristicsCache()
@@ -785,4 +791,27 @@ func EnsureBattlefieldFrontFace(c *Card) {
 	EnsureMDFCBackFaceForBattlefield(c)
 	StripAdventureHalfTypes(c)
 	StripToBackHalfTypes(c)
+}
+
+// reregisterFaceStatics drops p's static (durationless / permanent) layer
+// effects and registers the current face's.
+func reregisterFaceStatics(gs *GameState, p *Permanent) {
+	if gs == nil || p == nil {
+		return
+	}
+	if len(gs.ContinuousEffects) > 0 {
+		kept := gs.ContinuousEffects[:0]
+		for _, ce := range gs.ContinuousEffects {
+			if ce == nil {
+				continue
+			}
+			if ce.SourcePerm == p && (ce.Duration == "" || ce.Duration == DurationPermanent) {
+				continue
+			}
+			kept = append(kept, ce)
+		}
+		gs.ContinuousEffects = kept
+	}
+	RegisterContinuousEffectsForPermanent(gs, p)
+	gs.InvalidateCharacteristicsCache()
 }

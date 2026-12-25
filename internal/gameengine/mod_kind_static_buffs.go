@@ -33,7 +33,11 @@ func staticKindAllowedLayerless(kind string) bool {
 		"commander_anthem",
 		// "attacking creatures you control have <keyword>" (#1292) —
 		// layer-less in the export; all seven corpus nodes are plain grants.
-		"attacking_ally_have_kw":
+		"attacking_ally_have_kw",
+		// "each other creature you control that's a <type> or <type> gets
+		// +1/+1" — the types are read from the raw text
+		// (eachOtherTypedAnthemTypes), not from args.
+		"each_other_typed_creature_anthem":
 		return true
 	default:
 		return false
