@@ -30,9 +30,9 @@ import (
 // This pass rebinds the event from the trigger's verb — dies to
 // die_or_another, enters to etb_or_another (both dual self + observer
 // events the engine dispatches) — and strips the clause residue off a raw
-// text effect. Leaves-the-battlefield / returned-to-hand forms, which the
-// alias also fired on entry and attack, go to an event nothing dispatches
-// (quiet instead of wrong). Attack forms ("~ and at least one other
+// text effect. Leaves-the-battlefield forms go to ltb_or_another and
+// returned-to-hand forms to bounce_or_another, both dispatched by the
+// engine's zone-change walks (dualLeaveMatches, #1483). Attack forms ("~ and at least one other
 // creature attack") keep their event.
 var dualSelfEvents = map[string]bool{
 	"self_and_another": true,
@@ -43,8 +43,10 @@ var dualSelfHeadRE = regexp.MustCompile(`^whenever (?:this [a-z]+|~) or (another
 
 func dualSelfVerbEvent(rest string) string {
 	switch {
-	case strings.Contains(rest, " leaves the battlefield"), strings.Contains(rest, " is returned to"):
-		return "dual_self_unbound"
+	case strings.Contains(rest, " leaves the battlefield"):
+		return "ltb_or_another"
+	case strings.Contains(rest, " is returned to"):
+		return "bounce_or_another"
 	case strings.HasSuffix(rest, " dies"), strings.HasSuffix(rest, " die"):
 		return "die_or_another"
 	case strings.Contains(rest, " enters"), strings.Contains(rest, " enter "), strings.HasSuffix(rest, " enter"):
