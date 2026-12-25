@@ -1041,7 +1041,20 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 			if p.Flags == nil || p.Flags["blocking"] == 0 {
 				return false
 			}
+		case "flying":
+			// "target creature with flying" (astload
+			// target_creature_qualifiers.go; Bow of Nylea).
+			if !p.HasKeyword("flying") {
+				return false
+			}
 		default:
+			// "target creature with a +1/+1 counter on it" (Urdnan).
+			if kind, ok := strings.CutPrefix(exLow, "with_counter:"); ok {
+				if p.Counters == nil || p.Counters[kind] <= 0 {
+					return false
+				}
+				continue
+			}
 			// Color-negation extras: "nonblack", "nonwhite", "nonred", etc.
 			// Also creature-type negation: "non-vampire", "non-zombie", etc.
 			if strings.HasPrefix(exLow, "non") {
