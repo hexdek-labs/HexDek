@@ -105,6 +105,10 @@ func parseGroupCombatDamageTrigger(t *gameast.Triggered) (groupCombatDamageSpec,
 // creatures", "colorless creatures", "goaded creatures".
 func groupCDNounMatcher(phrase string) (func(*GameState, *Permanent) bool, bool) {
 	phrase = strings.ReplaceAll(strings.TrimSpace(phrase), " and/or ", " or ")
+	// "Mutants, Ninjas, and/or Turtles" (Heroes in a Half Shell), "Scouts,
+	// Pirates, and/or Rogues" (Vaan, Street Thief): a comma list of
+	// subtypes is the same disjunction as "ninjas or rogues".
+	phrase = strings.ReplaceAll(phrase, ",", "")
 	words := strings.Fields(phrase)
 	if len(words) == 0 {
 		return nil, false
@@ -229,6 +233,9 @@ func groupCDQualifierMatcher(post string) (func(*GameState, *Permanent) bool, bo
 		return func(gs *GameState, p *Permanent) bool { return gs.HasKeywordOf(p, kw) }, true
 	}
 	switch post {
+	case "that entered this turn":
+		// Goro-Goro and Satoru's wording.
+		return func(_ *GameState, p *Permanent) bool { return p.EnteredThisTurn }, true
 	case "with counters on them":
 		return func(_ *GameState, p *Permanent) bool {
 			for _, n := range p.Counters {

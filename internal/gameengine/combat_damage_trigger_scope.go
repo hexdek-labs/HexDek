@@ -36,8 +36,15 @@ const (
 // to the first comma.
 func combatDamageTriggerHead(raw string) string {
 	h := strings.ToLower(strings.TrimSpace(raw))
-	if i := strings.Index(h, ","); i >= 0 {
-		h = h[:i]
+	// The head ends at the first comma after "combat damage", so a comma
+	// list in the actor ("one or more Mutants, Ninjas, and/or Turtles you
+	// control deal combat damage to a player, ...") stays whole (#1468).
+	from := 0
+	if i := strings.Index(h, "combat damage"); i >= 0 {
+		from = i
+	}
+	if i := strings.Index(h[from:], ","); i >= 0 {
+		h = h[:from+i]
 	}
 	return strings.TrimSpace(h)
 }
