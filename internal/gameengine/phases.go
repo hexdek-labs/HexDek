@@ -436,6 +436,12 @@ func ScanExpiredDurations(gs *GameState, phase, step string) {
 				if p.Flags != nil && p.Flags["regeneration_shield"] != 0 {
 					delete(p.Flags, "regeneration_shield")
 				}
+				// "can't block / can't attack this turn" restrictions
+				// (targeted_restriction.go) wear off.
+				if p.Flags != nil {
+					delete(p.Flags, flagCantBlockEOT)
+					delete(p.Flags, flagCantAttackEOT)
+				}
 				// §702.171 — saddled wears off at end of turn.
 				if p.Flags != nil && p.Flags["saddled"] != 0 {
 					delete(p.Flags, "saddled")
@@ -933,6 +939,8 @@ func UntapAll(gs *GameState, seatIdx int) {
 	// first step of the turn (§502.1); this code path runs even when
 	// SkipUntapStep is set. See resetTurnTalliesAllSeats.
 	ResetTurnTallies(gs, seatIdx)
+	// "... until your next turn" restrictions this seat imposed end.
+	clearUntilNextTurnRestrictions(gs, seatIdx)
 	// Snapshot life total at turn start for Vecna-trilogy end-step checks
 	// and similar "life lost this turn" computations.
 	if seat.Flags == nil {

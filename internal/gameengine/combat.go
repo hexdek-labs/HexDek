@@ -948,6 +948,10 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 	if p.Flags != nil && p.Flags["detained"] == 1 {
 		return false
 	}
+	// "target creature can't attack this turn" (targeted_restriction.go).
+	if restrictedFromAttacking(p) {
+		return false
+	}
 	// Kulrath Knight (§508 static): an opponent's counter-bearing creature
 	// can't be declared as an attacker.
 	if lockedByOpponentCounterStatic(gs, p) {
@@ -1559,6 +1563,10 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	// reasoning as the life-lock guard living in GainLife/LoseLife.
 	if blocker.Flags != nil {
 		if blocker.Flags["cant_block"] > 0 || blocker.Flags["unleash_cant_block"] > 0 {
+			return false
+		}
+		// "target creature can't block this turn" (targeted_restriction.go).
+		if restrictedFromBlocking(blocker) {
 			return false
 		}
 	}

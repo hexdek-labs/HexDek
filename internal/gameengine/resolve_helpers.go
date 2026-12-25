@@ -1766,6 +1766,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// systems respect the constraint.
 		restrictionKind := modArgString(e.Args, 0)
 		restrictionTarget := modArgString(e.Args, 1)
+		// "target creature can't block this turn" and friends: the right
+		// permanent for the right time (targeted_restriction.go, #1468).
+		if resolveTargetedRestriction(gs, src, restrictionKind) {
+			break
+		}
 		if src != nil {
 			if src.Flags == nil {
 				src.Flags = map[string]int{}
@@ -5544,6 +5549,9 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	if resolveTargetedRestriction(gs, src, raw) {
+		return true
+	}
 	if reResCantBlock.MatchString(raw) {
 		targets := pickCreatureTargets(gs, src, true)
 		for _, t := range targets {
