@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -19,8 +20,12 @@ import (
 // system (AbilitiesOf, so "loses all abilities" removes it) at the
 // combat-legality chokepoints.
 //
-// Only the bare wordings are recognised. Qualified ones ("can't be blocked
-// by Walls", "can't block unless ...", "as long as ...") are left alone.
+// Only the bare wordings are recognised, plus the graveyard-count gate
+// "can't attack [or block] unless there are N or more [permanent | Lesson]
+// cards in your graveyard" (The Ancient One's Descend 8, River Serpent,
+// Deep-Sea Terror, The Lion-Turtle), which is checked live. Other
+// qualified ones ("can't be blocked by Walls", "as long as ...") are left
+// alone.
 
 type selfCombatRestrictions struct {
 	cantBlock     bool
@@ -43,10 +48,31 @@ func selfCombatRestrictionsOf(gs *GameState, p *Permanent) selfCombatRestriction
 	}
 	for _, ab := range abs {
 		st, ok := ab.(*gameast.Static)
-		if !ok || st.Modification == nil || st.Modification.ModKind != "restriction" || st.Condition != nil {
+		if !ok || st.Modification == nil || st.Condition != nil {
+			continue
+		}
+		kind := st.Modification.ModKind
+		if kind != "restriction" && kind != "parsed_tail" {
 			continue
 		}
 		raw := strings.TrimRight(strings.ToLower(strings.TrimSpace(st.Raw)), ".")
+		if m := graveyardGateRE.FindStringSubmatch(raw); m != nil {
+			n, ok := wordToInt(m[3])
+			if ok && graveyardGateCount(gs, p.Controller, strings.TrimSpace(m[4])) < n {
+				switch m[2] {
+				case "attack or block":
+					out.cantAttack, out.cantBlock = true, true
+				case "attack":
+					out.cantAttack = true
+				case "block":
+					out.cantBlock = true
+				}
+			}
+			continue
+		}
+		if kind != "restriction" {
+			continue
+		}
 		for _, subj := range selfRestrictionSubjects {
 			rest, ok := strings.CutPrefix(raw, subj)
 			if !ok {
@@ -66,4 +92,32 @@ func selfCombatRestrictionsOf(gs *GameState, p *Permanent) selfCombatRestriction
 		}
 	}
 	return out
+}
+
+var graveyardGateRE = regexp.MustCompile(`^(?:descend \d+ - )?(this creature|~) can't (attack or block|attack|block) unless there are (\w+) or more (permanent |lesson )?cards in your graveyard$`)
+
+// graveyardGateCount counts the cards in seat's graveyard that a
+// "N or more [permanent | Lesson] cards" gate counts.
+func graveyardGateCount(gs *GameState, seat int, kind string) int {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return 0
+	}
+	n := 0
+	for _, c := range gs.Seats[seat].Graveyard {
+		if c == nil {
+			continue
+		}
+		switch kind {
+		case "permanent":
+			if !cardIsPermanentType(c) {
+				continue
+			}
+		case "lesson":
+			if !cardHasSubtype(c, "lesson") {
+				continue
+			}
+		}
+		n++
+	}
+	return n
 }
