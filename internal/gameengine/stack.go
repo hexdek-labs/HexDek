@@ -925,7 +925,17 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		seat.Hand = append(seat.Hand, card)
 		return &CastError{Reason: "insufficient_mana"}
 	}
-	if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace {
+	if xColors := xSpendColors(card); chosenX > 0 && len(xColors) > 0 && len(altCostMeta) == 0 &&
+		card.ManaCostString != "" && !card.CastingBackFace {
+		// #1291: "Spend only black mana on X" (Drain Life).
+		paidX, ok := payPrintedSpellManaRestrictedX(seat, card, baseCost, chosenX, xColors)
+		if !ok {
+			seat.Hand = append(seat.Hand, card)
+			return &CastError{Reason: "insufficient_colored_mana"}
+		}
+		chosenX = paidX
+		cost = baseCost + chosenX
+	} else if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace {
 		if !payPrintedSpellMana(seat, card, cost) {
 			seat.Hand = append(seat.Hand, card)
 			return &CastError{Reason: "insufficient_colored_mana"}
