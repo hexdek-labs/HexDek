@@ -232,6 +232,26 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 				// creature ETBs). ev.Source = observer per the handler
 				// convention: the replacement is keyed on the permanent
 				// whose ability is firing, not on the entering permanent.
+				// "Whenever one or more <things> you control enter": one
+				// trigger for permanents entering together, counting them
+				// for "that many" (group_enter_triggers.go).
+				if isGroupEnterTrigger(trig) {
+					if accumulateHeldGroupEnter(gs, observer, trig) {
+						continue
+					}
+					n, cancelled := FireETBTriggerEvent(gs, observer)
+					if cancelled {
+						continue
+					}
+					holdTriggerOnce(gs, observer, func(item *StackItem) bool { return item.Trigger == trig }, func() {
+						for i := 0; i < n; i++ {
+							withTriggerEventCtx(gs, -1, 1, func() {
+								PushTriggeredAbilityNode(gs, observer, trig)
+							})
+						}
+					})
+					continue
+				}
 				n, cancelled := FireETBTriggerEvent(gs, observer)
 				if cancelled {
 					continue
