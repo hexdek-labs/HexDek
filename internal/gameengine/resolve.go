@@ -2609,6 +2609,7 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 				candidates = append(candidates, p)
 			}
 		}
+		candidates = keepGreatestSacrificeCandidates(gs, candidates, e.Greatest)
 		victim := ChooseForcedSacrifice(gs, seat, candidates, "effect")
 		if victim == nil {
 			// r179 — no eligible permanent: this seat sacrificed
@@ -4240,4 +4241,33 @@ func seatFromTarget(t Target) (int, bool) {
 		return t.Permanent.Controller, true
 	}
 	return -1, false
+}
+
+// keepGreatestSacrificeCandidates narrows an edict's candidates to those
+// tied for the greatest power or mana value ("sacrifices a creature with
+// the greatest mana value among creatures they control" — Flare of Malice,
+// #1399). by == "" leaves the list alone.
+func keepGreatestSacrificeCandidates(gs *GameState, candidates []*Permanent, by string) []*Permanent {
+	if by == "" || len(candidates) < 2 {
+		return candidates
+	}
+	value := func(p *Permanent) int {
+		if by == "power" {
+			return gs.PowerOf(p)
+		}
+		return p.ManaValue()
+	}
+	best := value(candidates[0])
+	for _, p := range candidates[1:] {
+		if v := value(p); v > best {
+			best = v
+		}
+	}
+	out := candidates[:0:0]
+	for _, p := range candidates {
+		if value(p) == best {
+			out = append(out, p)
+		}
+	}
+	return out
 }
