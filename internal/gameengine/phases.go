@@ -1250,13 +1250,22 @@ func ResolveParadigmCopies(gs *GameState, active int) {
 		if card == nil {
 			continue
 		}
+		// The card sits in its OWNER's exile, which is not the active
+		// seat's when the active player resolved an opponent's paradigm
+		// spell.
 		inExile := false
-		if active >= 0 && active < len(gs.Seats) && gs.Seats[active] != nil {
-			for _, c := range gs.Seats[active].Exile {
+		for _, s := range gs.Seats {
+			if s == nil || s.LeftGame {
+				continue
+			}
+			for _, c := range s.Exile {
 				if c == card {
 					inExile = true
 					break
 				}
+			}
+			if inExile {
+				break
 			}
 		}
 		if !inExile {

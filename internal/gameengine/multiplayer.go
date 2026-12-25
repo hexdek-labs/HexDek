@@ -1114,14 +1114,36 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 			}
 		}
 	}
-	if cards, ok := gs.ParadigmExile[seatIdx]; ok && len(cards) > 0 {
-		// Cease per-card before dropping the seat's bucket.
+	// ParadigmExile is keyed by the seat that resolved the paradigm spell
+	// (the one who gets the free copies), not by the card's owner — the
+	// two differ when a player casts an opponent's paradigm spell. Drop
+	// the leaver's whole bucket (its copies stop), and drop every entry
+	// the leaver OWNS from the surviving buckets (the card left the game,
+	// §800.4a). Cease only cards the leaver owns: a surviving player's
+	// card registered in the leaver's bucket is still in its owner's
+	// exile. Before this, an owner leaving left its card in the caster's
+	// bucket with a ceased ID (prod: "present in zone paradigm_exile but
+	// not in (Minted - Ceased)").
+	for bucket, cards := range gs.ParadigmExile {
+		kept := cards[:0]
 		for _, c := range cards {
-			if c != nil {
-				MarkInstanceIDCeased(gs, c.InstanceID)
+			if c == nil {
+				continue
 			}
+			if c.Owner == seatIdx {
+				MarkInstanceIDCeased(gs, c.InstanceID)
+				continue
+			}
+			if bucket == seatIdx {
+				continue
+			}
+			kept = append(kept, c)
 		}
-		delete(gs.ParadigmExile, seatIdx)
+		if len(kept) == 0 {
+			delete(gs.ParadigmExile, bucket)
+		} else {
+			gs.ParadigmExile[bucket] = kept
+		}
 	}
 
 	// Step 3: drop §613 continuous effects controlled by this seat
