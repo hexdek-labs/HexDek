@@ -5337,6 +5337,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// compound body ("draw a card, then transform this creature") stays
 	// unmatched and visible on the census rather than having half of it
 	// executed and reported as done. See residual_lifedraw_r179.go.
+	// "that player sacrifices a <filter> of their choice" (Defiler of
+	// Souls; residual_that_player_sacrifices.go).
+	if resolveThatPlayerSacrificesResidual(gs, src, raw) {
+		return true
+	}
 	if resolveThatPlayerDiscardsAndResidual(gs, src, raw) {
 		return true
 	}
