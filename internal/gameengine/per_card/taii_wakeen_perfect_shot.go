@@ -20,18 +20,56 @@ import (
 //   - "noncombat_damage_to_creature" trigger gated to source controller
 //     == Taii's controller and damage_amount == defender_perm's
 //     toughness: draw a card.
-//   - Activated X+tap damage replacement: emitPartial.
+//   - {X}, {T} (AST ability index 1): registers a damage replacement
+//     for the rest of the turn. Noncombat damage from a source Taii's
+//     controller controls is increased by X. The effect belongs to the
+//     resolved ability, not to Taii, so it is registered with no source
+//     permanent (it survives Taii leaving) and goes inert once the turn
+//     ends. The handler owns the effect: the generic path can't resolve
+//     the "if ... would deal ... instead" conditional and flagged a
+//     parser gap on every activation (live gap list: 16,910).
 func registerTaiiWakeenPerfectShot(r *Registry) {
 	r.OnTrigger("Taii Wakeen, Perfect Shot", "noncombat_damage_to_creature", taiiWakeenOnNoncombatDamage)
-	r.OnETB("Taii Wakeen, Perfect Shot", taiiWakeenETB)
+	r.OnActivated("Taii Wakeen, Perfect Shot", taiiWakeenActivate)
+	r.OwnsActivatedEffect("Taii Wakeen, Perfect Shot", taiiWakeenPlusXIdx)
 }
 
-func taiiWakeenETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if gs == nil || perm == nil {
+const taiiWakeenPlusXIdx = 1
+
+func taiiWakeenActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	const slug = "taii_wakeen_plus_x_noncombat"
+	if gs == nil || src == nil || src.Card == nil || abilityIdx != taiiWakeenPlusXIdx {
 		return
 	}
-	emitPartial(gs, "taii_wakeen_etb", perm.Card.DisplayName(),
-		"activated_X_tap_noncombat_damage_replacement_plus_X_partial")
+	x, _ := ctx["x"].(int)
+	if x <= 0 {
+		emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{"seat": src.Controller, "x": 0})
+		return
+	}
+	controller := src.Controller
+	turn := gs.Turn
+	gs.RegisterDamageReplacement(&gameengine.DamageReplacement{
+		HandlerID: slug,
+		Fn: func(gs *gameengine.GameState, dctx *gameengine.DamageContext) {
+			if dctx == nil || dctx.Amount <= 0 || gs.Turn != turn {
+				return
+			}
+			switch dctx.Kind {
+			case gameengine.DamageNonCombatPlayer, gameengine.DamageNonCombatCreature,
+				gameengine.DamageNonCombatPlaneswalker:
+			default:
+				return
+			}
+			if dctx.Source == nil || dctx.Source.Controller != controller {
+				return
+			}
+			dctx.Amount += x
+		},
+	})
+	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
+		"seat": controller,
+		"x":    x,
+	})
 }
 
 func taiiWakeenOnNoncombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
