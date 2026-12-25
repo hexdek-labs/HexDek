@@ -112,6 +112,7 @@ func ResolveCounterSpellGeneric(gs *GameState, casterSeat int, cs *gameast.Count
 
 	// --- 4. Counter the spell ---
 	target.Countered = true
+	chainRecordCountered(gs, target.Controller)
 
 	// Log the counter event.
 	gs.LogEvent(Event{

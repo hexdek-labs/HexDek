@@ -34,6 +34,18 @@ type effectChain struct {
 	damageDealt   int
 	lastAmount    int
 	hasLastAmount bool
+	// counteredSeat is seat+1 of the controller of the spell this
+	// resolution countered ("Its controller creates two Treasure tokens"),
+	// 0 when nothing was countered.
+	counteredSeat int
+}
+
+// chainRecordCountered notes the controller of a spell this resolution
+// countered.
+func chainRecordCountered(gs *GameState, seat int) {
+	if ch := currentChain(gs); ch != nil && seat >= 0 {
+		ch.counteredSeat = seat + 1
+	}
 }
 
 // currentChain returns the chain record of the innermost resolving stack
