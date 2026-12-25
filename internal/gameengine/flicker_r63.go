@@ -158,8 +158,15 @@ func exileFlickerSpec(src *Permanent) (bool, bool) {
 			continue
 		}
 		low := strings.ToLower(raw)
-		if strings.Contains(low, "end step") || strings.Contains(low, "beginning of") {
-			continue // delayed-return variant — out of scope here
+		// The delayed-return variant ("... return it at the beginning of
+		// the next end step") is exileDelayedFlickerSpec's. Only the text
+		// after "then return" decides: a trigger that STARTS "at the
+		// beginning of your end step, exile ..., then return that card"
+		// returns it immediately (Teleportation Circle never brought Sol
+		// Ring back — tape r6 g506).
+		if i := strings.Index(low, "then return"); i < 0 ||
+			strings.Contains(low[i:], "end step") || strings.Contains(low[i:], "beginning of") {
+			continue
 		}
 		if reFlickerImmediate.MatchString(raw) {
 			return true, reFlickerYourControl.MatchString(raw)
