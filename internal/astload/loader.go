@@ -91,6 +91,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessLeaveGraveyardEffect(card)
 	postProcessTargetList(card)
 	postProcessTriggerActorQualifiers(card)
+	postProcessCreateANumberOf(card)
 	postProcessRollTable(card)
 	return card, d.warnings, nil
 }
