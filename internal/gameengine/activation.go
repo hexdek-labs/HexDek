@@ -817,6 +817,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		// Chosen and checked up front like forage, paid after the other
 		// costs succeed. Skipped when a per_card handler owns the ability.
 		var gyExilePicks []*Card
+		var gyExileX []*Card // the X cards of an "exile X cards" cost
 		if !PerCardOwnsActivated(perm.Card.DisplayName()) {
 			if costs := graveyardExileCosts(ab); len(costs) > 0 {
 				picks, ok := pickGraveyardExileCost(seat, costs)
@@ -825,6 +826,15 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				}
 				gyExilePicks = picks
 			}
+		}
+		// "Tap N untapped <permanents> you control" costs (tap_untapped_cost.go).
+		var tapPicks []*Permanent
+		if !PerCardOwnsActivated(perm.Card.DisplayName()) {
+			picks, ok := pickTapUntappedCost(gs, seatIdx, perm, ab)
+			if !ok {
+				return &CastError{Reason: "cannot_tap_untapped_cost"}
+			}
+			tapPicks = picks
 		}
 		// Tap cost.
 		if ab.Cost.Tap {
@@ -901,6 +911,18 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 						}
 						return &CastError{Reason: "insufficient_colored_mana"}
 					}
+				}
+				// "Exile X cards from your graveyard" (Necropolis Fiend):
+				// X is also at most the cards that can be exiled.
+				if gx, ok := graveyardExileXCost(ab); ok && !PerCardOwnsActivated(perm.Card.DisplayName()) {
+					activationX = min(activationX, graveyardExileXCap(seat, gx, gyExilePicks))
+					if activationX == 0 {
+						if ab.Cost.Tap {
+							perm.Tapped = false
+						}
+						return &CastError{Reason: "cannot_exile_from_graveyard"}
+					}
+					gyExileX = pickGraveyardExileX(seat, gx, gyExilePicks, activationX)
 				}
 				cost += activationX * xs
 			}
@@ -1056,8 +1078,14 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		if foragesCost {
 			Forage(gs, seatIdx, perm.Card.DisplayName())
 		}
+		if len(gyExileX) > 0 {
+			gyExilePicks = append(gyExilePicks, gyExileX...)
+		}
 		if len(gyExilePicks) > 0 {
 			payGraveyardExileCost(gs, seatIdx, perm, gyExilePicks)
+		}
+		if len(tapPicks) > 0 {
+			payTapUntappedCost(gs, seatIdx, perm, tapPicks)
 		}
 		// Exile-self cost (Channel and similar).
 		if ab.Cost.ExileSelf {
