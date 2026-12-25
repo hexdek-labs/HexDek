@@ -245,7 +245,7 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 					if accumulateHeldGroupEnter(gs, observer, trig) {
 						continue
 					}
-					n, cancelled := FireETBTriggerEvent(gs, observer)
+					n, cancelled := FireETBTriggerEventFor(gs, observer, entering)
 					if cancelled {
 						continue
 					}
@@ -258,7 +258,7 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 					})
 					continue
 				}
-				n, cancelled := FireETBTriggerEvent(gs, observer)
+				n, cancelled := FireETBTriggerEventFor(gs, observer, entering)
 				if cancelled {
 					continue
 				}

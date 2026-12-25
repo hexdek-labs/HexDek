@@ -234,7 +234,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 			// Pre-r60 this site pushed once unconditionally, leaving the
 			// entire ETB-doubler family silently inert in real games even
 			// though the replacement framework's unit tests pass.
-			n, cancelled := FireETBTriggerEvent(gs, perm)
+			n, cancelled := FireETBTriggerEventFor(gs, perm, perm)
 			if cancelled {
 				continue
 			}

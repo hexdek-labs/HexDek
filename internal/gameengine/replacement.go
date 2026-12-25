@@ -593,8 +593,17 @@ func FireCreateTokenEvent(gs *GameState, seat, count int, src *Permanent) (int, 
 // FireETBTriggerEvent builds and dispatches a would_fire_etb_trigger event.
 // Returns the modified count (Panharmonicon doubles triggers).
 func FireETBTriggerEvent(gs *GameState, src *Permanent) (int, bool) {
+	return FireETBTriggerEventFor(gs, src, nil)
+}
+
+// FireETBTriggerEventFor is FireETBTriggerEvent with the permanent whose
+// entering caused the trigger carried as ev.TargetPerm, so a doubler that
+// cares what entered can check it (Ancient Greenwarden: lands only).
+// entering is nil when the caller doesn't know it.
+func FireETBTriggerEventFor(gs *GameState, src, entering *Permanent) (int, bool) {
 	ev := NewReplEvent("would_fire_etb_trigger")
 	ev.Source = src
+	ev.TargetPerm = entering
 	ev.TargetSeat = src.Controller
 	ev.SetCount(1)
 	FireEvent(gs, ev)
@@ -1077,6 +1086,42 @@ func RegisterPanharmonicon(gs *GameState, p *Permanent) {
 	})
 }
 
+// RegisterAncientGreenwarden — "If a land entering causes a triggered
+// ability of a permanent you control to trigger, that ability triggers an
+// additional time" (CR 603.2d). The clause exported as an
+// if_intervening_tail node nothing read, so landfall triggers fired once
+// (tape r6 g504 #980-985, #1138-1143: Territory Culler). It needs the
+// entering permanent, which FireETBTriggerEventFor carries as
+// ev.TargetPerm; with no entering permanent known it does not apply.
+func RegisterAncientGreenwarden(gs *GameState, p *Permanent) {
+	if p == nil {
+		return
+	}
+	gs.RegisterReplacement(&ReplacementEffect{
+		EventType:      "would_fire_etb_trigger",
+		HandlerID:      handlerKey("Ancient Greenwarden", "land_etb_dbl", p),
+		SourcePerm:     p,
+		ControllerSeat: p.Controller,
+		Timestamp:      p.Timestamp,
+		Category:       CategoryOther,
+		Applies: func(gs *GameState, ev *ReplEvent) bool {
+			if ev.Source == nil || ev.TargetPerm == nil || ev.Count() <= 0 {
+				return false
+			}
+			return ev.Source.Controller == p.Controller && gs.HasTypeOf(ev.TargetPerm, "land")
+		},
+		ApplyFn: func(gs *GameState, ev *ReplEvent) {
+			ev.SetCount(ev.Count() + 1)
+			gs.LogEvent(Event{
+				Kind: "replacement_applied", Seat: p.Controller,
+				Source:  "Ancient Greenwarden",
+				Amount:  ev.Count(),
+				Details: map[string]interface{}{"rule": "603.2d", "effect": "land_etb_trigger_extra"},
+			})
+		},
+	})
+}
+
 // RegisterYarok — "If a permanent entering the battlefield causes a
 // triggered ability of a permanent you control to trigger, that ability
 // triggers an additional time." This is Panharmonicon for ALL permanents.
@@ -1206,6 +1251,8 @@ func RegisterReplacementsForPermanent(gs *GameState, p *Permanent) {
 		RegisterPanharmonicon(gs, p)
 	case "Yarok, the Desecrated":
 		RegisterYarok(gs, p)
+	case "Ancient Greenwarden":
+		RegisterAncientGreenwarden(gs, p)
 	case "Platinum Angel":
 		RegisterPlatinumAngel(gs, p)
 	case "Notion Thief":
