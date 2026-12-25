@@ -536,7 +536,7 @@ func fireBeginningOfCombatTriggers(gs *GameState, activeSeat int) {
 				}
 			}
 			scope := combatBeginTriggerScope(&t.Trigger)
-			if scope == "" {
+			if scope == "" || triggerFunctionsFromGraveyard(t.Raw) {
 				continue
 			}
 			if scope == "your" && p.Controller != activeSeat {

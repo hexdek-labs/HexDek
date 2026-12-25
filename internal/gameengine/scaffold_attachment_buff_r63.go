@@ -12,6 +12,7 @@ import (
 //	aura_buff        (274 cards) — "Enchanted creature gets +X/+Y."
 //	aura_buff_grant  (153 cards) — "Enchanted creature gets +X/+Y and has <kw>."
 //	equip_buff_grant (130 cards) — "Equipped creature gets +X/+Y and has <kw>."
+//	equip_buff       (179 cards) — "Equipped creature gets +X/+Y."
 //
 // These are emitted by the parser with Layer="" (null), so the existing
 // registerASTStaticEffects loop — which skips any Modification whose
@@ -34,6 +35,11 @@ var attachmentBuffKinds = map[string]bool{
 	"aura_buff":        true,
 	"aura_buff_grant":  true,
 	"equip_buff_grant": true,
+	// Plain "Equipped creature gets +X/+Y." (179 prod Equipment:
+	// Skullclamp, Bloodthorn Flail, Slayer's Plate, Deathrender, ...)
+	// was missing here, so those Equipment conferred nothing (tape r5
+	// g406, Skullclamp's +1/-1).
+	"equip_buff": true,
 }
 
 // attachmentGrantableKeywords whitelists the evergreen keywords we grant

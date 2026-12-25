@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strings"
 	"sync"
 
@@ -83,6 +84,12 @@ func perCardScopeEventClass(event string) (seatKey, family string) {
 		return "controller_seat", "enter"
 	case "die", "dies", "creature_dies":
 		return "controller_seat", "die"
+	case "player_would_draw":
+		return "draw_seat", "draw"
+	case "card_drawn":
+		return "drawer_seat", "draw"
+	case "card_discarded":
+		return "discarder_seat", "discard"
 	}
 	return "", ""
 }
@@ -113,7 +120,7 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 		// "Whenever a land you control enters" never triggers off a
 		// creature, nor "another creature" off a land (#1465: Tireless
 		// Tracker, Purphoros on fetchlands).
-		if ent != nil && perCardEnterTypeMismatch(perm, ent) {
+		if ent != nil && perCardEnterTypeMismatch(gs, perm, ent) {
 			return true
 		}
 	}
@@ -154,7 +161,14 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 			return true
 		}
 	case "die":
-		if dying, _ := ctx["perm"].(*Permanent); dying != nil && scope&perCardScopeSelf != 0 && dying != perm {
+		dying, _ := ctx["perm"].(*Permanent)
+		if dying != nil && scope&perCardScopeSelf != 0 && dying != perm {
+			return true
+		}
+		// "Whenever equipped creature dies": the Equipment was unattached
+		// as the creature left (detachAll), so look back at what it was
+		// attached to (CR 603.10a; #1465 r5: Skullclamp on every death).
+		if dying != nil && scope&perCardScopeEquipped != 0 && dying != perm.AttachedTo && dying != perm.DetachedFrom {
 			return true
 		}
 	}
@@ -199,8 +213,20 @@ var perCardEnterTypes = []string{"creature", "land", "artifact", "enchantment", 
 // perCardEnterCond is one "enters" trigger condition's subject: the
 // bearer itself, or a permanent of one of types (any type when nil).
 type perCardEnterCond struct {
-	self  bool
-	types []string
+	self     bool
+	types    []string
+	subtypes []string // "another Zombie you control": singular spellings
+}
+
+// perCardEnterSubtypeRE is a subject naming one creature subtype:
+// "another zombie you control", "a goblin", "one or more other elves".
+var perCardEnterSubtypeRE = regexp.MustCompile(`^(?:a|an|another|one or more|one or more other) ([a-z]+)(?: you control| an opponent controls)?$`)
+
+// perCardEnterNotSubtype are nouns that subject pattern can carry that are
+// not creature subtypes.
+var perCardEnterNotSubtype = map[string]bool{
+	"permanent": true, "permanents": true, "token": true, "tokens": true, "nontoken": true,
+	"card": true, "cards": true, "player": true, "opponent": true, "spell": true,
 }
 
 var perCardEnterCondMemo sync.Map // *gameast.CardAST -> []perCardEnterCond (nil = unknown)
@@ -209,7 +235,7 @@ var perCardEnterCondMemo sync.Map // *gameast.CardAST -> []perCardEnterCond (nil
 // on perm's card can match ent: each one names the bearer itself (and ent
 // is something else) or card types ent does not have. Any condition with
 // no card type ("a permanent", "an Elf", "a token") keeps the trigger.
-func perCardEnterTypeMismatch(perm, ent *Permanent) bool {
+func perCardEnterTypeMismatch(gs *GameState, perm, ent *Permanent) bool {
 	conds := perCardEnterConds(perm.Card)
 	if len(conds) == 0 {
 		return false
@@ -218,6 +244,15 @@ func perCardEnterTypeMismatch(perm, ent *Permanent) bool {
 		if c.self {
 			if ent == perm {
 				return false
+			}
+			continue
+		}
+		if len(c.subtypes) > 0 {
+			chars := GetEffectiveCharacteristics(gs, ent)
+			for _, st := range c.subtypes {
+				if charsHaveSubtype(chars, st) || cardHasCreatureType(ent.Card, st) || hasSubtypeWord(ent, chars, st) {
+					return false
+				}
 			}
 			continue
 		}
@@ -268,6 +303,10 @@ func perCardEnterConds(card *Card) []perCardEnterCond {
 					}
 				}
 				if len(types) == 0 {
+					if m := perCardEnterSubtypeRE.FindStringSubmatch(head); m != nil && !perCardEnterNotSubtype[m[1]] {
+						out = append(out, perCardEnterCond{subtypes: singularCandidates(m[1])})
+						continue
+					}
 					out = nil // an untyped subject: can't rule anything out
 					break scan
 				}
@@ -547,8 +586,26 @@ func classifyCondition(cond, family, name, short string) (perCardScope, bool) {
 			return perCardScopeOpp, true
 		case perCardSelfOnly(subject, name, short):
 			return perCardScopeYou | perCardScopeSelf, true
+		case subject == "equipped creature dies":
+			return perCardScopeYou | perCardScopeEquipped, true
 		case strings.HasSuffix(subject, " you control dies") || strings.HasSuffix(subject, " you control die"):
 			return perCardScopeYou, true
+		}
+		return perCardScopeUnknown, true
+	case "draw", "discard":
+		verb := " draw"
+		if family == "discard" {
+			verb = " discard"
+		}
+		if !strings.Contains(" "+subject, verb) {
+			return perCardScopeUnknown, false
+		}
+		switch {
+		case strings.HasPrefix(subject, "you"+verb):
+			return perCardScopeYou, true
+		case strings.HasPrefix(subject, "an opponent"+verb), strings.HasPrefix(subject, "each opponent"+verb),
+			strings.HasPrefix(subject, "one or more opponents"+verb):
+			return perCardScopeOpp, true
 		}
 		return perCardScopeUnknown, true
 	case "cast":

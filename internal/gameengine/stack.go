@@ -354,6 +354,14 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		})
 		return nil
 	}
+	// The parser renders most intervening ifs as a top-level Conditional
+	// (intervening_if_probe.go); answer the state-only ones now, at any
+	// trigger site (#1465 r5: Finest Hour re-triggered in the extra combat
+	// it made, "if it's the first combat phase of the turn").
+	if interveningIf == nil && trig != nil && interveningIfStateFalse(gs, src, trig) {
+		logInterveningIfSuppressed(gs, src)
+		return nil
+	}
 	if interveningIf != nil && !evalCondition(gs, src, interveningIf) {
 		gs.LogEvent(Event{
 			Kind: "trigger_suppressed", Seat: src.Controller, Target: -1,

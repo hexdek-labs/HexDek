@@ -119,6 +119,9 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 				// Intervening-if (CR 603.4): checked now, as the step
 				// begins, and again on resolution (resolveConditional).
 				// A false clause means the ability never triggers.
+				if triggerFunctionsFromGraveyard(trig.Raw) {
+					continue
+				}
 				if interveningIfFalseAtTrigger(gs, perm, trig) {
 					logInterveningIfSuppressed(gs, perm)
 					continue
