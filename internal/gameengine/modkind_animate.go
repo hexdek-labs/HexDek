@@ -96,6 +96,9 @@ func resolveAnimateSubject(gs *GameState, src *Permanent, e *gameast.Modificatio
 	}
 
 	subj := strings.ToLower(fields["subj"])
+	if resolveTargetBecomesType(gs, src, subj, fields) {
+		return
+	}
 	if subj != "" && !animateSelfSubject(subj) {
 		gs.LogEvent(Event{
 			Kind:   "animate_subject_skipped",
@@ -288,4 +291,78 @@ func resolveModificationGap(gs *GameState, src *Permanent, e *gameast.Modificati
 			"reason":  "unhandled_modification_effect",
 		},
 	})
+}
+
+// resolveTargetBecomesType handles "{T}: Target nonland permanent becomes an
+// artifact in addition to its other types until end of turn" (Liquimetal
+// Torque) and "target land becomes an artifact ..." (Myr Landshaper): a
+// type is added to a target, with no power/toughness. It used to be
+// skipped as a non-self animation, so nothing happened (#1399). Your own
+// permanents that lack the type are preferred (metalcraft / affinity).
+func resolveTargetBecomesType(gs *GameState, src *Permanent, subj string, fields map[string]string) bool {
+	if fields["pt"] != "" {
+		return false
+	}
+	descr := strings.ToLower(fields["descr"])
+	if descr != "a" && descr != "an" {
+		return false
+	}
+	typ := strings.ToLower(strings.TrimSpace(fields["type"]))
+	switch typ {
+	case "artifact", "enchantment", "land":
+	default:
+		return false
+	}
+	var ok func(*Permanent) bool
+	switch subj {
+	case "target nonland permanent":
+		ok = func(p *Permanent) bool { return !p.IsLand() }
+	case "target land":
+		ok = func(p *Permanent) bool { return p.IsLand() }
+	case "target permanent":
+		ok = func(*Permanent) bool { return true }
+	default:
+		return false
+	}
+	var pick *Permanent
+	for _, own := range []bool{true, false} {
+		for i, seat := range gs.Seats {
+			if seat == nil || (i == src.Controller) != own {
+				continue
+			}
+			for _, p := range seat.Battlefield {
+				if p == nil || p.Card == nil || p.PhasedOut || p.hasType(typ) || !ok(p) {
+					continue
+				}
+				if !own && !CanBeTargetedBy(gs, p, src.Controller) {
+					continue
+				}
+				pick = p
+				break
+			}
+			if pick != nil {
+				break
+			}
+		}
+		if pick != nil {
+			break
+		}
+	}
+	if pick == nil {
+		return true
+	}
+	pick.Card.Types = append(pick.Card.Types, typ)
+	pick.AnimatedAddedTypes = append(pick.AnimatedAddedTypes, typ)
+	gs.InvalidateCharacteristicsCache()
+	gs.LogEvent(Event{
+		Kind:   "type_added",
+		Seat:   controllerSeat(src),
+		Source: sourceName(src),
+		Details: map[string]interface{}{
+			"target":   pick.Card.DisplayName(),
+			"type":     typ,
+			"duration": "until_end_of_turn",
+		},
+	})
+	return true
 }
