@@ -907,7 +907,23 @@ func tergridDiscardTrigger(gs *gameengine.GameState, perm *gameengine.Permanent,
 
 func registerUlrich(r *Registry) {
 	r.OnETB("Ulrich of the Krallenhorde", ulrichETB)
-	r.OnTrigger("Ulrich of the Krallenhorde", "transform", ulrichTransformTrigger)
+	// The transform event fires after the card has turned over, so the
+	// permanent carries whichever face it is on now: register under both
+	// face names. OnTriggerIf keeps other permanents' transforms (the
+	// Werewolves around it) off the stack (tape r6 g503).
+	for _, name := range []string{"Ulrich of the Krallenhorde", "Ulrich, Uncontested Alpha",
+		"Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha"} {
+		r.OnTriggerIf(name, "transform", ulrichTransformTrigger, ulrichOwnTransform)
+	}
+}
+
+// ulrichOwnTransform: the transform event is this permanent's.
+func ulrichOwnTransform(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if perm == nil || ctx == nil {
+		return false
+	}
+	p, _ := ctx["perm"].(*gameengine.Permanent)
+	return p == perm
 }
 
 func ulrichETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -950,32 +966,19 @@ func ulrichFrontBuff(gs *gameengine.GameState, perm *gameengine.Permanent) {
 // ulrichTransformTrigger — fires on any transform event. Check if this
 // is Ulrich transforming, then apply the correct face effect.
 func ulrichTransformTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
+	if gs == nil || perm == nil || !ulrichOwnTransform(gs, perm, ctx) {
 		return
 	}
-	seat := perm.Controller
-	transformSeat, _ := ctx["seat"].(int)
-	if transformSeat != seat {
-		return
-	}
-	toName, _ := ctx["perm_name"].(string)
-	fromName, _ := ctx["from_name"].(string)
-	// Only trigger on Ulrich's own transform.
-	if !isUlrichName(toName) && !isUlrichName(fromName) {
-		return
-	}
-	if strings.Contains(strings.ToLower(toName), "uncontested alpha") {
+	// Which face it turned INTO is the permanent's state now; the face
+	// names can be the full "front // back" name, which named both faces
+	// and made every transform a fight (tape r6 g503 #778).
+	if perm.Transformed {
 		// Back face: fight the strongest non-Werewolf opponent creature.
 		ulrichBackFight(gs, perm)
-	} else if strings.Contains(strings.ToLower(toName), "krallenhorde") {
+	} else {
 		// Front face: +4/+4 to target creature.
 		ulrichFrontBuff(gs, perm)
 	}
-}
-
-func isUlrichName(name string) bool {
-	lower := strings.ToLower(name)
-	return strings.Contains(lower, "ulrich")
 }
 
 // ulrichBackFight — "you may have it fight target non-Werewolf creature
