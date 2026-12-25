@@ -26,6 +26,15 @@ type CardAST struct {
 	// HasAdventure / HasOmen / OmenCost can see it — before r135 the
 	// exporter emitted neither, and both readers were false corpus-wide.
 	Faces []*CardAST `json:"faces,omitempty"`
+
+	// OracleText is the card's printed text, kept by astload ONLY for
+	// cards whose abilities did not parse into real nodes (a
+	// "<per-card:...>" / "<long-tail:...>" placeholder, a "custom"
+	// static, or parse errors). Those cards are implemented by per_card
+	// handlers, and the engine still needs to know what their trigger
+	// conditions say (percard_trigger_scope.go; #1465: Coram, Sauron).
+	// Not serialized.
+	OracleText string `json:"-"`
 }
 
 // Signature returns a stable structural fingerprint of the AST. Two cards
