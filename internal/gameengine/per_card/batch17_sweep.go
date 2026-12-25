@@ -430,8 +430,15 @@ func anointedProcessionTokenTrigger(gs *gameengine.GameState, perm *gameengine.P
 
 // ---------------------------------------------------------------------------
 // Bone Miser — "Whenever you discard a creature card, create a 2/2
-// Zombie. Discard a land, add {B}{B}{B}. Discard a noncreature nonland,
-// draw a card."
+// black Zombie creature token. Whenever you discard a land card, add
+// {B}{B}. Whenever you discard a noncreature, nonland card, draw a card."
+//
+// The engine's card_discarded event carries "discarder_seat" and "card";
+// this read "seat" and "card_types", which are never set, so it acted only
+// for seat 0 (the zero value) and always took the draw branch. For any
+// other seat it resolved doing nothing (tape r7 g603 #964-971: Lich's
+// Mastery discarded, no draw). It also added {B}{B}{B} and moved the top
+// card by hand instead of drawing.
 // ---------------------------------------------------------------------------
 
 func registerBoneMiser(r *Registry) {
@@ -442,23 +449,16 @@ func boneMiserDiscard(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 	if gs == nil || perm == nil {
 		return
 	}
-	discardSeat, _ := ctx["seat"].(int)
-	if discardSeat != perm.Controller {
+	discardSeat, ok := ctx["discarder_seat"].(int)
+	if !ok || discardSeat != perm.Controller {
 		return
 	}
 	cardName, _ := ctx["card_name"].(string)
-	cardTypes, _ := ctx["card_types"].([]string)
-
-	isCreature, isLand := false, false
-	for _, t := range cardTypes {
-		lt := strings.ToLower(t)
-		if lt == "creature" {
-			isCreature = true
-		}
-		if lt == "land" {
-			isLand = true
-		}
+	card, _ := ctx["card"].(*gameengine.Card)
+	if card == nil {
+		return
 	}
+	isCreature, isLand := cardHasType(card, "creature"), cardHasType(card, "land")
 
 	if isCreature {
 		gameengine.CreateCreatureToken(gs, perm.Controller, "Zombie",
@@ -469,21 +469,17 @@ func boneMiserDiscard(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 		})
 	} else if isLand {
 		seat := gs.Seats[perm.Controller]
-		gameengine.AddMana(gs, seat, "B", 3, "Bone Miser")
+		gameengine.AddMana(gs, seat, "B", 2, "Bone Miser")
 		emit(gs, "bone_miser_mana", "Bone Miser", map[string]interface{}{
 			"seat":      perm.Controller,
 			"discarded": cardName,
 		})
 	} else {
-		seat := gs.Seats[perm.Controller]
-		if seat != nil && len(seat.Library) > 0 {
-			card := seat.Library[0]
-			gameengine.MoveCard(gs, card, perm.Controller, "library", "hand", "draw")
-			emit(gs, "bone_miser_draw", "Bone Miser", map[string]interface{}{
-				"seat":      perm.Controller,
-				"discarded": cardName,
-			})
-		}
+		gameengine.DrawCards(gs, perm.Controller, 1, perm)
+		emit(gs, "bone_miser_draw", "Bone Miser", map[string]interface{}{
+			"seat":      perm.Controller,
+			"discarded": cardName,
+		})
 	}
 }
 
