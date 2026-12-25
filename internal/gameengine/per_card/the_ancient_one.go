@@ -18,8 +18,8 @@ import (
 //
 // Implementation (R49 stub port — batch A):
 //   - Descend 8 attack/block restriction: enforced live by the engine
-//     from the printed static (self_combat_restriction.go). ETB + upkeep
-//     + combat_begin + end_step only record the gate state.
+//     from the printed static (self_combat_restriction.go). The ETB,
+//     upkeep, combat_begin and end_step hooks only record the gate state.
 //   - Activated ability: {2}{U}{B} loot, then trigger a targeted mill
 //     for the discarded card's mana value.
 func registerTheAncientOne(r *Registry) {
