@@ -428,6 +428,9 @@ func resolveConditional(gs *GameState, src *Permanent, e *gameast.Conditional) {
 		}
 	} else if e.ElseBody != nil {
 		ResolveEffect(gs, src, e.ElseBody)
+	} else {
+		// The gated action did not happen: a following "if you do" fails.
+		reportEffectOutcome(gs, false)
 	}
 }
 
@@ -540,6 +543,9 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 			return false
 		}
 		return CheckRaid(gs, src.Controller)
+
+	case "self_attacked_this_turn":
+		return AttackedThisTurn(gs, src)
 
 	case "kicked", "was_kicked":
 		// Kicker is tracked as a flag on the permanent. Thor emits both

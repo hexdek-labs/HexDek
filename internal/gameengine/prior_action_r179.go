@@ -146,6 +146,13 @@ func priorActionReportingKind(item gameast.Effect) bool {
 		// Both are 1 corpus node each. Every other Modification kind is
 		// excluded — see the census for why each one is unreportable.
 		return e.ModKind == "exile_effect" || e.ModKind == "return_effect"
+	case *gameast.Conditional:
+		// "if this creature attacked this turn, return it to its owner's
+		// hand. If you do, ..." (Riders of the Mark): a gated reporting
+		// body with no else branch. resolveConditional reports Failed when
+		// the gate is closed, so the body's verdict (or "it didn't
+		// happen") is the item's verdict.
+		return e.ElseBody == nil && e.Body != nil && priorActionReportingKind(e.Body)
 	}
 	return false
 }

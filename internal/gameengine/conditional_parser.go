@@ -142,17 +142,20 @@ var (
 	// reason: reYouControl matched "you control no X" first, so the
 	// negation never ran and the gate read false where it should read
 	// true.
-	reControlCount    = regexp.MustCompile(`^you control (\w+) or (more|fewer|less) (.+)$`)
-	reControlExactly  = regexp.MustCompile(`^you control exactly (\w+) (.+)$`)
-	reGraveyardCount  = regexp.MustCompile(`^there are (?:(\d+)|five|four|three|seven|ten) or more cards in your graveyard`)
-	reGraveyardGE     = regexp.MustCompile(`^(?:you have |there are )(?:(\d+)|five|four|three|seven|ten) or more (?:cards? )?(?:in (?:your )?graveyard|(?:creature|instant|sorcery|mana value) cards? in your graveyard|mana values? among cards in your graveyard)`)
-	reLifeGE          = regexp.MustCompile(`^(?:you have|your life total is) (\d+) or more life`)
-	reLifeLE          = regexp.MustCompile(`^(?:you have|your life total is) (\d+) or less life`)
-	reLifeMoreThan    = regexp.MustCompile(`^you have at least (\d+) life more than your starting life total`)
-	reKicked          = regexp.MustCompile(`^(?:it|~|this creature|this permanent|this spell) was kicked`)
-	reKickedTwice     = regexp.MustCompile(`^(?:it|~) was kicked twice`)
-	reDescended       = regexp.MustCompile(`^you (?:have )?descended this turn`)
-	reAttacked        = regexp.MustCompile(`^you attacked (?:with a creature )?this turn`)
+	reControlCount   = regexp.MustCompile(`^you control (\w+) or (more|fewer|less) (.+)$`)
+	reControlExactly = regexp.MustCompile(`^you control exactly (\w+) (.+)$`)
+	reGraveyardCount = regexp.MustCompile(`^there are (?:(\d+)|five|four|three|seven|ten) or more cards in your graveyard`)
+	reGraveyardGE    = regexp.MustCompile(`^(?:you have |there are )(?:(\d+)|five|four|three|seven|ten) or more (?:cards? )?(?:in (?:your )?graveyard|(?:creature|instant|sorcery|mana value) cards? in your graveyard|mana values? among cards in your graveyard)`)
+	reLifeGE         = regexp.MustCompile(`^(?:you have|your life total is) (\d+) or more life`)
+	reLifeLE         = regexp.MustCompile(`^(?:you have|your life total is) (\d+) or less life`)
+	reLifeMoreThan   = regexp.MustCompile(`^you have at least (\d+) life more than your starting life total`)
+	reKicked         = regexp.MustCompile(`^(?:it|~|this creature|this permanent|this spell) was kicked`)
+	reKickedTwice    = regexp.MustCompile(`^(?:it|~) was kicked twice`)
+	reDescended      = regexp.MustCompile(`^you (?:have )?descended this turn`)
+	reAttacked       = regexp.MustCompile(`^you attacked (?:with a creature )?this turn`)
+	// "if this creature attacked this turn" (Riders of the Mark) — the
+	// source permanent itself was declared as an attacker this turn.
+	reSelfAttacked    = regexp.MustCompile(`^(?:this creature|~|it) attacked this turn$`)
 	reOpponentDiscard = regexp.MustCompile(`^an opponent discarded a card this turn`)
 	rePermanentLeft   = regexp.MustCompile(`^a permanent left the battlefield`)
 	reFirstCombat     = regexp.MustCompile(`^it'?s the first combat phase`)
@@ -280,6 +283,9 @@ func parseConditionText(cond string) *gameast.Condition {
 	}
 	if reAttacked.MatchString(cond) {
 		return &gameast.Condition{Kind: "you_attacked_this_turn"}
+	}
+	if reSelfAttacked.MatchString(cond) {
+		return &gameast.Condition{Kind: "self_attacked_this_turn"}
 	}
 	if reOpponentDiscard.MatchString(cond) {
 		return &gameast.Condition{Kind: "opponent_discarded_this_turn"}
