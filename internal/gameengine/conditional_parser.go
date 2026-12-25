@@ -173,6 +173,7 @@ var (
 	reSelfUntapped     = regexp.MustCompile(`^(?:it|~|this (?:creature|permanent|artifact)|that creature) is untapped$`)
 	reCreatureDied     = regexp.MustCompile(`^a creature died(?: under your control)? this turn$`)
 	reMonarch          = regexp.MustCompile(`^you'?re the monarch$`)
+	reOpponentMonarch  = regexp.MustCompile(`^an opponent is the monarch$`)
 	reNoCardsInHand    = regexp.MustCompile(`^you have no cards in hand$`)
 	reControlCommander = regexp.MustCompile(`^you control (?:your|a) commander$`)
 	// Coven, spelled out. The quantified-control arm would hand the
@@ -338,6 +339,9 @@ func parseConditionText(cond string) *gameast.Condition {
 	}
 	if reMonarch.MatchString(cond) {
 		return &gameast.Condition{Kind: "you_are_monarch"}
+	}
+	if reOpponentMonarch.MatchString(cond) {
+		return &gameast.Condition{Kind: "opponent_is_monarch"}
 	}
 	if reNoCardsInHand.MatchString(cond) {
 		return &gameast.Condition{Kind: "hellbent"}

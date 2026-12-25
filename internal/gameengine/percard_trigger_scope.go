@@ -32,11 +32,24 @@ import (
 
 type perCardScope uint8
 
+// perCardScope is a set of requirements every matching trigger condition
+// on the card shares. Zero means "push as before".
 const (
-	perCardScopeUnknown perCardScope = iota // push as before
-	perCardScopeYou                         // only the controller's events
-	perCardScopeOpp                         // only opponents' events
+	perCardScopeUnknown perCardScope = 0
+	perCardScopeYou     perCardScope = 1 << 0 // only the controller's events
+	perCardScopeOpp     perCardScope = 1 << 1 // only opponents' events
+	// The bearer itself is the subject ("whenever ~ attacks", "when ~
+	// dies"): another creature's event never triggers it (#1465: Coram
+	// and Sin triggered once per attacking creature).
+	perCardScopeSelf perCardScope = 1 << 2
+	// "Attacks alone" (CR 506.5): only when the attacker was the only
+	// creature declared (#1465: Rafiq on multi-creature attacks).
+	perCardScopeAlone perCardScope = 1 << 3
+	// "Equipped creature attacks": only the creature it is attached to.
+	perCardScopeEquipped perCardScope = 1 << 4
 )
+
+const perCardScopeSeatMask = perCardScopeYou | perCardScopeOpp
 
 type perCardScopeKey struct {
 	ast   *gameast.CardAST
@@ -64,6 +77,8 @@ func perCardScopeEventClass(event string) (seatKey, family string) {
 		return "caster_seat", "cast"
 	case "permanent_etb", "nonland_permanent_etb":
 		return "controller_seat", "enter"
+	case "die", "dies", "creature_dies":
+		return "controller_seat", "die"
 	}
 	return "", ""
 }
@@ -87,17 +102,182 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 	// "Whenever ANOTHER creature you control enters" never triggers off
 	// the bearer's own entry (Purphoros, tape g103 #1692).
 	if family == "enter" {
-		if ent, _ := ctx["perm"].(*Permanent); ent == perm && perCardEnterExcludesSelf(perm.Card) {
+		ent, _ := ctx["perm"].(*Permanent)
+		if ent == perm && perCardEnterExcludesSelf(perm.Card) {
+			return true
+		}
+		// "Whenever a land you control enters" never triggers off a
+		// creature, nor "another creature" off a land (#1465: Tireless
+		// Tracker, Purphoros on fetchlands).
+		if ent != nil && perCardEnterTypeMismatch(perm, ent) {
 			return true
 		}
 	}
-	switch perCardEventScope(perm.Card, event, family) {
+	scope := perCardEventScope(perm.Card, event, family)
+	switch scope & perCardScopeSeatMask {
 	case perCardScopeYou:
-		return seat != perm.Controller
+		if seat != perm.Controller {
+			return true
+		}
 	case perCardScopeOpp:
-		return seat == perm.Controller
+		if seat == perm.Controller {
+			return true
+		}
+	}
+	switch family {
+	case "phase:upkeep", "phase:draw step", "phase:end step", "phase:combat":
+		// "At the beginning of your upkeep, if an opponent is the
+		// monarch, ..." — a false intervening if means the ability does
+		// not trigger (CR 603.4; #1465: Queen Marchesa).
+		if perCardPhaseInterveningIfFalse(gs, perm, family) {
+			return true
+		}
+	case "attack":
+		atk, _ := ctx["attacker_perm"].(*Permanent)
+		if atk == nil {
+			return false
+		}
+		if scope&perCardScopeSelf != 0 && atk != perm {
+			return true
+		}
+		if scope&perCardScopeEquipped != 0 && perm.AttachedTo != nil && atk != perm.AttachedTo {
+			return true
+		}
+		if scope&perCardScopeAlone != 0 && !attacksAlone(gs, atk) {
+			return true
+		}
+	case "die":
+		if dying, _ := ctx["perm"].(*Permanent); dying != nil && scope&perCardScopeSelf != 0 && dying != perm {
+			return true
+		}
 	}
 	return false
+}
+
+// attacksAlone reports whether atk was the only creature its controller
+// declared as an attacker this combat (CR 506.5). Creatures put onto the
+// battlefield attacking were never declared and don't count.
+func attacksAlone(gs *GameState, atk *Permanent) bool {
+	if !atk.WasDeclaredAttacker() || atk.Controller < 0 || atk.Controller >= len(gs.Seats) || gs.Seats[atk.Controller] == nil {
+		return false
+	}
+	n := 0
+	for _, p := range gs.Seats[atk.Controller].Battlefield {
+		if p != nil && p.WasDeclaredAttacker() {
+			n++
+		}
+	}
+	return n == 1
+}
+
+// perCardEnterTypes are the card types an "enters" trigger subject can
+// name ("a land you control", "another creature", "an artifact or
+// creature").
+var perCardEnterTypes = []string{"creature", "land", "artifact", "enchantment", "planeswalker", "battle"}
+
+// perCardEnterCond is one "enters" trigger condition's subject: the
+// bearer itself, or a permanent of one of types (any type when nil).
+type perCardEnterCond struct {
+	self  bool
+	types []string
+}
+
+var perCardEnterCondMemo sync.Map // *gameast.CardAST -> []perCardEnterCond (nil = unknown)
+
+// perCardEnterTypeMismatch reports whether no "enters" trigger condition
+// on perm's card can match ent: each one names the bearer itself (and ent
+// is something else) or card types ent does not have. Any condition with
+// no card type ("a permanent", "an Elf", "a token") keeps the trigger.
+func perCardEnterTypeMismatch(perm, ent *Permanent) bool {
+	conds := perCardEnterConds(perm.Card)
+	if len(conds) == 0 {
+		return false
+	}
+	for _, c := range conds {
+		if c.self {
+			if ent == perm {
+				return false
+			}
+			continue
+		}
+		if len(c.types) == 0 {
+			return false
+		}
+		for _, ty := range c.types {
+			if ent.hasType(ty) || (ty == "enchantment" && ent.IsEnchantment()) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func perCardEnterConds(card *Card) []perCardEnterCond {
+	if v, ok := perCardEnterCondMemo.Load(card.AST); ok {
+		return v.([]perCardEnterCond)
+	}
+	var out []perCardEnterCond
+	texts, ok := perCardScopeTexts(card)
+	if ok {
+		name := strings.ToLower(card.DisplayName())
+		short := name
+		if i := strings.IndexByte(short, ','); i > 0 {
+			short = short[:i]
+		}
+	scan:
+		for _, t := range texts {
+			for _, cond := range triggerConditions(t) {
+				subject := strings.TrimPrefix(strings.TrimPrefix(cond, "whenever "), "when ")
+				i := strings.Index(subject, " enter")
+				if subject == cond || i < 0 {
+					continue
+				}
+				head := subject[:i]
+				if perCardSelfOnly(head, name, short) {
+					out = append(out, perCardEnterCond{self: true})
+					continue
+				}
+				var types []string
+				for _, w := range strings.Fields(head) {
+					w = strings.TrimSuffix(w, "s")
+					for _, ty := range perCardEnterTypes {
+						if w == ty {
+							types = append(types, ty)
+						}
+					}
+				}
+				if len(types) == 0 {
+					out = nil // an untyped subject: can't rule anything out
+					break scan
+				}
+				out = append(out, perCardEnterCond{types: types})
+			}
+		}
+	}
+	perCardEnterCondMemo.Store(card.AST, out)
+	return out
+}
+
+// perCardSelfOnly reports whether a trigger subject names the bearer and
+// nothing else ("~ enters or attacks" yes; "~ or another creature you
+// control attacks" no).
+func perCardSelfOnly(subject, name, short string) bool {
+	if !perCardSelfRef(subject, name, short) {
+		return false
+	}
+	for _, other := range []string{" or another", " or other", " or a ", " or an ", " or one ", " and/or ", "another "} {
+		if strings.Contains(subject, other) {
+			return false
+		}
+	}
+	return true
+}
+
+// perCardSelfRef reports whether a trigger subject names the bearer.
+func perCardSelfRef(subject, name, short string) bool {
+	return strings.HasPrefix(subject, "~") || strings.HasPrefix(subject, "this ") ||
+		(name != "" && strings.HasPrefix(subject, name)) ||
+		(len(short) >= 3 && strings.HasPrefix(subject, short+" ")) || subject == short
 }
 
 // perCardEnterExcludesSelf reports whether every "enters" trigger
@@ -192,6 +372,7 @@ func computePerCardEventScope(card *Card, family string) perCardScope {
 		short = short[:i]
 	}
 	found, you, opp := 0, 0, 0
+	shared := perCardScopeSelf | perCardScopeAlone | perCardScopeEquipped
 	for _, t := range texts {
 		for _, cond := range triggerConditions(t) {
 			s, matches := classifyCondition(cond, family, name, short)
@@ -199,7 +380,7 @@ func computePerCardEventScope(card *Card, family string) perCardScope {
 				continue
 			}
 			found++
-			switch s {
+			switch s & perCardScopeSeatMask {
 			case perCardScopeYou:
 				you++
 			case perCardScopeOpp:
@@ -207,15 +388,16 @@ func computePerCardEventScope(card *Card, family string) perCardScope {
 			default:
 				return perCardScopeUnknown
 			}
+			shared &= s
 		}
 	}
 	switch {
 	case found == 0:
 		return perCardScopeUnknown
 	case you == found:
-		return perCardScopeYou
+		return perCardScopeYou | shared
 	case opp == found:
-		return perCardScopeOpp
+		return perCardScopeOpp | shared
 	}
 	return perCardScopeUnknown
 }
@@ -247,9 +429,7 @@ func triggerConditions(t string) []string {
 // if so whose event it watches.
 func classifyCondition(cond, family, name, short string) (perCardScope, bool) {
 	selfRef := func(subject string) bool {
-		return strings.HasPrefix(subject, "~") || strings.HasPrefix(subject, "this ") ||
-			(name != "" && strings.HasPrefix(subject, name)) ||
-			(len(short) >= 3 && strings.HasPrefix(subject, short))
+		return perCardSelfRef(subject, name, short)
 	}
 	if kw, ok := strings.CutPrefix(family, "phase:"); ok {
 		rest, isPhase := strings.CutPrefix(cond, "at the beginning of ")
@@ -286,6 +466,30 @@ func classifyCondition(cond, family, name, short string) (perCardScope, bool) {
 			return perCardScopeUnknown, true
 		case strings.HasPrefix(subject, "you attack") || strings.Contains(subject, "you control") ||
 			selfRef(subject) || strings.HasPrefix(subject, "equipped creature"):
+			s := perCardScopeYou
+			if perCardSelfOnly(subject, name, short) {
+				s |= perCardScopeSelf
+			}
+			if strings.HasPrefix(subject, "equipped creature") {
+				s |= perCardScopeEquipped
+			}
+			if strings.Contains(subject, "attacks alone") {
+				s |= perCardScopeAlone
+			}
+			return s, true
+		}
+		return perCardScopeUnknown, true
+	case "die":
+		if !strings.HasSuffix(subject, " dies") && !strings.HasSuffix(subject, " die") {
+			return perCardScopeUnknown, false
+		}
+		switch {
+		case strings.HasSuffix(subject, "an opponent controls dies") || strings.HasSuffix(subject, "your opponents control dies") ||
+			strings.HasSuffix(subject, "your opponents control die") || strings.HasSuffix(subject, "you don't control dies"):
+			return perCardScopeOpp, true
+		case perCardSelfOnly(subject, name, short):
+			return perCardScopeYou | perCardScopeSelf, true
+		case strings.HasSuffix(subject, " you control dies") || strings.HasSuffix(subject, " you control die"):
 			return perCardScopeYou, true
 		}
 		return perCardScopeUnknown, true
@@ -319,4 +523,56 @@ func classifyCondition(cond, family, name, short string) (perCardScope, bool) {
 		return perCardScopeUnknown, true
 	}
 	return perCardScopeUnknown, false
+}
+
+// perCardPhaseInterveningIfFalse reports whether every trigger condition
+// on perm's card that matches this step carries an intervening "if" that
+// is false right now. Any matching condition without one (or one the
+// evaluator cannot answer) keeps the trigger.
+func perCardPhaseInterveningIfFalse(gs *GameState, perm *Permanent, family string) bool {
+	texts, ok := perCardScopeTexts(perm.Card)
+	if !ok {
+		return false
+	}
+	name := strings.ToLower(perm.Card.DisplayName())
+	short := name
+	if i := strings.IndexByte(short, ','); i > 0 {
+		short = short[:i]
+	}
+	matching := 0
+	for _, t := range texts {
+		for _, cond := range triggerConditions(t) {
+			if _, m := classifyCondition(cond, family, name, short); m {
+				matching++
+			}
+		}
+	}
+	if matching == 0 {
+		return false
+	}
+	falseIfs := 0
+	for _, ab := range perm.Card.AST.Abilities {
+		trig, ok := ab.(*gameast.Triggered)
+		if !ok {
+			trig = unwrapAbilityWordTriggered(ab)
+		}
+		if trig == nil {
+			continue
+		}
+		raw := strings.ToLower(strings.TrimSpace(trig.Raw))
+		m := 0
+		for _, cond := range triggerConditions(raw) {
+			if _, ok := classifyCondition(cond, family, name, short); ok {
+				m++
+			}
+		}
+		if m == 0 {
+			continue
+		}
+		if m != 1 || !interveningIfFalseAtTrigger(gs, perm, trig) {
+			return false
+		}
+		falseIfs++
+	}
+	return falseIfs == matching
 }

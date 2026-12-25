@@ -800,6 +800,13 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		}
 		return IsMonarch(gs, src.Controller)
 
+	case "opponent_is_monarch":
+		// Queen Marchesa: "if an opponent is the monarch".
+		if src == nil || gs.Flags == nil || gs.Flags["has_monarch"] != 1 {
+			return false
+		}
+		return gs.Flags["monarch_seat"] != src.Controller
+
 	case "you_control_commander", "lieutenant":
 		// Lieutenant — "as long as you control your commander".
 		if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
