@@ -148,7 +148,14 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 		return si < sj
 	})
 	for _, p := range toFire {
-		PushTriggeredAbilityNode(gs, p.perm, p.trig)
+		if strings.EqualFold(strings.TrimSpace(p.trig.Trigger.Phase), "player") {
+			// "At the beginning of each player's <step>, ... that player
+			// ...": the event's player is the active player.
+			p := p
+			withTriggerEventCtx(gs, gs.Active, 0, func() { PushTriggeredAbilityNode(gs, p.perm, p.trig) })
+		} else {
+			PushTriggeredAbilityNode(gs, p.perm, p.trig)
+		}
 		if gs.CheckEnd() {
 			return
 		}

@@ -1981,6 +1981,14 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	// flicker clause, route each target through FlickerPermanent (exile +
 	// immediate return as a NEW object with ETB) instead of a plain exile.
 	// See flicker_r63.go.
+	// "Whenever a creature an opponent controls dies, exile it" (Patron of
+	// the Vein): "it" is the card that died, now in its owner's graveyard.
+	if isPronounBase(e.Target.Base) {
+		if ep := eventObjectOther(gs, src); ep != nil && !IsEffectivelyOnBattlefield(gs, ep) {
+			reportEffectOutcome(gs, exileDiedCardFromGraveyard(gs, ep.Card))
+			return
+		}
+	}
 	isFlicker, flickerYourControl := exileFlickerSpec(src)
 	// DELAYED flicker (Flickerwisp / Otherworldly Journey / Long Road Home):
 	// exile now, return as a new object at the next end step. Before r63 these
@@ -2688,9 +2696,12 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 			}
 		}
 	case "that_player_choice", "that_player":
-		// "That player" — typically refers to the opponent in single-target
-		// contexts. MVP: pick opponents.
-		if src != nil {
+		// "That player" — the resolving trigger's event player when it
+		// recorded one (the active player of an "each player's upkeep"
+		// trigger: Woebringer Demon); otherwise MVP: pick opponents.
+		if seat, ok := thatPlayerEventSeat(gs); ok {
+			actorSeats = append(actorSeats, seat)
+		} else if src != nil {
 			actorSeats = append(actorSeats, gs.Opponents(src.Controller)...)
 		}
 	}
