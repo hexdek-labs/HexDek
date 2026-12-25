@@ -2783,6 +2783,12 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 				continue
 			}
 
+			// "Tap N untapped <permanents> you control" cost.
+			if !gameengine.PerCardOwnsActivated(perm.Card.DisplayName()) &&
+				!gameengine.TapUntappedCostsPayable(gs, seatIdx, perm, act) {
+				continue
+			}
+
 			// Remove-counter cost check (CR §602.1b) — only OFFER a "remove N
 			// <kind> counters from this: …" ability when the permanent has at
 			// least N of that counter. Mirrors the payment-side enforcement in

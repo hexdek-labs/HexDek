@@ -137,8 +137,15 @@ func GraveyardExileCostsPayable(gs *GameState, seatIdx int, act *gameast.Activat
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return true
 	}
-	_, ok := pickGraveyardExileCost(gs.Seats[seatIdx], graveyardExileCosts(act))
-	return ok
+	picks, ok := pickGraveyardExileCost(gs.Seats[seatIdx], graveyardExileCosts(act))
+	if !ok {
+		return false
+	}
+	// "Exile X cards from your graveyard": X >= 1 needs at least one card.
+	if gx, isX := graveyardExileXCost(act); isX && graveyardExileXCap(gs.Seats[seatIdx], gx, picks) == 0 {
+		return false
+	}
+	return true
 }
 
 func pickGraveyardExileCost(seat *Seat, costs []gyExileCost) ([]*Card, bool) {
