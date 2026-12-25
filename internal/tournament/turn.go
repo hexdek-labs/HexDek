@@ -1526,6 +1526,13 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 		if needsTargetCreature(c) && !hasTargetCreature(gs, seatIdx) {
 			continue
 		}
+		// #1274: a non-counterspell whose body targets a spell or ability
+		// ("change the target of target spell" — Imp's Mischief; copy /
+		// redirect / exile target spell) needs something on the stack. It
+		// was offered, and cast, with an empty stack.
+		if spellNeedsStackTarget(c) && len(gs.Stack) == 0 {
+			continue
+		}
 		out = append(out, c)
 	}
 	out = append(out, flashbackCandidates(gs, seatIdx, availableMana)...)
