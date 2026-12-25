@@ -123,6 +123,18 @@ func parseBlockerAlternative(phrase string) (blockerPred, bool) {
 		}, true
 	}
 	switch phrase {
+	case "eldrazi scions", "eldrazi scion":
+		// Kor Castigator (#1468).
+		return func(gs *GameState, _, b *Permanent) bool { return groupCDHasSubtype(gs, b, "scion") }, true
+	case "creatures the monarch controls":
+		// Azure Fleet Admiral (#1468).
+		return func(gs *GameState, _, b *Permanent) bool { return IsMonarch(gs, b.Controller) }, true
+	case "creatures that don't have a name":
+		// Pompous Gadabout (#1468): a face-down creature has no name.
+		return func(_ *GameState, _, b *Permanent) bool { return IsFaceDown(b) || b.Card == nil || b.Card.Name == "" }, true
+	case "enchanted creatures", "enchanted creature":
+		// Temple Thief (#1468): an Aura is attached to it.
+		return func(gs *GameState, _, b *Permanent) bool { return permanentIsEnchanted(gs, b) }, true
 	case "artifact creatures", "artifact creature":
 		return func(gs *GameState, _, b *Permanent) bool { return gs.HasTypeOf(b, "artifact") }, true
 	case "enchantment creatures", "enchantment creature":
@@ -175,7 +187,26 @@ func addQualifiedBlockRestriction(out *selfCombatRestrictions, rest string) {
 		return
 	}
 	if phrase, ok := strings.CutPrefix(rest, "can't be blocked by "); ok {
+		// "... as long as defending player controls a snow land" (Arctic
+		// Foxes, #1468): the restriction holds only against a blocker whose
+		// controller controls such a permanent.
+		var defCond func(*Permanent) bool
+		if i := strings.Index(phrase, " as long as defending player controls "); i >= 0 {
+			obj := phrase[i+len(" as long as defending player controls "):]
+			phrase = phrase[:i]
+			c, ok := blockDefenderControlsPred(obj)
+			if !ok {
+				return
+			}
+			defCond = c
+		}
 		if p, ok := parseBlockerPhrase(phrase); ok {
+			if defCond != nil {
+				inner := p
+				p = func(gs *GameState, a, b *Permanent) bool {
+					return inner(gs, a, b) && seatControlsMatching(gs, b.Controller, defCond)
+				}
+			}
 			out.cantBeBlockedBy = append(out.cantBeBlockedBy, p)
 		}
 	}
@@ -207,4 +238,45 @@ func blockerAllowedBySelfRestrictions(gs *GameState, r selfCombatRestrictions, a
 		}
 	}
 	return true
+}
+
+// permanentIsEnchanted reports whether an Aura is attached to p.
+func permanentIsEnchanted(gs *GameState, p *Permanent) bool {
+	if gs == nil || p == nil {
+		return false
+	}
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, q := range s.Battlefield {
+			if q != nil && q.AttachedTo == p && q.Card != nil && cardHasType(q.Card, "aura") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// blockDefenderControlsPred reads the object of "defending player
+// controls <object>": "a snow land" plus everything
+// parseDefenderControlsPhrase understands.
+func blockDefenderControlsPred(obj string) (func(*Permanent) bool, bool) {
+	obj = strings.TrimSpace(obj)
+	if obj == "a snow land" {
+		return func(q *Permanent) bool { return q.IsLand() && q.Card != nil && cardHasType(q.Card, "snow") }, true
+	}
+	return parseDefenderControlsPhrase(obj)
+}
+
+func seatControlsMatching(gs *GameState, seat int, pred func(*Permanent) bool) bool {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return false
+	}
+	for _, q := range gs.Seats[seat].Battlefield {
+		if q != nil && pred(q) {
+			return true
+		}
+	}
+	return false
 }
