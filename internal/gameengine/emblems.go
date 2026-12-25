@@ -61,7 +61,14 @@ func emblemTextSupported(t string) bool {
 		"whenever an artifact you control becomes tapped, draw a card":
 		return true
 	}
-	return strings.HasPrefix(t, "at the beginning of combat on your turn, put three +1/+1 counters on target artifact you control")
+	if strings.HasPrefix(t, "at the beginning of combat on your turn, put three +1/+1 counters on target artifact you control") {
+		return true
+	}
+	if t == "you have no maximum hand size" {
+		return true
+	}
+	_, ok := parseEmblemGenericTrigger(t)
+	return ok
 }
 
 func normalizeEmblemText(raw string) string {
@@ -80,6 +87,13 @@ func CreateEmblem(gs *GameState, owner int, source, raw string) bool {
 	em := &Emblem{Owner: owner, Source: source, Text: text}
 	gs.Emblems = append(gs.Emblems, em)
 	registerEmblemStatics(gs, em)
+	if text == "you have no maximum hand size" && gs.Seats[owner] != nil {
+		// Read by seatHasNoMaxHandSize (Reliquary Tower convention).
+		if gs.Seats[owner].Flags == nil {
+			gs.Seats[owner].Flags = map[string]int{}
+		}
+		gs.Seats[owner].Flags["no_max_hand_size"]++
+	}
 	gs.LogEvent(Event{
 		Kind:   "emblem_created",
 		Seat:   owner,
@@ -201,6 +215,10 @@ func emblemCtxInt(ctx map[string]interface{}, key string) (int, bool) {
 func runEmblemTrigger(gs *GameState, em *Emblem, event string, ctx map[string]interface{}) {
 	owner := em.Owner
 	name := em.Source + " emblem"
+	if g, ok := parseEmblemGenericTrigger(em.Text); ok {
+		runEmblemGenericTrigger(gs, em, g, event, ctx)
+		return
+	}
 	switch event {
 	case "spell_cast":
 		caster, ok := emblemCtxInt(ctx, "caster_seat")
