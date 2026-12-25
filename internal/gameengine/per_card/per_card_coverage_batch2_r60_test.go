@@ -507,53 +507,5 @@ func TestPerCardCoverageBatch2_Arahbo_CatAttackTrampleAndPump(t *testing.T) {
 // Adriana, Captain of the Guard — melee anthem
 // ---------------------------------------------------------------------------
 
-func TestPerCardCoverageBatch2_Adriana_MeleeAnthemPumpsByOpponentsAttacked(t *testing.T) {
-	gs := newGame(t, 4)
-	adriana := addPerm(gs, 0, "Adriana, Captain of the Guard", "creature", "legendary", "human", "knight")
-	adriana.Card.BasePower = 2
-	adriana.Card.BaseToughness = 4
-
-	// Two of our creatures attacking two different opponents.
-	atk1 := addPerm(gs, 0, "Knight Token A", "creature", "knight")
-	atk1.Card.BasePower = 2
-	atk1.Card.BaseToughness = 2
-	atk1.Flags = map[string]int{"attacking": 1}
-	gameengine.SetAttackerDefender(atk1, 1)
-
-	atk2 := addPerm(gs, 0, "Knight Token B", "creature", "knight")
-	atk2.Card.BasePower = 2
-	atk2.Card.BaseToughness = 2
-	atk2.Flags = map[string]int{"attacking": 1}
-	gameengine.SetAttackerDefender(atk2, 2)
-
-	gameengine.FireCardTrigger(gs, "declare_attackers", map[string]interface{}{
-		"active_seat": 0,
-	})
-
-	if atk1.Flags["temp_power"] != 2 || atk1.Flags["temp_toughness"] != 2 {
-		t.Errorf("expected +2/+2 (two opponents attacked) on atk1, got P=%d T=%d",
-			atk1.Flags["temp_power"], atk1.Flags["temp_toughness"])
-	}
-	if atk2.Flags["temp_power"] != 2 || atk2.Flags["temp_toughness"] != 2 {
-		t.Errorf("expected +2/+2 on atk2, got P=%d T=%d",
-			atk2.Flags["temp_power"], atk2.Flags["temp_toughness"])
-	}
-}
-
-func TestPerCardCoverageBatch2_Adriana_DoesNotPumpOnOpponentTurn(t *testing.T) {
-	gs := newGame(t, 2)
-	addPerm(gs, 0, "Adriana, Captain of the Guard", "creature", "legendary")
-	atk := addPerm(gs, 0, "Knight Token", "creature", "knight")
-	atk.Card.BasePower = 2
-	atk.Card.BaseToughness = 2
-	atk.Flags = map[string]int{"attacking": 1}
-	gameengine.SetAttackerDefender(atk, 1)
-
-	gameengine.FireCardTrigger(gs, "declare_attackers", map[string]interface{}{
-		"active_seat": 1, // not Adriana's controller
-	})
-
-	if atk.Flags["temp_power"] != 0 {
-		t.Errorf("Adriana should not pump on opponent's combat, got %d", atk.Flags["temp_power"])
-	}
-}
+// Adriana's melee is the engine's keyword now (no per_card handler); see
+// adriana_ardenn_1465_test.go.

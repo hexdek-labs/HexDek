@@ -19,7 +19,7 @@ func TestArdenn_DoesNotAttachEquipmentToItself(t *testing.T) {
 	bears := addPerm(gs, 0, "Grizzly Bears", "creature")
 	bears.Card.BasePower, bears.Card.BaseToughness = 2, 2
 	sword := addPerm(gs, 0, "Bonesplitter", "artifact", "equipment")
-	gameengine.FireCardTrigger(gs, "upkeep_controller", map[string]interface{}{"active_seat": 0})
+	gameengine.FireCardTrigger(gs, "combat_begin", map[string]interface{}{"active_seat": 0})
 	if sash.AttachedTo == sash {
 		t.Fatalf("Lion Sash was attached to itself")
 	}
