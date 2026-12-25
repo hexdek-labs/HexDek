@@ -182,11 +182,11 @@ func teferisProtectionResolve(gs *gameengine.GameState, item *gameengine.StackIt
 
 	// Phase out all permanents controller controls.
 	phasedCount := 0
-	for _, p := range s.Battlefield {
+	for _, p := range append([]*gameengine.Permanent(nil), s.Battlefield...) {
 		if p == nil || p.PhasedOut {
 			continue
 		}
-		p.PhasedOut = true
+		gameengine.PhaseOut(gs, p)
 		phasedCount++
 	}
 

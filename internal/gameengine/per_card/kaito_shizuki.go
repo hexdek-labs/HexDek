@@ -72,7 +72,7 @@ func kaitoShizukiEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, c
 	if perm.PhasedOut {
 		return
 	}
-	perm.PhasedOut = true
+	gameengine.PhaseOut(gs, perm)
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,
 		"rule": "702.26",
