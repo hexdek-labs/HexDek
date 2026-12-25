@@ -166,7 +166,41 @@ func AnnounceTargets(gs *GameState, src *Permanent, controller int, f gameast.Fi
 // picked the controller's own land: Ogre Arsonist's "destroy target land"
 // and Petravark's "exile target land" hit their own controller.
 func AnnounceTargetsForEffect(gs *GameState, src *Permanent, controller int, f gameast.Filter, eff gameast.Effect, exclude ...*Permanent) []Target {
+	if _, ok := eff.(*gameast.UntapEffect); ok {
+		if t, ok := announceUntapTarget(gs, src, controller, f, exclude...); ok {
+			if f.Targeted {
+				fireAnnouncedTargetedTrigger(gs, controller, t)
+			}
+			return []Target{t}
+		}
+	}
 	return announceTargets(gs, src, controller, f, announceIntentHarmful(eff), exclude...)
+}
+
+// announceUntapTarget picks the useful target for "untap target
+// <permanent>": one of the controller's own tapped permanents. The Hat's
+// generic target choice doesn't know the effect, so Clock of Omens
+// announced an opponent's untapped Arcane Signet and resolution then
+// untapped something else (tape r7 g606). ok=false (no own tapped
+// candidate, or a shape this doesn't read) keeps the generic path.
+func announceUntapTarget(gs *GameState, src *Permanent, controller int, f gameast.Filter, exclude ...*Permanent) (Target, bool) {
+	if gs == nil || controller < 0 || controller >= len(gs.Seats) || isPlayerFilter(f) || isAnyTargetShape(f) {
+		return Target{}, false
+	}
+	switch f.Quantifier {
+	case "", "one":
+	default:
+		return Target{}, false
+	}
+	prev := gs.announcedTargets
+	gs.announcedTargets = nil
+	defer func() { gs.announcedTargets = prev }()
+	for _, t := range dropExcludedTargets(legalSinglePermanentTargets(gs, f, controller, src), exclude) {
+		if t.Permanent != nil && t.Permanent.Controller == controller && t.Permanent.Tapped && t.Permanent != src {
+			return t, true
+		}
+	}
+	return Target{}, false
 }
 
 // announceIntentHarmful reports whether eff is one of the effects whose
