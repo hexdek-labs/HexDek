@@ -1358,7 +1358,7 @@ func DeclareBlockers(gs *GameState, attackers []*Permanent, defenderSeat int) ma
 			assigned = append(assigned, second)
 			used[second] = true
 		}
-		if !allDefendersBlockIfRequired(gs, defenderSeat, atk, assigned) {
+		if !allDefendersBlockIfRequired(gs, defenderSeat, atk, assigned) || !blockCountAllowed(atkProf.self, len(assigned)) {
 			for _, b := range assigned {
 				used[b] = false
 			}
@@ -1477,15 +1477,20 @@ type attackerBlockProfile struct {
 	flying      bool
 	unblockable bool
 	landwalk    string
+	// self is the attacker's own printed combat restrictions, including
+	// the qualified per-blocker ones (self_block_filters.go).
+	self selfCombatRestrictions
 }
 
 func newAttackerBlockProfile(gs *GameState, attacker *Permanent) attackerBlockProfile {
 	if attacker == nil {
 		return attackerBlockProfile{}
 	}
+	self := selfCombatRestrictionsOf(gs, attacker)
 	prof := attackerBlockProfile{
 		flying:      keywordActive(gs, attacker, "flying"),
-		unblockable: keywordActive(gs, attacker, "unblockable") || selfCombatRestrictionsOf(gs, attacker).cantBeBlocked,
+		unblockable: keywordActive(gs, attacker, "unblockable") || self.cantBeBlocked,
+		self:        self,
 	}
 	// Landwalk is only consulted on the gs-bearing path; keep the gs-less
 	// legacy CanBlock(nil, …) callers paying nothing for it.
@@ -1600,6 +1605,10 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	}
 	// Unblockable-style effects.
 	if prof.unblockable {
+		return false
+	}
+	// The attacker's own "can't be blocked by <X>" / "except by <X>".
+	if gs != nil && !blockerAllowedBySelfRestrictions(gs, prof.self, attacker, blocker) {
 		return false
 	}
 	// §702.14 — Landwalk: if attacker has landwalk and the blocker's
@@ -1751,6 +1760,18 @@ func sanitizeDeclaredBlockers(gs *GameState, defenderSeat int, attacker *Permane
 	// §702.111b — menace: can't be blocked except by two or more.
 	if len(kept) == 1 && keywordActive(gs, attacker, "menace") {
 		dropDeclaredBlocker(gs, defenderSeat, attacker, kept[0], "menace attacker blocked by exactly one creature", "702.111b")
+		kept = kept[:0]
+	}
+	if self := sdbProf.self; self.maxBlockers > 0 && len(kept) > self.maxBlockers {
+		for _, b := range kept[self.maxBlockers:] {
+			dropDeclaredBlocker(gs, defenderSeat, attacker, b, "attacker can't be blocked by more than that many creatures", "509.1b")
+		}
+		kept = kept[:self.maxBlockers]
+	}
+	if !blockCountAllowed(sdbProf.self, len(kept)) {
+		for _, b := range kept {
+			dropDeclaredBlocker(gs, defenderSeat, attacker, b, "attacker can't be blocked except by more creatures", "509.1b")
+		}
 		kept = kept[:0]
 	}
 	if len(kept) > 0 && !allDefendersBlockIfRequired(gs, defenderSeat, attacker, kept) {
