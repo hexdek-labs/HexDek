@@ -18,6 +18,7 @@ func placeTriggersBeforePriority(gs *GameState) {
 	if gs.triggerBatchDepth != 0 || gs.Flags["_resolve_frame_depth"] != 0 {
 		return
 	}
+	releaseHeldGroupTriggers(gs)
 	for batch := 0; len(gs.pendingTriggers) != 0; batch++ {
 		if gs.Flags["ended"] == 1 {
 			gs.pendingTriggers = nil

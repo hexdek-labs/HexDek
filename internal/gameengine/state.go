@@ -690,6 +690,11 @@ type GameState struct {
 	triggerBatchDepth int
 	pendingTriggers   []*StackItem
 	untapStepTriggers []*StackItem
+	// heldGroupTriggers holds "one or more ..." triggers (cards leaving a
+	// graveyard) until the next time a player would receive priority, so
+	// a group of cards leaving together triggers them once
+	// (leave_graveyard_triggers.go).
+	heldGroupTriggers []*StackItem
 
 	// pronounFrames: one entry per resolving Sequence, holding the
 	// permanent its last targeted effect chose, so a later "it" / "that

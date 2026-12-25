@@ -172,6 +172,9 @@ func finishMoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, dest, re
 			"to_zone":   dest,
 			"reason":    reason,
 		})
+		if dest != "graveyard" {
+			fireLeaveGraveyardTriggers(gs, ownerSeat, card)
+		}
 	}
 
 	// card_exiled: fires when any card moves to exile (non-battlefield

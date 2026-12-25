@@ -546,12 +546,25 @@ func tormodETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	})
 }
 
+// tormodGraveyardLeave fires once per card leaving; "one or more cards"
+// is one trigger for cards leaving together (#1399: Varina exiling two
+// cards made two Zombies), so the Zombie is queued as a grouped trigger.
 func tormodGraveyardLeave(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
 	seat, _ := ctx["seat"].(int)
-	if seat != perm.Controller {
+	if seat != perm.Controller || ctx["to_zone"] == "graveyard" {
 		return
 	}
-	gameengine.CreateCreatureToken(gs, perm.Controller, "Zombie", []string{"creature"}, 2, 2)
+	gameengine.QueueGroupedPerCardTrigger(gs, perm, "tormod_leave_graveyard", tormodMakeZombie, map[string]interface{}{})
+}
+
+func tormodMakeZombie(gs *gameengine.GameState, perm *gameengine.Permanent, _ map[string]interface{}) {
+	tok := gameengine.CreateCreatureToken(gs, perm.Controller, "Zombie", []string{"creature", "zombie"}, 2, 2)
+	if tok != nil {
+		tok.Tapped = true
+		if tok.Card != nil {
+			tok.Card.Colors = []string{"B"}
+		}
+	}
 	emit(gs, "tormod_trigger", "Tormod, the Desecrator", map[string]interface{}{
 		"seat": perm.Controller,
 	})
