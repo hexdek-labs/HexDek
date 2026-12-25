@@ -127,3 +127,49 @@ func logInterveningIfSuppressed(gs *GameState, src *Permanent) {
 		},
 	})
 }
+
+// stateOnlyConditionKind reports whether an evaluable condition kind reads
+// only game state (not the triggering event or a spell being cast), so it
+// can be answered for any triggered ability at the moment it triggers.
+func stateOnlyConditionKind(kind string) bool {
+	switch kind {
+	case "it_was_a_creature", "kicked", "was_kicked", colorsSpentCondKind:
+		return false
+	}
+	return evaluableConditionKinds[kind]
+}
+
+// interveningIfStateFalse is interveningIfFalseAtTrigger restricted to
+// state-only conditions, for trigger sites (attack, enter, dies, ...)
+// whose event context the evaluator cannot see at trigger time.
+func interveningIfStateFalse(gs *GameState, src *Permanent, trig *gameast.Triggered) bool {
+	cond := headInterveningIf(trig)
+	if gs == nil || src == nil || cond == nil {
+		return false
+	}
+	kind := cond.Kind
+	if rawConditionKinds[kind] {
+		inner := reparseRawCondition(cond)
+		if inner == nil {
+			return false
+		}
+		kind = inner.Kind
+	}
+	if !stateOnlyConditionKind(kind) {
+		return false
+	}
+	val, known := probeCondition(gs, src, cond)
+	return known && !val
+}
+
+// triggerFunctionsFromGraveyard reports whether a triggered ability's text
+// is one that works only while its card is in the graveyard ("if this card
+// is in your graveyard, ...", "return this card from your graveyard to
+// ..."). On the battlefield it never triggers (#1465 r5: Nether Spirit's
+// upkeep trigger fired while it was on the battlefield).
+func triggerFunctionsFromGraveyard(raw string) bool {
+	r := strings.ToLower(raw)
+	return strings.Contains(r, "this card is in your graveyard") ||
+		strings.Contains(r, "this card is the only creature card in your graveyard") ||
+		strings.Contains(r, "this card from your graveyard")
+}
