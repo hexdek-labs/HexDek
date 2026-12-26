@@ -120,6 +120,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessLookAtCount(card)
 	postProcessChooseTargetsGrant(card)
 	postProcessOracleRecover(card, row.OracleText)
+	postProcessLongTailKeywords(card, row.OracleText)
 	postProcessNonSubtypeModal(card, row.OracleText, row.TypeLine)
 	postProcessGraveyardReturnRoll(card, row.OracleText, row.TypeLine)
 	postProcessDrawColorDamage(card)
