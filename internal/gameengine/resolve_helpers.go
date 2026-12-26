@@ -5401,6 +5401,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveDrawThenSelfCounter(gs, src, raw) {
 		return true
 	}
+	// "draw a card, then you may cast a spell from your hand with mana
+	// value less than or equal to that damage without paying its mana
+	// cost" (Buster Sword; residual_free_cast_hand.go).
+	if resolveFreeCastFromHandResidual(gs, src, raw) {
+		return true
+	}
 	// "Players can't cast creature or planeswalker spells until the end
 	// of your next turn" (Single Combat; cast_ban.go).
 	if strings.Contains(strings.ToLower(raw), "can't cast") && applyCastBanText(gs, src, raw) {
