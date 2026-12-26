@@ -77,16 +77,17 @@ func greensleevesLandfall(gs *gameengine.GameState, perm *gameengine.Permanent, 
 	if !enter.IsLand() {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Badger Token",
-		Owner:         perm.Controller,
-		BasePower:     3,
-		BaseToughness: 3,
-		Types:         []string{"token", "creature", "badger"},
-		Colors:        []string{"G"},
-		TypeLine:      "Token Creature — Badger",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Badger Token",
+			Owner:         perm.Controller,
+			BasePower:     3,
+			BaseToughness: 3,
+			Types:         []string{"token", "creature", "badger"},
+			Colors:        []string{"G"},
+			TypeLine:      "Token Creature — Badger",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,
 		"land": enter.Card.DisplayName(),

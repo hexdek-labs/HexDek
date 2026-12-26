@@ -33,16 +33,17 @@ func komaUpkeepToken(gs *gameengine.GameState, perm *gameengine.Permanent, ctx m
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Koma's Coil",
-		Owner:         seat,
-		BasePower:     3,
-		BaseToughness: 3,
-		Types:         []string{"token", "creature", "serpent"},
-		Colors:        []string{"U"},
-		TypeLine:      "Token Creature — Serpent",
-	}
-	enterBattlefieldWithETB(gs, seat, token, false)
+	mintTokens(gs, seat, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Koma's Coil",
+			Owner:         seat,
+			BasePower:     3,
+			BaseToughness: 3,
+			Types:         []string{"token", "creature", "serpent"},
+			Colors:        []string{"U"},
+			TypeLine:      "Token Creature — Serpent",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": seat,
 	})

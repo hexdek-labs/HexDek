@@ -45,16 +45,17 @@ func radagastSpellCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	if pickBird {
 		// 2/2 blue Bird with flying. Token keywords are encoded as "kw:*"
 		// entries in Types so the keyword pipeline picks them up.
-		token := &gameengine.Card{
-			Name:          "Bird Token",
-			Owner:         perm.Controller,
-			BasePower:     2,
-			BaseToughness: 2,
-			Types:         []string{"token", "creature", "bird", "kw:flying"},
-			Colors:        []string{"U"},
-			TypeLine:      "Token Creature — Bird",
-		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
+		mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:          "Bird Token",
+				Owner:         perm.Controller,
+				BasePower:     2,
+				BaseToughness: 2,
+				Types:         []string{"token", "creature", "bird", "kw:flying"},
+				Colors:        []string{"U"},
+				TypeLine:      "Token Creature — Bird",
+			}
+		})
 	} else {
 		tok := gameengine.CreateCreatureToken(gs, perm.Controller, "Beast",
 			[]string{"creature", "beast"}, 3, 3)

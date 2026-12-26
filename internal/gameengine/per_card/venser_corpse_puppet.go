@@ -55,15 +55,16 @@ func venserCorpsePuppetProliferate(gs *gameengine.GameState, perm *gameengine.Pe
 		}
 	}
 	if !hasSentinel {
-		token := &gameengine.Card{
-			Name:          "The Hollow Sentinel",
-			Owner:         perm.Controller,
-			BasePower:     3,
-			BaseToughness: 3,
-			Types:         []string{"token", "legendary", "artifact", "creature", "phyrexian", "golem"},
-			TypeLine:      "Legendary Token Artifact Creature — Phyrexian Golem",
-		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
+		mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:          "The Hollow Sentinel",
+				Owner:         perm.Controller,
+				BasePower:     3,
+				BaseToughness: 3,
+				Types:         []string{"token", "legendary", "artifact", "creature", "phyrexian", "golem"},
+				TypeLine:      "Legendary Token Artifact Creature — Phyrexian Golem",
+			}
+		})
 		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 			"seat": perm.Controller,
 			"mode": "make_sentinel",

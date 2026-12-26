@@ -91,16 +91,17 @@ func urtetMyrCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 	if !cardHasType(card, "myr") {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Myr Token",
-		Owner:         perm.Controller,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "artifact", "creature", "myr"},
-		Colors:        []string{},
-		TypeLine:      "Token Artifact Creature — Myr",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Myr Token",
+			Owner:         perm.Controller,
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "artifact", "creature", "myr"},
+			Colors:        []string{},
+			TypeLine:      "Token Artifact Creature — Myr",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,
 	})

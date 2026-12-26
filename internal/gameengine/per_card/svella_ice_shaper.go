@@ -38,12 +38,13 @@ func svellaActivate(gs *gameengine.GameState, src *gameengine.Permanent, ability
 
 func svellaMintManalith(gs *gameengine.GameState, src *gameengine.Permanent) {
 	const slug = "svella_mint_icy_manalith"
-	tok := &gameengine.Card{
-		Name:  "Icy Manalith",
-		Owner: src.Controller,
-		Types: []string{"token", "artifact", "snow"},
-	}
-	enterBattlefieldWithETB(gs, src.Controller, tok, false)
+	mintTokens(gs, src.Controller, 1, src, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:  "Icy Manalith",
+			Owner: src.Controller,
+			Types: []string{"token", "artifact", "snow"},
+		}
+	})
 	src.Tapped = true
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat": src.Controller,

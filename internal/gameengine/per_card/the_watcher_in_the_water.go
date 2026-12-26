@@ -56,16 +56,17 @@ func theWatcherOnDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 	if gs.Active == perm.Controller {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Tentacle Token",
-		Owner:         perm.Controller,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "creature", "tentacle"},
-		Colors:        []string{"U"},
-		TypeLine:      "Token Creature — Tentacle",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Tentacle Token",
+			Owner:         perm.Controller,
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "creature", "tentacle"},
+			Colors:        []string{"U"},
+			TypeLine:      "Token Creature — Tentacle",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,
 	})

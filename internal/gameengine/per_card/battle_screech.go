@@ -35,8 +35,8 @@ func battleScreechResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 		return
 	}
 	const n = 2
-	for i := 0; i < n; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, seat, n, nil, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Bird Token",
 			Owner:         seat,
 			BasePower:     1,
@@ -51,8 +51,7 @@ func battleScreechResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 				},
 			},
 		}
-		enterBattlefieldWithETB(gs, seat, token, false)
-	}
+	})
 	emit(gs, slug, "Battle Screech", map[string]interface{}{
 		"seat":   seat,
 		"tokens": n,

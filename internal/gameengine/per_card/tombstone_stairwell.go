@@ -77,8 +77,8 @@ func tombstoneStairwellUpkeep(gs *gameengine.GameState, perm *gameengine.Permane
 		if n == 0 {
 			continue
 		}
-		for i := 0; i < n; i++ {
-			token := &gameengine.Card{
+		mintTokens(gs, s.Idx, n, perm, false, func() *gameengine.Card {
+			return &gameengine.Card{
 				Name:          "Tombspawn",
 				Owner:         s.Idx,
 				Types:         []string{"creature", "token", "zombie", "haste", "pip:B", linkType},
@@ -86,8 +86,7 @@ func tombstoneStairwellUpkeep(gs *gameengine.GameState, perm *gameengine.Permane
 				BasePower:     2,
 				BaseToughness: 2,
 			}
-			enterBattlefieldWithETB(gs, s.Idx, token, false)
-		}
+		})
 		totals[s.Idx] = n
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{

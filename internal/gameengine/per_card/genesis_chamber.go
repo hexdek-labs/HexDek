@@ -47,15 +47,16 @@ func genesisChamberPermETB(gs *gameengine.GameState, perm *gameengine.Permanent,
 	if controller < 0 || controller >= len(gs.Seats) {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Myr Token",
-		Owner:         controller,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "artifact", "creature", "myr"},
-		TypeLine:      "Token Artifact Creature — Myr",
-	}
-	enterBattlefieldWithETB(gs, controller, token, false)
+	mintTokens(gs, controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Myr Token",
+			Owner:         controller,
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "artifact", "creature", "myr"},
+			TypeLine:      "Token Artifact Creature — Myr",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":     perm.Controller,
 		"trigger":  controller,

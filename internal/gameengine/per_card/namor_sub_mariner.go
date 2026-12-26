@@ -78,8 +78,8 @@ func namorNoncreatureSpellCast(gs *gameengine.GameState, perm *gameengine.Perman
 	if pips <= 0 {
 		return
 	}
-	for i := 0; i < pips; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, perm.Controller, pips, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Merfolk Token (Namor)",
 			Owner:         perm.Controller,
 			BasePower:     1,
@@ -88,8 +88,7 @@ func namorNoncreatureSpellCast(gs *gameengine.GameState, perm *gameengine.Perman
 			Colors:        []string{"U"},
 			TypeLine:      "Token Creature — Merfolk",
 		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":   perm.Controller,
 		"pips":   pips,

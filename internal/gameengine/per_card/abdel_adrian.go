@@ -76,8 +76,8 @@ func abdelAdrianETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		}
 	})
 
-	for i := 0; i < exiledCount; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, seat, exiledCount, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Soldier Token",
 			Owner:         seat,
 			BasePower:     1,
@@ -86,8 +86,7 @@ func abdelAdrianETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 			Colors:        []string{"W"},
 			TypeLine:      "Token Creature — Soldier",
 		}
-		enterBattlefieldWithETB(gs, seat, token, false)
-	}
+	})
 
 	if perm.Flags == nil {
 		perm.Flags = map[string]int{}

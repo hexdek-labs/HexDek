@@ -34,16 +34,17 @@ func vrondissEnrage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx ma
 	if tgt != nil && tgt != perm {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Dragon Spirit Token",
-		Owner:         perm.Controller,
-		BasePower:     5,
-		BaseToughness: 4,
-		Types:         []string{"token", "creature", "dragon", "spirit"},
-		Colors:        []string{"R", "G"},
-		TypeLine:      "Token Creature — Dragon Spirit",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Dragon Spirit Token",
+			Owner:         perm.Controller,
+			BasePower:     5,
+			BaseToughness: 4,
+			Types:         []string{"token", "creature", "dragon", "spirit"},
+			Colors:        []string{"R", "G"},
+			TypeLine:      "Token Creature — Dragon Spirit",
+		}
+	})
 	emitPartial(gs, slug, perm.Card.DisplayName(), "token_self_sac_on_damage_not_implemented")
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,

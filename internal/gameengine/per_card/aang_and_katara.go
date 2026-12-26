@@ -37,8 +37,8 @@ func aangAndKataraCount(gs *gameengine.GameState, seat int) int {
 }
 
 func aangAndKataraMakeTokens(gs *gameengine.GameState, seat, n int, source string) {
-	for i := 0; i < n; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, seat, n, nil, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Ally Token",
 			Owner:         seat,
 			BasePower:     1,
@@ -47,8 +47,7 @@ func aangAndKataraMakeTokens(gs *gameengine.GameState, seat, n int, source strin
 			Colors:        []string{"W"},
 			TypeLine:      "Token Creature — Ally",
 		}
-		enterBattlefieldWithETB(gs, seat, token, false)
-	}
+	})
 	emit(gs, source, "Aang and Katara", map[string]interface{}{
 		"seat":   seat,
 		"tokens": n,

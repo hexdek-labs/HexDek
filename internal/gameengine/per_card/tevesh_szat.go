@@ -64,8 +64,8 @@ func teveshSzatActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 func teveshSzatPlusTwo(gs *gameengine.GameState, src *gameengine.Permanent, loyaltyPaid bool) {
 	const slug = "tevesh_szat_plus_two_thrulls"
 	addLoyaltyUnlessPaid(src, 2, loyaltyPaid)
-	for i := 0; i < 2; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, src.Controller, 2, src, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Thrull Token",
 			Owner:         src.Controller,
 			BasePower:     0,
@@ -74,8 +74,7 @@ func teveshSzatPlusTwo(gs *gameengine.GameState, src *gameengine.Permanent, loya
 			Colors:        []string{"B"},
 			TypeLine:      "Token Creature — Thrull",
 		}
-		enterBattlefieldWithETB(gs, src.Controller, token, false)
-	}
+	})
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":             src.Controller,
 		"loyalty":          src.Counters["loyalty"],
