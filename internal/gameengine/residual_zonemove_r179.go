@@ -374,8 +374,22 @@ func zmNounToBase(noun string, cardSide bool) (string, []string, bool) {
 		case strings.HasPrefix(n, "attacking "):
 			n, extra = strings.TrimPrefix(n, "attacking "), append(extra, "attacking")
 			continue
+		case strings.HasPrefix(n, "nontoken "):
+			// "return all nontoken creatures to their owners' hands"
+			// (Perplexing Test; tape r12 g1104 #278).
+			n, extra = strings.TrimPrefix(n, "nontoken "), append(extra, "nontoken")
+			continue
 		}
 		break
+	}
+	// "all creature tokens" (Perplexing Test): the token-ness is a
+	// matchesPermanent Extra; the noun before it is the base.
+	if !cardSide {
+		if t, ok := strings.CutSuffix(n, " tokens"); ok {
+			n, extra = t, append(extra, "token")
+		} else if t, ok := strings.CutSuffix(n, " token"); ok {
+			n, extra = t, append(extra, "token")
+		}
 	}
 	// A state adjective means a battlefield object; refuse it on the
 	// card side where it has no meaning.
