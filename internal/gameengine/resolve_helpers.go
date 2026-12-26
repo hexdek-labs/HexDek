@@ -95,6 +95,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
 				Details: map[string]interface{}{"handled": false}})
 		}
+	case revealLandPickKind:
+		if !resolveRevealLandPick(gs, src, modArgString(e.Args, 0)) {
+			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"handled": false}})
+		}
 	case "chain_possessive_controller":
 		if !resolveChainPossessiveController(gs, src, e) {
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
@@ -5408,6 +5413,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// value less than or equal to that damage without paying its mana
 	// cost" (Buster Sword; residual_free_cast_hand.go).
 	if resolveFreeCastFromHandResidual(gs, src, raw) {
+		return true
+	}
+	// "Put all land cards revealed this way into your hand and the rest
+	// into your graveyard" (Mulch; reveal_land_pick.go).
+	if resolveRevealAllTypeToHand(gs, src, raw) {
 		return true
 	}
 	// "Two target players each draw a card" (Gleaming Splendor;

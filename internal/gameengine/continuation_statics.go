@@ -82,6 +82,13 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, &gameast.ModificationEffect{ModKind: st.Modification.ModKind, Args: st.Modification.Args})
 				continue
 			}
+			// "You may put a land card from among them into your hand"
+			// after a reveal (Satyr Wayfinder; reveal_land_pick.go).
+			if st.Modification != nil && st.Modification.ModKind == "fetch_land_tail" && st.Condition == nil &&
+				revealLandPickRaw(st.Raw) {
+				out = append(out, &gameast.ModificationEffect{ModKind: revealLandPickKind, Args: []interface{}{st.Raw}})
+				continue
+			}
 			// #1322: "That creature's controller gains life equal to its
 			// power" (Solitude) continues the ability before it.
 			if st.Modification != nil && st.Modification.ModKind == "chain_possessive_controller" && st.Condition == nil {
