@@ -303,6 +303,12 @@ type GameState struct {
 	lastRevealTop int
 	pileMode      int
 
+	// revealRest is how many revealed library cards are still on top
+	// after a "you may put a ... card from among them into your hand"
+	// pick (reveal_pick_to_hand.go), for the "put the rest into your
+	// graveyard" amount that follows. 0 means nothing pending.
+	revealRest int
+
 	// lastDieRoll is the result of the most recent roll_die effect,
 	// held for the d20 result table that follows it in the same
 	// resolution (roll_table.go, #1428). 0 means no roll is pending.

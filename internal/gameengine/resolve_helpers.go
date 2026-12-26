@@ -5461,6 +5461,9 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveThatPlayerStepResidual(gs, src, raw) {
 		return true
 	}
+	if resolveRevealPickToHand(gs, src, raw) {
+		return true
+	}
 	if resolveThatPlayerDiscardsAndResidual(gs, src, raw) {
 		return true
 	}
