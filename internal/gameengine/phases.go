@@ -113,7 +113,8 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 				// the AST effect too resolves the ability twice.
 				if name := perm.Card.DisplayName(); (step == "upkeep" && PerCardOwnsTrigger(name, "upkeep")) ||
 					((step == "end" || step == "end_step" || step == "end_of_turn") && PerCardOwnsTrigger(name, "end_step")) ||
-					(precombatMain && PerCardOwnsTrigger(name, "precombat_main_controller")) {
+					(precombatMain && PerCardOwnsTrigger(name, "precombat_main_controller")) ||
+					(phase == "postcombat_main" && PerCardOwnsTrigger(name, "postcombat_main_controller")) {
 					continue
 				}
 				// "each player's <step>" cards with a hand-written phase
