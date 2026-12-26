@@ -6006,6 +6006,17 @@ func countPerFilter(gs *GameState, src *Permanent, seat int, filter string) (int
 		return countOpponents(isCreature), true
 	case filter == "land you control":
 		return countSeat(seat, func(p *Permanent) bool { return p.IsLand() }), true
+	case filter == "permanent you control of that type" || filter == "creature you control of that type" ||
+		filter == "permanent you control of the chosen type" || filter == "creature you control of the chosen type":
+		// Distant Melody (count_of_that_type.go).
+		t := chosenTypeForCount(gs, src, seat)
+		if t == "" {
+			return 0, true
+		}
+		if strings.HasPrefix(filter, "creature") {
+			return countSeat(seat, func(p *Permanent) bool { return p.IsCreature() && permanentHasSubtypeNoun(gs, p, t) }), true
+		}
+		return countOfCreatureType(gs, seat, t), true
 	case filter == "artifact you control":
 		return countSeat(seat, func(p *Permanent) bool { return p.IsArtifact() }), true
 	case filter == "aura you control that's attached to a creature":
