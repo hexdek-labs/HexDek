@@ -333,6 +333,9 @@ func classifyCommander(e *oracleCmdrEntry) (bool, string) {
 	if strings.Contains(tl, "legendary") && strings.Contains(tl, "creature") {
 		return true, "legendary creature (CR §903.5a)"
 	}
+	if judge.LegendaryCreatureOutsideBattlefield(e.Name, e.TypeLine, e.OracleText) {
+		return true, "legendary creature in command zone (CR 903.3)"
+	}
 	if strings.Contains(ot, "can be your commander") {
 		return true, "designated commander via oracle text (CR §903.5b)"
 	}

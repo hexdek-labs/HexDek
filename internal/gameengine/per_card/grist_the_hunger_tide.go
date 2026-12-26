@@ -33,11 +33,10 @@ import (
 //         power; planeswalker preferred if loyalty <=3 and high impact).
 //       * abilityIdx 2 (-5): tally creature cards in Grist's controller's
 //         graveyard, drain each living opponent by that amount.
-//   - Static "1/1 Insect outside battlefield": planeswalker-as-creature
-//     in zones other than battlefield is purely an enabler for Grist as
-//     EDH commander; in-engine, the command-zone characteristics aren't
-//     consulted for combat, so we emitPartial rather than implement a
-//     zone-conditional characteristic layer.
+//   - Static "1/1 Insect outside battlefield": shared card-zone queries
+//     cover card filters, selected cast readers, loyalty count readers and
+//     commander eligibility. Remaining direct printed-type readers are
+//     not yet migrated; retain the partial breadcrumb until reviewed.
 func registerGristTheHungerTide(r *Registry) {
 	r.OnETB("Grist, the Hunger Tide", gristETB)
 	r.OnActivated("Grist, the Hunger Tide", gristActivate)
@@ -52,7 +51,7 @@ func gristETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 	perm.Counters["loyalty"] = 3
 	emitPartial(gs, "grist_static_outside_battlefield", perm.Card.DisplayName(),
-		"command_zone_creature_characteristics_not_modeled")
+		"shared_zone_characteristics_modeled_remaining_direct_type_readers_unverified")
 }
 
 func gristActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -100,6 +99,7 @@ func gristPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
 			break
 		}
 		card := s.Library[0]
+		isInsect := cardHasType(card, "insect") || gameengine.CardHasCreatureSubtypeInZone(card, "library", "insect")
 		gameengine.MoveCard(gs, card, seat, "library", "graveyard", "grist_mill")
 		milled++
 		gs.LogEvent(gameengine.Event{
@@ -113,7 +113,7 @@ func gristPlusOne(gs *gameengine.GameState, src *gameengine.Permanent) {
 			},
 		})
 
-		if !cardHasType(card, "insect") {
+		if !isInsect {
 			break
 		}
 		insects++
@@ -243,7 +243,7 @@ func gristMinusFive(gs *gameengine.GameState, src *gameengine.Permanent) {
 		if c == nil {
 			continue
 		}
-		if cardHasType(c, "creature") {
+		if gameengine.CardHasTypeInZone(c, "graveyard", "creature") {
 			x++
 		}
 	}

@@ -266,33 +266,33 @@ func applyCostModifiersFloored(baseCost int, mods []CostModifier, floor int) int
 //
 // Recognized cost-modifying permanents:
 //
-//   Increases:
-//     - Thalia, Guardian of Thraben: noncreature spells cost {1} more
-//     - Sphere of Resistance: spells cost {1} more
-//     - Thorn of Amethyst: noncreature spells cost {1} more
-//     - Vryn Wingmare: noncreature spells cost {1} more
-//     - Glowrider: noncreature spells cost {1} more
-//     - Grand Arbiter Augustin IV: opponents' spells cost {1} more
-//     - Thalia, Heretic Cathar: (lands ETB tapped, not cost — skip)
+//	Increases:
+//	  - Thalia, Guardian of Thraben: noncreature spells cost {1} more
+//	  - Sphere of Resistance: spells cost {1} more
+//	  - Thorn of Amethyst: noncreature spells cost {1} more
+//	  - Vryn Wingmare: noncreature spells cost {1} more
+//	  - Glowrider: noncreature spells cost {1} more
+//	  - Grand Arbiter Augustin IV: opponents' spells cost {1} more
+//	  - Thalia, Heretic Cathar: (lands ETB tapped, not cost — skip)
 //
-//   Reductions:
-//     - Helm of Awakening: spells cost {1} less
-//     - Goblin Electromancer: instant/sorcery spells cost {1} less
-//     - Baral, Chief of Compliance: instant/sorcery spells cost {1} less
-//     - Sapphire Medallion: blue spells cost {1} less
-//     - Jet Medallion: black spells cost {1} less
-//     - Ruby Medallion: red spells cost {1} less
-//     - Pearl Medallion: white spells cost {1} less
-//     - Emerald Medallion: green spells cost {1} less
-//     - Edgewalker: cleric spells cost {W}{B} less (simplified to {2})
-//     - Cloud Key: chosen type costs {1} less (simplified: artifacts)
-//     - Semblance Anvil: exiled card's type costs {2} less (simplified)
-//     - Grand Arbiter Augustin IV: your white/blue spells cost {1} less
-//     - Urza's Incubator: chosen creature type costs {2} less (simplified)
+//	Reductions:
+//	  - Helm of Awakening: spells cost {1} less
+//	  - Goblin Electromancer: instant/sorcery spells cost {1} less
+//	  - Baral, Chief of Compliance: instant/sorcery spells cost {1} less
+//	  - Sapphire Medallion: blue spells cost {1} less
+//	  - Jet Medallion: black spells cost {1} less
+//	  - Ruby Medallion: red spells cost {1} less
+//	  - Pearl Medallion: white spells cost {1} less
+//	  - Emerald Medallion: green spells cost {1} less
+//	  - Edgewalker: cleric spells cost {W}{B} less (simplified to {2})
+//	  - Cloud Key: chosen type costs {1} less (simplified: artifacts)
+//	  - Semblance Anvil: exiled card's type costs {2} less (simplified)
+//	  - Grand Arbiter Augustin IV: your white/blue spells cost {1} less
+//	  - Urza's Incubator: chosen creature type costs {2} less (simplified)
 //
-//   Minimums:
-//     - Trinisphere: spells cost at least {3} (only opponent's in practice,
-//       but CR says all spells)
+//	Minimums:
+//	  - Trinisphere: spells cost at least {3} (only opponent's in practice,
+//	    but CR says all spells)
 //
 // ScanCostModifiers is the zero-context (hand-cast) variant; for
 // alternative-cost paths (flashback / escape / disturb / etc.) call
@@ -312,7 +312,7 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 	}
 
 	// Precompute card properties for filter matching.
-	isCreature := cardHasType(card, "creature")
+	isCreature := cardHasTypeInZone(card, "stack", "creature")
 	isNoncreature := !isCreature
 	isInstant := cardHasType(card, "instant")
 	isSorcery := cardHasType(card, "sorcery")

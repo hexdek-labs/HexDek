@@ -487,10 +487,10 @@ func appendChosenTypeCostReduce(mods []CostModifier, card *Card, perm *Permanent
 		if strings.Contains(raw, "you cast") && perm.Controller != seatIdx {
 			continue
 		}
-		if strings.Contains(raw, "creature spells") && !cardHasType(card, "creature") {
+		if strings.Contains(raw, "creature spells") && !cardHasTypeInZone(card, "stack", "creature") {
 			continue
 		}
-		if !cardHasCreatureType(card, perm.ChosenCreatureType) {
+		if !CardIsCreatureType(card, perm.ChosenCreatureType) {
 			continue
 		}
 		mods = append(mods, CostModifier{
@@ -506,7 +506,7 @@ func appendChosenTypeCostReduce(mods []CostModifier, card *Card, perm *Permanent
 // "a spell of the chosen type" readers in per_card: printed creature
 // subtype (creature or kindred card) or changeling.
 func CardIsCreatureType(c *Card, creatureType string) bool {
-	return cardHasCreatureType(c, creatureType)
+	return CardHasCreatureSubtypeInZone(c, "stack", creatureType)
 }
 
 // PermanentIsCreatureType is the exported battlefield membership test,

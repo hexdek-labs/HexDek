@@ -356,19 +356,7 @@ func stackItemHasType(si *StackItem, typeName string) bool {
 	if si == nil || si.Card == nil {
 		return false
 	}
-	want := strings.ToLower(typeName)
-	for _, t := range si.Card.Types {
-		if strings.EqualFold(t, want) {
-			return true
-		}
-	}
-	// Fallback: check TypeLine string (e.g. "Legendary Creature — Elf Druid").
-	if si.Card.TypeLine != "" {
-		if strings.Contains(strings.ToLower(si.Card.TypeLine), want) {
-			return true
-		}
-	}
-	return false
+	return cardHasTypeInZone(si.Card, "stack", typeName)
 }
 
 // stackItemName returns the display name of a stack item's card (or "ability").
