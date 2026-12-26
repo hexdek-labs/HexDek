@@ -306,6 +306,7 @@ func fireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, f
 		gyEv.TargetPerm = perm
 		gyEv.Payload["to_zone"] = "graveyard"
 		gyEv.Payload["card_name"] = card.DisplayName()
+		gyEv.Payload["card"] = card
 		FireEvent(gs, gyEv)
 		if gyEv.Cancelled {
 			return ""
