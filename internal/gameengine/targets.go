@@ -63,6 +63,9 @@ func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful b
 	if t, ok := eventObjectControllerTarget(gs, src, f); ok {
 		return []Target{t}
 	}
+	if t, ok := eventPlayerPronounTarget(gs, f); ok {
+		return []Target{t}
+	}
 	ts := pickTargetIntentRaw(gs, src, f, harmful)
 	notePronounReferent(gs, f, ts)
 	return ts

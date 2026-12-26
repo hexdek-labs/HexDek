@@ -161,6 +161,42 @@ func eventObjectControllerTarget(gs *GameState, src *Permanent, f gameast.Filter
 	return Target{Kind: TargetKindSeat, Seat: ep.Controller}, true
 }
 
+// reThemPlayer: "them" / "they" naming the event's player ("whenever a
+// player casts a spell, they lose 2 life" -- Liesa; "... deals 4 damage to
+// them" -- Scytheclaw Raptor).
+var reThemPlayer = regexp.MustCompile(`\b(?:to them|they (?:lose|gain|draw|discard|mill|sacrifice|get))\b`)
+
+// eventPlayerPronounTarget: a trigger whose event recorded a player (a
+// caster, a drawer, the active player of "each player's upkeep") and
+// whose text names "that player" / "them" exports the reference as base
+// "that" / "them", which otherwise reads as the trigger's own source
+// (Spellshock dealt its 2 damage to itself; Scytheclaw Raptor shot
+// itself; Liesa drained her controller).
+func eventPlayerPronounTarget(gs *GameState, f gameast.Filter) (Target, bool) {
+	if f.Base != "that" && f.Base != "them" && f.Base != "they" {
+		return Target{}, false
+	}
+	if gs == nil || len(gs.resolvingItems) == 0 {
+		return Target{}, false
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil || it.Trigger == nil || !it.HasEventCtx || it.EventPerm != nil {
+		return Target{}, false
+	}
+	raw := strings.ToLower(it.Trigger.Raw)
+	if f.Base == "that" && !strings.Contains(raw, "that player") {
+		return Target{}, false
+	}
+	if f.Base != "that" && !reThemPlayer.MatchString(raw) {
+		return Target{}, false
+	}
+	seat, ok := thatPlayerEventSeat(gs)
+	if !ok {
+		return Target{}, false
+	}
+	return Target{Kind: TargetKindSeat, Seat: seat}, true
+}
+
 // thatPlayerControlsScope reports the event player of the resolving
 // trigger when its text names a permanent "that player controls" and the
 // filter carries no controller scope of its own.
