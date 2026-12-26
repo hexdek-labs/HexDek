@@ -24,7 +24,6 @@ import (
 //   - Savra, Queen of the Golgari (sac-color triggers)
 //   - Karlach, Fury of Avernus    (first-combat extra combat + untap)
 //   - Pia Nalaar, Consul of Revival (artifact-creature-dies → Thopter)
-//   - Yawgmoth, Thran Physician   (sac+life-pay → counter+draw activation)
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -588,76 +587,3 @@ func TestPiaNalaar_NoThopterOnNonArtifactCreatureDies(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Yawgmoth, Thran Physician — ability 0: sac creature, draw, -1/-1 counter
-// ---------------------------------------------------------------------------
-
-func TestYawgmoth_SacsCreatureDrawsAndCountersOpponent(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Seats[0].Life = 40 // Commander life so Yawg can pay 1.
-	yawg := addPerm(gs, 0, "Yawgmoth, Thran Physician", "creature", "legendary", "phyrexian", "praetor")
-	yawg.Card.BasePower = 2
-	yawg.Card.BaseToughness = 4
-
-	// Sac fodder.
-	fodder := addPerm(gs, 0, "Llanowar Elves", "creature", "elf", "druid")
-	fodder.Card.BasePower = 1
-	fodder.Card.BaseToughness = 1
-
-	// Opponent creature to -1/-1.
-	oppCreature := addPerm(gs, 1, "Grizzly Bears", "creature", "bear")
-	oppCreature.Card.BasePower = 2
-	oppCreature.Card.BaseToughness = 2
-
-	addLibrary(gs, 0, "Top1", "Top2")
-	startHand := len(gs.Seats[0].Hand)
-	startLife := gs.Seats[0].Life
-
-	gameengine.InvokeActivatedHook(gs, yawg, 0, nil)
-
-	// Yawg paid 1 life.
-	if gs.Seats[0].Life != startLife-1 {
-		t.Errorf("expected Yawg controller -1 life, %d → %d", startLife, gs.Seats[0].Life)
-	}
-	// Drew 1.
-	if len(gs.Seats[0].Hand) != startHand+1 {
-		t.Errorf("expected Yawg controller +1 card, hand %d → %d", startHand, len(gs.Seats[0].Hand))
-	}
-	// Fodder should be off the battlefield.
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == fodder {
-			t.Errorf("Llanowar Elves should have been sacrificed")
-		}
-	}
-	// Opp creature should have a -1/-1 counter.
-	if oppCreature.Counters["-1/-1"] != 1 {
-		t.Errorf("expected -1/-1 on opp creature, got %v", oppCreature.Counters)
-	}
-}
-
-func TestYawgmoth_FailsWhenLifeTooLow(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Seats[0].Life = 1
-	yawg := addPerm(gs, 0, "Yawgmoth, Thran Physician", "creature", "legendary", "phyrexian", "praetor")
-	yawg.Card.BasePower = 2
-	yawg.Card.BaseToughness = 4
-	fodder := addPerm(gs, 0, "Llanowar Elves", "creature", "elf", "druid")
-	fodder.Card.BasePower = 1
-	fodder.Card.BaseToughness = 1
-
-	gameengine.InvokeActivatedHook(gs, yawg, 0, nil)
-
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Errorf("expected per_card_failed when life ≤ 1")
-	}
-	// Fodder should still be on the battlefield.
-	stillThere := false
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == fodder {
-			stillThere = true
-		}
-	}
-	if !stillThere {
-		t.Errorf("Yawg should not have sacced when life-pay would self-kill")
-	}
-}

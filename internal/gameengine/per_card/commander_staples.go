@@ -27,7 +27,7 @@ import (
 //   - Fierce Guardianship (free counter, commander-gated)
 //   - Lion's Eye Diamond (ritual + discard)
 //   - Dauthi Voidwalker (exile opponent GY entries)
-//   - Yawgmoth, Thran Physician (sac engine + draw)
+//   - Yawgmoth, Thran Physician (parsed abilities; handler removed, #1372)
 //   - Gilded Drake (control-swap creature)
 //   - Survival of the Fittest (creature tutor, repeatable)
 // ============================================================================
@@ -830,7 +830,7 @@ func dauthiVoidwalkerActivate(gs *gameengine.GameState, src *gameengine.Permanen
 }
 
 // ---------------------------------------------------------------------------
-// Yawgmoth, Thran Physician — moved to yawgmoth_thran_physician.go.
+// Yawgmoth, Thran Physician — no handler: his parsed abilities run as printed (#1372).
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
