@@ -157,6 +157,9 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 		}
 		if perm.IsCreature() {
 			gs.TurnDeaths++
+			if !perm.IsToken() {
+				gs.TurnNontokenDeaths++
+			}
 			gs.Flags["creature_died_this_turn"]++ // mirror for named-var scaling
 		}
 		gs.Flags["permanents_to_graveyard_this_turn"]++
@@ -359,6 +362,9 @@ func sacrificePermanentImpl(gs *GameState, perm *Permanent, source *Permanent, r
 		if destZone == "graveyard" && perm.IsCreature() {
 			gs.Seats[perm.Controller].Turn.CreaturesDied++
 			gs.TurnDeaths++
+			if !perm.IsToken() {
+				gs.TurnNontokenDeaths++
+			}
 			if gs.Flags == nil {
 				gs.Flags = map[string]int{}
 			}

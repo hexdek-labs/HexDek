@@ -296,6 +296,7 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 		turnTalliesStamp:           gs.turnTalliesStamp,
 		LastTurnSpells:             gs.LastTurnSpells,
 		TurnDeaths:                 gs.TurnDeaths,
+		TurnNontokenDeaths:         gs.TurnNontokenDeaths,
 		DayNight:                   gs.DayNight,
 	}
 

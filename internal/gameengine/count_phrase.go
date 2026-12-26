@@ -107,6 +107,10 @@ func evalCountPhrase(gs *GameState, src *Permanent, phrase string) (int, bool) {
 		return gs.Seats[seat].Flags["experience_counters"], true
 	case "creature that died this turn", "creatures that died this turn":
 		return gs.TurnDeaths, true
+	case "nontoken creature that died this turn", "nontoken creatures that died this turn":
+		// Rise of the Dread Marn (tape r11 g1003/g1004): unread, the
+		// count fell to the 1-token default with no creature dead.
+		return gs.TurnNontokenDeaths, true
 	case "token you created this turn", "tokens you created this turn",
 		"token you've created this turn", "tokens you've created this turn":
 		// Thalisse, Reverent Medium (tape r10 g902): unrecognised, the
