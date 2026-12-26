@@ -875,8 +875,18 @@ func applyLayer(gs *GameState, perm *Permanent, chars *Characteristics, layer in
 	// Same shape as r152's DependencyOrder matrix, one function up, in the
 	// file r152 was already editing.
 	var candidates []*ContinuousEffect
+	// A permanent that became a copy of something else has lost its own
+	// static abilities (copy_pauses_statics.go). nil when no copy effect
+	// is live, so the common path pays one scan.
+	var pauses map[*Permanent]copyPause
+	if layer != LayerCopy {
+		pauses = activeCopyPauses(gs)
+	}
 	for _, ce := range gs.ContinuousEffects {
 		if ce == nil {
+			continue
+		}
+		if pausedByCopy(ce, pauses) {
 			continue
 		}
 		// CR §702.26a — a phased-out permanent's static abilities don't
