@@ -161,6 +161,11 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 			return
 		}
 	}
+	// Graveyard-only return triggers (Genesis, Nether Spirit, Squee).
+	fireGraveyardPhaseTriggers(gs, step)
+	if gs.CheckEnd() {
+		return
+	}
 
 	// Also dispatch per-card OnTrigger handlers for the phase/step. AST-
 	// parsed triggers above are pushed via PushTriggeredAbility; per-card
