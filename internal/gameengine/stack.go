@@ -1234,6 +1234,9 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	if counterTargetsAnnounced {
 		markCreatureCounterTargets(item)
 	}
+	// CR 601.2b / 700.2a — a modal text spell (Cryptic Command) chooses
+	// its modes now, before it goes on the stack (modal_cast_choice.go).
+	stampModalCastChoice(gs, seatIdx, card, item)
 	pushStackItem(gs, item, false)
 	if counterTargetsAnnounced {
 		for _, target := range item.Targets {
