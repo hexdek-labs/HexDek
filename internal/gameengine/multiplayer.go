@@ -1206,6 +1206,12 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 	if living >= 2 {
 		emptyLeaverZones(gs, seatIdx)
 	}
+	// The leaver's cards left the game, wherever they were exiled from.
+	// A surviving "exile until ~ leaves" source (Oblivion Ring, Banisher
+	// Priest, Hostage Taker) no longer tracks them: drop them from its
+	// LinkedExile / ExiledByMe, or ExileLinkageIntegrity reports the
+	// source claiming a card that is in no exile (#1718 regression).
+	unlinkLeaverOwnedExiles(gs, seatIdx)
 
 	// Phase F backstop — orphan sweep AFTER all explicit cleanup steps.
 	// Catches any remaining minted-but-absent InstanceID created during
@@ -1488,4 +1494,44 @@ func ValidatePartnerPair(cards []*Card) error {
 func partnerNameMatch(partnerWith, candidate string) bool {
 	return strings.EqualFold(strings.TrimSpace(partnerWith),
 		strings.TrimSpace(candidate))
+}
+
+// unlinkLeaverOwnedExiles removes cards owned by the departed seat from
+// every remaining permanent's linked-exile bookkeeping (CR 800.4a: those
+// cards left the game, so no "until ~ leaves" effect can return them).
+func unlinkLeaverOwnedExiles(gs *GameState, seatIdx int) {
+	ownedByLeaver := func(id string) bool {
+		if gs.MintedInstanceIDOwners == nil {
+			return false
+		}
+		o, ok := gs.MintedInstanceIDOwners[id]
+		return ok && o == seatIdx
+	}
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, p := range s.Battlefield {
+			if p == nil || (len(p.LinkedExile) == 0 && len(p.ExiledByMe) == 0) {
+				continue
+			}
+			kept := p.LinkedExile[:0]
+			for _, c := range p.LinkedExile {
+				if c != nil && c.Owner == seatIdx {
+					c.ExiledByTimestamp = 0
+					continue
+				}
+				kept = append(kept, c)
+			}
+			p.LinkedExile = kept
+			ids := p.ExiledByMe[:0]
+			for _, id := range p.ExiledByMe {
+				if ownedByLeaver(id) {
+					continue
+				}
+				ids = append(ids, id)
+			}
+			p.ExiledByMe = ids
+		}
+	}
 }
