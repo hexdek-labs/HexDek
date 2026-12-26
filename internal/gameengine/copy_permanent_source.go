@@ -54,6 +54,13 @@ func copyPermanentSource(gs *GameState, src *Permanent, e *gameast.CopyPermanent
 		return nil, true
 	case "this", "thing", "self", "~":
 		return live(src), true
+	case "the":
+		// "a copy of the exiled card" / "the chosen card" (Soul Foundry,
+		// Prototype Portal, Dollhouse of Horrors, Tawnos, Who's That
+		// Praetor?) names a card, never a permanent: copy_card_token.go
+		// resolves it, and with no such card nothing is copied (the
+		// any-creature fallback below copied a random creature).
+		return nil, true
 	case "enchanted", "equipped":
 		if src != nil {
 			return live(src.AttachedTo), true

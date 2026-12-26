@@ -101,7 +101,7 @@ func leafPhase9(spec BoardSpec, eff gameast.Effect, d *Delta) (bool, bool) {
 		// clause moved (Anikthea's exiled enchantment). The scaffold
 		// stages neither, so the engine correctly copies nothing; which
 		// object "that" binds to is not something this band models.
-		if normBase(e.Target.Base) == "that" {
+		if b := normBase(e.Target.Base); b == "that" || b == "the" {
 			return true, false
 		}
 		// The engine copies a non-source battlefield creature; with none
