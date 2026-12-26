@@ -491,8 +491,19 @@ func mintTokens(gs *gameengine.GameState, seat, count int, src *gameengine.Perma
 	if gs == nil || seat < 0 || seat >= len(gs.Seats) || mk == nil {
 		return nil
 	}
-	return gameengine.CreateDoubledTokens(gs, seat, count, src, func() *gameengine.Permanent {
-		c := mk()
+	// Build the first token now so the replacement chain knows whether it
+	// is a creature token (Ojer Taq triples creature tokens only).
+	first := mk()
+	kind := gameengine.TokenKindNoncreature
+	if first != nil && cardHasType(first, "creature") {
+		kind = gameengine.TokenKindCreature
+	}
+	out := gameengine.CreateDoubledTokensKind(gs, seat, count, src, kind, func() *gameengine.Permanent {
+		c := first
+		first = nil
+		if c == nil {
+			c = mk()
+		}
 		if c == nil {
 			return nil
 		}
@@ -506,6 +517,12 @@ func mintTokens(gs *gameengine.GameState, seat, count int, src *gameengine.Perma
 		}
 		return p
 	})
+	// The probe card was never used (the event was cancelled or replaced
+	// down to zero): retire any InstanceID its builder minted.
+	if first != nil && first.InstanceID != "" {
+		gameengine.MarkInstanceIDCeased(gs, first.InstanceID)
+	}
+	return out
 }
 
 // cardCMC reads the card's mana value. Prefers an explicit "cmc:N"

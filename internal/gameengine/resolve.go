@@ -3180,7 +3180,13 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 	}
 	// §614: would_create_token replacement chain.
 	baseCount := count
-	if modified, cancelled := FireCreateTokenEvent(gs, controller, count, src); cancelled {
+	tokKind := TokenKindNoncreature
+	for _, t := range types {
+		if strings.EqualFold(t, "creature") {
+			tokKind = TokenKindCreature
+		}
+	}
+	if modified, cancelled := FireCreateTokenEventKind(gs, controller, count, src, tokKind); cancelled {
 		count = 0
 	} else if modified > 0 {
 		count = modified
@@ -3398,7 +3404,11 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 		return
 	}
 	baseCount := count
-	if modified, cancelled := FireCreateTokenEvent(gs, controller, count, src); cancelled {
+	copyKind := TokenKindNoncreature
+	if copySource.IsCreature() {
+		copyKind = TokenKindCreature
+	}
+	if modified, cancelled := FireCreateTokenEventKind(gs, controller, count, src, copyKind); cancelled {
 		count = 0
 	} else if modified > 0 {
 		count = modified

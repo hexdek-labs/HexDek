@@ -20,50 +20,11 @@ import "github.com/hexdek/hexdek/internal/gameengine"
 //   tokens plus that many 1/1 green Squirrel creature tokens are created
 //   instead.
 //
-// Implementation: fires on "token_created" for the controller's seat.
-// Creates N squirrel tokens where N = the count from the triggering event.
-// The re-entrancy guard in resolve.go/tokens.go ensures the squirrels
-// themselves do not trigger another round of Chatterfang.
-func registerChatterfang(r *Registry) {
-	r.OnTrigger("Chatterfang, Squirrel General", "token_created", chatterfangTrigger)
-}
-
-func chatterfangTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
-		return
-	}
-	seat := perm.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	// Only triggers on tokens YOU create.
-	controllerSeat, _ := ctx["controller_seat"].(int)
-	if controllerSeat != seat {
-		return
-	}
-
-	count, _ := ctx["count"].(int)
-	if count <= 0 {
-		return
-	}
-
-	// Avoid creating squirrels from our own squirrel creation (belt-and-
-	// suspenders on top of the engine-level in_token_trigger guard).
-	if src, ok := ctx["source"].(string); ok && src == "Squirrel" {
-		return
-	}
-
-	// Create N 1/1 green Squirrel creature tokens.
-	for i := 0; i < count; i++ {
-		gameengine.CreateCreatureToken(gs, seat, "Squirrel", []string{"creature", "squirrel"}, 1, 1)
-	}
-
-	emit(gs, "chatterfang_trigger", "Chatterfang, Squirrel General", map[string]interface{}{
-		"seat":     seat,
-		"squirrels": count,
-	})
-}
+// A replacement effect (CR 614.1a), applied by the engine inside the
+// would_create_token event (token_replacements.go): the Squirrels are
+// created with the tokens, in the same event. It used to be a
+// token_created trigger that made the Squirrels later, on the stack.
+func registerChatterfang(r *Registry) {}
 
 // --- Pitiless Plunderer ---
 //

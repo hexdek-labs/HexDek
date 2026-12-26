@@ -564,6 +564,23 @@ func FirePutCounterEvent(gs *GameState, target *Permanent, counterType string, c
 // FireCreateTokenEvent builds and dispatches a would_create_token event.
 // Returns the modified count (Doubling Season doubles to 2x).
 func FireCreateTokenEvent(gs *GameState, seat, count int, src *Permanent) (int, bool) {
+	return FireCreateTokenEventKind(gs, seat, count, src, TokenKindUnknown)
+}
+
+// TokenKind says whether the tokens an event would create are creature
+// tokens, for replacements that care (Ojer Taq: "creature tokens").
+type TokenKind int8
+
+const (
+	TokenKindUnknown TokenKind = iota
+	TokenKindCreature
+	TokenKindNoncreature
+)
+
+// FireCreateTokenEventKind is FireCreateTokenEvent with the tokens' kind
+// known to the caller. After the chain it creates Chatterfang's extra
+// Squirrels (token_replacements.go).
+func FireCreateTokenEventKind(gs *GameState, seat, count int, src *Permanent, kind TokenKind) (int, bool) {
 	// CR §800.4a: a player who has left the game is no longer in the game,
 	// so an effect that would create a token under their control does
 	// nothing. Cancel at this formation chokepoint (covers resolveCreateToken,
@@ -581,7 +598,11 @@ func FireCreateTokenEvent(gs *GameState, seat, count int, src *Permanent) (int, 
 	ev.TargetSeat = seat
 	ev.Source = src
 	ev.SetCount(count)
+	ev.Payload["token_kind"] = int(kind)
 	FireEvent(gs, ev)
+	if !ev.Cancelled && ev.Count() > 0 {
+		createChatterfangSquirrels(gs, seat, ev.Count(), kind)
+	}
 	// Phase 5 audit trail — stash the chain on gs.Flags-style sidecar so
 	// resolveCreateToken can fold it into the TokenMintEvent without
 	// changing FireCreateTokenEvent's return signature (which would
@@ -1265,6 +1286,10 @@ func RegisterReplacementsForPermanent(gs *GameState, p *Permanent) {
 		RegisterNotionThiefReplacement(gs, p)
 	case "Dauthi Voidwalker":
 		RegisterDauthiVoidwalker(gs, p)
+	}
+	// Ojer Taq, Deepest Foundation (a DFC; matched by its text, not name).
+	if permStaticSays(p, ojerTaqText) {
+		RegisterOjerTaq(gs, p)
 	}
 }
 
