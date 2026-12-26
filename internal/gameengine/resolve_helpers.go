@@ -3959,20 +3959,35 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		})
 
 	// -----------------------------------------------------------------
-	// return_effect (11) — return a card to hand. Dispatch to the
-	// Bounce effect resolver.
+	// return_effect — "return ..." text the exporter could not type.
+	// Only a return of a permanent to its owner's hand is a bounce;
+	// most of these rows return a card to the BATTLEFIELD ("return this
+	// card to the battlefield", Ichorid / Tenacious Dead / Purgatory) or
+	// from a graveyard, and the untargeted default bounce used to throw
+	// an unrelated creature back to hand for every one of them.
 	// -----------------------------------------------------------------
 	case "return_effect":
-		if resolveBouncePowerOverHand(gs, src, modArgString(e.Args, 0)) {
+		reText := modArgString(e.Args, 0)
+		if resolveBouncePowerOverHand(gs, src, reText) {
 			return
 		}
-		ResolveEffect(gs, src, &gameast.Bounce{})
+		reLow := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(reText)), ".")
+		reResolved := true
+		switch {
+		case returnSelfToHandRE.MatchString(reLow):
+			ResolveEffect(gs, src, &gameast.Bounce{Target: gameast.Filter{Base: "self"}})
+		case returnIsPermanentToHand(reLow):
+			ResolveEffect(gs, src, &gameast.Bounce{})
+		default:
+			reResolved = reLow != "" && resolveResidualByText(gs, src, reLow)
+		}
 		gs.LogEvent(Event{
 			Kind:   "return_effect",
 			Seat:   controllerSeat(src),
 			Source: sourceName(src),
 			Details: map[string]interface{}{
-				"args": e.Args,
+				"args":     e.Args,
+				"resolved": reResolved,
 			},
 		})
 
