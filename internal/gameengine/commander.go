@@ -235,6 +235,13 @@ func registerCommanderZoneReplacement(gs *GameState, ownerSeat int, commanderNam
 			if ev.Payload["owner_seat"] != ownerSeat {
 				return false
 			}
+			// The redirect is the owner's option ("may"). A commander
+			// leaving the command zone for its owner's hand (Command
+			// Beacon) is the owner's own choice; sending it back would
+			// make the effect do nothing (tape r10 g904).
+			if ev.String("from_zone") == "command_zone" {
+				return false
+			}
 			to := ev.String("to_zone")
 			return to == "hand" || to == "library" ||
 				to == "library_top" || to == "library_bottom"
