@@ -172,8 +172,7 @@ func lluwenCreatePestToken(gs *gameengine.GameState, src *gameengine.Permanent) 
 		Types:         []string{"creature", "token", "pest"},
 		Colors:        []string{"B", "G"},
 	}
-	perm := enterBattlefieldWithETB(gs, src.Controller, token, false)
-	if perm != nil {
+	for _, perm := range mintTokens(gs, src.Controller, 1, src, false, func() *gameengine.Card { return token.DeepCopy() }) {
 		if perm.Flags == nil {
 			perm.Flags = map[string]int{}
 		}

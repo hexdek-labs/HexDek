@@ -41,8 +41,7 @@ func hermesNoncreatureCast(gs *gameengine.GameState, perm *gameengine.Permanent,
 		Colors:        []string{"U"},
 		TypeLine:      "Token Creature — Bird",
 	}
-	tok := enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	if tok != nil {
+	for _, tok := range mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() }) {
 		if tok.Flags == nil {
 			tok.Flags = map[string]int{}
 		}

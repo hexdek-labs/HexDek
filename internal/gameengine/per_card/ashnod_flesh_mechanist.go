@@ -95,12 +95,7 @@ func ashnodFleshMechanistActivate(gs *gameengine.GameState, src *gameengine.Perm
 		BasePower:     3,
 		BaseToughness: 3,
 	}
-	tok := enterBattlefieldWithETB(gs, seat, tokenCard, true)
-	if tok != nil {
-		// Tokens enter without summoning sickness only when oracle says so;
-		// here it enters tapped, so block-decision parity is unaffected
-		// either way. Keep summoning sickness consistent with default.
-	}
+	mintTokens(gs, seat, 1, src, true, func() *gameengine.Card { return tokenCard.DeepCopy() })
 
 	gs.LogEvent(gameengine.Event{
 		Kind:   "create_token",

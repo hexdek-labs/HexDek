@@ -62,8 +62,7 @@ func jensonCarthalionSpellCast(gs *gameengine.GameState, perm *gameengine.Perman
 		Colors:        []string{"W"},
 		TypeLine:      "Token Creature — Angel",
 	}
-	tok := enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	if tok != nil {
+	for _, tok := range mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() }) {
 		if tok.Flags == nil {
 			tok.Flags = map[string]int{}
 		}

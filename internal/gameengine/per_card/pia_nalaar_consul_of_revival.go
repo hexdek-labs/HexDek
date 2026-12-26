@@ -66,8 +66,7 @@ func piaNalaarOnDies(gs *gameengine.GameState, perm *gameengine.Permanent, ctx m
 		BasePower:     1,
 		BaseToughness: 1,
 	}
-	tp := enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	if tp != nil {
+	for _, tp := range mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() }) {
 		tp.Tapped = true
 	}
 	gs.LogEvent(gameengine.Event{

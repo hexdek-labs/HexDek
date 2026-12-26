@@ -76,7 +76,7 @@ func magnusTheRedCombatDamage(gs *gameengine.GameState, perm *gameengine.Permane
 		Colors:        []string{"R"},
 		TypeLine:      "Token Creature — Spawn",
 	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() })
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":  perm.Controller,

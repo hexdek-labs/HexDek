@@ -595,3 +595,12 @@ func activatedOrdinal(src *gameengine.Permanent, astIdx int) int {
 	}
 	return n
 }
+
+// firstToken returns the first permanent mintTokens created (nil when the
+// token was replaced away), for handlers that set up the token they made.
+func firstToken(ps []*gameengine.Permanent) *gameengine.Permanent {
+	if len(ps) == 0 {
+		return nil
+	}
+	return ps[0]
+}

@@ -136,7 +136,7 @@ func kujaEndStepSpawnAndCheckTransform(gs *gameengine.GameState, perm *gameengin
 		Colors:        []string{"B"},
 		TypeLine:      "Token Creature — Wizard",
 	}
-	enterBattlefieldWithETB(gs, perm.Controller, wiz, true)
+	mintTokens(gs, perm.Controller, 1, perm, true, func() *gameengine.Card { return wiz.DeepCopy() })
 	// Mark the token so a future per-token trigger handler can grant it
 	// the "noncreature spell → 1 damage to each opp" trigger.
 	for _, p := range seat.Battlefield {
