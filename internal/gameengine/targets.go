@@ -1029,6 +1029,23 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 			if !p.IsToken() {
 				return false
 			}
+		case "multicolored", "monocolored":
+			// "target multicolored creature" (Psychotic Fury; tape r10
+			// g905 gave double strike to a mono-blue Urza).
+			n := 0
+			if p.Card != nil {
+				seen := map[string]bool{}
+				for _, c := range p.Card.Colors {
+					c = strings.ToUpper(strings.TrimSpace(c))
+					if c != "" && c != "C" && !seen[c] {
+						seen[c] = true
+						n++
+					}
+				}
+			}
+			if (exLow == "multicolored") != (n >= 2) || (exLow == "monocolored" && n != 1) {
+				return false
+			}
 		case "nonbasic", "non-basic":
 			if hasType(p, "basic") {
 				return false
