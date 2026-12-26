@@ -2086,8 +2086,8 @@ func PriorityRound(gs *GameState) {
 				details := map[string]interface{}{
 					"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
 					"printed_mana_cost": resp.Card.ManaCostString,
-					"funding_enabled": ResponseManaFundingEnabled,
-					"target_stack_id": top.ID,
+					"funding_enabled":   ResponseManaFundingEnabled,
+					"target_stack_id":   top.ID,
 				}
 				manaTrace.addDetails(details)
 				gs.LogEvent(Event{Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(), Details: details})
@@ -2684,7 +2684,7 @@ func ResolveStackTop(gs *GameState) {
 		// nothing (r63 PROGRESSION dimension).
 		if item.CostMeta != nil {
 			if ii, ok := item.CostMeta["intervening_if"].(*gameast.Condition); ok && ii != nil {
-				if !evalCondition(gs, item.Source, ii) {
+				if !evalInterveningIfOnStack(gs, item, ii) {
 					gs.LogEvent(Event{
 						Kind: "trigger_fizzled", Seat: item.Controller, Target: -1,
 						Source: name,
