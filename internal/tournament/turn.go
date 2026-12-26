@@ -1914,7 +1914,13 @@ func tryPlayLand(gs *gameengine.GameState, seatIdx int) bool {
 	// site only handled the forward case (gated by MDFCBackFaceIsLand)
 	// and 339 reverse-MDFC violations leaked through to Feynman's
 	// permanent_types invariant.
-	gameengine.EnsureBattlefieldFrontFace(chosen)
+	// CR 712.12: a land/land modal DFC (the Pathways) is played with the
+	// land face its player chooses; only that face's abilities come along.
+	if gameengine.ModalLandFaces(chosen) && gameengine.ChooseModalLandFace(gs, seatIdx, chosen) == 0 {
+		gameengine.UseModalFrontLandFace(chosen)
+	} else {
+		gameengine.EnsureBattlefieldFrontFace(chosen)
+	}
 
 	if !containsType(chosen.Types, "land") {
 		chosen.Types = append(chosen.Types, "land")

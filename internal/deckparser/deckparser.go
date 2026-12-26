@@ -51,8 +51,9 @@ type CardMeta struct {
 	BackFaceTypeLine string
 	BackFaceTypes    []string
 
-	// Transforming double-faced cards (layout transform / flip): both
-	// faces from oracle-cards.json, for splitting the merged AST (#1305).
+	// Transforming and modal double-faced cards (layout transform / flip /
+	// modal_dfc): both faces from oracle-cards.json, for splitting the
+	// merged AST (#1305).
 	// Populated by SupplementWithOracleJSON.
 	Layout    string
 	FaceMetas []FaceMeta
@@ -205,8 +206,8 @@ func (m *MetaDB) SupplementWithOracleJSON(path string) error {
 			cm.BackFaceTypeLine = bf.TypeLine
 			cm.BackFaceTypes = parseTypes(bf.TypeLine)
 		}
-		// #1305 — both faces of a transforming double-faced card.
-		if (e.Layout == "transform" || e.Layout == "flip") && len(e.CardFaces) == 2 && len(cm.FaceMetas) == 0 {
+		// #1305 — both faces of a transforming or modal double-faced card.
+		if (e.Layout == "transform" || e.Layout == "flip" || e.Layout == "modal_dfc") && len(e.CardFaces) == 2 && len(cm.FaceMetas) == 0 {
 			cm.Layout = e.Layout
 			for _, f := range e.CardFaces {
 				fm := FaceMeta{Name: f.Name, TypeLine: f.TypeLine, OracleText: f.OracleText,
@@ -1691,6 +1692,17 @@ func AttachTransformFaces(c *gameengine.Card, md *CardMeta) {
 		}
 	}
 	faces[0].AST, faces[1].AST = front, back
+	if md.Layout == "modal_dfc" {
+		// #1305 — a modal DFC keeps its merged AST and combined type line
+		// while it is in a hand, library or graveyard: the land-play and
+		// cast-face code read both faces from there. Only a permanent has
+		// just the face that's up (CR 712.8f); gameengine applies it on
+		// entering the battlefield (ApplyModalBattlefieldFace).
+		c.Faces = faces
+		c.FaceLayout = md.Layout
+		c.ModalMergedAST = c.AST
+		return
+	}
 	// #1322: the AST dataset's mana_cost is "" for a transforming DFC (the
 	// cost lives on the faces), so devotion and every colour-aware cost
 	// check saw no cost at all (Xenagos counted 4 devotion on a board of

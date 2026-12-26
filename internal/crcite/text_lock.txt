@@ -857,6 +857,7 @@
 712.1	5a8191ef7e31	A double-faced card has a Magic card face on one side and either a Magic card face or half of an oversized card face on the other. (It does not have a Magic card back.) There are three kinds of double-faced cards: nonmodal double-faced cards (previously called “transforming double-faced cards”), modal double-faced cards, and meld cards.
 712.10	901f469fc277	If a spell or ability instructs a player to transform or convert a permanent, and the face that permanent would transform or convert into is an instant or sorcery card face, or is a double-faced token that was created with an instant or sorcery face, nothing happens.
 712.11	e968648390a7	A double-faced spell is cast with its front face up by default. See rule 601, “Casting Spells.”
+712.12	aac57f8663ee	A player playing a modal double-faced card or a copy of a modal double-faced card as a land chooses one of its faces that’s a land before putting it onto the battlefield. It enters the battlefield with that face up. See rule 305, “Lands.”
 712.13	7d277c92c4b6	By default, a resolving double-faced spell that becomes a permanent is put onto the battlefield with the same face up that was face up on the stack.
 712.14	070f4d1aef87	A double-faced card put onto the battlefield from a zone other than the stack enters the battlefield with its front face up by default.
 712.14a	f03205a8684b	A double-faced card put onto the battlefield from a zone other than the stack enters the battlefield with its front face up by default.
@@ -868,6 +869,7 @@
 712.8	545833e97468	Each face of a double-faced card that isn’t a meld card has its own set of characteristics. The front face of each meld card and the combined face formed by a meld pair each has its own set of characteristics.
 712.8a	408d69654738	Each face of a double-faced card that isn’t a meld card has its own set of characteristics. The front face of each meld card and the combined face formed by a meld pair each has its own set of characteristics.
 712.8e	d4c22e411852	Each face of a double-faced card that isn’t a meld card has its own set of characteristics. The front face of each meld card and the combined face formed by a meld pair each has its own set of characteristics.
+712.8f	87bc1be5ee2d	Each face of a double-faced card that isn’t a meld card has its own set of characteristics. The front face of each meld card and the combined face formed by a meld pair each has its own set of characteristics.
 714.2	55036c84e6a0	A chapter symbol is a keyword ability that represents a triggered ability referred to as a chapter ability.
 714.2b	d4f810a9cd67	A chapter symbol is a keyword ability that represents a triggered ability referred to as a chapter ability.
 714.2c	fb446a389634	A chapter symbol is a keyword ability that represents a triggered ability referred to as a chapter ability.

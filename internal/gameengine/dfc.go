@@ -515,6 +515,7 @@ func SwapToBackFace(c *Card) bool {
 		c.CMC = c.BackFaceCMC
 	}
 	c.CastingBackFace = false
+	applyModalFaceAST(c, 1) // #1305: only the back face's abilities
 	return true
 }
 
@@ -791,6 +792,7 @@ func EnsureBattlefieldFrontFace(c *Card) {
 	EnsureMDFCBackFaceForBattlefield(c)
 	StripAdventureHalfTypes(c)
 	StripToBackHalfTypes(c)
+	ApplyModalBattlefieldFace(c)
 }
 
 // reregisterFaceStatics drops p's static (durationless / permanent) layer
