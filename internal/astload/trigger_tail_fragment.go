@@ -24,8 +24,8 @@ import (
 // (gameengine/residual_that_player_step.go reads the "that player" shapes).
 // The step itself is read off the raw clause by the phase dispatcher. An
 // effect led by an intervening "if" ("if that player has no cards in hand,
-// ...") is left as it was: the trigger-time check (CR 603.4) runs before
-// "that player" is bound, so it cannot be evaluated correctly yet.
+// ...") is rewritten too: gameengine/residual_that_player_step_if.go
+// evaluates the condition for the bound player as the trigger resolves.
 
 func postProcessTriggerTailFragment(card *gameast.CardAST) {
 	if card == nil {
@@ -43,9 +43,6 @@ func postProcessTriggerTailFragment(card *gameast.CardAST) {
 		frag, _ := me.Args[0].(string)
 		body := triggerTailFragmentBody(frag)
 		if body == "" {
-			continue
-		}
-		if strings.HasPrefix(body, "if ") {
 			continue
 		}
 		t.Effect = &gameast.ModificationEffect{ModKind: "parsed_tail", Args: []interface{}{body}}

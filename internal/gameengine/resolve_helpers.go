@@ -5490,6 +5490,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveSacrificeLandsSearchResidual(gs, src, raw) {
 		return true
 	}
+	// "if that player has no cards in hand, they lose 2 life"
+	// (residual_that_player_step_if.go).
+	if resolveThatPlayerStepIfResidual(gs, src, raw) {
+		return true
+	}
 	if resolveThatPlayerStepResidual(gs, src, raw) {
 		return true
 	}
