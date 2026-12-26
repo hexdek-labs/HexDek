@@ -1276,14 +1276,14 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// legal target exists (Targets stays empty; the r61 PR-3 lazy fizzle
 	// gate applies unchanged).
 	if !counterTargetsAnnounced && len(item.Targets) == 0 && item.Effect != nil && altCostMeta["overloaded"] == nil {
-		if f, ok := announceTargetFilter(item); ok {
+		if f, eff, ok := announceSpellTargetSpec(item); ok {
 			announceSrc := &Permanent{
 				Card:       card,
 				Controller: seatIdx,
 				Owner:      card.Owner,
 				Flags:      map[string]int{},
 			}
-			item.Targets = AnnounceTargetsForEffect(gs, announceSrc, seatIdx, f, item.Effect)
+			item.Targets = AnnounceTargetsForEffect(gs, announceSrc, seatIdx, f, eff)
 		}
 	}
 
