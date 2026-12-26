@@ -52,6 +52,14 @@ func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful b
 		if ep := resolvingTriggerEventPerm(gs); ep != nil && IsEffectivelyOnBattlefield(gs, ep) {
 			return []Target{{Kind: TargetKindPermanent, Permanent: ep, Seat: ep.Controller}}
 		}
+		// An entering-creature observer ("whenever another creature you
+		// control enters, put a +1/+1 counter on it") records the entering
+		// permanent as an object-only event, with no seat or amount, so the
+		// check above skipped it and "it" fell back to the source: Surrak
+		// and Goreclaw countered himself, Marauding Raptor shot itself.
+		if ep := eventObjectOther(gs, src); ep != nil && IsEffectivelyOnBattlefield(gs, ep) {
+			return []Target{{Kind: TargetKindPermanent, Permanent: ep, Seat: ep.Controller}}
+		}
 		// A death observer's "it" / "that creature" is the creature that
 		// died. Once it has left the battlefield the pronoun names no
 		// permanent; it never means the observer itself (Patron of the
