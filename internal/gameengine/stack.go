@@ -944,6 +944,20 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		return &CastError{Reason: "cannot_pay_additional_cost"}
 	}
 
+	// CR 702.172 — Spree: choose one or more modes, each adding its cost
+	// (spree.go). No affordable mode with something to do: can't be cast.
+	var spreeChosen []int
+	var spreeTargets map[int]*Permanent
+	if modes := SpreeModes(card); len(modes) > 0 {
+		var extra int
+		spreeChosen, extra, spreeTargets = chooseSpreeModes(gs, seatIdx, card, modes, EnsureTypedPool(seat).Total()-baseCost)
+		if len(spreeChosen) == 0 {
+			seat.Hand = append(seat.Hand, card)
+			return &CastError{Reason: "spree_no_mode"}
+		}
+		baseCost += extra
+	}
+
 	// §107.3: if the mana cost contains X, the Hat announces X.
 	if ManaCostContainsX(card) {
 		xPool := EnsureTypedPool(seat)
@@ -1173,6 +1187,13 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// the same value. Only the card carries a kicker keyword stamps a result.
 	if HasKickerKeyword(card) {
 		StampKickResult(item, kickCount)
+	}
+	if len(spreeChosen) > 0 {
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta["spree_modes"] = spreeChosen
+		item.CostMeta["spree_targets"] = spreeTargets
 	}
 	// PR-5 cost-mechanic family — stamp the cast-time optional/alternative/
 	// additional-cost decisions chosen above onto the canonical CostMeta keys
@@ -2959,6 +2980,10 @@ func ResolveStackTop(gs *GameState) {
 	// Used by Doomsday / Demonic Consultation / Tainted Pact, whose
 	// oracle text doesn't fit the general AST.
 	snowflakeFired := InvokeResolveHook(gs, item)
+	// Spree: only the chosen modes resolve (spree.go).
+	if snowflakeFired == 0 && resolveSpreeSpell(gs, item) {
+		snowflakeFired = 1
+	}
 
 	// Resolve the effect if present. CR §608.2c.
 	if item.Effect != nil && snowflakeFired == 0 {
