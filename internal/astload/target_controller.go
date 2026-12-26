@@ -24,6 +24,9 @@ var (
 	targetYouRE       = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) you control\b`)
 	targetOpponentRE  = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) an opponent controls\b`)
 	targetDontCtrlRE  = regexp.MustCompile(`you don't control|you do not control`)
+	// "destroy target artifact you don't control" (Vandalblast; tape r10
+	// g905): an opponent's permanent in free-for-all multiplayer.
+	targetDontRE = regexp.MustCompile(`\btarget ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) you (?:don't|do not) control\b`)
 	// #1292 (Master of Diversion): "tap target creature defending player
 	// controls" — an opponent's creature, and specifically the defending
 	// player's (the engine narrows "defending_player" to the attacked seat).
@@ -66,7 +69,11 @@ func targetedFilters(v reflect.Value, out *[]*gameast.Filter, depth int) {
 
 func recoverTargetController(raw string, root interface{}) {
 	r := strings.ToLower(raw)
-	if r == "" || len(targetWordRE.FindAllString(r, -1)) != 1 || targetDontCtrlRE.MatchString(r) {
+	if r == "" || len(targetWordRE.FindAllString(r, -1)) != 1 {
+		return
+	}
+	if targetDontCtrlRE.MatchString(r) {
+		recoverTargetDontControl(r, root)
 		return
 	}
 	you := targetYouRE.FindStringSubmatch(r)
@@ -144,4 +151,29 @@ func postProcessTargetController(card *gameast.CardAST) {
 	for _, f := range card.Faces {
 		postProcessTargetController(f)
 	}
+}
+
+// recoverTargetDontControl: the ability names exactly one target, worded
+// "target <noun> you don't control", and carries exactly one targeted
+// filter with no controller scope. "You don't control" is "an opponent
+// controls" in a free-for-all game.
+func recoverTargetDontControl(r string, root interface{}) {
+	m := targetDontRE.FindStringSubmatch(r)
+	if m == nil || len(targetDontCtrlRE.FindAllString(r, -1)) != 1 {
+		return
+	}
+	for _, w := range strings.Fields(m[1]) {
+		switch w {
+		case "equal", "number", "each", "where", "with", "as", "to", "from", "among",
+			"for", "that", "this", "if", "the", "a", "an", "of", "player", "opponent",
+			"and":
+			return
+		}
+	}
+	var fs []*gameast.Filter
+	targetedFilters(reflect.ValueOf(root), &fs, 0)
+	if len(fs) != 1 || fs[0].YouControl || fs[0].OpponentControls {
+		return
+	}
+	fs[0].OpponentControls = true
 }
