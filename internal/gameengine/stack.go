@@ -1321,17 +1321,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 	queueAnnouncedCrime(gs, item)
-	// "Whenever <permanent> becomes the target of a spell" (King of the
-	// Oathbreakers): one event per targeted permanent, once the spell's
-	// targets are announced.
-	for _, t := range item.Targets {
-		if t.Kind == TargetKindPermanent && t.Permanent != nil {
-			FireCardTrigger(gs, "permanent_targeted_by_spell", map[string]interface{}{
-				"perm": t.Permanent, "controller_seat": t.Permanent.Controller,
-				"caster_seat": seatIdx, "card": card,
-			})
-		}
-	}
+	fireTargetedBySpell(gs, seatIdx, card, item.Targets)
 
 	// Ride-along legality validator: the announcement is complete — the
 	// spell is on the stack with its targets and CostMeta stamped, and
@@ -4470,4 +4460,21 @@ func cardTargetInGraveyard(gs *GameState, controller int, f gameast.Filter) bool
 		}
 	}
 	return false
+}
+
+// fireTargetedBySpell: "Whenever <permanent> becomes the target of a
+// spell" (King of the Oathbreakers): one event per targeted permanent,
+// once a spell's targets are announced. Every cast path calls it: a spell
+// cast from exile or a graveyard (rebound, flashback, impulse grants)
+// targets just the same (tape r12 g1102 #1257: a rebound Distortion
+// Strike on King of the Oathbreakers did not phase it out).
+func fireTargetedBySpell(gs *GameState, seatIdx int, card *Card, targets []Target) {
+	for _, t := range targets {
+		if t.Kind == TargetKindPermanent && t.Permanent != nil {
+			FireCardTrigger(gs, "permanent_targeted_by_spell", map[string]interface{}{
+				"perm": t.Permanent, "controller_seat": t.Permanent.Controller,
+				"caster_seat": seatIdx, "card": card,
+			})
+		}
+	}
 }

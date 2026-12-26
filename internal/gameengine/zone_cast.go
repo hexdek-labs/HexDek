@@ -493,6 +493,8 @@ func CastFromZone(
 	stampManaSpent(item, manaSpentSince(zoneSpendBefore, seat))
 	item.CostMeta["zone_cast_keyword"] = perm.Keyword
 	PushStackItem(gs, item)
+	// "Becomes the target of a spell" triggers (King of the Oathbreakers).
+	fireTargetedBySpell(gs, seatIdx, card, item.Targets)
 	// #1329 — cast triggers fire with the spell already on the stack.
 	fireCastTriggersFromZone(gs, seatIdx, card, zone)
 	FireCastTriggerObservers(gs, card, seatIdx, false)
