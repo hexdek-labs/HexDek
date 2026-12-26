@@ -76,13 +76,46 @@ type deathRawSpec struct {
 	nontoken      bool   // "a nontoken creature you control dies"
 	opponentOnly  bool   // "a creature an opponent controls dies"
 	subtype       string // single-token subtype ("angel") or ""
+	// withCounter: "... with a +1/+1 counter on it dies" (Rayblade
+	// Trooper). counterKind is the named kind, "" for "a counter" / "one
+	// or more counters" (any kind). Checked against the dying
+	// permanent's last-known counters.
+	withCounter bool
+	counterKind string
 }
+
+// deathWithCounterRE matches the counter qualifier of a death trigger's
+// actor: "with a +1/+1 counter on it", "with an impostor counter on it",
+// "with a counter on it", "with one or more counters on it".
+var deathWithCounterRE = regexp.MustCompile(`\s+with (?:a|an|one or more) (?:([a-z0-9+/-]+) )?counters? on it\b`)
 
 // deathSpecFromRaw recovers the observer-death filter from the oracle
 // wording. ok=false ⇒ unrecognized (conditional/compound actors the parser
 // drops) ⇒ caller must NOT fire.
 func deathSpecFromRaw(raw string) (deathRawSpec, bool) {
 	r := strings.ToLower(raw)
+	// "a [nontoken] creature you control with a +1/+1 counter on it dies"
+	// (Rayblade Trooper; tape r11 g1005 #1511): peel the counter
+	// qualifier off the trigger clause, match the rest as usual, and
+	// check the counter against the dying permanent.
+	withCounter, counterKind := false, ""
+	if i := strings.Index(r, ","); i > 0 {
+		if m := deathWithCounterRE.FindStringSubmatchIndex(r[:i]); m != nil {
+			withCounter = true
+			if m[2] >= 0 {
+				counterKind = r[m[2]:m[3]]
+			}
+			r = r[:m[0]] + r[m[1]:]
+		}
+	}
+	spec, ok := deathSpecFromRawUnqualified(r)
+	if ok && withCounter {
+		spec.withCounter, spec.counterKind = true, counterKind
+	}
+	return spec, ok
+}
+
+func deathSpecFromRawUnqualified(r string) (deathRawSpec, bool) {
 	none := deathRawSpec{}
 	// Conditional / compound actors the parser silently drops — fail closed
 	// rather than over-fire (Blood Artist-adjacent "with a +1/+1 counter",
@@ -181,6 +214,18 @@ func observerDeathMatchesByRaw(trig *gameast.Triggered, observer, dying *Permane
 	}
 	if spec.nontoken && dying.IsToken() {
 		return false
+	}
+	if spec.withCounter {
+		has := false
+		for kind, n := range dying.Counters {
+			if n > 0 && (spec.counterKind == "" || kind == spec.counterKind) {
+				has = true
+				break
+			}
+		}
+		if !has {
+			return false
+		}
 	}
 	if spec.subtype != "" {
 		if dying.Card == nil ||
