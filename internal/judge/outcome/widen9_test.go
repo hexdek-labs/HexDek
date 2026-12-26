@@ -35,7 +35,8 @@ func TestWiden9_SetLife(t *testing.T) {
 
 func TestWiden9_CopyPermanentToken(t *testing.T) {
 	// Token copy of a (4/4) creature: +1 battlefield, +4/+4.
-	mustPass(t, "copy-token-that", &gameast.CopyPermanent{
+	// "a copy of that creature": the triggering object is never staged.
+	mustSkip(t, "copy-token-that", &gameast.CopyPermanent{
 		AsToken: true, Target: gameast.Filter{Base: "that", Quantifier: "one"},
 	})
 	mustPass(t, "copy-token-creature", &gameast.CopyPermanent{

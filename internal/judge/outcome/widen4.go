@@ -394,8 +394,32 @@ func leafPhase4(spec BoardSpec, eff gameast.Effect, d *Delta) (bool, bool) {
 		if e.Destination != "" && e.Destination != "hand" {
 			return true, false
 		}
-		d.GraveyardBySeat[spec.Controller]--
-		d.HandBySeat[spec.Controller]++
+		// How many cards move: one for a single-card wording; for "up to
+		// N" (Soul Salvage, Dead Revels, Pull from the Grave) the engine
+		// takes as many of the stocked creature cards as N allows; "all"
+		// takes every one. An unread N is out of scope.
+		n := 1
+		switch e.Query.Quantifier {
+		case "", "one":
+		case "all", "each":
+			n = spec.GraveyardCreatures
+		case "up_to_n", "up_to":
+			if e.Query.Count == nil {
+				return true, false
+			}
+			c, ok := e.Query.Count.IntVal()
+			if !ok || c < 1 {
+				return true, false
+			}
+			n = c
+			if n > spec.GraveyardCreatures {
+				n = spec.GraveyardCreatures
+			}
+		default:
+			return true, false
+		}
+		d.GraveyardBySeat[spec.Controller] -= n
+		d.HandBySeat[spec.Controller] += n
 		return true, true
 
 	case *gameast.LoseLife:
