@@ -1,6 +1,10 @@
 package gameengine
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
 
 // CR §301 / §111 — artifact token family.
 //
@@ -22,6 +26,8 @@ import "strings"
 //   Powerstone  — {T}: Add {C}. Spend only on noncreature.
 //   Junk        — {2}, {T}, Exile: exile top of library, may play
 //                 this turn with flash.
+//   Lander      — {2}, {T}, Sacrifice: search for a basic land card,
+//                 put it onto the battlefield tapped, then shuffle.
 //
 // The mana-producing ones (Treasure, Gold, Powerstone) are wired into
 // mana_artifacts.go's ApplyArtifactMana — the token creators here only
@@ -132,6 +138,13 @@ func CreateMapToken(gs *GameState, seatIdx int) {
 // on noncreature.
 func CreatePowerstoneToken(gs *GameState, seatIdx int) {
 	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Powerstone Token", "powerstone") })
+}
+
+// CreateLanderToken drops a Lander. {2}, {T}, Sacrifice: search your
+// library for a basic land card, put it onto the battlefield tapped, then
+// shuffle.
+func CreateLanderToken(gs *GameState, seatIdx int) {
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Lander Token", "lander") })
 }
 
 // CreateJunkToken drops a Junk. {2}, {T}, Exile: exile top of library,
@@ -471,7 +484,7 @@ func predefinedTokenSacSubtype(perm *Permanent) string {
 	}
 	for _, t := range perm.Card.Types {
 		switch t {
-		case "clue", "food", "blood", "map":
+		case "clue", "food", "blood", "map", "lander":
 			return t
 		}
 	}
@@ -485,6 +498,8 @@ func predefinedTokenSacSubtype(perm *Permanent) string {
 //	Food  — {2}, {T}, Sacrifice: you gain 3 life.
 //	Blood — {1}, {T}, Discard a card, Sacrifice: draw a card.
 //	Map   — {1}, {T}, Sacrifice: target creature you control explores.
+//	Lander — {2}, {T}, Sacrifice: search your library for a basic land
+//	         card, put it onto the battlefield tapped, then shuffle.
 //
 // These tokens carry no AST, so ActivateAbility can't dispatch them; this is
 // the canonical execution primitive (routed to from ActivateAbility and
@@ -519,6 +534,8 @@ func ActivatePredefinedTokenAbility(gs *GameState, seatIdx int, perm *Permanent)
 		manaCost, needsTap, needsDiscard = 1, true, true
 	case "map":
 		manaCost, needsTap, needsExplore = 1, true, true
+	case "lander":
+		manaCost, needsTap = 2, true
 	}
 
 	// Check ALL costs before paying any (CR §601.2f).
@@ -584,6 +601,13 @@ func ActivatePredefinedTokenAbility(gs *GameState, seatIdx int, perm *Permanent)
 		GainLife(gs, seatIdx, 3, perm.Card.DisplayName())
 	case "map":
 		PerformExplore(gs, exploreTarget)
+	case "lander":
+		ResolveTutorGeneric(gs, seatIdx, &gameast.Tutor{
+			Query:        gameast.Filter{Base: "basic_land", Quantifier: "one"},
+			Destination:  "battlefield_tapped",
+			Count:        *gameast.NumInt(1),
+			ShuffleAfter: true,
+		})
 	}
 	return true
 }
