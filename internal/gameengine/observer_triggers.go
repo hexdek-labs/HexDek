@@ -463,7 +463,13 @@ func fireObserverCastTriggers(gs *GameState, casterSeat int, card *Card) {
 					},
 				})
 
-				PushTriggeredAbilityNode(gs, observer, trig)
+				// The caster is the trigger's event player: "whenever a
+				// player casts a spell, that player draws a card" (Glademuse,
+				// Forced Fruition, Spellshock) means the caster, not the
+				// first opponent.
+				withTriggerEventCtx(gs, casterSeat, 0, func() {
+					PushTriggeredAbilityNode(gs, observer, trig)
+				})
 				if gs.CheckEnd() {
 					return
 				}
