@@ -5432,6 +5432,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveEachCreatureTargetPlayerPhasesOut(gs, src, raw) {
 		return true
 	}
+	// "untap up to X lands, where X is the greatest power among those
+	// creatures" (Shriekwood Devourer; residual_untap_lands_attack_power.go).
+	if resolveUntapLandsAttackPower(gs, src, raw) {
+		return true
+	}
 	// "Two target players each draw a card" (Gleaming Splendor;
 	// residual_two_players_draw.go).
 	if resolveTwoTargetPlayersDrawResidual(gs, src, raw) {
