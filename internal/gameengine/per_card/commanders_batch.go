@@ -44,8 +44,12 @@ func ardennCombatTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, c
 	seat := gs.Seats[perm.Controller]
 	// Find best creature (highest power) to attach equipment to.
 	var bestCreature *gameengine.Permanent
+	// A phased-out permanent is treated as though it doesn't exist (CR
+	// 702.26b), so it can't be the target (tape r9 g802 #1350: Swiftfoot
+	// Boots attached to a phased-out Lyse Hext).
 	for _, p := range seat.Battlefield {
-		if p == nil || p == perm || !p.IsCreature() {
+		if p == nil || p == perm || !p.IsCreature() || p.PhasedOut ||
+			!gameengine.CanBeTargetedBy(gs, p, perm.Controller) {
 			continue
 		}
 		if bestCreature == nil || p.Power() > bestCreature.Power() {
@@ -73,7 +77,7 @@ func ardennCombatTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, c
 		// #1385: an Equipment can't equip itself — a Reconfigure
 		// creature-Equipment (Lion Sash, Lizard Blades) chosen as the best
 		// creature was attached to itself.
-		if !isEquipment || p.AttachedTo != nil || p == bestCreature {
+		if !isEquipment || p.AttachedTo != nil || p == bestCreature || p.PhasedOut {
 			continue
 		}
 		p.AttachedTo = bestCreature
