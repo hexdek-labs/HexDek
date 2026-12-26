@@ -315,6 +315,14 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 		seat.ManaPool -= 1
 		SyncManaAfterSpend(seat)
 		p.Tapped = true
+		// Tape r13: "{1}, {T}: Add {U}{R}" added two mana of ANY colour.
+		// Add the two printed colours.
+		if colors := signetColors(p.Card); len(colors) == 2 {
+			for _, c := range colors {
+				AddMana(gs, seat, c, 1, name)
+			}
+			return 2, true
+		}
 		AddMana(gs, seat, "any", 2, name)
 		return 2, true
 	}
@@ -599,4 +607,20 @@ func tapTalisman(gs *GameState, seat *Seat, p *Permanent, colors []string) {
 		return
 	}
 	applyLandTapPain(gs, seat, p, 1, 0)
+}
+
+// signetColors reads a Signet's two colours from its parsed
+// "{1}, {T}: Add {U}{R}" ability.
+func signetColors(c *Card) []string {
+	if c == nil || c.AST == nil {
+		return nil
+	}
+	for _, ab := range c.AST.Abilities {
+		if act, ok := ab.(*gameast.Activated); ok && act.Cost.Tap {
+			if b := fixedManaBundle(act.Effect); len(b) == 2 && b[0] != "C" && b[1] != "C" {
+				return b
+			}
+		}
+	}
+	return nil
 }
