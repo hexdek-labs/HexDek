@@ -66,6 +66,15 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, &gameast.ModificationEffect{ModKind: "pronoun_stun"})
 				continue
 			}
+			// "If it was a creature card, create a 1/1 ... token"
+			// (General's Enforcer; card_type_check_tail.go).
+			if st.Modification != nil && st.Modification.ModKind == "if_intervening_tail" && st.Condition == nil &&
+				len(st.Modification.Args) >= 2 {
+				if _, ok := cardTypeCheckArg(st.Modification.Args[0]); ok {
+					out = append(out, &gameast.ModificationEffect{ModKind: st.Modification.ModKind, Args: st.Modification.Args})
+					continue
+				}
+			}
 			// #1322: "That creature's controller gains life equal to its
 			// power" (Solitude) continues the ability before it.
 			if st.Modification != nil && st.Modification.ModKind == "chain_possessive_controller" && st.Condition == nil {

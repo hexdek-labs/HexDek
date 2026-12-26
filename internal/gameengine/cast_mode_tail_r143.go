@@ -116,6 +116,14 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 	if n, ok := targetMVTailCondition(args[0]); ok {
 		return targetMVTailAllows(gs, src, n)
 	}
+	// "If it was a creature card, ..." (card_type_check_tail.go): an
+	// undecidable check does nothing rather than assume true.
+	if spec, ok := cardTypeCheckArg(args[0]); ok {
+		if allow, decided := cardTypeCheckTailAllows(gs, spec); decided {
+			return allow, true
+		}
+		return false, true
+	}
 	mode, ok := castModeConditionArg(args[0])
 	if !ok {
 		return false, false
