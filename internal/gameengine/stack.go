@@ -3615,6 +3615,14 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 				if !selfETBTriggerFires(perm, trig) {
 					continue
 				}
+				// "As this enters, choose a creature type / card name" is a
+				// replacement made as the permanent entered, not a trigger;
+				// same gate as the non-cast path (tape r11: Cover of
+				// Darkness, Urza's Incubator, Roaming Throne pushed an empty
+				// ability when cast).
+				if isAsEntersChoiceMadeOnEntry(trig) {
+					continue
+				}
 				// Judge r63 double-fire gate (cast path): per_card owns this
 				// card's self-ETB (an OnETB handler, or an OnTrigger on the
 				// etb-family events) — skip the generic AST push or the printed
