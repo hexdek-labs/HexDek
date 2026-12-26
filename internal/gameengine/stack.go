@@ -1581,8 +1581,13 @@ func manaCostOf(card *Card) int {
 	}
 	// Fallback: if the card has a top-level Activated with a non-zero mana
 	// cost, use that. This lets AST-constructed test cards work without
-	// the cost:N hack.
-	if card.AST != nil {
+	// the cost:N hack. Never for a card whose cost data is known to be
+	// empty or zero: a land (CR 202.3a: no mana cost, mana value 0), a
+	// token, or a corpus card with a printed cost of {0} / {X} (CR 202.3e:
+	// X is 0 off the stack). Reading Castle Ardenvale's "{2}{W}{W}, {T}"
+	// or Engineered Explosives' "{2}, Sacrifice" as their mana value made
+	// every mana-value check on them wrong (Summon: Bahamut, #1654).
+	if card.AST != nil && card.ManaCostString == "" && !cardHasType(card, "land") && !cardHasType(card, "token") {
 		for _, ab := range card.AST.Abilities {
 			if a, ok := ab.(*gameast.Activated); ok && a.Cost.Mana != nil {
 				cmc := a.Cost.Mana.CMC()
