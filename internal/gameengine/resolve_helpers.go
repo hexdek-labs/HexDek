@@ -1604,15 +1604,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// handler; symbol-free / variable-quantity text falls back to
 		// the conservative one-generic add below.
 		if !resolveAddManaEffect(gs, src, e) {
-			seat := controllerSeat(src)
-			if seat >= 0 && seat < len(gs.Seats) {
-				gs.Seats[seat].ManaPool++
+			// Through the AddMana chokepoint (it logs add_mana): a raw
+			// ManaPool++ bypassed the typed pool and the legality
+			// validator's mana-added-in-window accounting, so the next
+			// cost check read the extra mana as an under-payment.
+			if seat := controllerSeat(src); seat >= 0 && seat < len(gs.Seats) {
+				AddMana(gs, gs.Seats[seat], "any", 1, sourceName(src))
 			}
-			gs.LogEvent(Event{
-				Kind:   "add_mana",
-				Seat:   seat,
-				Source: sourceName(src),
-			})
 		}
 
 	// add_mana_per — mana scaled by a count basis ("Add {G} for each
