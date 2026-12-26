@@ -125,7 +125,7 @@ func CreateOffspringToken(gs *GameState, parent *Permanent) {
 	// base count, exactly as for any other create-a-copy effect.
 	baseCount := 1
 	count := 1
-	if modified, cancelled := FireCreateTokenEvent(gs, controller, count, parent); cancelled {
+	if modified, cancelled := FireCreateTokenEventKind(gs, controller, count, parent, TokenKindCreature); cancelled {
 		count = 0
 	} else if modified > 0 {
 		count = modified

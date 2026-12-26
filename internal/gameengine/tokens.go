@@ -34,13 +34,13 @@ func CreateTreasureToken(gs *GameState, seatIdx int) {
 	if academyManufactorReplaces(gs, seatIdx, "treasure") {
 		return
 	}
-	createTreasureToken(gs, seatIdx)
+	createPredefinedViaChain(gs, seatIdx, func() { createTreasureToken(gs, seatIdx) })
 }
 
 // CreateGoldToken drops a Gold token onto the battlefield.
 // Sacrifice: add one mana of any color. No tap required.
 func CreateGoldToken(gs *GameState, seatIdx int) {
-	createSimpleArtifactToken(gs, seatIdx, "Gold Token", "gold")
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Gold Token", "gold") })
 }
 
 // CreateClueToken drops a Clue. {2}, Sacrifice: draw a card.
@@ -48,7 +48,7 @@ func CreateClueToken(gs *GameState, seatIdx int) {
 	if academyManufactorReplaces(gs, seatIdx, "clue") {
 		return
 	}
-	createSimpleArtifactToken(gs, seatIdx, "Clue Token", "clue")
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Clue Token", "clue") })
 }
 
 // CreateFoodToken drops a Food. {2}, {T}, Sacrifice: gain 3 life.
@@ -56,7 +56,7 @@ func CreateFoodToken(gs *GameState, seatIdx int) {
 	if academyManufactorReplaces(gs, seatIdx, "food") {
 		return
 	}
-	createSimpleArtifactToken(gs, seatIdx, "Food Token", "food")
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Food Token", "food") })
 }
 
 // academyManufactorReplaces applies Academy Manufactor ("If you would
@@ -119,25 +119,52 @@ func academyManufactorReplaces(gs *GameState, seatIdx int, kind string) bool {
 
 // CreateBloodToken drops a Blood. {1}, {T}, Discard, Sacrifice: draw.
 func CreateBloodToken(gs *GameState, seatIdx int) {
-	createSimpleArtifactToken(gs, seatIdx, "Blood Token", "blood")
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Blood Token", "blood") })
 }
 
 // CreateMapToken drops a Map. {1}, {T}, Sacrifice: target creature
 // explores.
 func CreateMapToken(gs *GameState, seatIdx int) {
-	createSimpleArtifactToken(gs, seatIdx, "Map Token", "map")
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Map Token", "map") })
 }
 
 // CreatePowerstoneToken drops a Powerstone. {T}: Add {C}; spend only
 // on noncreature.
 func CreatePowerstoneToken(gs *GameState, seatIdx int) {
-	createSimpleArtifactToken(gs, seatIdx, "Powerstone Token", "powerstone")
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Powerstone Token", "powerstone") })
 }
 
 // CreateJunkToken drops a Junk. {2}, {T}, Exile: exile top of library,
 // may play this turn with flash.
 func CreateJunkToken(gs *GameState, seatIdx int) {
-	createSimpleArtifactToken(gs, seatIdx, "Junk Token", "junk")
+	createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Junk Token", "junk") })
+}
+
+// createPredefinedViaChain makes one predefined artifact token (Treasure,
+// Clue, Food, Blood, Map, Powerstone, Junk, Gold) through the
+// would_create_token replacement chain: Doubling Season, Parallel Lives,
+// Chatterfang's Squirrels. The exported Create*Token helpers minted
+// directly, so a Treasure from a per_card or engine helper was never
+// doubled and Chatterfang never saw it once it became a replacement.
+// A caller already inside a chain mint (CreateDoubledTokens around a
+// Create*Token call) has applied the chain: mint once.
+func createPredefinedViaChain(gs *GameState, seatIdx int, mint func()) {
+	if gs == nil {
+		return
+	}
+	if TokenChainMinting(gs) {
+		mint()
+		return
+	}
+	n, cancelled := FireCreateTokenEventKind(gs, seatIdx, 1, nil, TokenKindNoncreature)
+	if cancelled || n <= 0 {
+		return
+	}
+	beginTokenChainMint(gs)
+	defer endTokenChainMint(gs)
+	for i := 0; i < n; i++ {
+		mint()
+	}
 }
 
 // createSimpleArtifactToken is the shared helper for non-mana-producing
@@ -220,10 +247,16 @@ func createSimpleArtifactToken(gs *GameState, seatIdx int,
 // raw loop — the raw path bypasses every token doubler (the systemic coverage
 // gap the r63 doubler audit surfaced).
 func CreateDoubledTokens(gs *GameState, seat, count int, src *Permanent, mkOne func() *Permanent) []*Permanent {
+	return CreateDoubledTokensKind(gs, seat, count, src, TokenKindUnknown, mkOne)
+}
+
+// CreateDoubledTokensKind is CreateDoubledTokens with the tokens' kind
+// known (creature or not), for replacements that care (Ojer Taq).
+func CreateDoubledTokensKind(gs *GameState, seat, count int, src *Permanent, kind TokenKind, mkOne func() *Permanent) []*Permanent {
 	if gs == nil || count <= 0 || mkOne == nil {
 		return nil
 	}
-	n, cancelled := FireCreateTokenEvent(gs, seat, count, src)
+	n, cancelled := FireCreateTokenEventKind(gs, seat, count, src, kind)
 	if cancelled || n <= 0 {
 		return nil
 	}

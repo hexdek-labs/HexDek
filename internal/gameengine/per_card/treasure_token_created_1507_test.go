@@ -36,7 +36,8 @@ func TestTreasureTokenCreated_ObserverSeesTreasure(t *testing.T) {
 func TestTreasureTokenCreated_ChatterfangMakesASquirrel(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Turn, gs.Active = 3, 0
-	addPerm(gs, 0, "Chatterfang, Squirrel General", "creature", "legendary")
+	fang := addPerm(gs, 0, "Chatterfang, Squirrel General", "creature", "legendary")
+	withStaticText(fang, "if one or more tokens would be created under your control, those tokens plus that many 1/1 green squirrel creature tokens are created instead")
 	gameengine.CreateTreasureToken(gs, 0)
 	if got := len(tokensWith(gs, 0, "squirrel")); got != 1 {
 		t.Fatalf("Chatterfang made %d Squirrels for a Treasure, want 1", got)
