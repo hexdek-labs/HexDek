@@ -52,7 +52,9 @@ func announcedPermStillOnBattlefield(gs *gameengine.GameState, p *gameengine.Per
 		}
 		for _, q := range s.Battlefield {
 			if q == p {
-				return true
+				// A phased-out permanent is treated as though it doesn't
+				// exist (CR 702.26b): an illegal target.
+				return !p.PhasedOut
 			}
 		}
 	}

@@ -30,24 +30,16 @@ func pathToExileResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 
-	// Find target creature (opponent's best creature by power).
-	var target *gameengine.Permanent
-	var targetSeat int
-	for _, opp := range gs.Opponents(seat) {
-		for _, p := range gs.Seats[opp].Battlefield {
-			if p == nil || !p.IsCreature() {
-				continue
-			}
-			if target == nil || p.Power() > target.Power() {
-				target = p
-				targetSeat = opp
-			}
-		}
-	}
+	// The announced target (CR 608.2b); a fresh pick only for a lazy
+	// resolution that announced nothing.
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent {
+		return pickOpponentCreatureByPower(gs, seat)
+	})
 	if target == nil {
 		emitFail(gs, slug, "Path to Exile", "no_valid_target", nil)
 		return
 	}
+	targetSeat := target.Controller
 
 	targetName := target.Card.DisplayName()
 	gameengine.ExilePermanent(gs, target, nil)
@@ -98,24 +90,19 @@ func swordsToPlowsharesResolve(gs *gameengine.GameState, item *gameengine.StackI
 		return
 	}
 
-	// Find target creature.
-	var target *gameengine.Permanent
-	var targetSeat int
-	for _, opp := range gs.Opponents(seat) {
-		for _, p := range gs.Seats[opp].Battlefield {
-			if p == nil || !p.IsCreature() {
-				continue
-			}
-			if target == nil || p.Power() > target.Power() {
-				target = p
-				targetSeat = opp
-			}
-		}
-	}
+	// The announced target (CR 608.2b): tape r13 g1202 / g1206 logged
+	// Esper Sentinel / Reckless Fireweaver as the target and the handler
+	// re-picked the highest-power creature, King of the Oathbreakers,
+	// although it was phased out and hexproof. A fresh pick only for a
+	// lazy resolution that announced nothing.
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent {
+		return pickOpponentCreatureByPower(gs, seat)
+	})
 	if target == nil {
 		emitFail(gs, slug, "Swords to Plowshares", "no_valid_target", nil)
 		return
 	}
+	targetSeat := target.Controller
 
 	targetName := target.Card.DisplayName()
 	power := target.Power()
@@ -251,4 +238,22 @@ func cyclonicRiftResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			"bounced":  bounced,
 		})
 	}
+}
+
+// pickOpponentCreatureByPower is the lazy-resolution pick for a "target
+// creature" removal spell: the highest-power opposing creature that is
+// phased in and targetable by seat.
+func pickOpponentCreatureByPower(gs *gameengine.GameState, seat int) *gameengine.Permanent {
+	var target *gameengine.Permanent
+	for _, opp := range gs.Opponents(seat) {
+		for _, p := range gs.Seats[opp].Battlefield {
+			if p == nil || !p.IsCreature() || p.PhasedOut || !gameengine.CanBeTargetedBy(gs, p, seat) {
+				continue
+			}
+			if target == nil || p.Power() > target.Power() {
+				target = p
+			}
+		}
+	}
+	return target
 }
