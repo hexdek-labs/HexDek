@@ -999,7 +999,10 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 			// Fallback: try matching as a type/subtype string (catches "elf",
 			// "zombie", "dragon", etc.), singular or plural ("All Zombies
 			// gain menace" exports base "zombies" — Lord of the Accursed).
-			if p.Card != nil && !hasType(p, base) && !hasType(p, singularize(base)) {
+			// A changeling creature is every creature type: Nazgûl's
+			// "each Wraith you control" exports base "wraith".
+			if p.Card != nil && !hasType(p, base) && !hasType(p, singularize(base)) &&
+				!(p.IsCreature() && permIsChangeling(p) && isCreatureTypeWord(singularize(base))) {
 				return false
 			}
 		}

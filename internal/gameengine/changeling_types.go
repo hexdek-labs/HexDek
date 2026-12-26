@@ -62,3 +62,22 @@ squid squirrel starfish surrakar survivor symbiote synth tentacle tetravite thal
 tiefling toy treefolk trilobite triskelavite troll turtle tyranid unicorn utrom vampire varmint
 vedalken villain volver wall walrus warlock warrior weasel weird werewolf whale wizard wolf
 wolverine wombat worm wraith wurm yeti zombie`
+
+// resolvingTextHasTokenChangeling: the resolving trigger's text, or the
+// source card's text, creates a token "with changeling".
+func resolvingTextHasTokenChangeling(gs *GameState, src *Permanent) bool {
+	raw := ""
+	if gs != nil && len(gs.resolvingItems) > 0 {
+		if it := gs.resolvingItems[len(gs.resolvingItems)-1]; it != nil {
+			if it.Trigger != nil {
+				raw = it.Trigger.Raw
+			} else if it.Card != nil {
+				raw = OracleTextLower(it.Card)
+			}
+		}
+	}
+	if raw == "" && src != nil && src.Card != nil {
+		raw = OracleTextLower(src.Card)
+	}
+	return strings.Contains(strings.ToLower(raw), "token with changeling")
+}

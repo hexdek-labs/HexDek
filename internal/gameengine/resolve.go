@@ -3347,6 +3347,12 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		if len(e.Keywords) > 0 {
 			SetKeywordFlags(gs, p, e.Keywords...)
 		}
+		// "... Shapeshifter creature token with changeling" exports
+		// keywords: [] (Irregular Cohort, Black Market Connections), so the
+		// token wasn't every creature type (tape r14 g1305).
+		if resolvingTextHasTokenChangeling(gs, src) {
+			SetKeywordFlags(gs, p, "changeling")
+		}
 		gs.Seats[controller].Battlefield = append(gs.Seats[controller].Battlefield, p)
 		RegisterReplacementsForPermanent(gs, p)
 		FirePermanentETBTriggers(gs, p)
