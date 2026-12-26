@@ -3263,7 +3263,7 @@ func RegisterTarmogoyf(gs *GameState, p *Permanent) {
 		func(g *GameState, _ *Permanent) (int, int) {
 			seen := map[string]bool{}
 			for _, seat := range g.Seats {
-				if seat == nil {
+				if seat == nil || seat.LeftGame {
 					continue
 				}
 				for _, c := range seat.Graveyard {
