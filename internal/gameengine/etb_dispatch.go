@@ -113,6 +113,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	// #1305 — a transforming double-faced card enters front face up with
 	// both face ASTs seeded, so TransformPermanent can turn it over.
 	InitTransformFaces(perm)
+	ApplyModalBattlefieldFace(perm.Card) // #1305 / CR 712.8f
 	countLandEntered(gs, perm)
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 

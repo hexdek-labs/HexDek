@@ -789,6 +789,7 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 	// information (CR §603.10). No-op for non-transformed permanents.
 	if perm != nil && fromZone == "battlefield" && toZone != "battlefield" {
 		RevertTransformedDFCToFrontFace(gs, perm)
+		revertModalMergedAST(perm.Card) // #1305
 	}
 }
 

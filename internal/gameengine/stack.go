@@ -3379,6 +3379,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 			card.TypeLine = card.BackFaceTypeLine
 		}
 		card.CastingBackFace = false
+		applyModalFaceAST(card, 1) // #1305: only the back face's abilities
 	} else if card.CastingBackFace {
 		// Clear the transient flag even on the reverse-MDFC bail so it
 		// doesn't leak into downstream consumers.

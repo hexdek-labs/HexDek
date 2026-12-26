@@ -1939,12 +1939,16 @@ type Card struct {
 	// at cast time.
 	ActiveFace instanceid.FaceIndex
 
-	// Faces holds both faces of a transforming double-faced card (layout
-	// transform / flip), split from the merged AST by the card builder
-	// (dfc_faces.go, #1305). FaceLayout is the oracle layout. Empty for
-	// every other card.
+	// Faces holds both faces of a transforming or modal double-faced card
+	// (layout transform / flip / modal_dfc), split from the merged AST by
+	// the card builder (dfc_faces.go, #1305). FaceLayout is the oracle
+	// layout. Empty for every other card.
 	Faces      []CardFace
 	FaceLayout string
+	// ModalMergedAST is a modal DFC's merged two-face AST (FaceLayout
+	// "modal_dfc"), which the card carries everywhere but the battlefield;
+	// a permanent carries only its face-up face's AST (CR 712.8f).
+	ModalMergedAST *gameast.CardAST
 
 	// Proto holds the prototype alternative characteristics (CR §702.160 /
 	// §718) when this card was cast for its prototype cost. nil = normal
