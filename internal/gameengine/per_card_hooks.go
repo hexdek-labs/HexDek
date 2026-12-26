@@ -167,6 +167,9 @@ func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
 	// Re-entrant: if the caller already opened a batch, this is a no-op
 	// pass-through and the pending triggers flush at the outer End.
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	prevEvent := gs.firingCardEvent
+	gs.firingCardEvent = event
+	defer func() { gs.firingCardEvent = prevEvent }()
 	TriggerHook(gs, event, ctx)
 }
 

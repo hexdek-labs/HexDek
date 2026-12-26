@@ -59,9 +59,11 @@ func QueuePerCardTriggerAfterUntap(gs *GameState, perm *Permanent, handler func(
 
 func pushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}, joinBatch, afterUntap bool) {
 	pushPerCardTriggerOnce(gs, perm, handler, ctx, joinBatch, afterUntap)
-	// Source-based trigger doublers (Roaming Throne, Katara): one more
-	// instance per matching doubler (trigger_doubling.go).
-	if extra := sourceTriggerExtra(gs, perm); extra > 0 && handler != nil {
+	// Source-based trigger doublers (Roaming Throne, Katara) and
+	// event-based ones (Teysa, Isshin): one more instance per matching
+	// doubler (trigger_doubling.go).
+	extra := sourceTriggerExtra(gs, perm) + perCardEventTriggerExtra(gs, perm, ctx)
+	if extra > 0 && handler != nil {
 		withoutSourceTriggerDoubling(gs, func() {
 			for i := 0; i < extra; i++ {
 				if gs.Flags != nil && gs.Flags["ended"] == 1 {
@@ -232,4 +234,28 @@ func logPerCardTrigger(gs *GameState, item *StackItem, cardName string) {
 			"via":  "per_card_trigger",
 		},
 	})
+}
+
+// perCardEventTriggerExtra is eventTriggerExtra for a per_card handler,
+// whose cause is the FireCardTrigger event being dispatched.
+func perCardEventTriggerExtra(gs *GameState, perm *Permanent, ctx map[string]interface{}) int {
+	if gs == nil || gs.firingCardEvent == "" {
+		return 0
+	}
+	cause := triggerCause(gs.firingCardEvent, "")
+	switch cause {
+	case "die":
+		// A creature dying: the dying permanent must have been a creature.
+		dying, _ := ctx["perm"].(*Permanent)
+		if dying != nil && !dying.IsCreature() && (dying.Card == nil || !cardHasType(dying.Card, "creature")) {
+			return 0
+		}
+	case "":
+		return 0
+	}
+	attacker := -1
+	if s, ok := ctx["attacker_seat"].(int); ok {
+		attacker = s
+	}
+	return eventTriggerExtra(gs, perm, cause, attacker)
 }

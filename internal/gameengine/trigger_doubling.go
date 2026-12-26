@@ -145,3 +145,115 @@ func withoutSourceTriggerDoubling(gs *GameState, push func()) {
 	defer func() { gs.triggerDoublingSuppressed-- }()
 	push()
 }
+
+// ---------------------------------------------------------------------------
+// Event-based doublers outside ETB: "If a creature dying causes a triggered
+// ability of a permanent you control to trigger, that ability triggers an
+// additional time" (Teysa Karlov, Drivnod), "If a creature attacking
+// causes ..." (Isshin, Two Heavens as One) and "If a creature you control
+// attacking causes ..." (Wulfgar of Icewind Dale). Their Panharmonicon
+// counterpart for entering already runs through would_fire_etb_trigger.
+// These were seat flags nothing read (Teysa, Drivnod) or a phantom attack
+// trigger (Isshin).
+// ---------------------------------------------------------------------------
+
+var eventTriggerDoublerRE = regexp.MustCompile(`^if (a creature dying|a creature attacking|a creature you control attacking) causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$`)
+
+// eventTriggerDoubler is one parsed event-based doubler: the cause it
+// doubles ("die" or "attack") and whether the attacker must be its
+// controller's.
+type eventTriggerDoubler struct {
+	cause         string
+	yourAttackers bool
+}
+
+var eventTriggerDoublerMemo sync.Map // *gameast.CardAST -> []eventTriggerDoubler
+
+func eventTriggerDoublersOf(card *Card) []eventTriggerDoubler {
+	if card == nil || card.AST == nil {
+		return nil
+	}
+	if v, ok := eventTriggerDoublerMemo.Load(card.AST); ok {
+		return v.([]eventTriggerDoubler)
+	}
+	var texts []string
+	for _, ab := range card.AST.Abilities {
+		if st, ok := ab.(*gameast.Static); ok {
+			texts = append(texts, st.Raw)
+		}
+	}
+	if card.AST.OracleText != "" {
+		texts = append(texts, perCardOracleTexts(card.AST.OracleText)...)
+	}
+	var out []eventTriggerDoubler
+	seen := map[string]bool{}
+	for _, t := range texts {
+		t = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(t)), ".")
+		m := eventTriggerDoublerRE.FindStringSubmatch(t)
+		if m == nil || seen[m[1]] {
+			continue
+		}
+		seen[m[1]] = true
+		switch m[1] {
+		case "a creature dying":
+			out = append(out, eventTriggerDoubler{cause: "die"})
+		case "a creature attacking":
+			out = append(out, eventTriggerDoubler{cause: "attack"})
+		case "a creature you control attacking":
+			out = append(out, eventTriggerDoubler{cause: "attack", yourAttackers: true})
+		}
+	}
+	eventTriggerDoublerMemo.Store(card.AST, out)
+	return out
+}
+
+// triggerCause classifies the event that caused a trigger: "die" (a
+// creature dying), "attack" (a creature attacking) or "".
+func triggerCause(event, raw string) string {
+	e := strings.ToLower(strings.TrimSpace(event))
+	r := strings.ToLower(raw)
+	switch {
+	case e == "creature_dies" || e == "die" || e == "dies" || EventEquals(e, "die"):
+		// "Dies" is a creature going to the graveyard; the die alias
+		// family also carries "is put into a graveyard from the
+		// battlefield" wordings for noncreatures, which are not a
+		// creature dying.
+		if raw == "" || strings.Contains(r, " dies") || strings.Contains(r, " die,") || strings.Contains(r, " die ") {
+			return "die"
+		}
+	case e == "creature_attacks" || e == "attack" || e == "attacks" || EventEquals(e, "attack"):
+		return "attack"
+	}
+	return ""
+}
+
+// eventTriggerExtra is how many additional times a triggered ability of
+// src triggers because of event-based doublers its controller controls,
+// given what caused it. attackerSeat is the attacking creature's
+// controller for an attack cause (-1 when unknown; attackers belong to the
+// active player).
+func eventTriggerExtra(gs *GameState, src *Permanent, cause string, attackerSeat int) int {
+	if gs == nil || src == nil || cause == "" || gs.triggerDoublingSuppressed > 0 {
+		return 0
+	}
+	seat := src.Controller
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return 0
+	}
+	if attackerSeat < 0 {
+		attackerSeat = gs.Active
+	}
+	n := 0
+	for _, q := range gs.Seats[seat].Battlefield {
+		if q == nil || q.Card == nil || q.Card.AST == nil || q.PhasedOut || IsFaceDown(q) {
+			continue
+		}
+		for _, d := range eventTriggerDoublersOf(q.Card) {
+			if d.cause != cause || (d.yourAttackers && attackerSeat != q.Controller) {
+				continue
+			}
+			n++
+		}
+	}
+	return n
+}

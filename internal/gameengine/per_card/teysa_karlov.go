@@ -69,8 +69,6 @@ func teysaKarlovETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	// The flag is set so future engine work can read it, but until the
 	// death-trigger dispatch path checks teysa_death_double, the
 	// doubling is incomplete.
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"death trigger doubling: engine fireTrigger path does not yet check seat.Flags[\"teysa_death_double\"] to re-fire creature-dies triggers")
 
 	// Token vigilance + lifelink requires the layers/combat pipeline to
 	// read these seat flags and grant keywords to creature tokens.
