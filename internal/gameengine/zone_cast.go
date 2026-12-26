@@ -289,6 +289,10 @@ func CastFromZone(
 	if targetErr != nil {
 		return nil, targetErr
 	}
+	eff, targets, targetErr := prepareSupportedSpellAnnouncement(gs, seatIdx, collectSpellEffect(card), targets)
+	if targetErr != nil {
+		return nil, targetErr
+	}
 	if len(targets) > 0 {
 		if err := ValidateTargetsAtAnnouncement(gs, seatIdx, card, targets, nil); err != nil {
 			return nil, err
@@ -470,8 +474,7 @@ func CastFromZone(
 	// second use through the same source this turn.
 	markOncePerTurnConsumed(gs, perm)
 
-	// Build stack item with zone metadata.
-	eff := collectSpellEffect(card)
+	// Build stack item with zone metadata and the announced effect.
 	item := &StackItem{
 		Controller: seatIdx,
 		Card:       card,

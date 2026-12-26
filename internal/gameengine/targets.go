@@ -275,11 +275,11 @@ func isOpponentBase(base string) bool {
 func allPermanentTargets(gs *GameState, f gameast.Filter, srcSeat int) []Target {
 	out := []Target{}
 	for i, s := range gs.Seats {
-		if !matchesControl(f, i, srcSeat) {
+		if s == nil || !matchesControl(f, i, srcSeat) {
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if matchesPermanent(f, p) {
+			if matchesMassPermanent(gs, f, p) {
 				out = append(out, Target{Kind: TargetKindPermanent, Permanent: p, Seat: p.Controller})
 			}
 		}

@@ -172,6 +172,8 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	if gs == nil || item == nil {
 		return item
 	}
+	bindPreparedNonSubtypeModal(gs, item)
+	bindPreparedGraveyardReturnRoll(gs, item)
 	if item.ID == 0 {
 		item.ID = nextStackID(gs)
 	}
@@ -671,7 +673,10 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	if targetErr != nil {
 		return targetErr
 	}
-	eff := collectSpellEffect(card)
+	eff, targets, targetErr := prepareSupportedSpellAnnouncement(gs, seatIdx, collectSpellEffect(card), targets)
+	if targetErr != nil {
+		return targetErr
+	}
 	mill := optionalHalfLibraryMill(eff)
 	optionalMill := cardHasType(card, "sorcery") && mill != nil
 	if optionalMill {
@@ -2027,6 +2032,17 @@ func PriorityRound(gs *GameState) {
 					resp.Targets = []Target{{Kind: TargetKindStackItem, Stack: top}}
 				}
 			}
+			if !isCounter {
+				full := collectSpellEffect(resp.Card)
+				if _, modal := nonSubtypeModalChoice(full); modal || graveyardReturnRoll(full) {
+					selected, chosen, err := prepareSupportedSpellAnnouncement(gs, seat, full, resp.Targets)
+					if err != nil {
+						gs.LogEvent(Event{Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(), Details: map[string]interface{}{"reason": "target_illegal", "rule": "601.2c"}})
+						continue
+					}
+					resp.Effect, resp.Targets = selected, chosen
+				}
+			}
 			// CR §608.2b defense-in-depth: any announced targets on the
 			// response must be legal at announcement, same as CastSpell.
 			if len(resp.Targets) > 0 {
@@ -2086,8 +2102,8 @@ func PriorityRound(gs *GameState) {
 				details := map[string]interface{}{
 					"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
 					"printed_mana_cost": resp.Card.ManaCostString,
-					"funding_enabled": ResponseManaFundingEnabled,
-					"target_stack_id": top.ID,
+					"funding_enabled":   ResponseManaFundingEnabled,
+					"target_stack_id":   top.ID,
 				}
 				manaTrace.addDetails(details)
 				gs.LogEvent(Event{Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(), Details: details})

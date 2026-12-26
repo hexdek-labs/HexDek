@@ -84,6 +84,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessTokenTapped(card)
 	postProcessTokenKeywordList(card)
 	postProcessMassTypeList(card)
+	postProcessMassNonSubtype(card)
 	postProcessOtherNoun(card)
 	postProcessSelfThing(card)
 	postProcessTutorCountTapped(card)
@@ -109,6 +110,8 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessEntersOrDies(card)
 	postProcessHasteRider(card)
 	postProcessOracleRecover(card, row.OracleText)
+	postProcessNonSubtypeModal(card, row.OracleText, row.TypeLine)
+	postProcessGraveyardReturnRoll(card, row.OracleText, row.TypeLine)
 	if hasPlaceholderAbility(card) {
 		card.OracleText = row.OracleText
 	}

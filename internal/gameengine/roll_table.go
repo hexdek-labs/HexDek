@@ -58,13 +58,27 @@ func resolveRollTable(gs *GameState, src *Permanent, e *gameast.ModificationEffe
 	sides, _ := asInt(e.Args[0])
 	rollSelf, _ := e.Args[1].(bool)
 	modifier, _ := e.Args[2].(string)
+	var targets []Target
+	total := 0
+	if graveyardReturnRoll(e) {
+		var ok bool
+		targets, total, ok = graveyardReturnRollContext(gs, src)
+		if !ok {
+			gs.LogEvent(Event{Kind: "parser_gap", Seat: controllerSeat(src), Source: sourceName(src), Details: map[string]interface{}{"reason": "missing_graveyard_roll_target_context"}})
+			return
+		}
+	}
 
 	result := gs.lastDieRoll
 	gs.lastDieRoll = 0
 	if rollSelf || result <= 0 {
 		result = rollDieEffect(gs, src, sides)
 	}
-	result += rollTableModifierValue(gs, src, modifier)
+	if graveyardReturnRoll(e) {
+		result += total
+	} else {
+		result += rollTableModifierValue(gs, src, modifier)
+	}
 
 	seat := controllerSeat(src)
 	for _, a := range e.Args[3:] {
@@ -89,6 +103,10 @@ func resolveRollTable(gs *GameState, src *Permanent, e *gameast.ModificationEffe
 				"text": text,
 			},
 		})
+		if graveyardReturnRoll(e) {
+			resolveGraveyardReturnRollRow(gs, src, targets, total, lo)
+			return
+		}
 		if text != "" {
 			rollTableResolveText(gs, src, text)
 		}
