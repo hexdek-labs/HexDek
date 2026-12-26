@@ -1328,12 +1328,18 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 	if gs.Active == seat.Idx && gs.Phase == "main" {
 		reserve = reservedCyclingLand(gs, seat)
 	}
-	// Pass 1: Tap lands.
+	// Pass 1: Tap lands. Filter lands wait for the last pass (#1280):
+	// their filter is paid from mana the other sources make.
+	var filters []*gameengine.Permanent
 	for _, p := range seat.Battlefield {
 		if p == nil || !p.IsLand() || p.Tapped {
 			continue
 		}
 		if p == reserve {
+			continue
+		}
+		if gameengine.IsFilterLand(p.Card) {
+			filters = append(filters, p)
 			continue
 		}
 		// Ride-along legality validator (r62 follow-up #1): a land tap is
@@ -1390,6 +1396,32 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 			return gameengine.TapNonlandManaSource(gs, seat, p)
 		})
 	}
+	// Pass 4: filter lands (#1280). Filter when it gives a colour the hand
+	// needs (Shadowmoor's {C} tap stays the undoable default otherwise),
+	// or always for an Odyssey filter, which has no free ability. A filter
+	// tap spends mana, so it is not speculative.
+	for _, p := range filters {
+		if p.Tapped {
+			continue
+		}
+		free := gameengine.LandCanProduceColor(p.Card, "C") || landHasFreeColor(p.Card)
+		if (!free || gameengine.FilterLandHelps(seat, p)) && gameengine.TapFilterLand(gs, seat, p) {
+			continue
+		}
+		gameengine.SpeculativeManaTap(gs, seat, p, func() bool {
+			return gameengine.TapLandForMana(gs, seat, p, nil)
+		})
+	}
+}
+
+// landHasFreeColor: the land makes some coloured mana with a free ability.
+func landHasFreeColor(c *gameengine.Card) bool {
+	for _, col := range []string{"W", "U", "B", "R", "G"} {
+		if gameengine.LandCanProduceColor(c, col) {
+			return true
+		}
+	}
+	return false
 }
 
 // buildCastableList returns the subset of seat's hand that's affordable

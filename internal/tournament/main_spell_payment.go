@@ -49,6 +49,10 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 		if permanent != nil && permanent.IsLand() && gameengine.HasGrantedManaAbility(gs, permanent) {
 			return false
 		}
+		// Nor does it model filter lands (#1280).
+		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.IsFilterLand(permanent.Card) {
+			return false
+		}
 		// The land planner can't fund from a mana creature either.
 		if permanent != nil && !permanent.Tapped && !permanent.PhasedOut && !permanent.IsLand() &&
 			!gameengine.IsArtifactOnly(permanent) && (gameengine.FreeTapManaAbilityIndex(permanent) >= 0 ||
