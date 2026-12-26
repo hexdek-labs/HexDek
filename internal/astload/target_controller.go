@@ -20,10 +20,10 @@ import (
 // recover the qualifier (and "another" → exclude the source) from the text.
 
 var (
-	targetWordRE      = regexp.MustCompile(`\btargets?\b`)
-	targetYouRE       = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) you control\b`)
-	targetOpponentRE  = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) an opponent controls\b`)
-	targetDontCtrlRE  = regexp.MustCompile(`you don't control|you do not control`)
+	targetWordRE     = regexp.MustCompile(`\btargets?\b`)
+	targetYouRE      = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) you control\b`)
+	targetOpponentRE = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) an opponent controls\b`)
+	targetDontCtrlRE = regexp.MustCompile(`you don't control|you do not control`)
 	// "destroy target artifact you don't control" (Vandalblast; tape r10
 	// g905): an opponent's permanent in free-for-all multiplayer.
 	targetDontRE = regexp.MustCompile(`\btarget ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) you (?:don't|do not) control\b`)
@@ -37,7 +37,7 @@ var (
 	// qualifier the target was any creature/artifact on the table and in
 	// multiplayer usually landed on a different opponent.
 	targetThatPlayerRE = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) that player controls\b`)
-	filterType        = reflect.TypeOf(gameast.Filter{})
+	filterType         = reflect.TypeOf(gameast.Filter{})
 )
 
 // targetedFilters collects pointers to every Targeted Filter reachable from v.
