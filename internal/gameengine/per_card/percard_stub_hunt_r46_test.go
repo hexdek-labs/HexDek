@@ -112,7 +112,7 @@ func TestClara_DoublesDoctorETBTrigger(t *testing.T) {
 	clara := stampCreaturePT(addPerm(gs, 0, "Clara Oswald", "creature", "legendary"), 1, 2)
 	doctor := stampCreaturePT(addPerm(gs, 0, "Twelfth Doctor", "creature", "legendary", "doctor"), 3, 3)
 
-	claraOswaldRegisterDoctorDoubler(gs, clara)
+	withDoublerText(clara, "if a triggered ability of a doctor you control triggers, that ability triggers an additional time")
 
 	count, cancelled := gameengine.FireETBTriggerEvent(gs, doctor)
 	if cancelled {
@@ -128,7 +128,7 @@ func TestClara_DoesNotDoubleNonDoctor(t *testing.T) {
 	clara := stampCreaturePT(addPerm(gs, 0, "Clara Oswald", "creature", "legendary"), 1, 2)
 	wizard := stampCreaturePT(addPerm(gs, 0, "Goblin Mage", "creature", "wizard"), 2, 2)
 
-	claraOswaldRegisterDoctorDoubler(gs, clara)
+	withDoublerText(clara, "if a triggered ability of a doctor you control triggers, that ability triggers an additional time")
 
 	count, _ := gameengine.FireETBTriggerEvent(gs, wizard)
 	if count != 1 {
@@ -141,7 +141,7 @@ func TestClara_IgnoresOpponentDoctor(t *testing.T) {
 	clara := stampCreaturePT(addPerm(gs, 0, "Clara Oswald", "creature", "legendary"), 1, 2)
 	oppDoctor := stampCreaturePT(addPerm(gs, 1, "The Doctor's Companion", "creature", "doctor"), 2, 2)
 
-	claraOswaldRegisterDoctorDoubler(gs, clara)
+	withDoublerText(clara, "if a triggered ability of a doctor you control triggers, that ability triggers an additional time")
 
 	count, _ := gameengine.FireETBTriggerEvent(gs, oppDoctor)
 	if count != 1 {
@@ -158,7 +158,7 @@ func TestKatara_DoublesAllyETBTrigger(t *testing.T) {
 	katara := stampCreaturePT(addPerm(gs, 0, "Katara, the Fearless", "creature", "legendary"), 2, 2)
 	ally := stampCreaturePT(addPerm(gs, 0, "Highland Berserker", "creature", "ally"), 2, 2)
 
-	kataraTheFearlessRegisterAllyDoubler(gs, katara)
+	withDoublerText(katara, "if a triggered ability of an ally you control triggers, that ability triggers an additional time")
 
 	count, _ := gameengine.FireETBTriggerEvent(gs, ally)
 	if count != 2 {
@@ -171,7 +171,7 @@ func TestKatara_DoesNotDoubleNonAlly(t *testing.T) {
 	katara := stampCreaturePT(addPerm(gs, 0, "Katara, the Fearless", "creature", "legendary"), 2, 2)
 	beast := stampCreaturePT(addPerm(gs, 0, "Grizzly Bears", "creature", "bear"), 2, 2)
 
-	kataraTheFearlessRegisterAllyDoubler(gs, katara)
+	withDoublerText(katara, "if a triggered ability of an ally you control triggers, that ability triggers an additional time")
 
 	count, _ := gameengine.FireETBTriggerEvent(gs, beast)
 	if count != 1 {

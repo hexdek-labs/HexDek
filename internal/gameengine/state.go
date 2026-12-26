@@ -218,6 +218,11 @@ type GameState struct {
 	// ResolveStackTop; empty whenever the engine is at rest.
 	ResolvingCards []*Card
 
+	// triggerDoublingSuppressed > 0 while extra instances of a trigger
+	// (or ETB copies already counted with the source doublers) are pushed;
+	// see trigger_doubling.go. Transient, never cloned.
+	triggerDoublingSuppressed int
+
 	// lastZoneMove is the #1642 forensic breadcrumb: InstanceID -> last
 	// zone transition seen at the zone-change chokepoint, quoted by the
 	// strict-census "card disappeared" message. Not cloned.

@@ -58,6 +58,22 @@ func QueuePerCardTriggerAfterUntap(gs *GameState, perm *Permanent, handler func(
 }
 
 func pushPerCardTrigger(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}, joinBatch, afterUntap bool) {
+	pushPerCardTriggerOnce(gs, perm, handler, ctx, joinBatch, afterUntap)
+	// Source-based trigger doublers (Roaming Throne, Katara): one more
+	// instance per matching doubler (trigger_doubling.go).
+	if extra := sourceTriggerExtra(gs, perm); extra > 0 && handler != nil {
+		withoutSourceTriggerDoubling(gs, func() {
+			for i := 0; i < extra; i++ {
+				if gs.Flags != nil && gs.Flags["ended"] == 1 {
+					return
+				}
+				pushPerCardTriggerOnce(gs, perm, handler, ctx, joinBatch, afterUntap)
+			}
+		})
+	}
+}
+
+func pushPerCardTriggerOnce(gs *GameState, perm *Permanent, handler func(*GameState, *Permanent, map[string]interface{}), ctx map[string]interface{}, joinBatch, afterUntap bool) {
 	if gs == nil || perm == nil || handler == nil {
 		return
 	}

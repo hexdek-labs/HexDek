@@ -2776,7 +2776,7 @@ func FireConstellationTriggers(gs *GameState, seatIdx int, enchantment *Permanen
 			continue
 		}
 		for i := 0; i < n; i++ {
-			PushTriggeredAbilityNode(gs, p, trig)
+			withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, p, trig) })
 			if gs.CheckEnd() {
 				return
 			}

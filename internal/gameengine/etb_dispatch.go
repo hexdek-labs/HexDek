@@ -250,7 +250,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 				continue
 			}
 			for i := 0; i < n; i++ {
-				PushTriggeredAbilityNode(gs, perm, trig)
+				withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, perm, trig) })
 				if gs.CheckEnd() {
 					return
 				}
