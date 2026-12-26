@@ -52,6 +52,15 @@ func resolvingNodeRaw(gs *GameState, node gameast.Effect) string {
 		if body, ok := st.Modification.Args[0].(gameast.Effect); ok && body == node {
 			return st.Raw
 		}
+		// A step of a straight Sequence body shares the body's text
+		// (Swallowed by Leviathan's counter after its surveil).
+		if seq, ok := st.Modification.Args[0].(*gameast.Sequence); ok {
+			for _, it := range seq.Items {
+				if it == node {
+					return st.Raw
+				}
+			}
+		}
 	}
 	return ""
 }

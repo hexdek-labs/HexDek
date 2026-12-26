@@ -10,16 +10,19 @@ import "github.com/hexdek/hexdek/internal/gameast"
 // Command) has other modes to choose.
 
 // counterBodyNeedsSpell reports whether eff is a counterspell body: a
-// CounterSpell, or a Sequence led by one ("Counter target spell. At the
-// beginning of your next main phase, ...").
+// CounterSpell, or a Sequence with a counter step ("Counter target spell.
+// At the beginning of your next main phase, ...").
 func counterBodyNeedsSpell(eff gameast.Effect) bool {
 	switch e := eff.(type) {
 	case *gameast.CounterSpell:
 		return true
 	case *gameast.Sequence:
-		if len(e.Items) > 0 {
-			_, ok := e.Items[0].(*gameast.CounterSpell)
-			return ok
+		// Any counter step in a straight sequence ("Surveil 2, then
+		// counter the chosen spell": Swallowed by Leviathan).
+		for _, it := range e.Items {
+			if _, ok := it.(*gameast.CounterSpell); ok {
+				return true
+			}
 		}
 	}
 	return false
