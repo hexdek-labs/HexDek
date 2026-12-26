@@ -1182,6 +1182,18 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 		gs.Replacements = kept
 	}
 
+	// Step 4b (CR 800.4a): empty the leaver's own zones. Every object the
+	// leaving player owns leaves the game; their IDs were ceased above, but
+	// the *Card pointers used to stay in the departed seat's Library / Hand /
+	// Graveyard / Exile / CommandZone "for forensic clarity". Every reader
+	// that walks gs.Seats without a LeftGame guard (Lord of Extinction's
+	// "cards in all graveyards", reanimate-from-any-graveyard pickers,
+	// graveyard hate, count-all-exile effects) kept seeing a departed
+	// player's cards as if they were still in the game. Clear the zones;
+	// a card in them that someone ELSE owns does not leave the game, so it
+	// moves to the same zone of its owner instead of vanishing.
+	emptyLeaverZones(gs, seatIdx)
+
 	// Phase F backstop — orphan sweep AFTER all explicit cleanup steps.
 	// Catches any remaining minted-but-absent InstanceID created during
 	// the mid-turn window between the last EOT cleanup's
@@ -1250,6 +1262,48 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 	// actually happened — no leaver objects survive, and no OTHER seat
 	// went cards-light (the PR-#1046 stolen-permanent leak shape).
 	gs.SeatOutcome.VerifyEliminationCleanup(gs, seatIdx)
+}
+
+// emptyLeaverZones clears a departed seat's card zones (CR 800.4a). Cards
+// the leaver owns cease (idempotent with the cease passes above); cards
+// owned by a surviving seat are relocated to the matching zone of their
+// owner so no living player's card vanishes.
+func emptyLeaverZones(gs *GameState, seatIdx int) {
+	seat := gs.Seats[seatIdx]
+	relocate := func(zone []*Card, dest func(owner *Seat) *[]*Card) {
+		for _, c := range zone {
+			if c == nil {
+				continue
+			}
+			if c.Owner == seatIdx || c.Owner < 0 || c.Owner >= len(gs.Seats) ||
+				gs.Seats[c.Owner] == nil || gs.Seats[c.Owner].LeftGame {
+				if c.Owner == seatIdx {
+					MarkInstanceIDCeased(gs, c.InstanceID)
+				}
+				continue
+			}
+			d := dest(gs.Seats[c.Owner])
+			*d = append(*d, c)
+		}
+	}
+	relocate(seat.Library, func(o *Seat) *[]*Card { return &o.Library })
+	relocate(seat.Hand, func(o *Seat) *[]*Card { return &o.Hand })
+	relocate(seat.Graveyard, func(o *Seat) *[]*Card { return &o.Graveyard })
+	relocate(seat.Exile, func(o *Seat) *[]*Card { return &o.Exile })
+	relocate(seat.CommandZone, func(o *Seat) *[]*Card { return &o.CommandZone })
+	relocate(seat.ForetellExile, func(o *Seat) *[]*Card { return &o.Exile })
+	seat.Library = nil
+	seat.Hand = nil
+	seat.Graveyard = nil
+	seat.Exile = nil
+	seat.CommandZone = nil
+	seat.ForetellExile = nil
+	if seat.Companion != nil {
+		if seat.Companion.Owner == seatIdx {
+			MarkInstanceIDCeased(gs, seat.Companion.InstanceID)
+		}
+		seat.Companion = nil
+	}
 }
 
 // cardIsTokenForElim checks if a card is a token for elimination purposes.

@@ -85,18 +85,30 @@ func TestRunMainPhase_MidLoopEliminationStopsCasting(t *testing.T) {
 
 	runMainPhase(gs, 1, true)
 
-	// The second artifact must remain in hand — the dead seat may not cast it.
-	stillHasB := false
-	for _, c := range seat.Hand {
-		if c == moxB {
-			stillHasB = true
+	// The second artifact must never be cast. Elimination empties the
+	// leaver's hand (CR 800.4a), so check the cast log and every
+	// battlefield instead of the hand.
+	castA := false
+	for _, ev := range gs.EventLog {
+		if ev.Kind != "cast" {
+			continue
 		}
-		if c == moxA {
-			t.Fatalf("Mox A should have been cast (and then wiped on elimination), but it is still in hand")
+		if ev.Source == "Mox B" {
+			t.Fatalf("Mox B was cast from an eliminated seat's hand — dead seats must take no further actions (CR §800.4h)")
+		}
+		if ev.Source == "Mox A" {
+			castA = true
 		}
 	}
-	if !stillHasB {
-		t.Fatalf("Mox B was cast from an eliminated seat's hand — dead seats must take no further actions (CR §800.4h)")
+	if !castA {
+		t.Fatalf("Mox A should have been cast before the seat was eliminated")
+	}
+	for _, st := range gs.Seats {
+		for _, p := range st.Battlefield {
+			if p != nil && p.Card == moxB {
+				t.Fatalf("Mox B reached a battlefield — it was cast by an eliminated seat")
+			}
+		}
 	}
 
 	if !seat.Lost {
