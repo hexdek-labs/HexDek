@@ -1079,7 +1079,8 @@ func academyManufactorETB(gs *gameengine.GameState, perm *gameengine.Permanent) 
 		"seat":   perm.Controller,
 		"effect": "clue_food_treasure_tripler",
 	})
-	emitPartial(gs, "academy_manufactor", "Academy Manufactor", "token tripling requires CreateToken hook")
+	// The replacement itself lives in gameengine/tokens.go
+	// (academyManufactorReplaces), applied by the Clue/Food/Treasure makers.
 }
 
 // ---------------------------------------------------------------------------
