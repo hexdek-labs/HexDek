@@ -263,7 +263,14 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 					continue
 				}
 				for i := 0; i < n; i++ {
-					PushTriggeredAbilityNode(gs, observer, trig)
+					// The entering permanent is the trigger's event object:
+					// "whenever a creature an opponent controls enters, you
+					// may have that player lose 1 life" means that
+					// creature's controller (Blood Seeker, Suture Priest),
+					// not the first opponent.
+					withTriggerEventObject(gs, entering, func() {
+						PushTriggeredAbilityNode(gs, observer, trig)
+					})
 					if gs.CheckEnd() {
 						return
 					}
