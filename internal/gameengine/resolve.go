@@ -3483,18 +3483,30 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 }
 
 func tokenName(types []string, pow, tough int) string {
-	if len(types) == 0 {
+	// A token's name is its subtypes plus "Token" ("Construct Token",
+	// "Human Soldier Token"); card types, supertypes and colors are not
+	// part of it. Joining every type word made names like "token artifact
+	// creature construct Token" (lane 17).
+	var words []string
+	for _, t := range types {
+		w := strings.ToLower(strings.TrimSpace(t))
+		if w == "" || tokenNameSkipWords[w] {
+			continue
+		}
+		words = append(words, w)
+	}
+	if len(words) == 0 {
 		return "Token"
 	}
-	// Simple display: "1/1 Soldier Token"
-	name := ""
-	for i, t := range types {
-		if i > 0 {
-			name += " "
-		}
-		name += t
-	}
-	return name + " Token"
+	return capitalizeWords(strings.Join(words, " ")) + " Token"
+}
+
+// tokenNameSkipWords are the type-line words that aren't subtypes.
+var tokenNameSkipWords = map[string]bool{
+	"token": true, "artifact": true, "creature": true, "enchantment": true, "land": true,
+	"planeswalker": true, "battle": true, "instant": true, "sorcery": true, "kindred": true,
+	"tribal": true, "legendary": true, "snow": true, "basic": true, "world": true,
+	"white": true, "blue": true, "black": true, "red": true, "green": true, "colorless": true,
 }
 
 func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
