@@ -184,8 +184,89 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 		if dying != nil && scope&perCardScopeEquipped != 0 && dying != perm.AttachedTo && dying != perm.DetachedFrom {
 			return true
 		}
+		if dying != nil && perCardSubjectMismatch(perm, family, dying) {
+			return true
+		}
+	case "sacrifice":
+		if sacd, _ := ctx["perm"].(*Permanent); sacd != nil && perCardSubjectMismatch(perm, family, sacd) {
+			return true
+		}
 	}
 	return false
+}
+
+// perCardSubjectMismatch reports whether every die / sacrifice trigger
+// condition on perm's card names an object subj isn't: "another black
+// creature you control dies" (Teysa, Orzhov Scion fired for white
+// creatures and herself), "you sacrifice a Clue" (Tireless Tracker fired
+// for its own sacrifice; tape r9 g802, g804). The subject phrase is read
+// with the enters-subject parser (etbSubjectFromRaw), which knows types,
+// colours, subtypes, token/nontoken, legendary, "another" and the
+// controller clause. A condition it can't read keeps the push.
+func perCardSubjectMismatch(perm *Permanent, family string, subj *Permanent) bool {
+	if perm == nil || perm.Card == nil || subj == nil || subj.Card == nil || len(subj.Card.Types) == 0 {
+		return false
+	}
+	texts, ok := perCardScopeTexts(perm.Card)
+	if !ok {
+		return false
+	}
+	name := strings.ToLower(perm.Card.DisplayName())
+	short := name
+	if i := strings.IndexByte(short, ','); i > 0 {
+		short = short[:i]
+	}
+	found := 0
+	for _, t := range texts {
+		for _, cond := range triggerConditions(t) {
+			if _, matches := classifyCondition(cond, family, name, short); !matches {
+				continue
+			}
+			subject, ok := strings.CutPrefix(cond, "whenever ")
+			if !ok {
+				if subject, ok = strings.CutPrefix(cond, "when "); !ok {
+					return false
+				}
+			}
+			var filter string
+			switch family {
+			case "die":
+				f, ok := strings.CutSuffix(subject, " dies")
+				if !ok {
+					return false
+				}
+				filter = f
+			case "sacrifice":
+				f, ok := strings.CutPrefix(subject, "you sacrifice ")
+				if !ok {
+					return false
+				}
+				filter = f + " you control"
+			default:
+				return false
+			}
+			if !subjectFilterWordsKnown(filter) {
+				return false
+			}
+			spec := etbSubjectFromRaw("whenever "+filter+" enters", perm.Card.DisplayName())
+			if spec.kind != etbSubjObserver {
+				return false
+			}
+			if spec.dualSelf && subj == perm {
+				return false // "~ or another creature you control dies"
+			}
+			if spec.excludesSelf && subj == perm {
+				found++
+				continue
+			}
+			m, ok := spec.matches(subj)
+			if !ok || m {
+				return false
+			}
+			found++
+		}
+	}
+	return found > 0
 }
 
 // attacksAlone reports whether atk was the only creature its controller
@@ -749,4 +830,34 @@ func perCardChosenTypeMismatch(gs *GameState, perm *Permanent, family string, su
 		}
 	}
 	return found > 0 && !PermanentIsCreatureType(gs, subj, ct)
+}
+
+// subjectFilterWordsKnown: every word of a die / sacrifice subject filter
+// is one the enters-subject parser reads with full meaning (articles,
+// "another"/"other", card types, colours, token/nontoken, legendary,
+// non-<x>, the controller clause, one creature or artifact subtype). Any
+// other word ("dealt damage by ~ this turn", "with power 2 or less") keeps
+// the push.
+func subjectFilterWordsKnown(filter string) bool {
+	known := map[string]bool{
+		"a": true, "an": true, "another": true, "other": true, "one": true, "or": true, "more": true,
+		"you": true, "control": true, "token": true, "nontoken": true, "legendary": true,
+		"creature": true, "creatures": true, "artifact": true, "artifacts": true, "enchantment": true,
+		"enchantments": true, "land": true, "lands": true, "planeswalker": true, "permanent": true,
+		"white": true, "blue": true, "black": true, "red": true, "green": true,
+		"clue": true, "food": true, "treasure": true, "blood": true, "map": true,
+		"equipment": true, "vehicle": true, "aura": true,
+	}
+	subtypes := 0
+	for _, w := range strings.Fields(filter) {
+		switch {
+		case known[w]:
+		case strings.HasPrefix(w, "non") && len(w) > 3:
+		case isCreatureTypeWord(strings.TrimSuffix(w, "s")) || isCreatureTypeWord(w):
+			subtypes++
+		default:
+			return false
+		}
+	}
+	return subtypes <= 1
 }
