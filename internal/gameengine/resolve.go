@@ -1093,12 +1093,8 @@ func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 	}
 	// A bound event player who has left the game is not a different
 	// opponent. Do not let legacy untargeted fallbacks redirect damage.
-	if e.Target.Base == "that_player" && !e.Target.Targeted {
-		if _, _, bound := resolvingTriggerEvent(gs); bound {
-			if _, living := thatPlayerEventSeat(gs); !living {
-				return
-			}
-		}
+	if boundThatPlayerGone(gs, e.Target) {
+		return
 	}
 	targets := PickTargetHarmful(gs, src, e.Target)
 	// A REQUIRED "target X" damage effect with no legal target fizzles at the
@@ -1496,6 +1492,10 @@ func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
 		}
 		count = 1
 	}
+	if boundThatPlayerGone(gs, e.Target) {
+		reportEffectOutcome(gs, false)
+		return
+	}
 	targets := PickTarget(gs, src, e.Target)
 	// A REQUIRED "target player/opponent discards" with no legal target
 	// fizzles at the §608.2b resolution gate (stack.go ResolveStackTop)
@@ -1666,6 +1666,9 @@ func resolveMill(gs *GameState, src *Permanent, e *gameast.Mill) {
 		}
 	}
 	if len(targets) == 0 {
+		if boundThatPlayerGone(gs, e.Target) {
+			return
+		}
 		targets = PickTarget(gs, src, e.Target)
 	}
 	// A REQUIRED "target player/opponent mills" with no legal target fizzles
@@ -1760,6 +1763,9 @@ func resolveLoseLife(gs *GameState, src *Permanent, e *gameast.LoseLife) {
 		}
 	}
 	if amount <= 0 && !halfPerTarget {
+		return
+	}
+	if boundThatPlayerGone(gs, e.Target) {
 		return
 	}
 	targets := PickTarget(gs, src, e.Target)
@@ -2742,6 +2748,8 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		// trigger: Woebringer Demon); otherwise MVP: pick opponents.
 		if seat, ok := thatPlayerEventSeat(gs); ok {
 			actorSeats = append(actorSeats, seat)
+		} else if boundThatPlayerGone(gs, gameast.Filter{Base: "that_player"}) {
+			// The event player left the game: nobody sacrifices.
 		} else if src != nil {
 			actorSeats = append(actorSeats, gs.Opponents(src.Controller)...)
 		}
