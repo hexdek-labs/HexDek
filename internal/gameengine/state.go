@@ -581,6 +581,11 @@ type GameState struct {
 	// your control" count.
 	TurnDeaths int
 
+	// TurnNontokenDeaths is TurnDeaths for nontoken creatures ("the
+	// number of nontoken creatures that died this turn": Rise of the
+	// Dread Marn). Reset with TurnDeaths.
+	TurnNontokenDeaths int
+
 	// PreventionShields is the §615 damage prevention shield registry.
 	// Populated by AddPreventionShield; consumed by PreventDamageToPlayer
 	// and PreventDamageToPermanent when damage would be dealt.

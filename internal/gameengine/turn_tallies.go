@@ -121,6 +121,7 @@ func ResetTurnTallies(gs *GameState, activeSeat int) bool {
 	// Storm's global count (all players' spells this turn).
 	gs.SpellsCastThisTurn = 0
 	gs.TurnDeaths = 0
+	gs.TurnNontokenDeaths = 0
 	if gs.Flags == nil {
 		gs.Flags = map[string]int{}
 	}
