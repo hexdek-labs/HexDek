@@ -44,6 +44,11 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 			gameengine.ArtifactManaPotential(permanent) > 0 {
 			return false
 		}
+		// The land planner can't fund from a mana creature either.
+		if permanent != nil && !permanent.Tapped && !permanent.PhasedOut && !permanent.IsLand() &&
+			!gameengine.IsArtifactOnly(permanent) && gameengine.FreeTapManaAbilityIndex(permanent) >= 0 {
+			return false
+		}
 	}
 	return true
 }

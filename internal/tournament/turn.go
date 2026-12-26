@@ -1376,6 +1376,20 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 			return ok
 		})
 	}
+	// Pass 3: mana creatures (Llanowar Elves, Birds of Paradise, Elvish
+	// Archdruid, ...) and other nonland, non-artifact permanents with a
+	// free {T} mana ability. Unspent mana untaps them when the step ends,
+	// so a creature whose mana wasn't needed can still attack.
+	snapshot = make([]*gameengine.Permanent, len(seat.Battlefield))
+	copy(snapshot, seat.Battlefield)
+	for _, p := range snapshot {
+		if p == nil || p.Tapped {
+			continue
+		}
+		gameengine.SpeculativeManaTap(gs, seat, p, func() bool {
+			return gameengine.TapNonlandManaSource(gs, seat, p)
+		})
+	}
 }
 
 // buildCastableList returns the subset of seat's hand that's affordable
