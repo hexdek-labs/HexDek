@@ -236,7 +236,7 @@ func countGraveyardCards(gs *GameState, src *Permanent, allGraveyards, creatureO
 	}
 	n := 0
 	for _, si := range seats {
-		if si < 0 || si >= len(gs.Seats) {
+		if si < 0 || si >= len(gs.Seats) || gs.Seats[si] == nil || gs.Seats[si].LeftGame {
 			continue
 		}
 		for _, c := range gs.Seats[si].Graveyard {
@@ -275,7 +275,7 @@ func countDistinctCardTypesInGraveyards(gs *GameState, src *Permanent, allGravey
 	}
 	seen := map[string]struct{}{}
 	for _, si := range seats {
-		if si < 0 || si >= len(gs.Seats) {
+		if si < 0 || si >= len(gs.Seats) || gs.Seats[si] == nil || gs.Seats[si].LeftGame {
 			continue
 		}
 		for _, c := range gs.Seats[si].Graveyard {

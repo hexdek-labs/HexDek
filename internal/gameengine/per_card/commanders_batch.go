@@ -111,7 +111,10 @@ func registerCoram(r *Registry) {
 func coramGreatestGraveyardPower(gs *gameengine.GameState) int {
 	maxPow := 0
 	for _, s := range gs.Seats {
-		if s == nil {
+		// A player who left the game took their graveyard with them
+		// (tape r11 g1004: an eliminated seat's 8/8 kept pumping Coram
+		// for 15 turns).
+		if s == nil || s.LeftGame {
 			continue
 		}
 		for _, c := range s.Graveyard {
