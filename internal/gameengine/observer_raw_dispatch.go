@@ -439,11 +439,11 @@ func observerCastMatchesByRaw(gs *GameState, trig *gameast.Triggered, observer *
 	}
 	switch spec.filter {
 	case "noncreature":
-		return !cardHasType(card, "creature")
+		return !cardHasTypeInZone(card, "stack", "creature")
 	case "iss":
 		return cardHasType(card, "instant") || cardHasType(card, "sorcery")
 	case "creature":
-		return cardHasType(card, "creature")
+		return cardHasTypeInZone(card, "stack", "creature")
 	case "artifact":
 		return cardHasType(card, "artifact")
 	case "enchantment":

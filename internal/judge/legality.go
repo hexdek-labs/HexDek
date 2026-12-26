@@ -543,6 +543,10 @@ func checkDeckCommander(cmdr DeckCard) CommanderCheck {
 		cc.Message = fmt.Sprintf("%s is a legendary creature", display)
 		return cc
 	}
+	if LegendaryCreatureOutsideBattlefield(display, cmdr.TypeLine, cmdr.OracleText) {
+		cc.Message = fmt.Sprintf("%s is a legendary creature in the command zone", display)
+		return cc
+	}
 	// Some cards explicitly say "can be your commander".
 	if strings.Contains(ot, "can be your commander") {
 		cc.Message = fmt.Sprintf("%s has 'can be your commander' text", display)

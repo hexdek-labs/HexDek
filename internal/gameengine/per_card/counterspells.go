@@ -21,7 +21,8 @@ import (
 // --- Negate ---
 //
 // Oracle text:
-//   Counter target noncreature spell.
+//
+//	Counter target noncreature spell.
 //
 // 1U instant.
 func registerNegate(r *Registry) {
@@ -49,8 +50,9 @@ func negateResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // --- Swan Song ---
 //
 // Oracle text:
-//   Counter target enchantment, instant, or sorcery spell. Its controller
-//   creates a 2/2 blue Bird creature token with flying.
+//
+//	Counter target enchantment, instant, or sorcery spell. Its controller
+//	creates a 2/2 blue Bird creature token with flying.
 //
 // U instant.
 func registerSwanSong(r *Registry) {
@@ -102,8 +104,9 @@ func swanSongResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // --- Dovin's Veto ---
 //
 // Oracle text:
-//   This spell can't be countered.
-//   Counter target noncreature spell.
+//
+//	This spell can't be countered.
+//	Counter target noncreature spell.
 //
 // WU instant.
 func registerDovinsVeto(r *Registry) {
@@ -144,9 +147,10 @@ func dovinsVetoResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // --- Arcane Denial ---
 //
 // Oracle text:
-//   Counter target spell. Its controller may draw up to two cards at
-//   the beginning of the next turn's upkeep.
-//   You draw a card at the beginning of the next turn's upkeep.
+//
+//	Counter target spell. Its controller may draw up to two cards at
+//	the beginning of the next turn's upkeep.
+//	You draw a card at the beginning of the next turn's upkeep.
 //
 // 1U instant. The "friendly" counter.
 // MVP: immediate draw effects instead of delayed triggers for simplicity.
@@ -229,7 +233,8 @@ func arcaneDenialResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // --- Dispel ---
 //
 // Oracle text:
-//   Counter target instant spell.
+//
+//	Counter target instant spell.
 //
 // U instant.
 func registerDispel(r *Registry) {
@@ -257,8 +262,9 @@ func dispelResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // --- Mana Drain ---
 //
 // Oracle text:
-//   Counter target spell. At the beginning of your next main phase,
-//   add an amount of {C} equal to that spell's mana value.
+//
+//	Counter target spell. At the beginning of your next main phase,
+//	add an amount of {C} equal to that spell's mana value.
 //
 // UU instant. Premium counterspell.
 func registerManaDrain(r *Registry) {
@@ -326,8 +332,9 @@ func manaDrainResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // --- Mental Misstep ---
 //
 // Oracle text:
-//   You may pay 2 life rather than pay this spell's mana cost.
-//   Counter target spell with mana value 1.
+//
+//	You may pay 2 life rather than pay this spell's mana cost.
+//	Counter target spell with mana value 1.
 //
 // {U/P} (Phyrexian blue) instant. cEDH staple — counters Demonic Tutor,
 // Vampiric Tutor, Sol Ring activations… and itself.
@@ -357,7 +364,8 @@ func mentalMisstepResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 // --- Spell Snare ---
 //
 // Oracle text:
-//   Counter target spell with mana value 2.
+//
+//	Counter target spell with mana value 2.
 //
 // {U} instant.
 func registerSpellSnare(r *Registry) {
@@ -386,9 +394,10 @@ func spellSnareResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // --- Mindbreak Trap ---
 //
 // Oracle text:
-//   If an opponent cast three or more spells this turn, you may pay {0}
-//   rather than pay this spell's mana cost.
-//   Exile any number of target spells.
+//
+//	If an opponent cast three or more spells this turn, you may pay {0}
+//	rather than pay this spell's mana cost.
+//	Exile any number of target spells.
 //
 // {2}{U}{U} instant. The alt-cost gate is enforced by the cast pipeline
 // (when present); resolve simply exiles the top opponent spell on the
@@ -421,10 +430,11 @@ func mindbreakTrapResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 // --- Counterflux ---
 //
 // Oracle text:
-//   This spell can't be countered.
-//   Counter target spell.
-//   Overload {3}{U}{R}{R}. (You may cast this spell for its overload
-//   cost. If you do, change "target" in its text to "each.")
+//
+//	This spell can't be countered.
+//	Counter target spell.
+//	Overload {3}{U}{R}{R}. (You may cast this spell for its overload
+//	cost. If you do, change "target" in its text to "each.")
 //
 // {U}{U}{R} instant. Premium counter — also uncounterable. The overload
 // mode (counter all spells on stack) requires cost-pipeline mode
@@ -493,12 +503,7 @@ func isCreatureSpell(si *gameengine.StackItem) bool {
 	if si == nil || si.Card == nil {
 		return false
 	}
-	for _, t := range si.Card.Types {
-		if strings.EqualFold(t, "creature") {
-			return true
-		}
-	}
-	return false
+	return gameengine.CardHasTypeInZone(si.Card, "stack", "creature")
 }
 
 // isInstantSpell returns true if the stack item represents an instant spell.

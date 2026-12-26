@@ -293,6 +293,10 @@ func cardMatchesTutorFilter(c *Card, f gameast.Filter) bool {
 	if c == nil {
 		return false
 	}
+	// Card-side filters operate outside the battlefield (library, graveyard,
+	// hand, exile). Match a read-only characteristic view, not the printed
+	// permanent characteristics. The caller retains the real card identity.
+	c = outsideBattlefieldCardView(c)
 
 	base := strings.ToLower(f.Base)
 
