@@ -4332,16 +4332,21 @@ func resolveCopyPermanent(gs *GameState, src *Permanent, e *gameast.CopyPermanen
 		gs.LogEvent(Event{Kind: "copy_permanent", Source: sourceName(src)})
 		return
 	}
-	var copySource *Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil || p == src || !p.IsCreature() {
+	// The copied permanent is the one the effect names
+	// (copy_permanent_source.go); only an unrecognised target keeps the
+	// old "a creature on the battlefield" pick.
+	copySource, known := copyPermanentSource(gs, src, e)
+	if !known {
+		for _, s := range gs.Seats {
+			if s == nil {
 				continue
 			}
-			copySource = p
+			for _, p := range s.Battlefield {
+				if p == nil || p == src || !p.IsCreature() {
+					continue
+				}
+				copySource = p
+			}
 		}
 	}
 	if copySource == nil {
