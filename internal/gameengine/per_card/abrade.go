@@ -73,7 +73,7 @@ func abradeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		c.MarkedDamage += 3
 		gs.InvalidateCharacteristicsCache()
 		gs.LogEvent(gameengine.Event{
-			Kind: "damage", Seat: c.Controller, Source: "Abrade", Amount: 3,
+			Kind: "damage", Seat: seat, Target: c.Controller, Source: "Abrade", Amount: 3,
 			Details: map[string]interface{}{"target": c.Card.DisplayName()},
 		})
 		emit(gs, slug, "Abrade", map[string]interface{}{

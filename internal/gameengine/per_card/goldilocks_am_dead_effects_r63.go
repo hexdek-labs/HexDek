@@ -152,7 +152,8 @@ func goblinTestPilotShoot(gs *gameengine.GameState, src *gameengine.Permanent, a
 	pick.perm.MarkedDamage += 2
 	gs.LogEvent(gameengine.Event{
 		Kind:   "damage",
-		Seat:   pick.seat,
+		Seat:   src.Controller,
+		Target: pick.seat,
 		Source: src.Card.DisplayName(),
 		Amount: 2,
 		Details: map[string]interface{}{

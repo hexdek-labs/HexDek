@@ -137,6 +137,7 @@ func asmoranSacFoodsPing(gs *gameengine.GameState, src *gameengine.Permanent, ab
 	gs.LogEvent(gameengine.Event{
 		Kind:   "damage",
 		Seat:   target.Controller,
+		Target: target.Controller,
 		Source: target.Card.DisplayName(),
 		Amount: 6,
 		Details: map[string]interface{}{

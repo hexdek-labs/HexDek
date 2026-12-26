@@ -78,7 +78,8 @@ func angerOfTheGodsResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 		p.MarkedDamage += 3
 		gs.LogEvent(gameengine.Event{
 			Kind:   "damage",
-			Seat:   p.Controller,
+			Seat:   seat,
+			Target: p.Controller,
 			Source: "Anger of the Gods",
 			Amount: 3,
 			Details: map[string]interface{}{

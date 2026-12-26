@@ -69,6 +69,7 @@ func resolveDealDamageEqualCount(gs *GameState, src *Permanent, raw string) bool
 		gs.LogEvent(Event{
 			Kind:   "damage",
 			Seat:   seat,
+			Target: victim.Controller,
 			Source: sourceName(src),
 			Amount: n,
 			Details: map[string]interface{}{
