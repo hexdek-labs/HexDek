@@ -3957,6 +3957,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// Bounce effect resolver.
 	// -----------------------------------------------------------------
 	case "return_effect":
+		if resolveBouncePowerOverHand(gs, src, modArgString(e.Args, 0)) {
+			return
+		}
 		ResolveEffect(gs, src, &gameast.Bounce{})
 		gs.LogEvent(Event{
 			Kind:   "return_effect",
