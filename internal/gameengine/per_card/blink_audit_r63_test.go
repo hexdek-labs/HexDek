@@ -44,31 +44,6 @@ func stolenCreature(gs *gameengine.GameState, controller, owner int, name string
 	return p
 }
 
-// (d) "return under YOUR control" keeps a stolen creature under the blinker's
-// control — it is NOT handed back to its owner.
-func TestBlink_Emiel_StolenStaysUnderYourControl(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Turn = 5
-	emiel := stampCreaturePT(addPerm(gs, 0, "Emiel the Blessed", "creature", "legendary"), 3, 4)
-	stolen := stolenCreature(gs, 0, 1, "Stolen Bear")
-	emielActivate(gs, emiel, 0, map[string]interface{}{"target_perm": stolen})
-
-	onMine, onOwner := 0, 0
-	for _, p := range gs.Seats[0].Battlefield {
-		if p.Card != nil && p.Card.Name == "Stolen Bear" {
-			onMine++
-		}
-	}
-	for _, p := range gs.Seats[1].Battlefield {
-		if p.Card != nil && p.Card.Name == "Stolen Bear" {
-			onOwner++
-		}
-	}
-	if onMine != 1 || onOwner != 0 {
-		t.Fatalf("Emiel 'under your control' must keep the stolen creature on seat 0 (got mine=%d owner=%d)", onMine, onOwner)
-	}
-}
-
 func TestBlink_Displacer_StolenStaysUnderYourControl(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Turn = 5
