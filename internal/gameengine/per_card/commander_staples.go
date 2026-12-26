@@ -468,27 +468,7 @@ func reanimateResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	// stayed on the opp's battlefield, which was both a rules-bug
 	// (Reanimate text is unambiguous: "under your control") AND a
 	// gameplay disaster (free creature for the opp).
-	gameengine.MoveCard(gs, bestCard, bestSeat, "graveyard", "battlefield", "reanimate")
-
-	reparented := false
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil || p.Card != bestCard {
-				continue
-			}
-			// r102 — canonical reparent. Not strictly a control CHANGE
-			// (the permanent entered this instant, so it is already
-			// §302.6-sick and the stamp is a no-op); routed anyway so
-			// every battlefield reparent has one shape.
-			if gameengine.ApplyControlChange(gs, p, seat) {
-				reparented = true
-			}
-			break
-		}
-	}
+	reparented := reanimateUnderControl(gs, bestCard, seat, "reanimate") != nil && bestCard.Owner != seat
 
 	// Lose life equal to CMC.
 	lifeLost := cardCMC(bestCard)
@@ -560,15 +540,7 @@ func animateDeadETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 	// Move from graveyard to battlefield under controller's control.
 	// MoveCard already creates the permanent and fires ETB triggers.
-	gameengine.MoveCard(gs, bestCard, bestSeat, "graveyard", "battlefield", "animate-dead")
-	// Find the permanent MoveCard created so we can apply -1/-0.
-	var creature *gameengine.Permanent
-	for _, p := range gs.Seats[seat].Battlefield {
-		if p != nil && p.Card == bestCard {
-			creature = p
-			break
-		}
-	}
+	creature := reanimateUnderControl(gs, bestCard, seat, "animate-dead")
 	if creature != nil {
 		// Apply -1/-0 modifier.
 		creature.Card.BasePower -= 1

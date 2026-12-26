@@ -315,7 +315,7 @@ func virtueOfPersistenceUpkeep(gs *gameengine.GameState, perm *gameengine.Perman
 	if bestCard == nil {
 		return
 	}
-	gameengine.MoveCard(gs, bestCard, bestSeat, "graveyard", "battlefield", "virtue_of_persistence")
+	reanimateUnderControl(gs, bestCard, perm.Controller, "virtue_of_persistence")
 	emit(gs, "virtue_of_persistence_reanimate", perm.Card.DisplayName(), map[string]interface{}{
 		"seat":      perm.Controller,
 		"reanimated": bestCard.DisplayName(),

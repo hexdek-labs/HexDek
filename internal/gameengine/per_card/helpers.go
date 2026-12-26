@@ -268,6 +268,22 @@ func moveCardBetweenZones(gs *gameengine.GameState, seat int, card *gameengine.C
 // when the perm re-enters via enterBattlefieldWithETB. Non-token perms
 // are unaffected (their Card.InstanceID stays put so graveyard/exile
 // references keep their identity).
+// reanimateUnderControl puts card from its owner's graveyard onto the
+// battlefield under controller's control in one move ("return target
+// creature card from a graveyard to the battlefield under your control").
+// The permanent enters on the controller's battlefield, so its ETB and
+// every "enters under your control" observer see the right controller.
+// MoveCard + ApplyControlChange put it on the OWNER's battlefield first,
+// so ETB triggers fired for the old controller (tape r11 g1004: S3's
+// Reanimate on S1's Noxious Ghoul fired S1's Binding Mummy).
+func reanimateUnderControl(gs *gameengine.GameState, card *gameengine.Card, controller int, reason string) *gameengine.Permanent {
+	perms := gameengine.ReturnGraveyardCardsUnderControl(gs, controller, []*gameengine.Card{card}, reason)
+	if len(perms) == 0 {
+		return nil
+	}
+	return perms[0]
+}
+
 func removePermanent(gs *gameengine.GameState, p *gameengine.Permanent) bool {
 	if gs == nil || p == nil {
 		return false

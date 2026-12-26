@@ -257,24 +257,7 @@ func nicolBolasMinusFour(gs *gameengine.GameState, src *gameengine.Permanent) {
 		})
 		return
 	}
-	gameengine.MoveCard(gs, bestCard, bestSeat, "graveyard", "battlefield", "nicol_bolas_minus_four_reanimate")
-	// "Under your control" — find the freshly-created permanent and
-	// reparent it to Nicol's controller if it landed elsewhere.
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil || p.Card != bestCard {
-				continue
-			}
-			// r102 — canonical reparent. The permanent entered this
-			// instant, so it is already §302.6-sick and the stamp is a
-			// no-op; routed for one shape across every reparent.
-			gameengine.ApplyControlChange(gs, p, owner)
-			break
-		}
-	}
+	reanimateUnderControl(gs, bestCard, owner, "nicol_bolas_minus_four_reanimate")
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":      owner,
 		"loyalty":   src.Counters["loyalty"],
