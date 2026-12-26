@@ -77,8 +77,15 @@ func vandalblastResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 
-	// Single-target: pick highest-EV opp artifact.
-	target := pickVandalblastSingleTarget(gs, seat)
+	// Single-target: the announced artifact (#1584 sweep; tape r10 g905:
+	// it destroyed a different artifact from the one it targeted). The
+	// policy pick is only for a lazy resolution with nothing announced.
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent {
+		return pickVandalblastSingleTarget(gs, seat)
+	})
+	if target != nil && (target.Controller == seat || !cardHasType(target.Card, "artifact")) {
+		target = nil // no longer an artifact an opponent controls: illegal
+	}
 	if target == nil {
 		emitFail(gs, slug, "Vandalblast", "no_valid_target", nil)
 		return

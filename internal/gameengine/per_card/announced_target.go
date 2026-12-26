@@ -58,3 +58,41 @@ func announcedPermStillOnBattlefield(gs *gameengine.GameState, p *gameengine.Per
 	}
 	return false
 }
+
+// announcedAnyTarget reports whether item announced any target at all.
+func announcedAnyTarget(item *gameengine.StackItem) bool {
+	return item != nil && len(item.Targets) > 0
+}
+
+// announcedStackTarget returns item's first announced spell target still
+// on the stack (nil if it has left it).
+func announcedStackTarget(gs *gameengine.GameState, item *gameengine.StackItem) (*gameengine.StackItem, bool) {
+	if item == nil {
+		return nil, false
+	}
+	for _, t := range item.Targets {
+		if t.Kind != gameengine.TargetKindStackItem || t.Stack == nil {
+			continue
+		}
+		for _, si := range gs.Stack {
+			if si == t.Stack {
+				return si, true
+			}
+		}
+		return nil, true
+	}
+	return nil, false
+}
+
+// announcedSeatTarget returns item's first announced player target.
+func announcedSeatTarget(item *gameengine.StackItem) (int, bool) {
+	if item == nil {
+		return -1, false
+	}
+	for _, t := range item.Targets {
+		if t.Kind == gameengine.TargetKindSeat {
+			return t.Seat, true
+		}
+	}
+	return -1, false
+}

@@ -43,6 +43,35 @@ func pyroblastResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 
+	// The announced target decides the mode (#1584 sweep): a spell is
+	// countered if it is blue, a permanent destroyed if it is blue
+	// ("if it's blue" is checked on resolution; otherwise nothing
+	// happens). The picks below are only for a lazy resolution.
+	if announcedAnyTarget(item) {
+		if si, ok := announcedStackTarget(gs, item); ok {
+			if si != nil && !si.Countered && si.Card != nil && cardHasColor(si.Card, "U") {
+				si.Countered = true
+				emitCounter(gs, slug, "Pyroblast", item.Controller, si)
+				return
+			}
+			emitFail(gs, slug, item.Card.DisplayName(), "announced_spell_gone_or_not_blue", nil)
+			return
+		}
+		if p, ok := announcedPermanentTarget(gs, item); ok {
+			if p != nil && p.Card != nil && cardHasColor(p.Card, "U") {
+				gameengine.DestroyPermanent(gs, p, nil)
+				emit(gs, slug, item.Card.DisplayName(), map[string]interface{}{
+					"seat":      item.Controller,
+					"destroyed": p.Card.DisplayName(),
+					"mode":      "destroy_blue_permanent",
+				})
+				return
+			}
+			emitFail(gs, slug, item.Card.DisplayName(), "announced_permanent_gone_or_not_blue", nil)
+			return
+		}
+	}
+
 	// Mode 1: counter a blue spell on the stack.
 	target := findCounterableSpell(gs, item.Controller, func(si *gameengine.StackItem) bool {
 		if si == nil || si.Card == nil {
