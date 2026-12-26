@@ -30,6 +30,9 @@ func init() {
 
 func registerDauntlessBodyguard(r *Registry) {
 	r.OnETB("Dauntless Bodyguard", dauntlessBodyguardETB)
+	// The OnETB hook IS the "as this creature enters, choose" replacement;
+	// the etb_as AST node must not also go on the stack (tape r11 g1002).
+	r.OwnsETBTrigger("Dauntless Bodyguard")
 	r.OnActivated("Dauntless Bodyguard", dauntlessBodyguardActivate)
 }
 
