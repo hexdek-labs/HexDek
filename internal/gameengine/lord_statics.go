@@ -45,6 +45,28 @@ var lordRawRE = regexp.MustCompile(`^(?:all )?(other )?(.+?) (you control )?gets
 // "all creatures have protection from black" (#1220).
 var lordHaveRE = regexp.MustCompile(`^(?:all )?(other )?(.+?) (you control )?(?:have|has) (protection from .+)$`)
 
+// lordHaveKeywordRE is the P/T-less keyword form, "Zombies you control
+// have menace" / "Slivers you control have double strike and haste"
+// (Graf Harvest; tape r14 g1303 #1669, #1983: menace Zombies were
+// single-blocked). Accepted only when "you control" scopes it and every
+// keyword of the tail is in the grant vocabulary (lordHaveKeywords).
+var lordHaveKeywordRE = regexp.MustCompile(`^(other )?(.+?) (you control )(?:have|has) ([a-z ,]+)$`)
+
+// lordHaveKeywords splits a keyword tail, ok=false unless every part is a
+// grantable keyword.
+func lordHaveKeywords(tail string) ([]string, bool) {
+	tail = strings.NewReplacer(", and ", ",", " and ", ",").Replace(tail)
+	var kws []string
+	for _, part := range strings.Split(tail, ",") {
+		kw := strings.TrimSpace(part)
+		if !grantableKeywordVocab[kw] && !lordLandwalk[kw] {
+			return nil, false
+		}
+		kws = append(kws, kw)
+	}
+	return kws, len(kws) > 0
+}
+
 // lordLandwalk are keyword tails lords grant beyond the shared grant
 // vocabulary: "Other Merfolk get +1/+1 and have islandwalk" (Lord of
 // Atlantis, Goblin King). Block legality reads them layer-aware
@@ -81,6 +103,10 @@ func parseLordRaw(raw string) (lordSpec, bool) {
 		if h := lordHaveRE.FindStringSubmatch(r); h != nil {
 			// Same capture layout, P/T zero.
 			m = []string{h[0], h[1], h[2], h[3], "+0", "+0", h[4]}
+		} else if h := lordHaveKeywordRE.FindStringSubmatch(r); h != nil {
+			if _, ok := lordHaveKeywords(h[4]); ok {
+				m = []string{h[0], h[1], h[2], h[3], "+0", "+0", h[4]}
+			}
 		}
 	}
 	if m == nil {
