@@ -41,7 +41,11 @@ func cyberConversionResolve(gs *gameengine.GameState, item *gameengine.StackItem
 	}
 	seat := item.Controller
 
-	target := bestOpponentCreatureByPower(gs, seat)
+	// The announced target (CR 608.2b); a fresh pick only when nothing
+	// was announced.
+	target := announcedOrPickPermanent(gs, item, func() *gameengine.Permanent {
+		return bestOpponentCreatureByPower(gs, seat)
+	})
 	if target == nil {
 		emitFail(gs, slug, "Cyber Conversion", "no_legal_target", nil)
 		return

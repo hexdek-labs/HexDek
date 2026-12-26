@@ -41,6 +41,26 @@ func anointWithAfflictionResolve(gs *gameengine.GameState, item *gameengine.Stac
 	}
 	seat := item.Controller
 
+	eligible := func(p *gameengine.Permanent) bool {
+		s := gs.Seats[p.Controller]
+		return s != nil && (s.PoisonCounters >= 3 || p.Card.CMC <= 3)
+	}
+	// The announced target (CR 608.2b): "Exile target creature if it has
+	// mana value 3 or less" exiles nothing when that target isn't
+	// eligible. A fresh pick only when nothing was announced.
+	if p, announced := announcedPermanentTarget(gs, item); announced {
+		if p == nil || p.Card == nil || !eligible(p) {
+			emitFail(gs, slug, "Anoint with Affliction", "announced_target_not_exiled", nil)
+			return
+		}
+		name := p.Card.DisplayName()
+		gameengine.ExilePermanent(gs, p, nil)
+		emit(gs, slug, "Anoint with Affliction", map[string]interface{}{
+			"seat": seat, "target": name, "rule": "608.2b",
+		})
+		_ = gs.CheckEnd()
+		return
+	}
 	var best *gameengine.Permanent
 	for _, opp := range gs.Opponents(seat) {
 		s := gs.Seats[opp]
