@@ -970,10 +970,15 @@ func PhaseIn(gs *GameState, p *Permanent) {
 			"rule": "702.26",
 		},
 	})
-	// "Whenever ... phases in" (King of the Oathbreakers).
-	defer FireCardTrigger(gs, "permanent_phased_in", map[string]interface{}{
-		"perm": p, "controller_seat": p.Controller,
-	})
+	// "Whenever ... phases in" (King of the Oathbreakers). During the
+	// untap step the trigger waits until untapping is done (UntapAll).
+	if gs.deferPhaseIn {
+		gs.deferredPhaseIn = append(gs.deferredPhaseIn, p)
+	} else {
+		defer FireCardTrigger(gs, "permanent_phased_in", map[string]interface{}{
+			"perm": p, "controller_seat": p.Controller,
+		})
+	}
 	// §702.26d — indirectly phased attachments phase in too.
 	for _, s := range gs.Seats {
 		if s == nil {
@@ -1076,8 +1081,15 @@ func UntapAll(gs *GameState, seatIdx int) {
 	}
 	seat.Flags["life_at_turn_start"] = seat.Life
 
-	// §502.1: phase in phased-out permanents before untapping.
+	// §502.1: phase in phased-out permanents before untapping. Their
+	// "phases in" triggers fire after the untap step's actions (CR
+	// 503.1a): a tapped token they create stays tapped and summoning-sick
+	// (tape r12 g1102: King of the Oathbreakers' tapped Spirits were
+	// untapped and attacked the turn they were made).
+	gs.deferPhaseIn = true
 	PhaseInAll(gs, seatIdx)
+	gs.deferPhaseIn = false
+	defer fireDeferredPhaseIn(gs)
 
 	// "Skip your untap step" (Stasis, Brine Elemental, etc.)
 	if seat.SkipUntapStep {
@@ -1479,5 +1491,23 @@ func Unprepare(perm *Permanent) {
 	perm.Prepared = false
 	if perm.Flags != nil {
 		perm.Flags["prepared"] = 0
+	}
+}
+
+// fireDeferredPhaseIn fires the "phases in" triggers collected during the
+// untap step, once its untap actions are done.
+func fireDeferredPhaseIn(gs *GameState) {
+	if gs == nil || len(gs.deferredPhaseIn) == 0 {
+		return
+	}
+	perms := gs.deferredPhaseIn
+	gs.deferredPhaseIn = nil
+	for _, p := range perms {
+		if p == nil || p.PhasedOut {
+			continue
+		}
+		FireCardTrigger(gs, "permanent_phased_in", map[string]interface{}{
+			"perm": p, "controller_seat": p.Controller,
+		})
 	}
 }

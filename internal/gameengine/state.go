@@ -319,6 +319,14 @@ type GameState struct {
 	// graveyard" amount that follows. 0 means nothing pending.
 	revealRest int
 
+	// deferPhaseIn / deferredPhaseIn: "whenever ... phases in" triggers
+	// from the untap step's phasing wait until the untap step is over
+	// (CR 503.1a: no player gets priority during the untap step; its
+	// triggers go on the stack in the upkeep). UntapAll sets the flag and
+	// fires the collected permanents' triggers once untapping is done.
+	deferPhaseIn    bool
+	deferredPhaseIn []*Permanent
+
 	// lastDieRoll is the result of the most recent roll_die effect,
 	// held for the d20 result table that follows it in the same
 	// resolution (roll_table.go, #1428). 0 means no roll is pending.
