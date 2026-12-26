@@ -8,9 +8,9 @@ import (
 
 // CR §508.4a: a creature "attacks alone" iff it is the only creature
 // DECLARED as an attacker. Creatures put onto the battlefield attacking
-// (§506.3 — tokens, ninjutsu, Kaalia) were never declared and do not
+// (§508.4 — tokens, ninjutsu, Kaalia) were never declared and do not
 // count. Regression for the r63 exalted/attacks-alone probe: the Rafiq /
-// Squall / Grunn handlers counted IsAttacking() (which includes the §506.3
+// Squall / Grunn handlers counted IsAttacking() (which includes the §508.4
 // scoop-in creatures), diverging from exalted's authoritative
 // `len(declared)==1` and wrongly suppressing the trigger when a token
 // entered attacking next to a lone declared attacker.
@@ -30,7 +30,7 @@ func TestRafiq_LoneDeclaredAttacker_TokenEnteredAttacking_StillFires(t *testing.
 	rafiqAttacksAlone(gs, rafiq, map[string]interface{}{})
 
 	if declared.Flags["kw:double_strike"] != 1 {
-		t.Errorf("lone DECLARED attacker must still attack alone despite a §506.3 "+
+		t.Errorf("lone DECLARED attacker must still attack alone despite a §508.4 "+
 			"entered-attacking token; double_strike=%d", declared.Flags["kw:double_strike"])
 	}
 	if token.Flags["kw:double_strike"] == 1 {

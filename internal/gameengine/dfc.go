@@ -1,17 +1,17 @@
 package gameengine
 
-// CR §712 (double-faced cards) + §726 (Day/Night) + §702.144
-// (Daybound) + §702.145 (Nightbound).
+// CR §712 (double-faced cards) + §731 (Day/Night) + §702.145
+// (Daybound and Nightbound).
 //
 // This file mirrors scripts/playloop.py's day/night and transform
 // helpers:
 //
 //   - TransformPermanent(gs, p, reason) → §712 face swap
-//   - HasDayboundOrNightboundPermanent(gs) → §726.2 trigger
-//   - MaybeBecomeDay(gs, reason) → §726.2 state-initial transition
+//   - HasDayboundOrNightboundPermanent(gs) → §702.145d trigger
+//   - MaybeBecomeDay(gs, reason) → §702.145d state-initial transition
 //   - SetDayNight(gs, new, reason, rule) → shared transition primitive
-//   - ApplyDayboundNightboundTransforms(gs) → §702.144/145 sweep
-//   - EvaluateDayNightAtTurnStart(gs) → §730.2a transition at turn start
+//   - ApplyDayboundNightboundTransforms(gs) → §702.145 sweep
+//   - EvaluateDayNightAtTurnStart(gs) → §731.2a transition at turn start
 //
 // Contracts:
 //
@@ -33,12 +33,12 @@ package gameengine
 //   §712.3   Transform swaps which face is up. The permanent keeps
 //            its counters, attachments, etc.
 //   §712.8   A permanent gets a new timestamp when it transforms.
-//   §726.2   The game begins "neither day nor night." It becomes day
+//   §702.145d The game begins "neither day nor night." It becomes day
 //            the first time a permanent with daybound or nightbound
 //            enters the battlefield.
-//   §730.2a  Day + previous active cast 0 spells → night.
+//   §731.2a  Day + previous active cast 0 spells → night.
 //            Night + previous active cast 2+ spells → day.
-//   §702.144 Daybound — while night, daybound creatures transform.
+//   §702.145 Daybound — while night, daybound creatures transform.
 //   §702.145 Nightbound — while day, nightbound creatures transform.
 
 import (
@@ -49,7 +49,7 @@ import (
 
 // HasDayboundOrNightboundPermanent returns true iff any permanent on
 // any battlefield carries daybound or nightbound (on either face).
-// §726.2 trigger.
+// §702.145d trigger.
 func HasDayboundOrNightboundPermanent(gs *GameState) bool {
 	if gs == nil {
 		return false
@@ -282,7 +282,7 @@ func SetDayNight(gs *GameState, newState, reason, rule string) {
 	ApplyDayboundNightboundTransforms(gs)
 }
 
-// MaybeBecomeDay enforces CR §726.2 — if the game is currently
+// MaybeBecomeDay enforces CR §702.145d — if the game is currently
 // "neither" and a daybound/nightbound permanent exists on any
 // battlefield, transition to day. Idempotent.
 func MaybeBecomeDay(gs *GameState, reason string) {
@@ -295,14 +295,14 @@ func MaybeBecomeDay(gs *GameState, reason string) {
 	if !HasDayboundOrNightboundPermanent(gs) {
 		return
 	}
-	SetDayNight(gs, DayNightDay, reason, "726.2")
+	SetDayNight(gs, DayNightDay, reason, "702.145d")
 }
 
 // ApplyDayboundNightboundTransforms walks every permanent and flips
 // daybound/nightbound faces so the active face matches the current
 // day/night state. Mirrors Python apply_daybound_nightbound_transforms.
 //
-// §702.144: while night, daybound active face → transform to back.
+// §702.145: while night, daybound active face → transform to back.
 // §702.145: while day, nightbound active face → transform to front.
 //
 // A no-op when state is DayNightNeither.
@@ -340,7 +340,7 @@ func ApplyDayboundNightboundTransforms(gs *GameState) {
 	}
 }
 
-// EvaluateDayNightAtTurnStart applies CR §730.2a at the start of each
+// EvaluateDayNightAtTurnStart applies CR §731.2a at the start of each
 // turn BEFORE the untap step. Reads gs.SpellsCastByActiveLastTurn
 // (populated by the turn loop before rotating active).
 //
@@ -359,12 +359,12 @@ func EvaluateDayNightAtTurnStart(gs *GameState) {
 	case DayNightDay:
 		if last == 0 {
 			SetDayNight(gs, DayNightNight,
-				"prev_active_cast_zero", "726.3a")
+				"prev_active_cast_zero", "731.2a")
 		}
 	case DayNightNight:
 		if last >= 2 {
 			SetDayNight(gs, DayNightDay,
-				"prev_active_cast_two_plus", "726.3a")
+				"prev_active_cast_two_plus", "731.2b")
 		}
 	}
 }

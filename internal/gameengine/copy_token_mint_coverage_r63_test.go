@@ -9,7 +9,7 @@ import (
 
 // copy_token_mint_coverage_r63_test.go — pins the r63 fishtank-radar
 // follow-up that converted the last two "create a token that's a copy of
-// X" sites in resolveModificationEffect (ModKind "populate" CR §701.30 and
+// X" sites in resolveModificationEffect (ModKind "populate" CR §701.36 and
 // "copy_pronoun" CR §707.10f) to route through MintTokenAsCopyOf, the
 // Phase-5 mint chokepoint.
 //

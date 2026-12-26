@@ -317,7 +317,7 @@ func predicateCityBlessing(gs *GameState, ev SubsystemEvent) bool {
 // ----------------------------------------------------------------------
 
 func activateDayNight(gs *GameState, ev SubsystemEvent) {
-	// Day/Night is game-wide per CR §726.3, so the flag is propagated
+	// Day/Night is game-wide per CR §731.1, so the flag is propagated
 	// across all seats. Hot-path readers can then check any seat's
 	// DayNightActive cheaply.
 	for _, s := range gs.Seats {

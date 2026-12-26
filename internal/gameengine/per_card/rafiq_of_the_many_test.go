@@ -19,7 +19,7 @@ func setAttacking(p *gameengine.Permanent) {
 }
 
 // setEnteredAttacking marks a permanent as attacking WITHOUT declaring it
-// (the §506.3 "enters the battlefield attacking" shape: tokens, ninjutsu,
+// (the §508.4 "enters the battlefield attacking" shape: tokens, ninjutsu,
 // Kaalia). Such creatures must NOT count toward "attacks alone".
 func setEnteredAttacking(p *gameengine.Permanent) {
 	if p.Flags == nil {

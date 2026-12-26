@@ -27,7 +27,7 @@ import (
 //   - The token enters tapped and attacking the same defender as the
 //     attacker that triggered the ability. The token is given haste so it
 //     does not need vigilance to be a meaningful attacker the turn it is
-//     created, mirroring the "tapped and attacking" idiom (CR §506.3).
+//     created, mirroring the "tapped and attacking" idiom (CR §508.4).
 //   - The combat-death draw uses creature_dies, gated on (a) the dying
 //     card was a nontoken creature, and (b) gs.Phase == "combat".
 func registerCaesarLegionsEmperor(r *Registry) {

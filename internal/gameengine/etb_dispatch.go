@@ -265,7 +265,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 		initSagaLoreCounters(gs, perm)
 	}
 
-	// CR §726.2: the first time a daybound/nightbound permanent enters
+	// CR §702.145d: the first time a daybound/nightbound permanent enters
 	// the battlefield while the game has no day/night designation, the
 	// game becomes day. Cheap fast-path: the hook returns immediately
 	// when state is already set or the entering permanent isn't a

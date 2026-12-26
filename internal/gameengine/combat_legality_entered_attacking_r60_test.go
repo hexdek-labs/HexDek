@@ -13,18 +13,18 @@ import (
 //
 // Bit-stable across r41 / r44 / round 1 / round 2 / round 3.
 //
-// Root cause: CR §506.3 "enters the battlefield tapped and attacking"
+// Root cause: CR §508.4 "enters the battlefield tapped and attacking"
 // creatures (created by seven per_card handlers — Raph & Mikey, Kaalia,
 // Sauron, Strefan, Winota, Satya, ninjutsu) all stamp Flags["attacking"]=1
 // on a freshly-created permanent whose SummoningSick is still true. The
 // scoop-in loop at combat.go:533 (the canonical "you are attacking per
-// §506.3" moment) DIDN'T clear SummoningSick before, so any mid-combat
+// §508.4" moment) DIDN'T clear SummoningSick before, so any mid-combat
 // game end (TakeTurn returns early on gs.CheckEnd() before
 // EndOfCombatStep clears flagAttacking) left the bad SS=true +
 // attacking=true combo for checkCombatLegality to flag.
 //
 // Fix: the scoop-in now clears SummoningSick before adding the creature
-// to the attacker pool. CR §506.3's "license to attack" is also a
+// to the attacker pool. CR §508.4's "license to attack" is also a
 // license to ignore §302.1 summoning sickness for this combat — the
 // rules-correct semantic.
 
@@ -62,7 +62,7 @@ func TestDeclareAttackers_ScoopInClearsSummoningSick(t *testing.T) {
 
 	// SS must be cleared by the scoop-in.
 	if cheated.SummoningSick {
-		t.Errorf("SummoningSick should be cleared by §506.3 scoop-in")
+		t.Errorf("SummoningSick should be cleared by §508.4 scoop-in")
 	}
 	// flagAttacking stays true (it's still attacking).
 	if !permFlag(cheated, flagAttacking) {
@@ -139,16 +139,16 @@ func TestDeclareAttackers_SummoningSickNotInAttackerPool(t *testing.T) {
 
 	sicky := addBattlefield(gs, 0, "Just Cast", 3, 3, "creature")
 	sicky.SummoningSick = true
-	// NO Flags["attacking"] — this creature was NOT cheated in via §506.3.
+	// NO Flags["attacking"] — this creature was NOT cheated in via §508.4.
 
 	attackers := DeclareAttackers(gs, 0)
 
 	for _, p := range attackers {
 		if p == sicky {
-			t.Fatalf("summoning-sick non-§506.3 creature should not attack")
+			t.Fatalf("summoning-sick non-§508.4 creature should not attack")
 		}
 	}
-	// SS must stay true — it was never granted §506.3 license.
+	// SS must stay true — it was never granted §508.4 license.
 	if !sicky.SummoningSick {
 		t.Errorf("SS should stay true for a normal summoning-sick creature")
 	}

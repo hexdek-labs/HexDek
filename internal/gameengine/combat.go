@@ -262,7 +262,7 @@ func AttackerDefender(p *Permanent) (int, bool) {
 
 // SetAttackerDefender is the exported wrapper around setAttackerDefender,
 // for per_card handlers creating tokens that enter "tapped and attacking"
-// (CR §506.3 token-creation effects).
+// (CR §508.4 token-creation effects).
 func SetAttackerDefender(p *Permanent, seatIdx int) {
 	setAttackerDefender(p, seatIdx)
 }
@@ -639,7 +639,7 @@ func combatBeginTriggerScope(tr *gameast.Trigger) string {
 // DeclareAttackers implements the declare-attackers step for the given
 // seat. Greedy MVP policy: every legal attacker attacks. Returns the
 // final list of attacking creatures (including any that entered
-// "tapped and attacking" via a token-creation effect — CR §506.3). Only
+// "tapped and attacking" via a token-creation effect — CR §508.4). Only
 // DECLARED attackers fire their own "attacks" triggers (§508.1).
 func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 	if gs == nil || attackerSeat < 0 || attackerSeat >= len(gs.Seats) {
@@ -855,9 +855,9 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 
 	// Step 2: scoop in permanents that entered "tapped and attacking"
 	// (CreateToken with e.Tapped + setPermFlag(attacking)). These are
-	// attacking creatures per §506.3 but don't fire own-attack triggers.
+	// attacking creatures per §508.4 but don't fire own-attack triggers.
 	//
-	// R60: clear SummoningSick on the scooped-in creatures. Per CR §506.3,
+	// R60: clear SummoningSick on the scooped-in creatures. Per CR §508.4,
 	// the "enters the battlefield attacking" effect grants the creature
 	// license to attack this combat despite normally being §302.1
 	// summoning-sick — the seven per_card handlers that produce these
@@ -883,7 +883,7 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 				Kind: "entered_attacking", Seat: attackerSeat,
 				Source: p.Card.DisplayName(),
 				Details: map[string]interface{}{
-					"rule":              "506.3",
+					"rule":              "508.4",
 					"cleared_summoning": true,
 				},
 			})
@@ -919,7 +919,7 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 	// creatures attack, ..." Iterates each battalion-bearing attacker and
 	// fires a battalion_triggered card trigger when the controller has
 	// 3+ attacking creatures total. Scans the full `attackers` slice
-	// (declared + §506.3 scoop-in) so creatures that entered attacking
+	// (declared + §508.4 scoop-in) so creatures that entered attacking
 	// count toward the threshold.
 	FireBattalionTriggers(gs, attackerSeat, attackers)
 

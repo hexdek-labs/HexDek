@@ -540,14 +540,14 @@ type GameState struct {
 	// the storm count on the caster's next turn (until the next untap).
 	SpellsCastThisTurn int
 
-	// CR §726 Day / Night designation. Begins as DayNightNeither per
-	// §726.2 and transitions on specific boundaries (see dfc.go +
+	// CR §731 Day / Night designation. Begins as DayNightNeither per
+	// §731.1 and transitions on specific boundaries (see dfc.go +
 	// phases.go). Valid values: DayNightNeither, DayNightDay,
 	// DayNightNight.
 	DayNight string
 
 	// Snapshot of spells cast by the active player during the turn that
-	// is about to end — used by §730.2a (day↔night transition, which
+	// is about to end — used by §731.2a (day↔night transition, which
 	// runs at the START of the next turn so compares against "last
 	// turn"). Captured by the tournament turn loop BEFORE rotating
 	// active and consumed by EvaluateDayNightAtTurnStart().
@@ -737,7 +737,7 @@ type GameState struct {
 	speculativeTapDepth int
 }
 
-// Day/Night state constants (CR §726).
+// Day/Night state constants (CR §731).
 const (
 	DayNightNeither = "neither"
 	DayNightDay     = "day"
@@ -1553,7 +1553,7 @@ type Seat struct {
 
 	// DayNightActive is true once any card has caused the day/night
 	// designation to exist for the game. Game-wide flag mirrored across
-	// every seat at activation time (CR §726.3 persistence).
+	// every seat at activation time (CR §731.1 persistence).
 	DayNightActive bool
 
 	// MonarchActive is true once any "become the monarch" effect has
