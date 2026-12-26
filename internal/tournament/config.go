@@ -23,6 +23,7 @@
 package tournament
 
 import (
+	"io"
 	"time"
 
 	"github.com/hexdek/hexdek/internal/achievements"
@@ -72,6 +73,9 @@ type TournamentConfig struct {
 	// post-run rule auditing. WARNING: ~10x the memory footprint of
 	// a 50k-game run; only enable for smaller diagnostic runs.
 	AuditEnabled bool
+
+	// Evidence writes one audit JSON record for each game in a fixed pod.
+	Evidence io.Writer
 
 	// AnalyticsEnabled runs per-game deep analytics (Heimdall mode).
 	// After each game, the event log is processed to produce per-card,

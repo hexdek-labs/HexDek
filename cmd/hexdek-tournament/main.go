@@ -75,6 +75,7 @@ func main() {
 		applyFeedback = flag.String("apply-feedback", "", "path to a Heimdall feedback JSON (or directory containing heimdall_feedback.json); loaded via hat.SetActiveFeedback before games begin. Closes the Heimdall → hat learning loop. See docs/heimdall-hat-self-tune-r60.md.")
 		feedbackOut   = flag.String("feedback-out", "", "directory to write heimdall_feedback.json after the gauntlet completes; computed from result.Analyses via analytics.ComputeWeightDeltas. Feeds the NEXT gauntlet's --apply-feedback.")
 		feedbackPolicy = flag.String("feedback-policy", "direct", "policy when consuming --apply-feedback: direct | confidence-weighted | advisory | skip")
+		evidencePath  = flag.String("event-jsonl", "", "write per-game event evidence for a fixed pod")
 		resultJSON    = flag.String("result-json", "", "write the canonical TournamentResult JSON to this path (used by scripts/self-tune-loop.sh to diff gauntlets)")
 		matchup     = flag.Bool("matchup", false, "show full matchup matrix in output")
 		audit       = flag.Bool("audit", false, "capture full event stream")
@@ -100,6 +101,9 @@ func main() {
 		rollbackThreshold  = flag.Float64("rollback-threshold", 0.05, "max allowed win-rate drop in fractional points before --apply-feedback is rolled back. Default 0.05 (5pp). 0 disables the gate even when --baseline-winrate is supplied.")
 	)
 	flag.Parse()
+	if *evidencePath != "" && (*poolMode || *lazyPool || *roundRobin) {
+		log.Fatal("--event-jsonl requires a fixed pod")
+	}
 
 	if *legacyWeights {
 		hat.LegacyMidrangeOnly = true
@@ -296,6 +300,12 @@ func main() {
 			if perr != nil {
 				log.Fatalf("parse %s: %v", p, perr)
 			}
+			if *evidencePath != "" && *commander {
+				if len(d.CommanderCards) == 0 || len(d.CommanderCards)+len(d.Library) != 100 || len(d.Unresolved) != 0 {
+					log.Fatalf("invalid Commander input %q: %d commander(s), %d library cards, unresolved %v",
+						p, len(d.CommanderCards), len(d.Library), d.Unresolved)
+				}
+			}
 			log.Printf("  deck %q — commander %q, lib %d, unresolved %d",
 				p, d.CommanderName, len(d.Library), len(d.Unresolved))
 			decks = append(decks, d)
@@ -432,7 +442,21 @@ func main() {
 		ProgressLogEvery: *progressEvery,
 	}
 
+	var evidenceFile *os.File
+	if *evidencePath != "" {
+		var err error
+		evidenceFile, err = os.OpenFile(*evidencePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			log.Fatalf("--event-jsonl: %v", err)
+		}
+		cfg.Evidence = evidenceFile
+	}
 	result, err := tournament.Run(cfg)
+	if evidenceFile != nil {
+		if closeErr := evidenceFile.Close(); err == nil {
+			err = closeErr
+		}
+	}
 	if err != nil {
 		log.Fatalf("tournament run: %v", err)
 	}

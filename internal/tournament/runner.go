@@ -1,6 +1,7 @@
 package tournament
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/rand"
 	"os"
@@ -146,6 +147,10 @@ func Run(cfg TournamentConfig) (*TournamentResult, error) {
 	var completed int64
 	start := time.Now()
 
+	var evidenceEncoder *json.Encoder
+	if cfg.Evidence != nil {
+		evidenceEncoder = json.NewEncoder(cfg.Evidence)
+	}
 	// Worker pool.
 	var wg sync.WaitGroup
 	for w := 0; w < workers; w++ {
@@ -153,7 +158,7 @@ func Run(cfg TournamentConfig) (*TournamentResult, error) {
 		go func(workerID int) {
 			defer wg.Done()
 			for gameIdx := range seeds {
-				outcome := runOneGameSafe(gameIdx, decks, hats, cfg.NSeats, cfg.Seed, maxTurns, gameTimeout, cfg.CommanderMode, cfg.AuditEnabled, cfg.AnalyticsEnabled, contractParamsFromConfig(cfg))
+				outcome := runOneGameSafe(gameIdx, decks, hats, cfg.NSeats, cfg.Seed, maxTurns, gameTimeout, cfg.CommanderMode, cfg.AuditEnabled, cfg.AnalyticsEnabled, contractParamsFromConfig(cfg), evidenceEncoder != nil)
 				outcomes <- outcome
 				done := atomic.AddInt64(&completed, 1)
 				if progressEvery > 0 && done%int64(progressEvery) == 0 {
@@ -209,8 +214,13 @@ func Run(cfg TournamentConfig) (*TournamentResult, error) {
 
 	// Intercept outcomes to feed the Muninn batcher per-game.
 	batchedInput := make(chan GameOutcome, bufferSize)
+	var evidenceErr error
 	go func() {
 		for o := range aggInput {
+			if evidenceEncoder != nil && evidenceErr == nil {
+				evidenceErr = evidenceEncoder.Encode(evidenceForOutcome(o, decks, cfg.Seed, cfg.NSeats))
+			}
+			o.evidence = nil
 			feedBatcher(batcher, o, commanderNames)
 			batchedInput <- o
 		}
@@ -237,7 +247,9 @@ func Run(cfg TournamentConfig) (*TournamentResult, error) {
 
 	// Persist non-Muninn data (Huginn, rivalry, threat graph).
 	persistPostTournament(result)
-
+	if evidenceErr != nil {
+		return result, fmt.Errorf("tournament: write evidence: %w", evidenceErr)
+	}
 	return result, nil
 }
 
@@ -301,7 +313,7 @@ type gameProgress struct {
 }
 
 func runOneGameSafe(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFactory,
-	nSeats int, masterSeed int64, maxTurns int, gameTimeout time.Duration, commanderMode, auditEnabled, analyticsEnabled bool, contracts contractParams) (outcome GameOutcome) {
+	nSeats int, masterSeed int64, maxTurns int, gameTimeout time.Duration, commanderMode, auditEnabled, analyticsEnabled bool, contracts contractParams, recordEvidence ...bool) (outcome GameOutcome) {
 	outcome.GameIdx = gameIdx
 	outcome.Winner = -1
 	outcome.WinnerCommanderIdx = -1
@@ -324,7 +336,7 @@ func runOneGameSafe(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatF
 				}
 			}
 		}()
-		ch <- runOneGame(gameIdx, decks, hats, nSeats, masterSeed, maxTurns, commanderMode, auditEnabled, analyticsEnabled, &prog, contracts)
+		ch <- runOneGame(gameIdx, decks, hats, nSeats, masterSeed, maxTurns, commanderMode, auditEnabled, analyticsEnabled, &prog, contracts, recordEvidence...)
 	}()
 
 	select {
@@ -344,7 +356,7 @@ func runOneGameSafe(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatF
 //
 // Semantic reference: scripts/gauntlet_poker.py _run_one_game_with_policy.
 func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFactory,
-	nSeats int, masterSeed int64, maxTurns int, commanderMode, auditEnabled, analyticsEnabled bool, prog *gameProgress, contracts contractParams) GameOutcome {
+	nSeats int, masterSeed int64, maxTurns int, commanderMode, auditEnabled, analyticsEnabled bool, prog *gameProgress, contracts contractParams, recordEvidence ...bool) GameOutcome {
 	out := GameOutcome{
 		GameIdx:            gameIdx,
 		Rot:                gameIdx % nSeats,
@@ -392,7 +404,8 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 	// deterministic noise-RNG seeding — treat Seed==0 as "unseeded" and
 	// fall back to nondeterministic behavior.
 	gs.Seed = gameSeed
-	if !auditEnabled {
+	captureEvidence := len(recordEvidence) > 0 && recordEvidence[0]
+	if !auditEnabled && !captureEvidence {
 		gs.EventPolicy = gameengine.EventLogNone
 	}
 
@@ -446,6 +459,9 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 
 	// Random starting active seat (mirrors gauntlet_poker).
 	gs.Active = rng.Intn(nSeats)
+	if captureEvidence {
+		out.evidence = &gameEvidence{Opening: evidenceSnapshot(gs, 0, 0, gs.Active)}
+	}
 	gs.Turn = 1
 	gs.LogEvent(gameengine.Event{
 		Kind: "game_start", Seat: gs.Active, Target: -1,
@@ -500,8 +516,12 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 			atomic.StoreInt64(&prog.boardTotal, bt)
 			atomic.StoreInt64(&prog.boardMax, bm)
 		}
+		activeBeforeTurn := gs.Active
 		takeTurnImpl(gs, nil)
 		gameengine.StateBasedActions(gs)
+		if captureEvidence {
+			out.evidence.Turns = append(out.evidence.Turns, evidenceSnapshot(gs, turn, round, activeBeforeTurn))
+		}
 		markElim()
 		if gs.CheckEnd() {
 			ended = true
@@ -522,6 +542,11 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 	}
 
 	out.Turns = gs.Turn
+	if captureEvidence {
+		out.evidence.Events = evidenceEvents(gs.EventLog)
+		out.evidence.RecordedEvents = len(gs.EventLog)
+		out.evidence.TotalEvents = gs.EventsLogged
+	}
 	// Capture final board density (for non-timeout games; timeout games
 	// read from the shared gameProgress struct instead).
 	for _, s := range gs.Seats {
