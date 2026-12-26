@@ -90,6 +90,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
 				Details: map[string]interface{}{"handled": false}})
 		}
+	case "chain_controller_may":
+		if !resolveChainControllerBasicSearch(gs, src, e) {
+			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"handled": false}})
+		}
 	case "chain_possessive_controller":
 		if !resolveChainPossessiveController(gs, src, e) {
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),

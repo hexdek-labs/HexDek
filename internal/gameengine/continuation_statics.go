@@ -75,6 +75,13 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 					continue
 				}
 			}
+			// "Its controller may search their library for a basic land
+			// card ..." (Ghost Quarter; chain_controller_basic_search.go).
+			if st.Modification != nil && st.Condition == nil &&
+				chainControllerBasicSearchArgs(st.Modification.ModKind, st.Modification.Args) {
+				out = append(out, &gameast.ModificationEffect{ModKind: st.Modification.ModKind, Args: st.Modification.Args})
+				continue
+			}
 			// #1322: "That creature's controller gains life equal to its
 			// power" (Solitude) continues the ability before it.
 			if st.Modification != nil && st.Modification.ModKind == "chain_possessive_controller" && st.Condition == nil {
