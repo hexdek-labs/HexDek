@@ -112,6 +112,9 @@ type ptkwPlan struct {
 	ExcludeSelf bool   // "other creatures you control"
 	FilterKw    string // "creatures you control with flying" → "flying"
 	FilterColor string // "red creatures" → "red"
+	// FilterNotType: "all non-Zombie creatures" → "zombie" (Noxious
+	// Ghoul; tape r10 g904 left the sweep unresolved).
+	FilterNotType string
 	Pow, Tough  int
 	HasPT       bool
 	// XPhrase is the "where x is <count>" source for an X-valued delta.
@@ -165,6 +168,7 @@ var (
 	// "up to two target creatures each" / "two target creatures you
 	// control each" (#1191) — the count and the singular subject it
 	// distributes over.
+	rePTKWNonType = regexp.MustCompile(`(?i)^((?:all|each) (?:other )?)non-([a-z]+) (creatures?\b.*)$`)
 	rePTKWUpToN = regexp.MustCompile(`(?i)^(?:up to )?(two|three|four|five) (target (?:attacking )?creatures?(?: you control| an opponent controls| you don't control)?)(?: each)?$`)
 )
 
@@ -313,6 +317,10 @@ func parsePTKeywordClause(raw string) (ptkwPlan, bool) {
 		return plan, false
 	}
 
+	if m := rePTKWNonType.FindStringSubmatch(strings.TrimSpace(subject)); m != nil {
+		plan.FilterNotType = strings.ToLower(m[2])
+		subject = m[1] + m[3]
+	}
 	if m := rePTKWUpToN.FindStringSubmatch(strings.TrimSpace(subject)); m != nil {
 		n, ok := wordToInt(m[1])
 		if !ok {
@@ -650,6 +658,9 @@ func applyPTKWStatic(gs *GameState, src *Permanent, plan ptkwPlan, raw string) b
 		if wantColor != "" && !charsHaveColor(chars, wantColor) {
 			return false
 		}
+		if plan.FilterNotType != "" && charsHaveType(chars.Types, plan.FilterNotType) {
+			return false
+		}
 		if wantKw != "" && !charsHaveKeyword(chars, wantKw) {
 			return false
 		}
@@ -897,6 +908,9 @@ func ptkwEligible(gs *GameState, src *Permanent, p *Permanent, plan ptkwPlan) bo
 		return false
 	}
 	if plan.FilterColor != "" && !permHasColor(gs, p, plan.FilterColor) {
+		return false
+	}
+	if plan.FilterNotType != "" && p.Card != nil && cardHasType(p.Card, plan.FilterNotType) {
 		return false
 	}
 	// Layer-aware keyword read: a "creatures you control with flying"
