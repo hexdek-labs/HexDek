@@ -125,7 +125,7 @@ func AvailableManaEstimate(gs *GameState, seat *Seat) int {
 			continue
 		}
 		if p.IsLand() {
-			n++
+			n += max(1, len(cachedLandManaProfile(p.Card).bundle))
 			continue
 		}
 		// Count untapped mana artifacts.
@@ -157,6 +157,9 @@ func AvailableColoredManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimate
 			continue
 		}
 		if p.IsLand() {
+			if est.addLandBundle(p) {
+				continue
+			}
 			mask, colorless := landProducedProfileOn(gs, p)
 			est.addSource(mask, colorless)
 			continue
@@ -208,6 +211,26 @@ func landProducedProfile(c *Card) (uint8, bool) {
 // "we couldn't tell what this produces" (mask == 0 && !colorless — goes
 // to Any so non-basic utility lands with unparseable text still
 // contribute capacity).
+// addLandBundle counts a multi-mana land's whole tap (Azorius Chancery:
+// one W and one U). Returns false for any other land.
+func (e *ColoredManaEstimate) addLandBundle(p *Permanent) bool {
+	if p == nil {
+		return false
+	}
+	b := cachedLandManaProfile(p.Card).bundle
+	if len(b) < 2 {
+		return false
+	}
+	for _, c := range b {
+		if slot := letterToColorSlot(c); slot >= 0 {
+			e.Fixed[slot]++
+		} else {
+			e.Fixed[manaSlotC]++
+		}
+	}
+	return true
+}
+
 func (e *ColoredManaEstimate) addSource(mask uint8, producesColorless bool) {
 	// Explicit any-color source ("add one mana of any color" or all 5
 	// color bits set).

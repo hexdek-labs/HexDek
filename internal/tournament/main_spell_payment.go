@@ -53,6 +53,12 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.IsFilterLand(permanent.Card) {
 			return false
 		}
+		// Nor a land whose one tap adds two or more mana (bounce lands):
+		// it plans one pip per land and would tap a second land for the
+		// pip the bounce land's other mana already covers.
+		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.IsMultiManaLand(permanent.Card) {
+			return false
+		}
 		// The land planner can't fund from a mana creature either.
 		if permanent != nil && !permanent.Tapped && !permanent.PhasedOut && !permanent.IsLand() &&
 			!gameengine.IsArtifactOnly(permanent) && (gameengine.FreeTapManaAbilityIndex(permanent) >= 0 ||

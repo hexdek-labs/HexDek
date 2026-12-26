@@ -19,6 +19,9 @@ func TapLandForColor(gs *GameState, seat *Seat, land *Permanent, color string) b
 		return false
 	}
 	land.Tapped = true
+	if addLandManaBundle(gs, seat, land, color) {
+		return true
+	}
 	n := 1
 	if g := landGrantedAmount(gs, land, color); g > 1 || (g == 1 && landTapIsPainfulOn(gs, land, color)) {
 		n = g // #1297: the granted ability (Gift of Paradise adds two)
@@ -74,6 +77,9 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 		}
 	}
 	land.Tapped = true
+	if addLandManaBundle(gs, seat, land, selected) {
+		return true
+	}
 	n := 1
 	if g := landGrantedAmount(gs, land, selected); g > 1 {
 		n = g // #1297: the granted ability (Gift of Paradise adds two)
@@ -81,6 +87,42 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 		n = chargeLandTapPain(gs, seat, land, selected)
 	}
 	AddMana(gs, seat, selected, n, land.Card.DisplayName())
+	return true
+}
+
+// IsMultiManaLand: one plain tap of this land adds more than one mana
+// (Azorius Chancery's {W}{U}, Guildless Commons' {C}{C}).
+func IsMultiManaLand(c *Card) bool {
+	return len(cachedLandManaProfile(c).bundle) > 1
+}
+
+// addLandManaBundle adds every symbol of the land's fixed multi-mana
+// ability when the tap is for one of them. A bounce land tapped for {U}
+// still adds {W}{U}: the ability has no choice. A colour that comes from
+// a granted ability (Chromatic Lantern) or the land's type instead keeps
+// the ordinary single-mana path.
+func addLandManaBundle(gs *GameState, seat *Seat, land *Permanent, color string) bool {
+	bundle := cachedLandManaProfile(land.Card).bundle
+	if len(bundle) < 2 {
+		return false
+	}
+	hit := -1
+	for i, c := range bundle {
+		if c == color {
+			hit = i
+			break
+		}
+	}
+	if hit < 0 || landGrantedAmount(gs, land, color) > 1 {
+		return false
+	}
+	name := land.Card.DisplayName()
+	AddMana(gs, seat, color, 1, name)
+	for i, c := range bundle {
+		if i != hit {
+			AddMana(gs, seat, c, 1, name)
+		}
+	}
 	return true
 }
 

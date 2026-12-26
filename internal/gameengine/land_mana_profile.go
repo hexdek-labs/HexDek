@@ -52,6 +52,13 @@ type landManaProfile struct {
 	// restriction (#1280); they count only while the condition holds
 	// (land_mana_conditions.go).
 	conds []landCondAbility
+	// bundle: the fixed mana a plain painless tap adds when that is more
+	// than one symbol ("{T}: Add {W}{U}" — the Ravnica bounce lands,
+	// Karoo, Coral Atoll, Guildless Commons, Teferi's Isle). One tap adds
+	// every symbol. Unset when the mana carries a spend restriction
+	// (Mishra's Workshop, Eldrazi Temple) or an activation restriction,
+	// which this shortcut does not model.
+	bundle []string
 }
 
 // landCondAbility is one restricted mana ability's contribution.
@@ -130,6 +137,8 @@ func landManaProfileOf(c *Card) landManaProfile {
 	}
 	selfDmg, tappedDmg := 0, 0
 	manaAbilities := 0
+	spendRestricted := false
+	var bundles [][]string
 	// #1280: an "activate only if …" static restricts the mana ability it
 	// follows (Verge lands restrict only their second colour).
 	restrictionOf := map[*gameast.Activated]string{}
@@ -149,6 +158,8 @@ func landManaProfileOf(c *Card) landManaProfile {
 				continue
 			}
 			switch v.Modification.ModKind {
+			case "mana_restriction":
+				spendRestricted = true
 			case "self_damage":
 				selfDmg = manaRiderAmount(v.Modification.Args)
 			case "activation_restriction":
@@ -232,11 +243,41 @@ func landManaProfileOf(c *Card) landManaProfile {
 		if colorless {
 			prof.colorless = true
 		}
+		if b := fixedManaBundle(act.Effect); len(b) > 1 && !identity {
+			bundles = append(bundles, b)
+		}
 	}
 	if prof.colorless {
 		prof.colorlessPainful = false
 	}
+	// Only a land whose sole plain painless ability is the bundle: with a
+	// second free ability ({T}: Add {C}) the tapper would have to choose.
+	if len(bundles) == 1 && manaAbilities == 1 && !spendRestricted {
+		prof.bundle = bundles[0]
+	}
 	return prof
+}
+
+// fixedManaBundle lists the symbols a fixed AddMana adds ({W}{U} → W, U),
+// or nil when the effect has a choice, an any-colour count or a symbol it
+// cannot name.
+func fixedManaBundle(e gameast.Effect) []string {
+	am, ok := e.(*gameast.AddMana)
+	if !ok || am.AnyColorCount > 0 {
+		return nil
+	}
+	var out []string
+	for _, sym := range am.Pool {
+		if len(sym.Color) != 1 || sym.Generic != 0 || sym.IsX {
+			return nil
+		}
+		c := strings.ToUpper(sym.Color[0])
+		if c != "C" && colorLetterBit(c) == 0 {
+			return nil
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func colorlessSymbols(e gameast.Effect) int {

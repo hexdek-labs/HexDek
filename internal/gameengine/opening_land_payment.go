@@ -39,7 +39,14 @@ func PlanOpeningLandPayment(gs *GameState, seat *Seat, card *Card, lands []*Perm
 					continue
 				}
 				next := projected
-				next.Add(color, 1)
+				if b := cachedLandManaProfile(land.Card).bundle; len(b) > 1 && bundleHas(b, color) {
+					// A bounce land's tap adds its whole bundle.
+					for _, c := range b {
+						next.Add(c, 1)
+					}
+				} else {
+					next.Add(color, 1)
+				}
 				plan = append(plan, PlannedLandTap{Land: land, Color: color})
 				if search(next, i+1, left-1) {
 					return true
@@ -55,4 +62,13 @@ func PlanOpeningLandPayment(gs *GameState, seat *Seat, card *Card, lands []*Perm
 		}
 	}
 	return nil, false
+}
+
+func bundleHas(bundle []string, color string) bool {
+	for _, c := range bundle {
+		if c == color {
+			return true
+		}
+	}
+	return false
 }
