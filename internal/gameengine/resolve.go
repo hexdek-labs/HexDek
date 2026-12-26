@@ -3922,6 +3922,11 @@ func resolveTutor(gs *GameState, src *Permanent, e *gameast.Tutor) {
 		return
 	}
 	seat := src.Controller
+	// "Put one of them into your hand and the rest ..." after a look or
+	// reveal (tutor_from_revealed.go).
+	if resolveTutorFromRevealed(gs, seat, e) {
+		return
+	}
 	// Delegate to the generic AST-driven tutor resolver which handles:
 	// - Full filter matching (type, subtype, color, CMC, extras)
 	// - Opposition Agent interception
@@ -4497,6 +4502,11 @@ func resolveSurveil(gs *GameState, src *Permanent, e *gameast.Surveil) {
 
 func resolveLookAt(gs *GameState, src *Permanent, e *gameast.LookAt) {
 	count, _ := evalNumber(gs, src, &e.Count)
+	// "Look at the top four cards of your library": the next sentence
+	// picks from them (tutor_from_revealed.go).
+	if e.Zone == "library_top_n" && count > 0 {
+		gs.lastRevealTop = count
+	}
 	gs.LogEvent(Event{
 		Kind:   "look_at",
 		Seat:   controllerSeat(src),
