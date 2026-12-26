@@ -1199,6 +1199,9 @@ func stackItemSourceCard(item *StackItem) *Card {
 // in response: pre-fix Bolt resolved anyway; post-fix it fizzles per
 // §608.2b.
 func isTargetStillLegal(gs *GameState, item *StackItem, t Target) bool {
+	if item != nil && graveyardReturnRoll(item.Effect) {
+		return graveyardRollTargetStillLegal(gs, item, t)
+	}
 	switch t.Kind {
 	case TargetKindSeat:
 		// Player targets: valid if the player is still alive.

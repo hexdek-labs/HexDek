@@ -1658,13 +1658,14 @@ func newSeat(idx int) *Seat {
 // CardAST and carries instance-specific metadata (owner, face-down flag,
 // etc.). The engine never mutates CardAST pointers.
 type Card struct {
-	drawnIntoHandTurn int
+	drawnIntoHandTurn       int
 	milledIntoGraveyardTurn int
 	milledGraveyardStamp    int
-	AST      *gameast.CardAST
-	Name     string // cached for tokens / copies that may diverge from AST.Name
-	Owner    int    // seat index of the owner (original owner, not controller)
-	FaceDown bool
+	graveyardTargetVersion  uint64
+	AST                     *gameast.CardAST
+	Name                    string // cached for tokens / copies that may diverge from AST.Name
+	Owner                   int    // seat index of the owner (original owner, not controller)
+	FaceDown                bool
 
 	// BasePT — set for creature tokens that don't have an AST. Phase 4
 	// reads this during combat damage.
@@ -3018,12 +3019,14 @@ const (
 // Target wraps a resolved target. Exactly one of Seat/Permanent/Stack/Card
 // is populated.
 type Target struct {
-	Kind      TargetKind
-	Seat      int        // seat index, or -1
-	Permanent *Permanent // non-nil if Kind == Permanent
-	Stack     *StackItem
-	Card      *Card
-	Zone      string // for Card: "hand"/"graveyard"/"exile"/"library"
+	Kind                   TargetKind
+	Seat                   int        // seat index, or -1
+	Permanent              *Permanent // non-nil if Kind == Permanent
+	Stack                  *StackItem
+	Card                   *Card
+	Zone                   string // for Card: "hand"/"graveyard"/"exile"/"library"
+	graveyardTargetVersion uint64
+	graveyardTargetBound   bool
 }
 
 // SeatTarget returns (seatIdx, ok).
@@ -3245,6 +3248,7 @@ func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entri
 			return
 		}
 		c.milledIntoGraveyardTurn = 0
+		c.graveyardTargetVersion++
 		s.Graveyard = append(s.Graveyard, c)
 		if !cardHasType(c, "token") {
 			s.Turn.CardsEnteredGraveyard++
@@ -3296,6 +3300,7 @@ func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entri
 		// battlefield. If the card has no permanent type after face
 		// correction, redirect to graveyard to avoid §205 SBA.
 		if !CardCanEnterBattlefield(c) {
+			c.graveyardTargetVersion++
 			s.Graveyard = append(s.Graveyard, c)
 			return
 		}
@@ -3325,6 +3330,7 @@ func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entri
 		if inSlice(s.Graveyard) {
 			return
 		}
+		c.graveyardTargetVersion++
 		s.Graveyard = append(s.Graveyard, c)
 	}
 }
@@ -3369,10 +3375,10 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	// path.
 	if s != nil && s.Flags != nil && s.Flags["life_cant_change"] > 0 {
 		gs.LogEvent(Event{
-			Kind:   "life_change_prevented",
-			Seat:   seat,
-			Source: source,
-			Amount: amount,
+			Kind:    "life_change_prevented",
+			Seat:    seat,
+			Source:  source,
+			Amount:  amount,
 			Details: map[string]interface{}{"reason": "life_cant_change"},
 		})
 		return 0
@@ -3381,10 +3387,10 @@ func GainLife(gs *GameState, seat, amount int, source string) int {
 	// Vortex): a turn-keyed stamp, so it lapses without a cleanup hook.
 	if s.Flags != nil && s.Flags[flagCantGainLifeTurn] == gs.Turn+1 {
 		gs.LogEvent(Event{
-			Kind:   "life_change_prevented",
-			Seat:   seat,
-			Source: source,
-			Amount: amount,
+			Kind:    "life_change_prevented",
+			Seat:    seat,
+			Source:  source,
+			Amount:  amount,
 			Details: map[string]interface{}{"reason": "cant_gain_life_this_turn"},
 		})
 		return 0
@@ -3452,10 +3458,10 @@ func LoseLife(gs *GameState, seat, amount int, source string) {
 	// lives in the primitive rather than at the call sites.
 	if s.Flags != nil && s.Flags["life_cant_change"] > 0 {
 		gs.LogEvent(Event{
-			Kind:   "life_change_prevented",
-			Seat:   seat,
-			Source: source,
-			Amount: amount,
+			Kind:    "life_change_prevented",
+			Seat:    seat,
+			Source:  source,
+			Amount:  amount,
 			Details: map[string]interface{}{"reason": "life_cant_change"},
 		})
 		return

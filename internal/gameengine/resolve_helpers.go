@@ -363,6 +363,8 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// (layers.go); this path covers the resolved-effect form. See
 	// mod_kind_anthem.go.
 	// -----------------------------------------------------------------
+	case "draw_greatest_non_subtype_power":
+		drawGreatestNonSubtypePower(gs, src, e)
 	case "anthem":
 		applyAnthemSpellEffect(gs, src, e.Args)
 

@@ -3511,6 +3511,9 @@ var tokenNameSkipWords = map[string]bool{
 
 func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
 	targets := PickTarget(gs, src, e.Target)
+	if _, ok := nonSubtypeMassFilter(e.Target); len(targets) == 0 && ok {
+		return
+	}
 	// A targeted creature buff with no legal creature does nothing; the
 	// source is not a stand-in target unless it is itself a creature
 	// (tape r7 g603: Rhonas's Monument, "target creature you control gets
@@ -4275,8 +4278,9 @@ func resolveCopySpell(gs *GameState, src *Permanent, e *gameast.CopySpell) {
 		// dealt 0 damage).
 		ChosenX: target.ChosenX,
 	}
-	// §707.10c: the copy's controller may choose new targets.
-	if e.MayChooseNewTargets && len(target.Targets) > 0 {
+	// CR 707.10: a copy inherits its original targets even when new
+	// targets cannot be chosen. Retargeting, where allowed, is separate.
+	if len(target.Targets) > 0 {
 		copyItem.Targets = append([]Target(nil), target.Targets...)
 	}
 	PushStackItem(gs, copyItem)

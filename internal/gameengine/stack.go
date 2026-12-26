@@ -172,6 +172,8 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	if gs == nil || item == nil {
 		return item
 	}
+	bindPreparedNonSubtypeModal(gs, item)
+	bindPreparedGraveyardReturnRoll(gs, item)
 	if item.ID == 0 {
 		item.ID = nextStackID(gs)
 	}
@@ -687,7 +689,10 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	if targetErr != nil {
 		return targetErr
 	}
-	eff := collectSpellEffect(card)
+	eff, targets, targetErr := prepareSupportedSpellAnnouncement(gs, seatIdx, collectSpellEffect(card), targets)
+	if targetErr != nil {
+		return targetErr
+	}
 	mill := optionalHalfLibraryMill(eff)
 	optionalMill := cardHasType(card, "sorcery") && mill != nil
 	if optionalMill {
@@ -2041,6 +2046,17 @@ func PriorityRound(gs *GameState) {
 				}
 				if len(resp.Targets) == 0 {
 					resp.Targets = []Target{{Kind: TargetKindStackItem, Stack: top}}
+				}
+			}
+			if !isCounter {
+				full := collectSpellEffect(resp.Card)
+				if _, modal := nonSubtypeModalChoice(full); modal || graveyardReturnRoll(full) {
+					selected, chosen, err := prepareSupportedSpellAnnouncement(gs, seat, full, resp.Targets)
+					if err != nil {
+						gs.LogEvent(Event{Kind: "response_rejected", Seat: seat, Source: resp.Card.DisplayName(), Details: map[string]interface{}{"reason": "target_illegal", "rule": "601.2c"}})
+						continue
+					}
+					resp.Effect, resp.Targets = selected, chosen
 				}
 			}
 			// CR §608.2b defense-in-depth: any announced targets on the
