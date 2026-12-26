@@ -431,6 +431,24 @@ func zoneAffectsCharacteristics(zone string) bool {
 // baseCMC is supplied by the caller so this function doesn't have to
 // reach into the AST — tests pass the expected cost directly; a real
 // caller reads from card.AST.ManaCost.CMC() or the "cost:N" token.
+// CommanderCastCostWithModifiers is the total cost of casting cmdr from the command zone:
+// baseCMC plus {2} per previous cast (CR 903.8), then the battlefield's cost
+// modifiers and the card's own "this spell costs less" reductions, exactly
+// as a hand cast applies them (CR 601.2f). The command-zone path used to pay
+// baseCMC + tax raw, so Rhonas's Monument reduced a green creature cast from
+// hand but not the same commander cast from the command zone (tape r9 g803).
+func CommanderCastCostWithModifiers(gs *GameState, seatIdx int, cmdr *Card, baseCMC, tax int) int {
+	if gs == nil || cmdr == nil {
+		return baseCMC + 2*tax
+	}
+	mods := ScanCostModifiersWithContext(gs, cmdr, seatIdx, CastContext{})
+	if tax > 0 {
+		mods = append(mods, CostModifier{Kind: CostModIncrease, Amount: 2 * tax, Source: "commander_tax"})
+	}
+	mods = append(mods, selfSpellCostReductionMods(gs, cmdr, seatIdx)...)
+	return applyCostModifiersFloored(baseCMC, mods, coloredPipFloor(cmdr, baseCMC))
+}
+
 func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName string, baseCMC int) error {
 	if gs == nil {
 		return &CastError{Reason: "nil_game"}
@@ -480,7 +498,7 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	if seat.CommanderCastCounts != nil {
 		tax = seat.CommanderCastCounts[commanderName]
 	}
-	totalCost := baseCMC + 2*tax
+	totalCost := CommanderCastCostWithModifiers(gs, seatIdx, cmdr, baseCMC, tax)
 	p := EnsureTypedPool(seat)
 	availMana := p.Total()
 	if availMana < totalCost {
