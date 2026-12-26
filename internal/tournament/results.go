@@ -13,6 +13,7 @@ import (
 // aggregator goroutine via a buffered channel.
 type GameOutcome struct {
 	GameIdx int
+	evidence *gameEvidence
 
 	// Winner is the seat index that won, or -1 for a draw / unresolved.
 	Winner int
