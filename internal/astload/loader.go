@@ -109,6 +109,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessThenCounterOnSelf(card)
 	postProcessSpellOrPermanent(card)
 	postProcessEntersOrDies(card)
+	postProcessTriggerTailFragment(card)
 	postProcessHasteRider(card)
 	postProcessTutorMVX(card)
 	postProcessOracleRecover(card, row.OracleText)
