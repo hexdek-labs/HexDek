@@ -137,7 +137,9 @@ func FireCastTriggerObservers(gs *GameState, cast *Card, controller int, fromCop
 			continue
 		}
 		for _, perm := range seat.Battlefield {
-			if perm == nil || perm.Card == nil {
+			// A phased-out permanent's abilities don't trigger (CR
+			// 702.26b; tape r9 g802: a phased-out Lyse Hext got prowess).
+			if perm == nil || perm.Card == nil || perm.PhasedOut {
 				continue
 			}
 			name := perm.Card.DisplayName()

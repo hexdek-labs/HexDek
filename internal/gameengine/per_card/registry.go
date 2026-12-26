@@ -806,6 +806,12 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 		if len(handlers) > 0 && onAnySeatBattlefield(gs, perm) && gs.HasLostAllAbilities(perm) {
 			return
 		}
+		// A phased-out permanent is treated as though it doesn't exist
+		// (CR 702.26b): no triggers (tape r9 g802: phased-out Lyse Hext
+		// still counted spells toward double strike).
+		if len(handlers) > 0 && perm.PhasedOut {
+			return
+		}
 		if len(handlers) > 0 {
 			hitsBySeat[seatIdx] = append(hitsBySeat[seatIdx], hit{perm: perm, hs: handlers})
 		}

@@ -523,6 +523,12 @@ func ScanCostModifiersWithContext(gs *GameState, card *Card, seatIdx int, ctx Ca
 			if perm == nil || perm.Card == nil {
 				continue
 			}
+			// A phased-out permanent is treated as though it doesn't
+			// exist (CR 702.26b): its static cost changes stop (tape r9
+			// g802: a phased-out Lyse Hext kept discounting spells).
+			if perm.PhasedOut {
+				continue
+			}
 			name := perm.Card.DisplayName()
 			isOpponent := perm.Controller != seatIdx
 			isSelf := perm.Controller == seatIdx
