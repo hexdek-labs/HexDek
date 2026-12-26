@@ -2261,6 +2261,7 @@ func registerDefaults() {
 	registerRashmiAndRagavan(Global())
 	registerRasputinDreamweaver(Global())
 	registerRatadrabikOfUrborg(Global())
+	registerGoblinWelder(Global())
 	registerReplicatingRing(Global())
 	registerRevelInRiches(Global())
 	registerRexCyberHound(Global())
