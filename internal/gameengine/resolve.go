@@ -326,6 +326,11 @@ func resolveChoice(gs *GameState, src *Permanent, e *gameast.Choice) {
 	if len(e.Options) == 0 {
 		return
 	}
+	// Modes chosen as the spell was cast (choice_cast_modes.go).
+	if chosen, counterTarget, ok := lockedChoiceModes(gs, e); ok {
+		resolveLockedChoice(gs, src, e, chosen, counterTarget)
+		return
+	}
 	pick, _ := evalNumber(gs, src, &e.Pick)
 	if pick < 1 {
 		pick = 1
