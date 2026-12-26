@@ -375,7 +375,27 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 	case strings.HasPrefix(rest, "a green spell,"):
 		filter = "color:G"
 	default:
-		return none, false
+		// "a Zombie spell," (Diregraf Colossus), "a Dragon spell,", "a
+		// legendary creature spell,": one creature subtype, or words the
+		// cast-subject reader knows (percard_cast_subject.go). Tape r9
+		// g804: Diregraf Colossus never made a Zombie.
+		what, _, ok := strings.Cut(rest, ",")
+		if !ok {
+			return none, false
+		}
+		what = strings.TrimPrefix(strings.TrimPrefix(what, "an "), "a ")
+		words, ok := strings.CutSuffix(what, " spell")
+		if !ok || words == "" {
+			return none, false
+		}
+		if !strings.Contains(words, " ") && isCreatureTypeWord(words) {
+			filter = "subtype:" + words
+			break
+		}
+		if _, known := spellHasAllWords(&Card{}, strings.Fields(words)); !known {
+			return none, false
+		}
+		filter = "words:" + words
 	}
 	return castRawSpec{who: who, filter: filter}, true
 }
@@ -410,6 +430,16 @@ func observerCastMatchesByRaw(trig *gameast.Triggered, observer *Permanent, cast
 		return cardHasType(card, "enchantment")
 	case "multicolored":
 		return card != nil && len(card.Colors) >= 2
+	}
+	if sub, ok2 := strings.CutPrefix(spec.filter, "subtype:"); ok2 {
+		return card != nil && CardIsCreatureType(card, sub)
+	}
+	if words, ok2 := strings.CutPrefix(spec.filter, "words:"); ok2 {
+		if card == nil {
+			return false
+		}
+		m, _ := spellHasAllWords(card, strings.Fields(words))
+		return m
 	}
 	if letter, ok2 := strings.CutPrefix(spec.filter, "color:"); ok2 {
 		if card == nil {
