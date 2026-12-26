@@ -635,6 +635,8 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		return &CastError{Reason: "nil card"}
 	}
 	seat := gs.Seats[seatIdx]
+	// CR 709.3: a split card is cast as one half and pays that half's cost.
+	ApplySplitHalfCost(gs, seatIdx, card)
 
 	// CR §702.61a: split-second spell on stack forbids casting non-mana
 	// spells. Mana abilities are fine, but the caller doesn't pass those

@@ -16,25 +16,27 @@ import (
 //
 // Half policy: Death when a creature card in your graveyard costs no more
 // than your life minus 5 (take the highest such mana value); otherwise
-// Life. Not fixed here: the engine has no split-card cost choice, so the
-// spell is still paid for at its combined mana value.
+// Life. The half is chosen as the spell is cast and only its cost is paid
+// (tape r15 g1404 charged {G}{1}{B}); resolution follows that choice.
 func init() {
 	registerLifeDeath(Global())
 	AddResetHook(registerLifeDeath)
+	gameengine.RegisterSplitHalfPolicy("Life // Death", func(gs *gameengine.GameState, seat int, _ *gameengine.Card) int {
+		if lifeDeathPick(gs, seat) != nil {
+			return 1 // Death
+		}
+		return 0 // Life
+	})
 }
 
 func registerLifeDeath(r *Registry) {
 	r.OnResolve("Life // Death", lifeDeathResolve)
 }
 
-func lifeDeathResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "life_death"
-	if gs == nil || item == nil {
-		return
-	}
-	seat := item.Controller
-	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
-		return
+// lifeDeathPick is the creature card Death would return, or nil.
+func lifeDeathPick(gs *gameengine.GameState, seat int) *gameengine.Card {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return nil
 	}
 	s := gs.Seats[seat]
 	var pick *gameengine.Card
@@ -49,6 +51,33 @@ func lifeDeathResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		if pick == nil || mv > pick.EffectiveCMC() {
 			pick = c
 		}
+	}
+	return pick
+}
+
+func lifeDeathResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
+	const slug = "life_death"
+	if gs == nil || item == nil {
+		return
+	}
+	seat := item.Controller
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return
+	}
+	s := gs.Seats[seat]
+	half := 0
+	if item.Card != nil {
+		half = item.Card.SplitHalf
+		defer gameengine.RestoreSplitHalfCost(item.Card)
+	}
+	pick := lifeDeathPick(gs, seat)
+	if half == 2 && pick == nil {
+		// Death was cast and its target is gone: the spell does nothing.
+		emit(gs, slug, "Life // Death", map[string]interface{}{"seat": seat, "half": "death", "returned": ""})
+		return
+	}
+	if half == 1 {
+		pick = nil // Life was cast
 	}
 	if pick != nil {
 		mv := pick.EffectiveCMC()

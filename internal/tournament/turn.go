@@ -1509,6 +1509,8 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 		if isLand(c) {
 			continue
 		}
+		// CR 709.3: a split card costs only the half it would be cast as.
+		gameengine.ApplySplitHalfCost(gs, seatIdx, c)
 		// Rule of Law family (#1189): CastSpell would refuse it.
 		if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
 			continue

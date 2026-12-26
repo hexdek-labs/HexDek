@@ -1774,6 +1774,13 @@ type Card struct {
 	BackFaceTypeLine string
 	CastingBackFace  bool // transient: set by casting logic when back face chosen
 
+	// Split-card half being cast (split_half_cost.go): 1 = left, 2 = right,
+	// 0 = none chosen. SplitFullCost / SplitFullCMC hold the combined cost
+	// while the half's cost is applied.
+	SplitHalf     int
+	SplitFullCost string
+	SplitFullCMC  int
+
 	// CastingFlashback is a transient marker, same shape as
 	// CastingBackFace: the cast-candidate enumerator sets it when it
 	// offers this card as a FLASHBACK cast from the graveyard (CR
