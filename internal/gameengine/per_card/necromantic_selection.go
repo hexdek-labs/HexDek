@@ -118,24 +118,7 @@ func necromanticSelectionResolve(gs *gameengine.GameState, item *gameengine.Stac
 	}
 
 	// Return to the battlefield under the caster's control.
-	gameengine.MoveCard(gs, bestCard, bestSeat, "graveyard", "battlefield", slug)
-	reparented := false
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil || p.Card != bestCard {
-				continue
-			}
-			// r102 — canonical reparent; the permanent entered this
-			// instant so the §302.6 stamp is a no-op.
-			if gameengine.ApplyControlChange(gs, p, seat) {
-				reparented = true
-			}
-			break
-		}
-	}
+	reparented := reanimateUnderControl(gs, bestCard, seat, slug) != nil && bestCard.Owner != seat
 
 	// (4) Becomes a black Zombie in addition to its other colors/types.
 	addColorIfMissing(bestCard, "B")

@@ -98,26 +98,7 @@ func necromancyETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		return
 	}
 
-	gameengine.MoveCard(gs, bestCard, bestSeat, "graveyard", "battlefield", "necromancy")
-
-	// Locate the new permanent. MoveCard places it on the OWNER's
-	// battlefield first; Necromancy's "under your control" clause then
-	// moves control to the Necromancy controller.
-	var creature *gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p != nil && p.Card == bestCard {
-				creature = p
-				break
-			}
-		}
-		if creature != nil {
-			break
-		}
-	}
+	creature := reanimateUnderControl(gs, bestCard, seat, "necromancy")
 	if creature == nil {
 		emitFail(gs, slug, "Necromancy", "reanimated_card_not_on_battlefield", map[string]interface{}{
 			"seat":       seat,
@@ -125,11 +106,6 @@ func necromancyETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		})
 		return
 	}
-
-	// Move control to Necromancy's controller per "under your control".
-	// r102 — canonical reparent; the creature was reanimated this instant
-	// so it is already §302.6-sick and the stamp is a no-op.
-	gameengine.ApplyControlChange(gs, creature, seat)
 
 	// Attach Necromancy to the reanimated creature.
 	perm.AttachedTo = creature
