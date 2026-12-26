@@ -289,6 +289,10 @@ func CastFromZone(
 	if targetErr != nil {
 		return nil, targetErr
 	}
+	// "Counter target spell" needs a spell to target (counter_cast_gate.go).
+	if counterBodyNeedsSpell(collectSpellEffect(card)) && !stackHasCounterableSpell(gs) {
+		return nil, &CastError{Reason: "no_legal_target"}
+	}
 	eff, targets, targetErr := prepareSupportedSpellAnnouncement(gs, seatIdx, collectSpellEffect(card), targets)
 	if targetErr != nil {
 		return nil, targetErr

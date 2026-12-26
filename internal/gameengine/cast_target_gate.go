@@ -85,6 +85,10 @@ func chooseCountWord(w string) (int, bool) {
 // "Destroy target creature. That creature's controller creates …") has at
 // least one legal choice.
 func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) bool {
+	// "Counter target spell" with nothing on the stack (counter_cast_gate.go).
+	if counterBodyNeedsSpell(eff) && !stackHasCounterableSpell(gs) {
+		return false
+	}
 	// A placeholder spell's target lives only in its oracle text
 	// (placeholder_targets.go: Reality Shift, Distortion Strike).
 	if f, ok := placeholderSpellTargetFilter(card); ok && !hasLegalCastTarget(gs, seatIdx, card, f) {
