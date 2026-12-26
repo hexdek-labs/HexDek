@@ -77,6 +77,8 @@ func perCardScopeEventClass(event string) (seatKey, family string) {
 		return "active_seat", "phase:combat"
 	case "creature_attacks", "attack":
 		return "attacker_seat", "attack"
+	case "combat_damage_player", "deals_combat_damage":
+		return "source_seat", "combat damage"
 	case "spell_cast", "creature_spell_cast", "noncreature_spell_cast",
 		"instant_or_sorcery_cast", "spell_cast_by_opponent":
 		return "caster_seat", "cast"
@@ -171,6 +173,23 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 		}
 	case "cast":
 		if perCardCastSubjectMismatch(gs, perm, ctx) {
+			return true
+		}
+	case "combat damage":
+		// "Whenever ~ deals combat damage to a player" (Varchild) and
+		// "whenever equipped creature deals ..." (Sword of Feast and
+		// Famine): only the bearer's / the equipped creature's damage
+		// triggers it, and an unattached Equipment never triggers (tape
+		// r11 g1002: the Sword triggered on other players' creatures
+		// while unequipped, Varchild on every attacker).
+		src, _ := ctx["source_perm"].(*Permanent)
+		if src == nil {
+			return false
+		}
+		if scope&perCardScopeSelf != 0 && src != perm {
+			return true
+		}
+		if scope&perCardScopeEquipped != 0 && (perm.AttachedTo == nil || src != perm.AttachedTo) {
 			return true
 		}
 	case "die":
@@ -668,6 +687,21 @@ func classifyCondition(cond, family, name, short string) (perCardScope, bool) {
 				s |= perCardScopeOncePerAttack
 			}
 			return s, true
+		}
+		return perCardScopeUnknown, true
+	case "combat damage":
+		head, ok := strings.CutSuffix(subject, " deals combat damage to a player")
+		if !ok {
+			if !strings.Contains(subject, "combat damage") {
+				return perCardScopeUnknown, false
+			}
+			return perCardScopeUnknown, true
+		}
+		switch {
+		case perCardSelfOnly(head, name, short):
+			return perCardScopeYou | perCardScopeSelf, true
+		case head == "equipped creature":
+			return perCardScopeYou | perCardScopeEquipped, true
 		}
 		return perCardScopeUnknown, true
 	case "die":
