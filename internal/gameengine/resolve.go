@@ -331,6 +331,11 @@ func resolveChoice(gs *GameState, src *Permanent, e *gameast.Choice) {
 		resolveLockedChoice(gs, src, e, chosen, counterTarget)
 		return
 	}
+	// "{T}: Add {G}, {W}, or {U}." (Noble Hierarch, Talisman-style
+	// choices on creatures): add the colour the controller still needs.
+	if resolveManaColorChoice(gs, src, e) {
+		return
+	}
 	pick, _ := evalNumber(gs, src, &e.Pick)
 	if pick < 1 {
 		pick = 1
@@ -3895,15 +3900,32 @@ func resolveAddMana(gs *GameState, src *Permanent, e *gameast.AddMana) {
 	if src == nil {
 		return
 	}
-	count := 0
-	// MVP: generic bucket. Phase 6 will split into colored pools.
-	for _, sym := range e.Pool {
-		count += 1 // one mana per symbol
-		if sym.Generic > 0 {
-			count += sym.Generic - 1
+	// Tape r14 (Noble Hierarch, Scorned Villager, Llanowar Elves): every
+	// symbol was added as one mana of ANY colour, so a dork that makes {G}
+	// paid for any pip. Each symbol now adds its own colour ({C} included;
+	// a generic {2} is colorless mana); only "one mana of any color" and a
+	// hybrid symbol stay wildcards.
+	if len(e.Pool) > 0 {
+		seat := gs.Seats[src.Controller]
+		name := sourceName(src)
+		for _, sym := range e.Pool {
+			switch {
+			case len(sym.Color) == 1:
+				AddMana(gs, seat, strings.ToUpper(sym.Color[0]), 1, name)
+			case len(sym.Color) > 1:
+				AddMana(gs, seat, "any", 1, name)
+			case sym.Generic > 0:
+				AddMana(gs, seat, "C", sym.Generic, name)
+			default:
+				AddMana(gs, seat, "any", 1, name)
+			}
 		}
+		if e.AnyColorCount > 0 {
+			AddMana(gs, seat, "any", e.AnyColorCount, name)
+		}
+		return
 	}
-	count += e.AnyColorCount
+	count := e.AnyColorCount
 	if count <= 0 {
 		// Scaling mana sources (e.g. "add X mana where X is the number
 		// of Elves") have empty Pool and 0 AnyColorCount — the parser

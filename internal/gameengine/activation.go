@@ -845,6 +845,15 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				gyExilePicks = picks
 			}
 		}
+		// "Mill a card" costs (mill_cost.go): checked up front, paid with
+		// the other Extra costs.
+		millCost := 0
+		if !PerCardOwnsActivated(perm.Card.DisplayName()) {
+			millCost = millCostCount(ab)
+			if millCost > len(seat.Library) {
+				return &CastError{Reason: "cannot_mill"}
+			}
+		}
 		// "Tap N untapped <permanents> you control" costs (tap_untapped_cost.go).
 		var tapPicks []*Permanent
 		if !PerCardOwnsActivated(perm.Card.DisplayName()) {
@@ -1116,6 +1125,9 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		}
 		if len(tapPicks) > 0 {
 			payTapUntappedCost(gs, seatIdx, perm, tapPicks)
+		}
+		if millCost > 0 {
+			MillBatch(gs, []int{seatIdx}, millCost, perm)
 		}
 		// Exile-self cost (Channel and similar).
 		if ab.Cost.ExileSelf {
