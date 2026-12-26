@@ -5895,6 +5895,13 @@ func countPerFilter(gs *GameState, seat int, filter string) int {
 		return countSeat(seat, func(p *Permanent) bool { return p.IsLand() })
 	case strings.Contains(filter, "artifact you control"):
 		return countSeat(seat, func(p *Permanent) bool { return p.IsArtifact() })
+	case filter == "aura you control that's attached to a creature":
+		// Sage's Reverie (tape r9 g802): it counted creatures and drew 3
+		// with one Aura out.
+		return countSeat(seat, func(p *Permanent) bool {
+			return !p.PhasedOut && p.Card != nil && cardHasType(p.Card, "aura") &&
+				p.AttachedTo != nil && p.AttachedTo.IsCreature()
+		})
 	case strings.Contains(filter, "creature you control"), filter == "":
 		return countSeat(seat, isCreature)
 	}
