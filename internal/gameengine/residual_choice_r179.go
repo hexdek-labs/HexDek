@@ -511,6 +511,14 @@ func choiceHaveCausative(gs *GameState, src *Permanent, txt string) bool {
 // applyModalDamage), for a beneficial one at the controller.
 func choicePlayerSeat(gs *GameState, seat int, ref string, harmful bool) int {
 	ref = strings.ToLower(strings.TrimSpace(ref))
+	// "that player" in a trigger is the player its event recorded (the
+	// controller of the creature that entered or died, the active player
+	// of "each player's upkeep"), not the lowest-life opponent.
+	if ref == "that player" {
+		if s, ok := thatPlayerEventSeat(gs); ok {
+			return s
+		}
+	}
 	if ref == "target opponent" || harmful {
 		if opp := lowestLifeOpponent(gs, seat); opp >= 0 {
 			return opp
