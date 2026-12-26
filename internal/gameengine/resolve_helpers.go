@@ -5437,6 +5437,9 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveThatPlayerSacrificesResidual(gs, src, raw) {
 		return true
 	}
+	if resolveThatPlayerStepResidual(gs, src, raw) {
+		return true
+	}
 	if resolveThatPlayerDiscardsAndResidual(gs, src, raw) {
 		return true
 	}
