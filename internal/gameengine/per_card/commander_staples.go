@@ -1,6 +1,7 @@
 package per_card
 
 import (
+	"strconv"
 	"sync"
 
 	"github.com/hexdek/hexdek/internal/gameengine"
@@ -542,9 +543,32 @@ func animateDeadETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	// MoveCard already creates the permanent and fires ETB triggers.
 	creature := reanimateUnderControl(gs, bestCard, seat, "animate-dead")
 	if creature != nil {
-		// Apply -1/-0 modifier.
-		creature.Card.BasePower -= 1
+		// Attach Animate Dead to the creature it returned, and give the
+		// enchanted creature -1/-0 as a layer 7c continuous effect tied
+		// to the Aura. Editing Card.BasePower made the -1 permanent: it
+		// followed the card to the graveyard and into every later zone.
+		perm.AttachedTo = creature
 		animateDeadTargets.Store(perm, creature)
+		aura := perm
+		gs.RegisterContinuousEffect(&gameengine.ContinuousEffect{
+			Layer:          gameengine.LayerPT,
+			Sublayer:       "c",
+			Timestamp:      aura.Timestamp,
+			SourcePerm:     aura,
+			SourceCardName: "Animate Dead",
+			ControllerSeat: aura.Controller,
+			HandlerID:      "Animate Dead:enchanted_minus_1_power:" + strconv.Itoa(aura.Timestamp),
+			Duration:       gameengine.DurationUntilSourceLeaves,
+			Predicate: func(_ *gameengine.GameState, t *gameengine.Permanent) bool {
+				return t != nil && t == aura.AttachedTo
+			},
+			ApplyFn: func(_ *gameengine.GameState, _ *gameengine.Permanent, chars *gameengine.Characteristics) {
+				if chars != nil {
+					chars.Power--
+				}
+			},
+		})
+		gs.InvalidateCharacteristicsCache()
 	}
 	emit(gs, slug, "Animate Dead", map[string]interface{}{
 		"seat":       seat,
@@ -746,9 +770,9 @@ func dauthiVoidwalkerETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	// to RegisterDauthiVoidwalker in replacement.go.
 	gameengine.RegisterReplacementsForPermanent(gs, perm)
 	emit(gs, slug, "Dauthi Voidwalker", map[string]interface{}{
-		"seat":    perm.Controller,
-		"effect":  "opponent_cards_exiled_instead_of_graveyard",
-		"shadow":  true,
+		"seat":   perm.Controller,
+		"effect": "opponent_cards_exiled_instead_of_graveyard",
+		"shadow": true,
 	})
 }
 
@@ -798,10 +822,10 @@ func dauthiVoidwalkerActivate(gs *gameengine.GameState, src *gameengine.Permanen
 	freePerm := gameengine.NewFreeCastFromExilePermission(seat, "Dauthi Voidwalker")
 	gameengine.RegisterZoneCastGrant(gs, bestCard, freePerm)
 	emit(gs, slug, "Dauthi Voidwalker", map[string]interface{}{
-		"seat":         seat,
-		"exiled_card":  bestCard.DisplayName(),
-		"from_seat":    bestSeat,
-		"free_cast":    true,
+		"seat":        seat,
+		"exiled_card": bestCard.DisplayName(),
+		"from_seat":   bestSeat,
+		"free_cast":   true,
 	})
 }
 
@@ -864,8 +888,8 @@ func gildedDrakeETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	gameengine.ApplyControlChange(gs, perm, opponentSeat)
 	gameengine.ApplyControlChange(gs, bestTarget, seat)
 	emit(gs, slug, "Gilded Drake", map[string]interface{}{
-		"seat":         seat,
-		"stole":        bestTarget.Card.DisplayName(),
+		"seat":          seat,
+		"stole":         bestTarget.Card.DisplayName(),
 		"gave_drake_to": opponentSeat,
 	})
 }
