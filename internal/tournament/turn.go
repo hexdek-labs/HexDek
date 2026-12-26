@@ -2039,7 +2039,7 @@ func tryCastCommander(gs *gameengine.GameState, seatIdx int) {
 				baseCMC = cmdr.BackFaceCMC
 			}
 		}
-		totalCost := baseCMC + 2*tax
+		totalCost := gameengine.CommanderCastCostWithModifiers(gs, seatIdx, cmdr, baseCMC, tax)
 		if totalCost > cmdrAvailMana {
 			continue
 		}
