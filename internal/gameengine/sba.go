@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -1042,25 +1043,34 @@ func auraTargetMatchesEnchantClause(gs *GameState, aura, target *Permanent) bool
 	if aura == nil || aura.Card == nil || target == nil || target.Card == nil {
 		return true
 	}
-	kind := parseEnchantKind(aura.Card)
-	if kind == "" {
+	kinds := parseEnchantKinds(aura.Card)
+	if len(kinds) == 0 {
 		return true
 	}
-	if kind != "player" && kind != "permanent" {
+	if !slices.Contains(kinds, "player") && !slices.Contains(kinds, "permanent") {
 		// Type-restriction check — §613.3 layer-aware. "Enchant creature"
 		// must read the target's CURRENT type: an aura stays legal on a
 		// permanent animated into the enchanted type, and falls off (per
 		// §303.4f) when a continuous effect strips it. gs == nil falls
-		// back to the printed type so the helper stays usable bare.
+		// back to the printed type so the helper stays usable bare. A
+		// multi-type clause ("enchant creature, land, or planeswalker":
+		// Imprisoned in the Moon) is legal on any listed type (tape r11
+		// g1001: the enchanted Servo became a land and the Aura was put
+		// into the graveyard for not enchanting a creature).
 		typeOK := false
-		if gs != nil {
-			typeOK = gs.HasTypeOf(target, kind)
-		} else {
-			for _, t := range target.Card.Types {
-				if strings.EqualFold(t, kind) {
-					typeOK = true
-					break
+		for _, kind := range kinds {
+			if gs != nil {
+				typeOK = gs.HasTypeOf(target, kind)
+			} else {
+				for _, t := range target.Card.Types {
+					if strings.EqualFold(t, kind) {
+						typeOK = true
+						break
+					}
 				}
+			}
+			if typeOK {
+				break
 			}
 		}
 		if !typeOK {
@@ -1146,25 +1156,45 @@ func enchantClauseText(card *Card) string {
 // that follows the first "enchant " phrase. Returns "" when no enchant
 // clause is found.
 func parseEnchantKind(card *Card) string {
+	if kinds := parseEnchantKinds(card); len(kinds) > 0 {
+		return kinds[0]
+	}
+	return ""
+}
+
+// parseEnchantKinds returns every object type the Aura's enchant clause
+// names, in order: "enchant creature, land, or planeswalker" gives
+// [creature land planeswalker]. The Aura may legally enchant any of them.
+func parseEnchantKinds(card *Card) []string {
 	rest := strings.TrimPrefix(enchantClauseText(card), "enchant ")
 	if rest == "" {
-		return ""
+		return nil
 	}
 	known := map[string]bool{
 		"creature": true, "artifact": true, "enchantment": true,
 		"land": true, "planeswalker": true, "battle": true,
 		"permanent": true, "player": true,
 	}
+	var kinds []string
 	for _, word := range strings.Fields(rest) {
 		w := strings.TrimRight(word, ".,);:")
-		if known[w] {
-			return w
+		if !known[w] && len(w) > 1 && w[len(w)-1] == 's' && known[w[:len(w)-1]] {
+			w = w[:len(w)-1]
 		}
-		if len(w) > 1 && w[len(w)-1] == 's' && known[w[:len(w)-1]] {
-			return w[:len(w)-1]
+		if known[w] {
+			if !slices.Contains(kinds, w) {
+				kinds = append(kinds, w)
+			}
+			continue
+		}
+		// The type list ends at the first word that is neither a type
+		// nor a list joiner ("enchant creature you control", or the
+		// next ability's text when the clause came from the text scan).
+		if len(kinds) > 0 && w != "or" && w != "and" && w != "" {
+			break
 		}
 	}
-	return ""
+	return kinds
 }
 
 // -----------------------------------------------------------------------------
