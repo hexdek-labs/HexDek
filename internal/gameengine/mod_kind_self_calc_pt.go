@@ -83,7 +83,11 @@ func parseSelfCalcCount(p string) (func(gs *GameState, src *Permanent) int, bool
 				if q == nil || q.Card == nil || q.PhasedOut || (others && q == src) {
 					continue
 				}
-				n += manaCostOf(q.Card)
+				// The permanent's mana value: manaCostOf falls back to an
+				// activated ability's cost, which counted a land's "{2}{W}
+				// {W}, {T}: ..." as mana value 4 (tape r10 g904 dealt 9
+				// for a board whose real total was 3).
+				n += q.ManaValue()
 			}
 			return n
 		}, true
