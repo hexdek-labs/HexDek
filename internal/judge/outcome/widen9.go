@@ -96,6 +96,14 @@ func leafPhase9(spec BoardSpec, eff gameast.Effect, d *Delta) (bool, bool) {
 		if !copyableCreatureBase(e.Target.Base) {
 			return true, false
 		}
+		// "a copy of that creature / that card" names the triggering
+		// object (Necroduality's entering Zombie) or a card an earlier
+		// clause moved (Anikthea's exiled enchantment). The scaffold
+		// stages neither, so the engine correctly copies nothing; which
+		// object "that" binds to is not something this band models.
+		if normBase(e.Target.Base) == "that" {
+			return true, false
+		}
 		// The engine copies a non-source battlefield creature; with none
 		// available it no-ops (zero delta expected).
 		if spec.OppCreatures+spec.OwnCreatures == 0 {
