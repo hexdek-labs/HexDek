@@ -28,18 +28,23 @@ func init() {
 func registerSaheeliSublimeArtificer(r *Registry) {
 	r.OnActivated("Saheeli, Sublime Artificer", saheeliSublimeMinusTwo)
 	r.OwnsActivatedEffect("Saheeli, Sublime Artificer")
+	// The −2 needs two distinct targets (CR 602.2b); with one artifact and
+	// nothing else it was activated and lost 2 loyalty for nothing (tape
+	// r13 g1206 #121, #200: per_card_failed no_second_target).
+	gameengine.RegisterActivationPolicy("Saheeli, Sublime Artificer", 1, gameengine.ActivationPolicy{
+		TargetsAvailable: func(gs *gameengine.GameState, seat int, _ *gameengine.Permanent) bool {
+			subject, source := saheeliSublimeTargets(gs, seat)
+			return subject != nil && source != nil
+		},
+	})
 }
 
-func saheeliSublimeMinusTwo(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "saheeli_sublime_artificer_minus_two"
-	if gs == nil || src == nil {
-		return
+// saheeliSublimeTargets picks the −2's two targets per the target policy
+// above; either is nil when there is none.
+func saheeliSublimeTargets(gs *gameengine.GameState, seat int) (subject, source *gameengine.Permanent) {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return nil, nil
 	}
-	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
-		return
-	}
-	var subject *gameengine.Permanent
 	for _, p := range gs.Seats[seat].Battlefield {
 		if p == nil || p.Card == nil || p.PhasedOut || !gs.HasTypeOf(p, "artifact") || !gameengine.CanBeTargetedBy(gs, p, seat) {
 			continue
@@ -49,10 +54,8 @@ func saheeliSublimeMinusTwo(gs *gameengine.GameState, src *gameengine.Permanent,
 		}
 	}
 	if subject == nil {
-		emitFail(gs, slug, "Saheeli, Sublime Artificer", "no_artifact_to_change", nil)
-		return
+		return nil, nil
 	}
-	var source *gameengine.Permanent
 	for _, p := range gs.Seats[seat].Battlefield {
 		if p == nil || p == subject || p.Card == nil || p.PhasedOut || p.IsLegendary() {
 			continue
@@ -66,6 +69,23 @@ func saheeliSublimeMinusTwo(gs *gameengine.GameState, src *gameengine.Permanent,
 		if source == nil || gameengine.ManaCostOf(p.Card) > gameengine.ManaCostOf(source.Card) {
 			source = p
 		}
+	}
+	return subject, source
+}
+
+func saheeliSublimeMinusTwo(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	const slug = "saheeli_sublime_artificer_minus_two"
+	if gs == nil || src == nil {
+		return
+	}
+	seat := src.Controller
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return
+	}
+	subject, source := saheeliSublimeTargets(gs, seat)
+	if subject == nil {
+		emitFail(gs, slug, "Saheeli, Sublime Artificer", "no_artifact_to_change", nil)
+		return
 	}
 	if source == nil {
 		emitFail(gs, slug, "Saheeli, Sublime Artificer", "no_second_target", nil)
