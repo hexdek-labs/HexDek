@@ -27,7 +27,10 @@ import (
 //	Young Hero "whenever this creature attacks, if its toughness is 3 or
 //	           less, put a +1/+1 counter on it"
 //	Questing   (Questing Cosplayer) the abilities of Questing Beast:
-//	           vigilance, deathtouch and haste are modelled
+//	           vigilance, deathtouch, haste and "can't be blocked by
+//	           creatures with power 2 or less" are modelled; the
+//	           can't-be-prevented static and the planeswalker damage
+//	           trigger are not
 
 // CreateRoleToken creates a <kind> Role token under seat's control attached
 // to target (through the token doubler chain) and registers its static.
@@ -86,7 +89,9 @@ func registerRoleStatic(gs *GameState, role *Permanent, kind string) {
 	case "sorcerer", "wicked":
 		registerAnthemPT(gs, role, 1, 1, disc, enchanted)
 	case "questing":
-		for _, kw := range []string{"vigilance", "deathtouch", "haste"} {
+		// "daunt" is the engine keyword for "can't be blocked by creatures
+		// with power 2 or less" (keywords_combat.go CanBlockDaunt).
+		for _, kw := range []string{"vigilance", "deathtouch", "haste", "daunt"} {
 			registerKeywordGrant(gs, role, kw, disc+"_"+kw, enchanted)
 		}
 	case "cursed":
