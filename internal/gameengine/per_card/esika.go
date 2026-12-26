@@ -100,6 +100,19 @@ func esikaBridgeUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		revealed = append(revealed, top)
 	}
 
+	// "Put that card onto the battlefield and the rest on the bottom of
+	// your library in a random order." Bottom the rest BEFORE the hit
+	// enters: the entry can run observer triggers that end the game, and
+	// the elimination's orphan sweep then ceased the revealed cards it
+	// found in no zone (#1716). (This also stops shuffling the whole
+	// library, which the card never does.)
+	if len(revealed) > 0 {
+		if gs.Rng != nil {
+			gs.Rng.Shuffle(len(revealed), func(i, j int) { revealed[i], revealed[j] = revealed[j], revealed[i] })
+		}
+		seat.Library = append(seat.Library, revealed...)
+	}
+
 	entered := ""
 	if hit != nil {
 		// enterBattlefieldWithETB → createPermanent sweeps `hit` from
@@ -112,12 +125,6 @@ func esikaBridgeUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 		if ent != nil {
 			entered = hit.DisplayName()
 		}
-	}
-
-	// Shuffle the non-hits back into library.
-	if len(revealed) > 0 {
-		seat.Library = append(seat.Library, revealed...)
-		shuffleLibraryPerCard(gs, perm.Controller)
 	}
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{

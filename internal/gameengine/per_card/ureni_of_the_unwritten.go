@@ -93,22 +93,31 @@ func ureniDig(gs *gameengine.GameState, perm *gameengine.Permanent, source strin
 		rest = append(rest, c)
 	}
 
+	// Bottom the rest in random order (gs.Rng for determinism) BEFORE the
+	// Dragon enters. Both happen in the same resolution, so the order is
+	// invisible to the rules, but the Dragon's entry can run observer
+	// triggers that end the game (#1716): the elimination's orphan sweep
+	// then saw the rest in no zone, ceased them, and they came back into
+	// the library with ceased IDs.
+	if len(rest) > 0 {
+		if gs.Rng != nil {
+			gs.Rng.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })
+		}
+		seat.Library = append(seat.Library, rest...)
+	}
+
 	if pickIdx >= 0 {
 		picked := top[pickIdx]
+		// The picked card is in no zone right now; put it back on top so
+		// createPermanent moves it out of the library like any other
+		// library-to-battlefield move, instead of from limbo.
+		seat.Library = append([]*gameengine.Card{picked}, seat.Library...)
 		// §108.3 (r63): `picked` is from the controller's own library —
 		// Card.Owner already correct; mutation removed.
 		ent := enterBattlefieldWithETB(gs, perm.Controller, picked, false)
 		if ent != nil {
 			enteredName = picked.DisplayName()
 		}
-	}
-
-	// Bottom the rest in random order (gs.Rng for determinism).
-	if len(rest) > 0 {
-		if gs.Rng != nil {
-			gs.Rng.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })
-		}
-		seat.Library = append(seat.Library, rest...)
 	}
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
