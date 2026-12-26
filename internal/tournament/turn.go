@@ -459,6 +459,10 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	}
 	gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Phase, gs.Step = "main", "postcombat_main"
+	// "At the beginning of your second main phase" AST triggers (Lost
+	// Monarch of Ifnir; tape r8 g704). Only per_card handlers were
+	// dispatched here, so the AST matcher's postcombat_main arm never ran.
+	gameengine.FirePhaseTriggers(gs, "postcombat_main", "main")
 	gameengine.FireCardTrigger(gs, "postcombat_main_controller", map[string]interface{}{
 		"active_seat": active,
 	})
