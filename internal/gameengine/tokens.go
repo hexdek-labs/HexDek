@@ -31,6 +31,9 @@ import "strings"
 // re-export of the existing cast_counts.go helper so callers don't
 // need to cross-import.
 func CreateTreasureToken(gs *GameState, seatIdx int) {
+	if academyManufactorReplaces(gs, seatIdx, "treasure") {
+		return
+	}
 	createTreasureToken(gs, seatIdx)
 }
 
@@ -42,12 +45,76 @@ func CreateGoldToken(gs *GameState, seatIdx int) {
 
 // CreateClueToken drops a Clue. {2}, Sacrifice: draw a card.
 func CreateClueToken(gs *GameState, seatIdx int) {
+	if academyManufactorReplaces(gs, seatIdx, "clue") {
+		return
+	}
 	createSimpleArtifactToken(gs, seatIdx, "Clue Token", "clue")
 }
 
 // CreateFoodToken drops a Food. {2}, {T}, Sacrifice: gain 3 life.
 func CreateFoodToken(gs *GameState, seatIdx int) {
+	if academyManufactorReplaces(gs, seatIdx, "food") {
+		return
+	}
 	createSimpleArtifactToken(gs, seatIdx, "Food Token", "food")
+}
+
+// academyManufactorReplaces applies Academy Manufactor ("If you would
+// create a Clue, Food, or Treasure token, instead create one of each"):
+// when seatIdx controls one, the requested token is made together with
+// one of each of the other two (requested kind first, so callers that
+// look at the first new permanent still find it). With M Manufactors the
+// replacement applies to every resulting token again, so each kind is
+// made 3^(M-1) times. Tape r8/r7: the Manufactor only flagged itself and
+// every Clue, Food and Treasure came out alone.
+func academyManufactorReplaces(gs *GameState, seatIdx int, kind string) bool {
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return false
+	}
+	if gs.Flags != nil && gs.Flags["_academy_manufactor_minting"] > 0 {
+		return false
+	}
+	m := 0
+	for _, p := range gs.Seats[seatIdx].Battlefield {
+		if p != nil && p.Card != nil && !p.PhasedOut && p.Card.DisplayName() == "Academy Manufactor" && !gs.HasLostAllAbilities(p) {
+			m++
+		}
+	}
+	if m == 0 {
+		return false
+	}
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	gs.Flags["_academy_manufactor_minting"]++
+	defer func() { gs.Flags["_academy_manufactor_minting"]-- }()
+	n := 1
+	for i := 1; i < m && n < 27; i++ {
+		n *= 3
+	}
+	order := []string{kind}
+	for _, k := range []string{"clue", "food", "treasure"} {
+		if k != kind {
+			order = append(order, k)
+		}
+	}
+	for _, k := range order {
+		for i := 0; i < n; i++ {
+			switch k {
+			case "treasure":
+				createTreasureToken(gs, seatIdx)
+			case "clue":
+				createSimpleArtifactToken(gs, seatIdx, "Clue Token", "clue")
+			case "food":
+				createSimpleArtifactToken(gs, seatIdx, "Food Token", "food")
+			}
+		}
+	}
+	gs.LogEvent(Event{
+		Kind: "academy_manufactor", Seat: seatIdx, Source: "Academy Manufactor",
+		Details: map[string]interface{}{"requested": kind, "each": n, "rule": "614.1a"},
+	})
+	return true
 }
 
 // CreateBloodToken drops a Blood. {1}, {T}, Discard, Sacrifice: draw.
