@@ -169,6 +169,9 @@ func spellTailEvaluable(cond interface{}) bool {
 	if _, ok := spentColorsTailCondition(cond); ok {
 		return true // #1260
 	}
+	if _, ok := controlsTypeTailCondition(cond); ok {
+		return true // Unlicensed Disintegration (tape r10 g905)
+	}
 	mode, ok := castModeConditionArg(cond)
 	if !ok {
 		return false

@@ -76,6 +76,17 @@ func castModeConditionArg(arg interface{}) (mode string, ok bool) {
 	return mode, true
 }
 
+// controlsTypeTailCondition reads a controls_permanent_type condition
+// ("if you control an artifact") off an if_intervening_tail's first arg.
+func controlsTypeTailCondition(arg interface{}) (string, bool) {
+	kind, args, ok := modShape(arg)
+	if !ok || kind != "controls_permanent_type" || len(args) < 1 {
+		return "", false
+	}
+	t, _ := args[0].(string)
+	return t, t != ""
+}
+
 // interveningTailAllows decides whether an if_intervening_tail's body
 // should resolve.
 //
@@ -91,6 +102,14 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 	// #1260 — "if {G} was spent to cast this spell, ..."
 	if need, ok := spentColorsTailCondition(args[0]); ok {
 		return spentColorsAllow(gs, src, need)
+	}
+	// "If you control an artifact, ..." (Unlicensed Disintegration):
+	// decided from the controller's battlefield.
+	if typ, ok := controlsTypeTailCondition(args[0]); ok {
+		if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
+			return false, false
+		}
+		return countControlledByType(gs, src.Controller, typ) > 0, true
 	}
 	mode, ok := castModeConditionArg(args[0])
 	if !ok {
