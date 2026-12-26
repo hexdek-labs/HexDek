@@ -35,20 +35,9 @@ func modificationSpellTargetFilter(card *Card) (gameast.Filter, bool) {
 		if _, ok := st.Modification.Args[0].(*gameast.Modification); !ok {
 			return gameast.Filter{}, false // the body is a typed effect: the normal gate reads it
 		}
-		raw := strings.ToLower(strings.TrimSpace(st.Raw))
-		if !strings.HasPrefix(raw, "target ") {
-			return gameast.Filter{}, false
-		}
-		if i := strings.Index(raw, ". "); i >= 0 {
-			raw = raw[:i]
-		}
-		// "target artifact or creature's owner" (Lost in Space), "target
-		// spell or permanent": the phrase reader would keep only the first
-		// type.
-		if loc := placeholderTargetRE.FindStringIndex(raw); loc == nil || strings.HasPrefix(raw[loc[1]:], " or ") {
-			return gameast.Filter{}, false
-		}
-		return placeholderTargetFilter(raw)
+		// "target artifact or creature's owner" (Lost in Space) is refused
+		// by leadingTargetFilter (activation_target_gate.go).
+		return leadingTargetFilter(st.Raw)
 	}
 	return gameast.Filter{}, false
 }
