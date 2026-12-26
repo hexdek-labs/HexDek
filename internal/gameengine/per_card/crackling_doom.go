@@ -17,7 +17,8 @@ import (
 // indestructible-proof removal — dealt no damage and forced no
 // sacrifice. Verified inert: no registered handler for "Crackling Doom".
 //
-// Implemented here (OnResolve): deal 2 to each opponent (LoseLife so
+// Implemented here (OnResolve): deal 2 damage to each opponent (damage,
+// not life loss: tape r13 g1205 #1762 logged no damage event; DealDamage so
 // §704.5a fires), then each opponent sacrifices their greatest-power
 // creature (the sacrifice bypasses indestructible/hexproof — that is the
 // card's whole point).
@@ -44,7 +45,7 @@ func cracklingDoomResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 		return
 	}
 	for _, opp := range gs.Opponents(seat) {
-		gameengine.LoseLife(gs, opp, 2, "Crackling Doom")
+		gameengine.DealDamage(gs, opp, 2, "Crackling Doom")
 		if victim := greatestPowerCreatureOf(gs, opp); victim != nil {
 			name := victim.Card.DisplayName()
 			gameengine.SacrificePermanent(gs, victim, "Crackling Doom")
