@@ -20,14 +20,27 @@ import "github.com/hexdek/hexdek/internal/gameast"
 // (mana, sacrifice, life, discard, counters) are left to deliberate play.
 
 // FreeTapManaAbilityIndex returns the AST index of p's first mana ability
-// whose whole cost is {T}, or -1.
+// whose whole cost is {T}, or -1. An ability inside a leveler or Class band
+// counts only while p is in that band (CR 711.2a: "As long as this creature
+// has at least N1 level counters on it, but no more than N2 ..., it has
+// [abilities]"); Joraga Treespeaker's "LEVEL 1-4 {T}: Add {G}{G}" is not an
+// ability of a level-0 Joraga.
 func FreeTapManaAbilityIndex(p *Permanent) int {
 	if p == nil || p.Card == nil || p.Card.AST == nil {
 		return -1
 	}
+	lo, hi, inBand := 0, -1, false
 	for i, ab := range p.Card.AST.Abilities {
+		if st, ok := ab.(*gameast.Static); ok && st.Modification != nil && st.Modification.ModKind == "class_level_band" {
+			lo, hi = parseBandArgs(st.Modification.Args)
+			inBand = true
+			continue
+		}
 		act, ok := ab.(*gameast.Activated)
 		if !ok || !freeTapCost(act.Cost) {
+			continue
+		}
+		if inBand && !permanentInLevelBand(p, lo, hi) {
 			continue
 		}
 		if IsManaAbility(p, i) {
@@ -35,6 +48,16 @@ func FreeTapManaAbilityIndex(p *Permanent) int {
 		}
 	}
 	return -1
+}
+
+// permanentInLevelBand: p's level (level counters, or a Class's level) is
+// within [lo, hi]; hi < 0 is open-ended.
+func permanentInLevelBand(p *Permanent, lo, hi int) bool {
+	lvl := p.Counters["level"]
+	if p.Flags != nil && p.Flags["class_level"] > lvl {
+		lvl = p.Flags["class_level"]
+	}
+	return lvl >= lo && (hi < 0 || lvl <= hi)
 }
 
 func freeTapCost(c gameast.Cost) bool {
