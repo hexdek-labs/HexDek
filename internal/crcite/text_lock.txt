@@ -102,6 +102,8 @@
 201.3a	7f348689a49b	Some cards with different English names are treated as though they had the same English name. Pairs of cards with this property have names that are interchangeable.
 202.1a	a8b14fcf5b25	A card’s mana cost is indicated by mana symbols near the top of the card. (See rule 107.4.) On most cards, these symbols are printed in the upper right corner. Some cards from the Future Sight set have alternate frames in which the mana symbols appear to the left of the illustration.
 202.2	ef2f47cef8e3	An object is the color or colors of the mana symbols in its mana cost, regardless of the color of its frame.
+202.3a	e83b2c2897ac	The mana value of an object is a number equal to the total amount of mana in its mana cost, regardless of color.
+202.3e	20a536075771	The mana value of an object is a number equal to the total amount of mana in its mana cost, regardless of color.
 205.2	5ead27ba1294	Card Types
 205.2a	d8b1aeb6ec6f	Card Types
 205.3	45fec8c22698	Subtypes
