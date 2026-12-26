@@ -1181,6 +1181,8 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 				PushTriggeredAbilityNode(gs, atk, ab)
 			}
 		}
+		// Attack triggers granted by an attached Aura or Equipment.
+		fireGrantedAttackTriggers(gs, atk)
 		FireCardTrigger(gs, "creature_attacks", map[string]interface{}{
 			"attacker_perm": atk,
 			"attacker_seat": atk.Controller,

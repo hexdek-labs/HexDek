@@ -5423,6 +5423,10 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveSelfBasePTResidual(gs, src, raw) {
 		return true
 	}
+	// "create a Monster Role token attached to ..." (role_tokens.go).
+	if resolveCreateRoleResidual(gs, src, raw) {
+		return true
+	}
 
 	// r179 — card draw / discard / life. Anchored at both ends, so a
 	// compound body ("draw a card, then transform this creature") stays

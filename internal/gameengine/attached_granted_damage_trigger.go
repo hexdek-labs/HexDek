@@ -29,6 +29,35 @@ const grantedCombatDamagePrefix = `"whenever this creature deals combat damage t
 // grantedCombatDamageEffects returns the quoted combat-damage-to-a-player
 // effect texts that p's attachments grant it.
 func grantedCombatDamageEffects(gs *GameState, p *Permanent) []string {
+	return grantedQuotedTriggerEffects(gs, p, grantedCombatDamagePrefix)
+}
+
+const grantedAttackPrefix = `"whenever this creature attacks, `
+
+// fireGrantedAttackTriggers pushes the attachment-granted "whenever this
+// creature attacks" triggers of atk (Giant Inheritance: "Enchanted
+// creature ... has 'Whenever this creature attacks, create a Monster Role
+// token attached to up to one target attacking creature'"; tape r9 g803
+// #1628-1630, no Role was ever created).
+func fireGrantedAttackTriggers(gs *GameState, atk *Permanent) {
+	for _, eff := range grantedQuotedTriggerEffects(gs, atk, grantedAttackPrefix) {
+		trig := &gameast.Triggered{
+			Trigger: gameast.Trigger{Event: "attack"},
+			Effect:  &gameast.ModificationEffect{ModKind: "parsed_effect_residual", Args: []interface{}{eff}},
+			Raw:     "whenever this creature attacks, " + eff,
+		}
+		gs.LogEvent(Event{
+			Kind: "trigger_fires", Seat: atk.Controller, Source: atk.Card.DisplayName(),
+			Details: map[string]interface{}{"event": "attack", "granted": true, "rule": "603.3a"},
+		})
+		PushTriggeredAbilityNode(gs, atk, trig)
+	}
+}
+
+// grantedQuotedTriggerEffects returns the effect texts of the quoted
+// "<prefix> <effect>." triggered abilities p's attachments grant it.
+func grantedQuotedTriggerEffects(gs *GameState, p *Permanent, prefix string) []string {
+	grantedCombatDamagePrefix := prefix
 	if gs == nil || p == nil {
 		return nil
 	}
