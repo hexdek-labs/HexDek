@@ -607,6 +607,12 @@ func FireETBTriggerEventFor(gs *GameState, src, entering *Permanent) (int, bool)
 	ev.TargetSeat = src.Controller
 	ev.SetCount(1)
 	FireEvent(gs, ev)
+	// Source-based doublers (Roaming Throne, Katara) count once here, next
+	// to the event-based ones; the ETB dispatch loops push the copies with
+	// source doubling suppressed (trigger_doubling.go).
+	if !ev.Cancelled && ev.Count() > 0 {
+		return ev.Count() + sourceTriggerExtra(gs, src), false
+	}
 	return ev.Count(), ev.Cancelled
 }
 

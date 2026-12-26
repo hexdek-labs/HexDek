@@ -252,7 +252,7 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 					holdTriggerOnce(gs, observer, func(item *StackItem) bool { return item.Trigger == trig }, func() {
 						for i := 0; i < n; i++ {
 							withTriggerEventCtx(gs, -1, 1, func() {
-								PushTriggeredAbilityNode(gs, observer, trig)
+								withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, observer, trig) })
 							})
 						}
 					})
@@ -269,7 +269,7 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 					// creature's controller (Blood Seeker, Suture Priest),
 					// not the first opponent.
 					withTriggerEventObject(gs, entering, func() {
-						PushTriggeredAbilityNode(gs, observer, trig)
+						withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, observer, trig) })
 					})
 					if gs.CheckEnd() {
 						return

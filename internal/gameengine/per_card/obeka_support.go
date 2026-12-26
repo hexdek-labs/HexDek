@@ -631,8 +631,9 @@ func mechanizedProductionUpkeep(gs *gameengine.GameState, perm *gameengine.Perma
 // "As Roaming Throne enters the battlefield, choose a creature type."
 // "If a triggered ability of a creature you control of the chosen type
 // triggers, it triggers an additional time."
-// Simplified: stamp the chosen type flag. Trigger doubling requires
-// engine-level support we don't have yet.
+// The type is chosen as it enters (ApplyAsEntersChooseCreatureType) and
+// the doubling is the engine's source-based trigger doubling
+// (trigger_doubling.go).
 // ---------------------------------------------------------------------------
 
 func registerRoamingThrone(r *Registry) {
@@ -646,7 +647,6 @@ func roamingThroneETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	emit(gs, "roaming_throne_etb", "Roaming Throne", map[string]interface{}{
 		"seat": perm.Controller,
 	})
-	emitPartial(gs, "roaming_throne", "Roaming Throne", "trigger doubling not yet implemented")
 }
 
 // ---------------------------------------------------------------------------

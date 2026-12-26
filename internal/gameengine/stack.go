@@ -347,8 +347,26 @@ func isEntryLifePaymentNode(src *Permanent, effect gameast.Effect) bool {
 }
 
 // pushTriggeredAbility is the shared path for collecting or placing triggers.
-// trig may be nil for callers that only hold an effect.
+// trig may be nil for callers that only hold an effect. A source-based
+// trigger doubler ("if a triggered ability of <X> you control triggers, it
+// triggers an additional time"; trigger_doubling.go) adds one more
+// instance per matching doubler.
 func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, costMeta map[string]interface{}) *StackItem {
+	item := pushTriggeredAbilityOnce(gs, src, effect, interveningIf, trig, costMeta)
+	if extra := sourceTriggerExtra(gs, src); extra > 0 && effect != nil {
+		withoutSourceTriggerDoubling(gs, func() {
+			for i := 0; i < extra; i++ {
+				if gs.Flags != nil && gs.Flags["ended"] == 1 {
+					return
+				}
+				pushTriggeredAbilityOnce(gs, src, effect, interveningIf, trig, costMeta)
+			}
+		})
+	}
+	return item
+}
+
+func pushTriggeredAbilityOnce(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, costMeta map[string]interface{}) *StackItem {
 	if gs == nil || src == nil || effect == nil {
 		return nil
 	}
@@ -3637,7 +3655,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 					continue
 				}
 				for i := 0; i < n; i++ {
-					PushTriggeredAbilityNode(gs, perm, trig)
+					withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, perm, trig) })
 					if gs.CheckEnd() {
 						return
 					}
