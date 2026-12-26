@@ -157,11 +157,12 @@ func withoutSourceTriggerDoubling(gs *GameState, push func()) {
 // trigger (Isshin).
 // ---------------------------------------------------------------------------
 
-var eventTriggerDoublerRE = regexp.MustCompile(`^if (a creature dying|a creature attacking|a creature you control attacking) causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$`)
+var eventTriggerDoublerRE = regexp.MustCompile(`^if (a creature dying|a creature attacking|a creature you control attacking|a creature you control dealing combat damage to a player|you gaining life|a player drawing a card) causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$`)
 
 // eventTriggerDoubler is one parsed event-based doubler: the cause it
-// doubles ("die" or "attack") and whether the attacker must be its
-// controller's.
+// doubles ("die", "attack", "combat_damage_player", "lifegain", "draw")
+// and whether the player behind the cause (the attacker, the damage
+// source's controller, the player gaining life) must be its controller.
 type eventTriggerDoubler struct {
 	cause         string
 	yourAttackers bool
@@ -201,6 +202,15 @@ func eventTriggerDoublersOf(card *Card) []eventTriggerDoubler {
 			out = append(out, eventTriggerDoubler{cause: "attack"})
 		case "a creature you control attacking":
 			out = append(out, eventTriggerDoubler{cause: "attack", yourAttackers: true})
+		case "a creature you control dealing combat damage to a player":
+			// Felix Five-Boots
+			out = append(out, eventTriggerDoubler{cause: "combat_damage_player", yourAttackers: true})
+		case "you gaining life":
+			// Dr. Beverly Crusher
+			out = append(out, eventTriggerDoubler{cause: "lifegain", yourAttackers: true})
+		case "a player drawing a card":
+			// Krang, the All-Powerful
+			out = append(out, eventTriggerDoubler{cause: "draw"})
 		}
 	}
 	eventTriggerDoublerMemo.Store(card.AST, out)
@@ -223,15 +233,36 @@ func triggerCause(event, raw string) string {
 		}
 	case e == "creature_attacks" || e == "attack" || e == "attacks" || EventEquals(e, "attack"):
 		return "attack"
+	case e == "life_gained" || EventEquals(e, "life_gained"):
+		return "lifegain"
+	case e == "card_drawn" || EventEquals(e, "card_drawn"):
+		return "draw"
+	case EventEquals(e, "deals_combat_damage"):
+		// The alias family also covers damage to creatures, planeswalkers
+		// and battles; only damage to a player is Felix's cause.
+		if raw == "" {
+			if strings.Contains(e, "player") || strings.Contains(e, "opponent") {
+				return "combat_damage_player"
+			}
+			return ""
+		}
+		for _, w := range []string{"to a player", "to an opponent", "to that player", "to one or more players", "to defending player", "to one or more of your opponents"} {
+			if strings.Contains(r, w) {
+				return "combat_damage_player"
+			}
+		}
 	}
 	return ""
 }
 
 // eventTriggerExtra is how many additional times a triggered ability of
 // src triggers because of event-based doublers its controller controls,
-// given what caused it. attackerSeat is the attacking creature's
-// controller for an attack cause (-1 when unknown; attackers belong to the
-// active player).
+// given what caused it. attackerSeat is the player behind the cause: the
+// attacking creature's controller for an attack, the damage source's
+// controller for combat damage to a player (-1 when unknown: attackers
+// belong to the active player), the player who gained life for a life
+// gain (-1 when unknown: the trigger's controller, as in "whenever you
+// gain life").
 func eventTriggerExtra(gs *GameState, src *Permanent, cause string, attackerSeat int) int {
 	if gs == nil || src == nil || cause == "" || gs.triggerDoublingSuppressed > 0 {
 		return 0
@@ -242,6 +273,9 @@ func eventTriggerExtra(gs *GameState, src *Permanent, cause string, attackerSeat
 	}
 	if attackerSeat < 0 {
 		attackerSeat = gs.Active
+		if cause == "lifegain" {
+			attackerSeat = seat
+		}
 	}
 	n := 0
 	for _, q := range gs.Seats[seat].Battlefield {

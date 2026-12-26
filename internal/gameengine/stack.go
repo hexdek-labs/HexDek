@@ -352,10 +352,21 @@ func isEntryLifePaymentNode(src *Permanent, effect gameast.Effect) bool {
 // triggers an additional time"; trigger_doubling.go) adds one more
 // instance per matching doubler.
 func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, costMeta map[string]interface{}) *StackItem {
+	// The player behind the event (who gained life) rides on the pending
+	// event context, which the push below consumes: read it first.
+	causeSeat := -1
+	if gs != nil && gs.pendingTriggerCtx != nil && !gs.pendingTriggerCtx.objectOnly {
+		causeSeat = gs.pendingTriggerCtx.seat
+	}
 	item := pushTriggeredAbilityOnce(gs, src, effect, interveningIf, trig, costMeta)
 	extra := sourceTriggerExtra(gs, src)
 	if trig != nil {
-		extra += eventTriggerExtra(gs, src, triggerCause(trig.Trigger.Event, trig.Raw), -1)
+		cause := triggerCause(trig.Trigger.Event, trig.Raw)
+		seat := -1
+		if cause == "lifegain" {
+			seat = causeSeat
+		}
+		extra += eventTriggerExtra(gs, src, cause, seat)
 	}
 	if extra > 0 && effect != nil {
 		withoutSourceTriggerDoubling(gs, func() {
