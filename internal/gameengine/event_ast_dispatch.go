@@ -395,6 +395,35 @@ func FireSacrificeASTTriggers(gs *GameState, sacSeat int, victim *Permanent) {
 			}
 		}
 	}
+	// "When you sacrifice this Aura, draw two cards" (the Ordeal cycle):
+	// a leaves-the-battlefield trigger of the sacrificed permanent itself,
+	// which looks back in time (CR 603.10a). The scan above only walks the
+	// battlefield, where the victim no longer is (tape r12 g1101: Ordeal
+	// of Thassa was sacrificed and its controller never drew).
+	if victim.Controller == sacSeat && victim.Card.AST != nil {
+		for _, ab := range victim.Card.AST.Abilities {
+			trig, ok := ab.(*gameast.Triggered)
+			if !ok || trig.Effect == nil || !EventEquals(trig.Trigger.Event, "sacrifice") {
+				continue
+			}
+			raw := strings.ToLower(trig.Raw)
+			if !strings.HasPrefix(raw, "when you sacrifice this ") && !strings.HasPrefix(raw, "when you sacrifice ~") {
+				continue
+			}
+			if PerCardOwnsTrigger(victim.Card.DisplayName(), "sacrifice", "permanent_sacrificed",
+				"artifact_sacrificed", "creature_sacrificed") {
+				continue
+			}
+			gs.LogEvent(Event{
+				Kind: "trigger_fires", Seat: victim.Controller,
+				Source: victim.Card.DisplayName(),
+				Details: map[string]interface{}{
+					"event": "sacrifice_self", "rule": "603.10a",
+				},
+			})
+			PushTriggeredAbilityNode(gs, victim, trig)
+		}
+	}
 }
 
 // FireDiscardASTTriggers fires "whenever you discard a card," AST triggers

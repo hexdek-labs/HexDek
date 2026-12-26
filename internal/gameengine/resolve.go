@@ -505,6 +505,15 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 			// "if it's not their turn" / "if it isn't that player's turn"
 			// (Glademuse, Scytheclaw Raptor): the trigger's event player
 			// (the caster) is not the active player.
+			// "if you control another Wolf or Werewolf"; "if it has three
+			// or more +1/+1 counters on it" (condition_text_or_counters.go).
+			low := strings.ToLower(strings.TrimSpace(txt))
+			if holds, ok := evalOrControlCondition(gs, src, low); ok {
+				return holds
+			}
+			if holds, ok := evalCountersOnCondition(src, low); ok {
+				return holds
+			}
 			if negated, ok := theirTurnCondition(txt); ok {
 				if seat, ok := thatPlayerEventSeat(gs); ok {
 					return (seat == gs.Active) != negated
