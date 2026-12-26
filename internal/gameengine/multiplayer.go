@@ -1192,7 +1192,20 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 	// player's cards as if they were still in the game. Clear the zones;
 	// a card in them that someone ELSE owns does not leave the game, so it
 	// moves to the same zone of its owner instead of vanishing.
-	emptyLeaverZones(gs, seatIdx)
+	//
+	// Only while the game goes on (two or more players still in it): when
+	// this elimination ends the game nothing reads the zones under the
+	// rules any more, and post-game analytics still read the final
+	// loser's hand and library.
+	living := 0
+	for _, other := range gs.Seats {
+		if other != nil && !other.Lost && !other.LeftGame {
+			living++
+		}
+	}
+	if living >= 2 {
+		emptyLeaverZones(gs, seatIdx)
+	}
 
 	// Phase F backstop — orphan sweep AFTER all explicit cleanup steps.
 	// Catches any remaining minted-but-absent InstanceID created during
