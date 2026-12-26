@@ -603,7 +603,31 @@ func EnsureMDFCBackFaceForBattlefield(c *Card) bool {
 	if !MDFCBackFaceIsLand(c) {
 		return false
 	}
+	// CR 712.13 / 712.14: a modal DFC enters with the face up that was up
+	// on the stack, and front face up from any other zone. A permanent
+	// front face (Tangled Florahedron, Kazandu Mammoth, a Pathway) is that
+	// face; only a land play chooses the land back face (CR 712.12,
+	// tryPlayLand), and a cast back face is swapped on the stack path.
+	// Before #1305, a creature // land MDFC cast as its creature resolved
+	// as its land here.
+	if mdfcFrontFaceIsPermanent(c) {
+		return false
+	}
 	return SwapToBackFace(c)
+}
+
+// mdfcFrontFaceIsPermanent: the printed front face (the part of the
+// combined type line before "//") has a permanent card type. False when the
+// type line carries no "//" (already turned to one face, or no metadata).
+func mdfcFrontFaceIsPermanent(c *Card) bool {
+	if c == nil {
+		return false
+	}
+	i := strings.Index(c.TypeLine, "//")
+	if i < 0 {
+		return false
+	}
+	return typesHavePermanentType(strings.Fields(strings.ToLower(c.TypeLine[:i])))
 }
 
 // StripAdventureHalfTypes drops the adventure-half (or split-card half)
