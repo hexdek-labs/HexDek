@@ -1019,7 +1019,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		_, _ = Proliferate(gs, seat, BuildGreedyProliferateTargets(gs, seat))
 
 	case "populate":
-		// CR §701.30 — "Create a token that's a copy of a creature
+		// CR §701.36 — "Create a token that's a copy of a creature
 		// token you control."
 		// Find a creature token we control, then create a copy.
 		seat := controllerSeat(src)
@@ -3370,7 +3370,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			}
 			kaResolved = true
 		case strings.HasPrefix(kaRaw, "populate"):
-			// CR §701.30 — delegate to the canonical "populate" ModKind
+			// CR §701.36 — delegate to the canonical "populate" ModKind
 			// resolver, which picks the strongest creature token the
 			// controller owns and mints a copy with the standard ETB
 			// cascade (GreedyHat policy). The keyword_action path only

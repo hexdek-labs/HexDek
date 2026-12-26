@@ -185,7 +185,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		gs.Snapshot()
 	}
 
-	// CR §730.2a/§730.2b — day/night transition BEFORE untap. Feed the
+	// CR §731.2a/§731.2b — day/night transition BEFORE untap. Feed the
 	// PREVIOUS turn's spell count into the field EvaluateDayNightAtTurnStart
 	// reads. gs.SpellsCastThisTurn still holds last turn's global cast count
 	// here (it isn't zeroed until the untap step below). Before this the

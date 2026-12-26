@@ -154,7 +154,7 @@ func OnEnchantmentETB(gs *GameState, enteredPerm *Permanent) {
 //
 // The caller is responsible for actually transitioning the Room's
 // unlock state and for invoking this exactly once per "fully unlock"
-// event (CR §726.x Room rules — when a player activates the second
+// event (CR §709.5 Room rules — when a player activates the second
 // door's mana cost, the Room becomes fully unlocked). We do verify
 // `room` IS a fully-unlocked Room via IsRoomFullyUnlocked, so a
 // premature call (only one half unlocked) is a no-op.

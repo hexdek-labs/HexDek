@@ -8,13 +8,13 @@ package gameengine
 //               "Battalion — [effect]" means "Whenever this creature
 //               and at least two other creatures attack, [effect]."
 // CR §702.101b: A creature attacks if it's declared as an attacker or
-//               put onto the battlefield attacking (§506.3). The
+//               put onto the battlefield attacking (§508.4). The
 //               battalion trigger fires from the §603.2c "when state
 //               becomes true" check — specifically, once at the moment
 //               attackers are declared / scoop-in is complete.
 //
 // Implementation: a single hook, FireBattalionTriggers, called from
-// declareAttackers in combat.go after the §506.3 scoop-in but before
+// declareAttackers in combat.go after the §508.4 scoop-in but before
 // per-card combat keywords run. For each attacking permanent that has
 // battalion AND whose controller has 3+ attacking creatures total (the
 // battalion source plus 2 others), this fan-out fires

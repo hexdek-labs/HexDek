@@ -37,7 +37,7 @@ func rafiqAttacksAlone(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	}
 	// CR §508.4a — a creature "attacks alone" iff it is the only creature
 	// DECLARED as an attacker. Creatures put onto the battlefield attacking
-	// (§506.3: tokens, ninjutsu, Kaalia) were never declared and must NOT
+	// (§508.4: tokens, ninjutsu, Kaalia) were never declared and must NOT
 	// count, so a lone declared attacker still attacks alone alongside them.
 	// WasDeclaredAttacker() reads the declared-this-combat flag (set only at
 	// declare-attackers) — the same authoritative count engine exalted uses

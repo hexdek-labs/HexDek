@@ -37,7 +37,7 @@ func squallSeedAttackAlone(gs *gameengine.GameState, perm *gameengine.Permanent,
 	if seat == nil {
 		return
 	}
-	// CR §508.4a — "attacks alone" counts only DECLARED attackers; §506.3
+	// CR §508.4a — "attacks alone" counts only DECLARED attackers; §508.4
 	// entered-attacking creatures (tokens, ninjutsu) don't count. Use
 	// WasDeclaredAttacker() so this agrees with exalted (combat.go
 	// `len(declared)==1`) rather than diverging via IsAttacking().

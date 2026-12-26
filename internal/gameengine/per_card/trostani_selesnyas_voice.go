@@ -30,7 +30,7 @@ import (
 //     controls and mint a token Card mirroring its printed P/T,
 //     subtypes, and colors via enterBattlefieldWithETB(false). If no
 //     creature token is on the battlefield, populate is a legal no-op
-//     (CR §701.30b).
+//     (CR §701.36b).
 func registerTrostaniSelesnyasVoice(r *Registry) {
 	r.OnTrigger("Trostani, Selesnya's Voice", "permanent_etb", trostaniVoiceCreatureETB)
 	r.OnActivated("Trostani, Selesnya's Voice", trostaniVoicePopulate)

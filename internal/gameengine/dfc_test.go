@@ -1,6 +1,6 @@
 package gameengine
 
-// Tests for CR §712 DFC + §726 Day/Night + §702.144/145 Daybound/
+// Tests for CR §712 DFC + §731 Day/Night + §702.145 Daybound/
 // Nightbound. Mirrors scripts/test_day_night.py (Python-side parity).
 
 import (
@@ -54,7 +54,7 @@ func syntheticDaybound(gs *GameState, seatIdx int) *Permanent {
 func TestDayNightInitialState(t *testing.T) {
 	gs := NewGameState(2, rand.New(rand.NewSource(0)), nil)
 	if gs.DayNight != DayNightNeither {
-		t.Fatalf("§726.2 expected 'neither', got %q", gs.DayNight)
+		t.Fatalf("§731.1 expected 'neither', got %q", gs.DayNight)
 	}
 }
 
@@ -65,7 +65,7 @@ func TestDayNight_becomes_day_on_daybound_etb(t *testing.T) {
 	// MaybeBecomeDay.
 	MaybeBecomeDay(gs, "test_etb")
 	if gs.DayNight != DayNightDay {
-		t.Fatalf("§726.2 expected 'day' after daybound ETB, got %q",
+		t.Fatalf("§702.145d expected 'day' after daybound ETB, got %q",
 			gs.DayNight)
 	}
 	// Verify the event was emitted.
@@ -78,7 +78,7 @@ func TestDayNight_becomes_day_on_daybound_etb(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("§726.2 day_night_change event missing from log")
+		t.Fatalf("§702.145d day_night_change event missing from log")
 	}
 }
 
@@ -96,11 +96,11 @@ func TestDayNight_3a_day_to_night(t *testing.T) {
 	gs.SpellsCastByActiveLastTurn = 0
 	EvaluateDayNightAtTurnStart(gs)
 	if gs.DayNight != DayNightNight {
-		t.Fatalf("§730.2a day+0casts expected night, got %q",
+		t.Fatalf("§731.2a day+0casts expected night, got %q",
 			gs.DayNight)
 	}
 	if !p.Transformed {
-		t.Fatalf("§702.144 daybound werewolf should transform on state→night")
+		t.Fatalf("§702.145 daybound werewolf should transform on state→night")
 	}
 	if p.Card.Name != "Test Wolf Beast" {
 		t.Fatalf("after transform expected back-face name, got %q",
@@ -123,7 +123,7 @@ func TestDayNight_3a_night_to_day(t *testing.T) {
 	gs.SpellsCastByActiveLastTurn = 2
 	EvaluateDayNightAtTurnStart(gs)
 	if gs.DayNight != DayNightDay {
-		t.Fatalf("§730.2a night+2casts expected day, got %q", gs.DayNight)
+		t.Fatalf("§731.2b night+2casts expected day, got %q", gs.DayNight)
 	}
 	if p.Transformed {
 		t.Fatalf("§702.145 nightbound werewolf should transform back")

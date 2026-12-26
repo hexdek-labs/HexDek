@@ -8,7 +8,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Daybound / Nightbound tests — CR §702.149 / §702.150 + §726.2 / §730.2a
+// Daybound / Nightbound tests — CR §702.145 + §702.145d / §731.2
 // ---------------------------------------------------------------------------
 
 func newDayNightGame(t *testing.T) *GameState {
@@ -85,7 +85,7 @@ func TestDayNight_StartsNeither_BecomesDayOnFirstDayboundETB(t *testing.T) {
 	gs := newDayNightGame(t)
 
 	if !IsNeitherDayNorNight(gs) {
-		t.Fatalf("§726.1 expected neither at game start, got %q", gs.DayNight)
+		t.Fatalf("§731.1 expected neither at game start, got %q", gs.DayNight)
 	}
 	if IsDay(gs) || IsNight(gs) {
 		t.Fatal("IsDay/IsNight should be false at game start")
@@ -97,16 +97,16 @@ func TestDayNight_StartsNeither_BecomesDayOnFirstDayboundETB(t *testing.T) {
 	FirePermanentETBTriggers(gs, w)
 
 	if !IsDay(gs) {
-		t.Fatalf("§726.2 expected day after first daybound ETB, got %q",
+		t.Fatalf("§702.145d expected day after first daybound ETB, got %q",
 			gs.DayNight)
 	}
 
-	// Subsequent daybound ETBs do not re-trigger §726.2 (idempotent).
+	// Subsequent daybound ETBs do not re-trigger §702.145d (idempotent).
 	before := len(gs.EventLog)
 	FirePermanentETBTriggers(gs, makeWerewolf(gs, 1, "Tovolar's Magehunter"))
 	for i := before; i < len(gs.EventLog); i++ {
 		if gs.EventLog[i].Kind == "day_night_change" {
-			t.Fatal("§726.2 should not re-fire once state is set")
+			t.Fatal("§702.145d should not re-fire once state is set")
 		}
 	}
 }
@@ -136,7 +136,7 @@ func TestDayNight_VanillaETBDoesNotChangeState(t *testing.T) {
 	FirePermanentETBTriggers(gs, vanilla)
 
 	if !IsNeitherDayNorNight(gs) {
-		t.Fatalf("§726.2 must not flip on a non-daybound ETB; got %q",
+		t.Fatalf("§702.145d must not flip on a non-daybound ETB; got %q",
 			gs.DayNight)
 	}
 }
@@ -162,7 +162,7 @@ func TestDayNight_DayToNight_OnZeroSpellTurn(t *testing.T) {
 	EvaluateDayNightAtTurnStart(gs)
 
 	if !IsNight(gs) {
-		t.Fatalf("§730.2a day+0casts expected night, got %q", gs.DayNight)
+		t.Fatalf("§731.2a day+0casts expected night, got %q", gs.DayNight)
 	}
 	// Daybound creature should have transformed to its nightbound back face.
 	if !w.Transformed {
@@ -197,7 +197,7 @@ func TestDayNight_NightToDay_OnTwoPlusSpellTurn(t *testing.T) {
 	EvaluateDayNightAtTurnStart(gs)
 
 	if !IsDay(gs) {
-		t.Fatalf("§730.2a night+2casts expected day, got %q", gs.DayNight)
+		t.Fatalf("§731.2b night+2casts expected day, got %q", gs.DayNight)
 	}
 	// Nightbound active face should have transformed back to its daybound
 	// front face.
@@ -222,7 +222,7 @@ func TestDayNight_NightHoldsOnOneSpell(t *testing.T) {
 	gs.SpellsCastByActiveLastTurn = 1
 	EvaluateDayNightAtTurnStart(gs)
 	if !IsNight(gs) {
-		t.Fatalf("§730.2a night+1cast must stay night, got %q", gs.DayNight)
+		t.Fatalf("§731.2b night+1cast must stay night, got %q", gs.DayNight)
 	}
 	if !w.Transformed {
 		t.Fatal("werewolf should remain on its back face while state stays night")
@@ -237,7 +237,7 @@ func TestDayNight_DayHoldsOnAnySpellCast(t *testing.T) {
 	gs.SpellsCastByActiveLastTurn = 1
 	EvaluateDayNightAtTurnStart(gs)
 	if !IsDay(gs) {
-		t.Fatalf("§730.2a day+1cast must stay day, got %q", gs.DayNight)
+		t.Fatalf("§731.2a day+1cast must stay day, got %q", gs.DayNight)
 	}
 	if w.Transformed {
 		t.Fatal("werewolf should stay on its front face while state stays day")
@@ -272,7 +272,7 @@ func TestDayNight_AllWerewolvesTransformOnFlip(t *testing.T) {
 	gs.SpellsCastByActiveLastTurn = 0
 	EvaluateDayNightAtTurnStart(gs)
 	if !IsNight(gs) {
-		t.Fatalf("§730.2a expected night, got %q", gs.DayNight)
+		t.Fatalf("§731.2a expected night, got %q", gs.DayNight)
 	}
 	for _, w := range []*Permanent{a, b, c} {
 		if !w.Transformed {
@@ -285,7 +285,7 @@ func TestDayNight_AllWerewolvesTransformOnFlip(t *testing.T) {
 	gs.SpellsCastByActiveLastTurn = 2
 	EvaluateDayNightAtTurnStart(gs)
 	if !IsDay(gs) {
-		t.Fatalf("§730.2a expected day, got %q", gs.DayNight)
+		t.Fatalf("§731.2b expected day, got %q", gs.DayNight)
 	}
 	for _, w := range []*Permanent{a, b, c} {
 		if w.Transformed {
@@ -305,7 +305,7 @@ func TestDayNight_SetSameStateIsNoOp(t *testing.T) {
 	beforeEvents := len(gs.EventLog)
 	beforeTransformed := w.Transformed
 
-	SetDayNight(gs, DayNightDay, "no-op-test", "726.1")
+	SetDayNight(gs, DayNightDay, "no-op-test", "731.1")
 
 	if len(gs.EventLog) != beforeEvents {
 		t.Fatal("SetDayNight to current state must not emit an event")

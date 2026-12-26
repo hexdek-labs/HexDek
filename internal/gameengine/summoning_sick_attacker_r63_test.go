@@ -50,7 +50,7 @@ func TestSummoningSick_TokenThisTurnCannotAttackWithoutHaste(t *testing.T) {
 		}
 	}
 	if !tok.SummoningSick {
-		t.Errorf("token SummoningSick should stay true (no §506.3 license)")
+		t.Errorf("token SummoningSick should stay true (no §508.4 license)")
 	}
 
 	// Now grant haste (Brudiclad's "creature tokens you control have

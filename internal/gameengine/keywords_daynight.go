@@ -1,21 +1,21 @@
 package gameengine
 
 // keywords_daynight.go — Daybound (CR §702.149) + Nightbound (§702.150)
-// keyword surface, plus the ETB hook that drives CR §726.2.
+// keyword surface, plus the ETB hook that drives CR §702.145d.
 //
 // The day/night state machine itself lives in dfc.go:
 //
 //   - SetDayNight(gs, new, reason, rule)        — shared transition primitive
-//   - MaybeBecomeDay(gs, reason)                — §726.2 "first daybound ETB"
-//   - EvaluateDayNightAtTurnStart(gs)           — §730.2a turn-start transition
+//   - MaybeBecomeDay(gs, reason)                — §702.145d "first daybound ETB"
+//   - EvaluateDayNightAtTurnStart(gs)           — §731.2a turn-start transition
 //   - ApplyDayboundNightboundTransforms(gs)     — §702.149/150 face sweep
-//   - HasDayboundOrNightboundPermanent(gs)      — predicate for §726.2
+//   - HasDayboundOrNightboundPermanent(gs)      — predicate for §702.145d
 //
 // This file is the keyword-mechanic-facing surface: card-level keyword
 // detection (HasDaybound / HasNightbound), gameplay-facing day-state
 // queries (IsDay / IsNight / IsNeitherDayNorNight), and the ETB hook
 // (OnDayboundOrNightboundETB) that production ETB code paths invoke so
-// §726.2 actually fires at runtime.
+// §702.145d actually fires at runtime.
 //
 // Comp-rules citations (rule numbers as of MidnightHunt-era printings):
 //
@@ -26,12 +26,12 @@ package gameengine
 //                         Cards with nightbound enter the battlefield
 //                         with their back face up if the game has no
 //                         day/night state when they enter.
-//   §726.1   The game tracks a day/night designation that is "neither"
+//   §731.1   The game tracks a day/night designation that is "neither"
 //            by default and toggles between day and night.
-//   §726.2   If a permanent with daybound or nightbound enters the
+//   §702.145d If a permanent with daybound or nightbound enters the
 //            battlefield while the game has no day/night designation,
 //            the game becomes day.
-//   §730.2a  At the beginning of each turn, if the game is day and the
+//   §731.2a  At the beginning of each turn, if the game is day and the
 //            previous active player cast no spells during their last
 //            turn, it becomes night. If the game is night and the
 //            previous active player cast two or more spells last turn,
@@ -75,19 +75,19 @@ func PermHasNightbound(perm *Permanent) bool {
 // ---------------------------------------------------------------------------
 
 // IsDay reports whether the game's current day/night designation is
-// "day". CR §726.1.
+// "day". CR §731.1.
 func IsDay(gs *GameState) bool {
 	return gs != nil && gs.DayNight == DayNightDay
 }
 
 // IsNight reports whether the game's current day/night designation is
-// "night". CR §726.1.
+// "night". CR §731.1.
 func IsNight(gs *GameState) bool {
 	return gs != nil && gs.DayNight == DayNightNight
 }
 
 // IsNeitherDayNorNight reports whether the game has no day/night
-// designation. CR §726.1 — this is the default state at game start and
+// designation. CR §731.1 — this is the default state at game start and
 // before any daybound/nightbound permanent has ETB'd. Accepts both the
 // canonical DayNightNeither constant ("neither") and the empty-string
 // zero value so callers that construct a GameState without going
@@ -100,12 +100,12 @@ func IsNeitherDayNorNight(gs *GameState) bool {
 }
 
 // ---------------------------------------------------------------------------
-// ETB hook — §726.2
+// ETB hook — §702.145d
 // ---------------------------------------------------------------------------
 
 // OnDayboundOrNightboundETB is the canonical ETB hook for the daybound/
 // nightbound state-becomes-day check. Wired into FirePermanentETBTriggers
-// so any permanent entering the battlefield is checked once. CR §726.2.
+// so any permanent entering the battlefield is checked once. CR §702.145d.
 //
 // Cheap fast-path: if the game already has a day/night designation, the
 // underlying MaybeBecomeDay returns immediately. If the entering

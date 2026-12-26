@@ -583,7 +583,7 @@ func TestCombat_EnteredAttackingTokenDoesNotFireTrigger(t *testing.T) {
 	// Call DeclareAttackers directly (no "legal" creatures since it's tapped).
 	attackers := DeclareAttackers(gs, 0)
 
-	// The token should be counted as attacker (via CR §506.3 scoop-in)...
+	// The token should be counted as attacker (via CR §508.4 scoop-in)...
 	inList := false
 	for _, a := range attackers {
 		if a == tok {

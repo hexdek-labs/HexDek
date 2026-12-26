@@ -10,7 +10,7 @@ import (
 // 1611): "Behemoth of Vault 0" (seat 0) attacking with summoning
 // sickness and no haste. The dominant repro is Raph & Mikey, Troublemakers'
 // attack trigger pulling Behemoth of Vault 0 out of the library and
-// dropping it "tapped and attacking" per CR §506.3. The handler
+// dropping it "tapped and attacking" per CR §508.4. The handler
 // stamped Flags["attacking"]=1 but left SummoningSick=true; the
 // scoop-in at combat.go:533 only runs during DeclareAttackers (not
 // during a trigger-fired ETB), so the bad SS+attacking combo persisted
@@ -73,7 +73,7 @@ func TestRaphMikey_PicksCreatureAndClearsSummoningSickness(t *testing.T) {
 		t.Errorf("Behemoth should be flagged attacking, got Flags=%v", found.Flags)
 	}
 	if found.SummoningSick {
-		t.Errorf("Behemoth SummoningSick must be cleared (CR §506.3); leaving it true trips CombatLegality on mid-combat game end")
+		t.Errorf("Behemoth SummoningSick must be cleared (CR §508.4); leaving it true trips CombatLegality on mid-combat game end")
 	}
 }
 

@@ -3,7 +3,7 @@ package gameengine
 // Tests for the 5 keywords flagged by 7174n1c:
 //
 //   1. Proliferate — CR §701.34
-//   2. Populate    — CR §701.30
+//   2. Populate    — CR §701.36
 //   3. Evolve      — CR §702.100
 //   4. Extort      — CR §702.101
 //   5. Bargain     — CR §702.166
@@ -221,7 +221,7 @@ func TestProliferate_OpponentMinusCountersProliferated(t *testing.T) {
 }
 
 // ===========================================================================
-// 2. POPULATE — CR §701.30
+// 2. POPULATE — CR §701.36
 // ===========================================================================
 
 func TestPopulate_CopiesCreatureToken(t *testing.T) {
