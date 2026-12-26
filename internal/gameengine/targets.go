@@ -320,6 +320,9 @@ func pickPlayerTarget(gs *GameState, f gameast.Filter, srcSeat int) []Target {
 		if seat, ok := thatPlayerEventSeat(gs); ok {
 			return []Target{{Kind: TargetKindSeat, Seat: seat}}
 		}
+		if boundThatPlayerGone(gs, f) {
+			return nil
+		}
 		opps := gs.Opponents(srcSeat)
 		if len(opps) > 0 {
 			return []Target{{Kind: TargetKindSeat, Seat: opps[0]}}
@@ -332,6 +335,9 @@ func pickPlayerTarget(gs *GameState, f gameast.Filter, srcSeat int) []Target {
 		if !f.Targeted && filterHasExtra(f, "that") {
 			if seat, ok := thatPlayerEventSeat(gs); ok {
 				return []Target{{Kind: TargetKindSeat, Seat: seat}}
+			}
+			if boundThatPlayerGone(gs, f) {
+				return nil
 			}
 		}
 		// Default to opponent when targeted, else controller.

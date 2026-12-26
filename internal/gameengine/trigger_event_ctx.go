@@ -127,6 +127,33 @@ func thatPlayerEventSeat(gs *GameState) (int, bool) {
 	return seat, true
 }
 
+// boundThatPlayerGone reports whether f names the resolving trigger's
+// event player ("that player" — Lightning Skelemental's "that player
+// discards two cards") and that player is bound but no longer in the
+// game. The effect then does nothing; it must not fall back to some
+// other opponent (tape r11 g1004: S3 was dealt the damage and then
+// eliminated, and S1 discarded instead).
+func boundThatPlayerGone(gs *GameState, f gameast.Filter) bool {
+	if gs == nil || f.Targeted {
+		return false
+	}
+	switch f.Base {
+	case "that_player", "that_player_choice":
+	case "player", "target_player", "target player":
+		if !filterHasExtra(f, "that") {
+			return false
+		}
+	default:
+		return false
+	}
+	seat, _, bound := resolvingTriggerEvent(gs)
+	if !bound || seat < 0 {
+		return false
+	}
+	_, living := thatPlayerEventSeat(gs)
+	return !living
+}
+
 // eventObjectOther is the resolving trigger's event object when it is not
 // the trigger's own source.
 func eventObjectOther(gs *GameState, src *Permanent) *Permanent {
