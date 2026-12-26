@@ -4164,10 +4164,16 @@ func resolveRecurse(gs *GameState, src *Permanent, e *gameast.Recurse) {
 	// "Return up to two target ... cards" returns up to two; "all ..."
 	// every match; otherwise one (same count rule as Reanimate).
 	limit := reanimateLimit(gs, src, e.Query)
+	// "Return another target ... card" (Myr Retriever): the source card
+	// itself is not a legal choice (astload recurse_query.go).
+	another := filterHasExtra(e.Query, "another")
 	var picks []*Card
 	for _, c := range gs.Seats[seat].Graveyard {
 		if limit >= 0 && len(picks) >= limit {
 			break
+		}
+		if another && c == src.Card {
+			continue
 		}
 		if cardMatchesFilter(c, e.Query) {
 			picks = append(picks, c)
