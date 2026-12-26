@@ -207,6 +207,8 @@ func FireTurnedFaceUpTriggers(gs *GameState, p *Permanent) {
 // every "whenever you draw a card" AST payoff (35 corpus shapes) was silent
 // unless the card had a bespoke per_card handler. Fires once per draw EVENT.
 // per_card-owned cards are skipped via HasTriggerHook so nothing double-fires.
+// The drawer is the trigger's event player, so "whenever an opponent draws a
+// card, that player loses 1 life" (Scrawling Crawler) hits the drawer.
 func FireDrawCardASTTriggers(gs *GameState, drawerSeat int) {
 	if gs == nil || drawerSeat < 0 || drawerSeat >= len(gs.Seats) {
 		return
@@ -261,7 +263,7 @@ func FireDrawCardASTTriggers(gs *GameState, drawerSeat int) {
 							"event": "second_card_drawn", "rule": "603.2",
 						},
 					})
-					PushTriggeredAbilityNode(gs, p, trig)
+					withTriggerEventCtx(gs, drawerSeat, 0, func() { PushTriggeredAbilityNode(gs, p, trig) })
 					continue
 				}
 				if !EventEquals(trig.Trigger.Event, "card_drawn") {
@@ -301,7 +303,7 @@ func FireDrawCardASTTriggers(gs *GameState, drawerSeat int) {
 						"event": "card_drawn", "rule": "603.2",
 					},
 				})
-				PushTriggeredAbilityNode(gs, p, trig)
+				withTriggerEventCtx(gs, drawerSeat, 0, func() { PushTriggeredAbilityNode(gs, p, trig) })
 			}
 		}
 	}
@@ -451,7 +453,7 @@ func FireDiscardASTTriggers(gs *GameState, discarderSeat int) {
 						"event": "card_discarded", "rule": "603.2",
 					},
 				})
-				PushTriggeredAbilityNode(gs, p, trig)
+				withTriggerEventCtx(gs, discarderSeat, 0, func() { PushTriggeredAbilityNode(gs, p, trig) })
 			}
 		}
 	}
