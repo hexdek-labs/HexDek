@@ -10,7 +10,7 @@ import (
 // its owner's hand": Golgari Rot Farm, Simic Growth Chamber, the whole
 // Ravnica karoo cycle, Coral Atoll, ...) export their Bounce filter with
 // targeted: true although the text never says "target". An ability only
-// targets when its text uses the word "target" (CR 115.1), so the engine
+// targets when its text uses the word "target" (CR 115.1c, 115.1d), so the engine
 // treated the return as targeted: the land was chosen when the trigger
 // went on the stack, and when another bounce land returned that same
 // land first, the trigger fizzled ("all_targets_illegal") and its
