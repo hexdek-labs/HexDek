@@ -670,9 +670,22 @@ func CountExalted(gs *GameState, seatIdx int) int {
 		if p == nil {
 			continue
 		}
-		if keywordActive(gs, p, "exalted") {
-			count++
+		if !keywordActive(gs, p, "exalted") {
+			continue
 		}
+		// One per instance: printed exalted plus each grant (CR 702.83a;
+		// tape r12 g1106 #487 counted Rafiq's printed and granted exalted
+		// once).
+		n := 0
+		for _, kw := range GetEffectiveCharacteristics(gs, p).Keywords {
+			if strings.EqualFold(kw, "exalted") {
+				n++
+			}
+		}
+		if n == 0 {
+			n = 1
+		}
+		count += n
 	}
 	return count
 }

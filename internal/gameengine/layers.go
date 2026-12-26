@@ -2690,9 +2690,15 @@ func registerKeywordGrant(gs *GameState, src *Permanent, kw string, disc string,
 		if !charsHaveType(chars.Types, "creature") {
 			return
 		}
-		for _, existing := range chars.Keywords {
-			if strings.EqualFold(existing, kw) {
-				return
+		// Each instance of exalted triggers separately (exalted is a triggered ability, CR 702.83a), so a
+		// granted exalted is kept even when the creature already has one
+		// (Sublime Archangel on Rafiq of the Many). Other keywords are
+		// presence checks: one copy is enough.
+		if !strings.EqualFold(kw, "exalted") {
+			for _, existing := range chars.Keywords {
+				if strings.EqualFold(existing, kw) {
+					return
+				}
 			}
 		}
 		chars.Keywords = append(chars.Keywords, kw)

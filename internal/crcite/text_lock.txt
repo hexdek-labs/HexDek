@@ -768,6 +768,7 @@
 702.82	5fc60dbb9387	Devour
 702.82c	0faa28635791	Devour
 702.83	5573e7fa5599	Exalted
+702.83a	6e29ddd103cd	Exalted
 702.84	d0a5a00fd9db	Unearth
 702.84a	3b3fad28c53f	Unearth
 702.85	b8ad99be44ae	Cascade
