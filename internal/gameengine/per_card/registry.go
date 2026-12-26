@@ -1492,7 +1492,6 @@ func registerDefaults() {
 	registerFierceGuardianship(Global())
 	registerLionsEyeDiamond(Global())
 	registerDauthiVoidwalker(Global())
-	registerYawgmothThranPhysician(Global())
 	registerGildedDrake(Global())
 	registerSurvivalOfTheFittest(Global())
 
