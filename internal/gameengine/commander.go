@@ -283,7 +283,18 @@ func FireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, f
 	return fireZoneChange(gs, perm, card, ownerSeat, fromZone, toZone, nil)
 }
 
+// fireZoneChange runs the replacement chain and placement, then records
+// the #1642 last-move breadcrumb for the card (cancelled moves record
+// nothing: the card stays where it was).
 func fireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, fromZone, toZone string, entries *battlefieldEntryBatch) string {
+	dest := fireZoneChangeInner(gs, perm, card, ownerSeat, fromZone, toZone, entries)
+	if dest != "" {
+		noteZoneMove(gs, card, fromZone, dest)
+	}
+	return dest
+}
+
+func fireZoneChangeInner(gs *GameState, perm *Permanent, card *Card, ownerSeat int, fromZone, toZone string, entries *battlefieldEntryBatch) string {
 	if gs == nil || card == nil {
 		return toZone
 	}

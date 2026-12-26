@@ -376,11 +376,11 @@ func checkZoneConservationByInstanceID(gs *GameState) error {
 					name = gs.MintedInstanceIDNames[id]
 				}
 				if name != "" {
-					return fmt.Errorf("ZoneConservation: InstanceID %q (%s) is minted and not ceased but is absent from every zone — card disappeared",
-						id, name)
+					return fmt.Errorf("ZoneConservation: InstanceID %q (%s) is minted and not ceased but is absent from every zone — card disappeared (%s)",
+						id, name, lastZoneMoveDetail(gs, id))
 				}
-				return fmt.Errorf("ZoneConservation: InstanceID %q is minted and not ceased but is absent from every zone — card disappeared",
-					id)
+				return fmt.Errorf("ZoneConservation: InstanceID %q is minted and not ceased but is absent from every zone — card disappeared (%s)",
+					id, lastZoneMoveDetail(gs, id))
 			}
 		}
 	}
