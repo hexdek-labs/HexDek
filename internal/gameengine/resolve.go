@@ -536,6 +536,9 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		life := gs.Seats[src.Controller].Life
 		return compareInt(life, op, n)
 	case "you_control":
+		if color, ok := coloredPermanentCondition(c); ok {
+			return controlsColoredPermanent(gs, controllerSeat(src), color)
+		}
 		if src == nil {
 			return false
 		}
@@ -1087,6 +1090,15 @@ func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 	}
 	if amount <= 0 {
 		return
+	}
+	// A bound event player who has left the game is not a different
+	// opponent. Do not let legacy untargeted fallbacks redirect damage.
+	if e.Target.Base == "that_player" && !e.Target.Targeted {
+		if _, _, bound := resolvingTriggerEvent(gs); bound {
+			if _, living := thatPlayerEventSeat(gs); !living {
+				return
+			}
+		}
 	}
 	targets := PickTargetHarmful(gs, src, e.Target)
 	// A REQUIRED "target X" damage effect with no legal target fizzles at the
