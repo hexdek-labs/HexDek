@@ -172,6 +172,9 @@ func spellTailEvaluable(cond interface{}) bool {
 	if _, ok := controlsTypeTailCondition(cond); ok {
 		return true // Unlicensed Disintegration (tape r10 g905)
 	}
+	if _, ok := targetMVTailCondition(cond); ok {
+		return true // Seedship Impact (tape r11 g1003)
+	}
 	mode, ok := castModeConditionArg(cond)
 	if !ok {
 		return false
