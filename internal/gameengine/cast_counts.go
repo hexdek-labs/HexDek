@@ -167,23 +167,30 @@ func FireCastTriggerObservers(gs *GameState, cast *Card, controller int, fromCop
 		// entry, so the second is a map read (r80: the order of a
 		// short-circuit is a performance decision).
 		if perm.Controller == controller && isNoncreature && gs.IsCreatureOf(perm) && keywordActive(gs, perm, "prowess") {
-			perm.Modifications = append(perm.Modifications, Modification{
-				Power:     1,
-				Toughness: 1,
-				Duration:  "until_end_of_turn",
-				Timestamp: gs.NextTimestamp(),
-			})
+			// Each instance of prowess triggers separately (CR 702.108b),
+			// and Wizard's Staff makes each trigger an additional time
+			// (prowess_instances.go; tape r7 g602: Lyse Hext with her own
+			// prowess and a Staff got +1/+1 per spell, not +4/+4).
+			times := prowessInstances(gs, perm) * attachedTriggerMultiplier(gs, perm)
+			for i := 0; i < times; i++ {
+				perm.Modifications = append(perm.Modifications, Modification{
+					Power:     1,
+					Toughness: 1,
+					Duration:  "until_end_of_turn",
+					Timestamp: gs.NextTimestamp(),
+				})
+				gs.LogEvent(Event{
+					Kind:   "prowess",
+					Seat:   perm.Controller,
+					Source: name,
+					Details: map[string]interface{}{
+						"cast":   castName,
+						"effect": "+1/+1 until end of turn",
+						"rule":   "702.108",
+					},
+				})
+			}
 			gs.InvalidateCharacteristicsCache()
-			gs.LogEvent(Event{
-				Kind:   "prowess",
-				Seat:   perm.Controller,
-				Source: name,
-				Details: map[string]interface{}{
-					"cast":   castName,
-					"effect": "+1/+1 until end of turn",
-					"rule":   "702.108",
-				},
-			})
 		}
 
 		// --- Extort keyword (CR §702.101) ---
