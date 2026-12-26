@@ -329,102 +329,31 @@ func virtueOfPersistenceUpkeep(gs *gameengine.GameState, perm *gameengine.Perman
 
 // ---------------------------------------------------------------------------
 // Anointed Procession — "If an effect would create one or more tokens
-// under your control, it creates twice that many instead."
-// Implementation: flag. Token doubling requires engine-level hooks.
+// under your control, it creates twice that many of those tokens instead."
+//
+// A replacement effect (CR 614.1a), registered at ETB on the shared
+// would_create_token chain (RegisterTokenDoublerControllerOnly, the same
+// one Parallel Lives and Adrix and Nev use), applied only to tokens its
+// controller would create. It used to be a token_created TRIGGER that
+// minted one more generic token per resolution; a token made during a
+// resolution deferred that trigger past the re-entrancy guard, so each
+// new token triggered it again (~500 tokens, then the trigger cap ended
+// the game as a draw; tape r10 g902/g906). It also triggered on
+// opponents' tokens.
 // ---------------------------------------------------------------------------
 
 func registerAnointedProcession(r *Registry) {
 	r.OnETB("Anointed Procession", anointedProcessionETB)
-	r.OnTrigger("Anointed Procession", "token_created", anointedProcessionTokenTrigger)
 }
 
 func anointedProcessionETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if gs == nil || perm == nil {
+	if gs == nil || perm == nil || doublerAlreadyWired(gs, perm) {
 		return
 	}
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["anointed_procession_seat_"+itoa(perm.Controller)] = 1
+	gameengine.RegisterTokenDoublerControllerOnly(gs, perm)
 	emit(gs, "anointed_procession_etb", "Anointed Procession", map[string]interface{}{
 		"seat":   perm.Controller,
-		"effect": "token_doubling",
-	})
-}
-
-// anointedProcessionTokenTrigger doubles tokens created under our control.
-// Fires on "token_created" event. The re-entrancy guard in the engine
-// (gs.Flags["in_token_trigger"]) prevents the doubled tokens from
-// re-triggering this handler.
-func anointedProcessionTokenTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
-		return
-	}
-	seat := perm.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	// Only doubles tokens YOU create.
-	controllerSeat, _ := ctx["controller_seat"].(int)
-	if controllerSeat != seat {
-		return
-	}
-
-	count, _ := ctx["count"].(int)
-	if count <= 0 {
-		return
-	}
-
-	// Determine token type from context and create matching extras.
-	types, _ := ctx["types"].([]string)
-	isCreature := false
-	for _, t := range types {
-		if t == "creature" {
-			isCreature = true
-			break
-		}
-	}
-
-	if isCreature {
-		nonTokenTypes := make([]string, 0, len(types))
-		for _, t := range types {
-			if t != "token" {
-				nonTokenTypes = append(nonTokenTypes, t)
-			}
-		}
-		for i := 0; i < count; i++ {
-			gameengine.CreateCreatureToken(gs, seat, "Token", nonTokenTypes, 1, 1)
-		}
-	} else {
-		// Non-creature tokens -- match by known artifact subtypes.
-		for i := 0; i < count; i++ {
-			matched := false
-			for _, t := range types {
-				switch t {
-				case "treasure":
-					gameengine.CreateTreasureToken(gs, seat)
-					matched = true
-				case "food":
-					gameengine.CreateFoodToken(gs, seat)
-					matched = true
-				case "clue":
-					gameengine.CreateClueToken(gs, seat)
-					matched = true
-				case "blood":
-					gameengine.CreateBloodToken(gs, seat)
-					matched = true
-				}
-				if matched {
-					break
-				}
-			}
-		}
-	}
-
-	emit(gs, "anointed_procession_trigger", "Anointed Procession", map[string]interface{}{
-		"seat":    seat,
-		"doubled": count,
+		"effect": "token_doubling_replacement",
 	})
 }
 

@@ -1564,8 +1564,8 @@ func registerDefaults() {
 	registerTriskaidekaphobia(Global())
 
 	// Batch #17 — token-creation triggers and aristocrat payoffs.
-	// Anointed Procession's token_created trigger is upgraded in
-	// batch17_sweep.go (registered via its own init()).
+	// Anointed Procession's token-doubling replacement is registered
+	// at its ETB (batch17_sweep.go).
 	registerChatterfang(Global())
 	registerPitilessPlunderer(Global())
 	registerSlimefootAndSquee(Global())

@@ -17,9 +17,8 @@ import (
 //     (orphaned), so the cards never registered their replacements.
 //   - Parallel Lives (pure token doubler) had no registration at all; its
 //     would_create_tokens AST kind is dispatched nowhere. (Anointed Procession
-//     — the white analogue — is already handled by a token_created TRIGGER
-//     approximation in batch17_sweep.go, so it is intentionally NOT wired here
-//     to avoid double-doubling.)
+//     — the white analogue — registers the same replacement from its own
+//     ETB in batch17_sweep.go; Mondrak, Glory Dominus in its custom file.)
 //
 // Empirically verified inert (Primal Vigor present → +1/+1 counters NOT
 // doubled). These OnETB handlers register each card's replacement(s) at the

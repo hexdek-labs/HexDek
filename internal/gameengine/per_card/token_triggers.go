@@ -103,5 +103,5 @@ func pitilessPlundererTrigger(gs *gameengine.GameState, perm *gameengine.Permane
 	})
 }
 
-// Anointed Procession's token_created trigger is registered in
-// batch17_sweep.go (upgrading the existing ETB-flag stub).
+// Anointed Procession is a would_create_token replacement registered at
+// its ETB in batch17_sweep.go, not a token_created trigger.

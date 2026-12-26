@@ -249,14 +249,24 @@ func TestFelothar_SacrificeDrawsAndDiscards(t *testing.T) {
 // Mondrak — token doubler flag + activated indestructible
 // ---------------------------------------------------------------------
 
-func TestMondrak_ETBSetsTokenDoublerFlag(t *testing.T) {
+// The old flag (seat token_doubler_count) had no reader; Mondrak now
+// registers a would_create_token replacement (anointed_procession_r10_test.go
+// checks the doubling itself).
+func TestMondrak_ETBRegistersTokenDoubler(t *testing.T) {
 	gs := newGame(t, 2)
 	mondrak := addPerm(gs, 0, "Mondrak, Glory Dominus", "creature")
 
 	mondrakSetTokenDoubler(gs, mondrak)
+	mondrakSetTokenDoubler(gs, mondrak) // a second ETB pass must not stack
 
-	if gs.Seats[0].Flags["token_doubler_count"] != 1 {
-		t.Errorf("Mondrak ETB should set token_doubler_count=1; got %d", gs.Seats[0].Flags["token_doubler_count"])
+	n := 0
+	for _, re := range gs.Replacements {
+		if re != nil && re.SourcePerm == mondrak && re.EventType == "would_create_token" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("Mondrak ETB registered %d token doublers, want 1", n)
 	}
 }
 
