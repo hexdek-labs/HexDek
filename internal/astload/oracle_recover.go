@@ -36,6 +36,9 @@ func postProcessOracleRecover(card *gameast.CardAST, oracle string) {
 	if len(card.Abilities) == 0 || !isLongTailPlaceholder(card.Abilities[0]) {
 		return
 	}
+	if recoverCurseAttackedUntap(card, oracle) {
+		return
+	}
 	first := strings.ToLower(strings.TrimSpace(strings.SplitN(oracle, "\n", 2)[0]))
 	first = strings.ReplaceAll(first, "’", "'")
 	if m := pumpUnblockableRE.FindStringSubmatch(first); m != nil {
