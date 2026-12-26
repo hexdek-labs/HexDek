@@ -32,6 +32,43 @@ func registerGelatinousCube(r *Registry) {
 	r.OnTrigger("Gelatinous Cube", "permanent_ltb", ltbReturnLinkedExile)
 	r.OnActivated("Gelatinous Cube", gelatinousCubeDissolve)
 	r.OwnsActivatedEffect("Gelatinous Cube", 1)
+	// Dissolve needs a creature card exiled with this Cube, and X must be
+	// that card's mana value (tape r3 g201, r6 g501: activated with
+	// nothing exiled, and with X = all the mana).
+	gameengine.RegisterActivationPolicy("Gelatinous Cube", 1, gameengine.ActivationPolicy{
+		TargetsAvailable: func(gs *gameengine.GameState, _ int, perm *gameengine.Permanent) bool {
+			_, ok := gelatinousCubeDissolveX(gs, perm, -1)
+			return ok
+		},
+		ChooseX: gelatinousCubeDissolveX,
+	})
+}
+
+// gelatinousCubeDissolveX: the X for Dissolve — the largest mana value of
+// a creature card still exiled with this Cube that is at most maxX (maxX
+// < 0: any). ok=false when there is none.
+func gelatinousCubeDissolveX(gs *gameengine.GameState, perm *gameengine.Permanent, maxX int) (int, bool) {
+	if gs == nil || perm == nil {
+		return 0, false
+	}
+	best, ok := -1, false
+	for _, c := range perm.LinkedExile {
+		if c == nil || !cardHasType(c, "creature") {
+			continue
+		}
+		owner := c.Owner
+		if owner < 0 || owner >= len(gs.Seats) || gs.Seats[owner] == nil || !cardInZone(gs.Seats[owner].Exile, c) {
+			continue
+		}
+		mv := cardCMC(c)
+		if maxX >= 0 && mv > maxX {
+			continue
+		}
+		if mv > best {
+			best, ok = mv, true
+		}
+	}
+	return best, ok
 }
 
 func gelatinousCubeEngulf(gs *gameengine.GameState, perm *gameengine.Permanent) {

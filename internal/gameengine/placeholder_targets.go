@@ -143,6 +143,9 @@ func ActivationTargetsAvailable(gs *GameState, seatIdx int, perm *Permanent, abi
 	if !ok {
 		return true
 	}
+	if avail, known := activationPolicyTargets(gs, seatIdx, perm, abilityIdx); known {
+		return avail
+	}
 	f, ok := requiredTargetFilter(&StackItem{Source: perm, Effect: act.Effect})
 	if !ok {
 		f, ok = placeholderActivatedTargetFilter(perm.Card, abilityIdx)

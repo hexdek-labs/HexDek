@@ -563,6 +563,13 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		return &CastError{Reason: reason}
 	}
 
+	// A per_card activation policy that knows the ability has no legal
+	// target (CR 602.2b; percard_activation_policy.go: Gelatinous Cube's
+	// Dissolve with nothing exiled with it).
+	if avail, known := activationPolicyTargets(gs, seatIdx, perm, abilityIdx); known && !avail {
+		return &CastError{Reason: "no_legal_target"}
+	}
+
 	// plannedSacrifice carries the activation cost's predicted sacrifice
 	// victim from the announcement-time pick (step 0.7, where it is
 	// excluded from the legal target set) to the payment site (step 2,
@@ -904,6 +911,18 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			xColors := []string(nil)
 			if xs := manaCostXCount(ab.Cost.Mana); xs > 0 {
 				activationX = max(0, (seat.ManaPool-cost)/xs)
+				// A per_card policy can choose X (Gelatinous Cube's
+				// Dissolve: X is the mana value of a card exiled with it).
+				if pol, ok := activationPolicyFor(perm, abilityIdx); ok && pol.ChooseX != nil {
+					x, legal := pol.ChooseX(gs, perm, activationX)
+					if !legal || x < 0 || x > activationX {
+						if ab.Cost.Tap {
+							perm.Tapped = false
+						}
+						return &CastError{Reason: "no_legal_x"}
+					}
+					activationX = x
+				}
 				// "Spend only black mana on X" (Crypt Rats, #1291): X is
 				// at most the allowed-colour mana in the pool.
 				if xColors = xSpendColors(perm.Card); len(xColors) > 0 {
