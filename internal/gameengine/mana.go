@@ -369,12 +369,21 @@ func AddRestrictedMana(gs *GameState, seat *Seat, amount int,
 			Source: source,
 			Amount: amount,
 			Details: map[string]interface{}{
-				"color":       color,
+				"color":       restrictedManaLogColor(color),
 				"restriction": restriction,
 				"pool_after":  seat.ManaPool,
 			},
 		})
 	}
+}
+
+// restrictedManaLogColor names any-colour restricted mana "any" in the
+// add_mana event instead of a blank colour (tape r15 g1406).
+func restrictedManaLogColor(color string) string {
+	if color == "" {
+		return "any"
+	}
+	return color
 }
 
 // PayGenericCost spends `amount` generic mana from the seat's pool,

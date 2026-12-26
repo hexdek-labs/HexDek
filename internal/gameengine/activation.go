@@ -965,14 +965,24 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				}
 				cost += activationX * xs
 			}
-			if seat.ManaPool < cost {
+			// Tape r15 g1406: spend-restricted mana ("Spend this mana only
+			// to cast an artifact spell" — Castle Doom) can't pay for an
+			// activated ability unless its restriction says so.
+			activationPool := EnsureTypedPool(seat)
+			restrictedPool := len(activationPool.Restricted) > 0
+			if seat.ManaPool < cost || (restrictedPool && !activationPool.CanPayGeneric(cost, "activated")) {
 				// Untap if we tapped for cost but can't pay mana.
 				if ab.Cost.Tap {
 					perm.Tapped = false
 				}
 				return &CastError{Reason: "insufficient_mana"}
 			}
-			if len(xColors) > 0 && activationX > 0 {
+			if restrictedPool && len(xColors) == 0 {
+				for i := 0; i < cost; i++ {
+					debitGenericPip(activationPool, "activated")
+				}
+				seat.ManaPool = activationPool.Total()
+			} else if len(xColors) > 0 && activationX > 0 {
 				// Pay X from the allowed colours first, then the rest.
 				xs := manaCostXCount(ab.Cost.Mana)
 				p := EnsureTypedPool(seat)
