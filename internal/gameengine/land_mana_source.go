@@ -103,7 +103,7 @@ func IsMultiManaLand(c *Card) bool {
 // the ordinary single-mana path.
 func addLandManaBundle(gs *GameState, seat *Seat, land *Permanent, color string) bool {
 	bundle := cachedLandManaProfile(land.Card).bundle
-	if len(bundle) < 2 {
+	if len(bundle) < 2 || LandManaOverridden(gs, land) {
 		return false
 	}
 	hit := -1

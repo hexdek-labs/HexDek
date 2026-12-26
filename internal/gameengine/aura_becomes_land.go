@@ -114,3 +114,60 @@ func registerAuraBecomesLand(gs *GameState, p *Permanent) {
 		},
 	})
 }
+
+// landLostAbilitiesMana (tape r13): what a land whose abilities are gone
+// taps for. Imprisoned in the Moon on Steam Vents and Song of the Dryads on
+// Castle Doom stripped the land's abilities in layer 6, but the land tapper
+// reads the printed card, so Steam Vents kept making {U} and Castle Doom
+// kept making blue. The land now makes only what its current basic land
+// types give (CR 305.6: Song's Forest gives {G}) plus Imprisoned's
+// "{T}: Add {C}". ok=false when the land still has its abilities.
+func landLostAbilitiesMana(gs *GameState, land *Permanent) (mask uint8, colorless, ok bool) {
+	if gs == nil || land == nil || land.Card == nil {
+		return 0, false, false
+	}
+	chars := GetEffectiveCharacteristics(gs, land)
+	if chars == nil || !chars.LostAllAbilities {
+		return 0, false, false
+	}
+	for _, st := range chars.Subtypes {
+		for _, lt := range engineLandColorTypes {
+			if strings.EqualFold(st, lt.typeName) {
+				mask |= lt.bit
+			}
+		}
+	}
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, p := range s.Battlefield {
+			if p == nil || p.AttachedTo != land || p.Card == nil || p.Card.AST == nil {
+				continue
+			}
+			if _, isLandAura := auraBecomesLandSubtype(p); !isLandAura {
+				continue
+			}
+			for _, ab := range p.Card.AST.Abilities {
+				var raw string
+				switch n := ab.(type) {
+				case *gameast.Static:
+					raw = n.Raw
+				case *gameast.Activated:
+					raw = n.Raw
+				}
+				if strings.Contains(strings.ToLower(raw), `"{t}: add {c}"`) {
+					colorless = true
+				}
+			}
+		}
+	}
+	return mask, colorless, true
+}
+
+// LandManaOverridden: the land has lost its printed abilities, so its
+// card-level mana profile does not describe what it taps for.
+func LandManaOverridden(gs *GameState, land *Permanent) bool {
+	_, _, ok := landLostAbilitiesMana(gs, land)
+	return ok
+}

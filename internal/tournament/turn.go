@@ -1338,7 +1338,7 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		if p == reserve {
 			continue
 		}
-		if gameengine.IsFilterLand(p.Card) {
+		if gameengine.IsFilterLand(p.Card) && !gameengine.LandManaOverridden(gs, p) {
 			filters = append(filters, p)
 			continue
 		}

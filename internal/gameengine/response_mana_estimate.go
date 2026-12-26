@@ -13,7 +13,7 @@ func AvailableResponseManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimat
 			continue
 		}
 		if permanent.IsLand() {
-			if est.addLandBundle(permanent) {
+			if !LandManaOverridden(gs, permanent) && est.addLandBundle(permanent) {
 				continue
 			}
 			mask, colorless := landProducedProfileOn(gs, permanent)

@@ -125,7 +125,11 @@ func AvailableManaEstimate(gs *GameState, seat *Seat) int {
 			continue
 		}
 		if p.IsLand() {
-			n += max(1, len(cachedLandManaProfile(p.Card).bundle))
+			if LandManaOverridden(gs, p) {
+				n++
+			} else {
+				n += max(1, len(cachedLandManaProfile(p.Card).bundle))
+			}
 			continue
 		}
 		// Count untapped mana artifacts.
@@ -157,7 +161,7 @@ func AvailableColoredManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimate
 			continue
 		}
 		if p.IsLand() {
-			if est.addLandBundle(p) {
+			if !LandManaOverridden(gs, p) && est.addLandBundle(p) {
 				continue
 			}
 			mask, colorless := landProducedProfileOn(gs, p)

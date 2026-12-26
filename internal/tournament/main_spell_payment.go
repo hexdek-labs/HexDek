@@ -59,6 +59,11 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.IsMultiManaLand(permanent.Card) {
 			return false
 		}
+		// Nor a land that lost its printed abilities (Imprisoned in the
+		// Moon, Song of the Dryads): it reads the printed card.
+		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.LandManaOverridden(gs, permanent) {
+			return false
+		}
 		// The land planner can't fund from a mana creature either.
 		if permanent != nil && !permanent.Tapped && !permanent.PhasedOut && !permanent.IsLand() &&
 			!gameengine.IsArtifactOnly(permanent) && (gameengine.FreeTapManaAbilityIndex(permanent) >= 0 ||

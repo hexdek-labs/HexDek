@@ -35,11 +35,11 @@ func PlanOpeningLandPayment(gs *GameState, seat *Seat, card *Card, lands []*Perm
 				continue
 			}
 			for _, color := range []string{"W", "U", "B", "R", "G", "C"} {
-				if !LandCanProduceColor(land.Card, color) {
+				if !landCanProduceColorOn(gs, land, color) {
 					continue
 				}
 				next := projected
-				if b := cachedLandManaProfile(land.Card).bundle; len(b) > 1 && bundleHas(b, color) {
+				if b := cachedLandManaProfile(land.Card).bundle; len(b) > 1 && bundleHas(b, color) && !LandManaOverridden(gs, land) {
 					// A bounce land's tap adds its whole bundle.
 					for _, c := range b {
 						next.Add(c, 1)

@@ -80,6 +80,10 @@ func landProducedProfileOn(gs *GameState, land *Permanent) (uint8, bool) {
 	if land == nil {
 		return 0, false
 	}
+	if m, c, ok := landLostAbilitiesMana(gs, land); ok {
+		gm, gc := landGrantedManaProfile(gs, land)
+		return m | gm, c || gc
+	}
 	mask, colorless := landProducedProfile(land.Card)
 	for _, ca := range cachedLandManaProfile(land.Card).conds {
 		if landCondMet(gs, land, ca.cond) {
@@ -99,7 +103,7 @@ func landCanProduceColorOn(gs *GameState, land *Permanent, color string) bool {
 	if land == nil {
 		return false
 	}
-	if LandCanProduceColor(land.Card, color) {
+	if LandCanProduceColor(land.Card, color) && !LandManaOverridden(gs, land) {
 		return true
 	}
 	mask, colorless := landProducedProfileOn(gs, land)
@@ -113,7 +117,7 @@ func landCanProduceColorOn(gs *GameState, land *Permanent, color string) bool {
 // through its unrestricted profile, or because only a painful restricted
 // ability (Spire of Industry's "pay 1 life") gives that colour.
 func landTapIsPainfulOn(gs *GameState, land *Permanent, color string) bool {
-	if land == nil {
+	if land == nil || LandManaOverridden(gs, land) {
 		return false
 	}
 	if LandCanProduceColor(land.Card, color) {
