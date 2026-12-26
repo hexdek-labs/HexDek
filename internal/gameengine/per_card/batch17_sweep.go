@@ -959,12 +959,17 @@ func academyManufactorETB(gs *gameengine.GameState, perm *gameengine.Permanent) 
 // Maralen of the Mornsong — "Players can't draw cards. At the beginning
 // of each player's draw step, that player loses 3 life, searches their
 // library for a card, puts it into their hand, then shuffles."
-// Simplified: each upkeep, active player loses 3, tutors best card.
+// Simplified: the active player loses 3 and tutors their best card.
+//
+// It is the DRAW step, not the upkeep (the 4-player sweep saw it fire in
+// every upkeep). Maralen, Fae Ascendant is a different card ("whenever
+// Maralen or another Elf or Faerie you control enters, exile the top two
+// cards of target opponent's library ...") and was wrongly given this
+// handler; its text runs from its AST.
 // ---------------------------------------------------------------------------
 
 func registerMaralen(r *Registry) {
-	r.OnTrigger("Maralen of the Mornsong", "upkeep_controller", maralenUpkeep)
-	r.OnTrigger("Maralen, Fae Ascendant", "upkeep_controller", maralenUpkeep)
+	r.OnTrigger("Maralen of the Mornsong", "draw_step", maralenUpkeep)
 }
 
 func maralenUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
