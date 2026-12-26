@@ -201,10 +201,10 @@ func TestChitinousCrawler_GrantExpiresAtEndOfTurn(t *testing.T) {
 	}
 }
 
-// TestChitinousCrawler_GrantExpiresOnSourceLTB pins the source-LTB path:
-// when Chitinous Crawler leaves the battlefield, ExpireSourceGrants
-// reaps the grant immediately via SourceTimestamp.
-func TestChitinousCrawler_GrantExpiresOnSourceLTB(t *testing.T) {
+// TestChitinousCrawler_GrantOutlivesSourceLTB: "You may play it" from a
+// resolved ability lasts the turn even if Chitinous Crawler leaves the
+// battlefield (#1190, CR 611.2a); end-of-turn cleanup ends it.
+func TestChitinousCrawler_GrantOutlivesSourceLTB(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Turn = 5
 
@@ -221,8 +221,12 @@ func TestChitinousCrawler_GrantExpiresOnSourceLTB(t *testing.T) {
 
 	gameengine.ExpireSourceGrants(gs, 9001)
 
+	if gameengine.GetZoneCastGrant(gs, gravePerm) == nil {
+		t.Errorf("this-turn grant was reaped when Chitinous Crawler left the battlefield")
+	}
+	gameengine.ScanExpiredDurations(gs, "ending", "cleanup")
 	if gameengine.GetZoneCastGrant(gs, gravePerm) != nil {
-		t.Errorf("grant should have been reaped on source LTB via SourceTimestamp")
+		t.Errorf("grant survived end-of-turn cleanup")
 	}
 }
 

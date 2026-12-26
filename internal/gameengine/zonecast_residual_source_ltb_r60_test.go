@@ -42,11 +42,11 @@ func TestResidualImpulsePlay_StampsSourceTimestamp(t *testing.T) {
 	}
 }
 
-// TestResidualImpulsePlay_ExpireSourceGrants_Reaps verifies the
-// source-LTB cleanup path now reaps the residual-text grant. Without
-// the SourceTimestamp stamp ExpireSourceGrants short-circuits on
-// `sourceTimestamp == 0` and the grant survives the source's LTB.
-func TestResidualImpulsePlay_ExpireSourceGrants_Reaps(t *testing.T) {
+// TestResidualImpulsePlay_OutlivesSourceUntilCleanup: the residual-text
+// "you may play that card this turn" grant survives its source leaving the
+// battlefield and ends at end-of-turn cleanup (#1190, CR 611.2a). It used
+// to be reaped on the source's LTB.
+func TestResidualImpulsePlay_OutlivesSourceUntilCleanup(t *testing.T) {
 	gs := r59MakeGameState(4)
 	exileCard := &Card{Name: "Exiled Card", Owner: 0}
 	gs.Seats[0].Exile = []*Card{exileCard}
@@ -58,10 +58,15 @@ func TestResidualImpulsePlay_ExpireSourceGrants_Reaps(t *testing.T) {
 
 	// Source leaves the battlefield mid-turn (pre-EOT). The standard
 	// LTB plumbing calls ExpireSourceGrants with the source's Timestamp.
+	// #1190: "you may play that card this turn" lasts the turn whatever
+	// happens to its source (CR 611.2a); end-of-turn cleanup ends it.
 	ExpireSourceGrants(gs, src.Timestamp)
-
+	if _, still := gs.ZoneCastGrants[exileCard]; !still {
+		t.Errorf("residual-text this-turn grant was reaped when its source left")
+	}
+	ExpireZoneCastGrants(gs)
 	if _, still := gs.ZoneCastGrants[exileCard]; still {
-		t.Errorf("residual-text impulse_play grant should be reaped on source-LTB; survived")
+		t.Errorf("residual-text this-turn grant survived end-of-turn cleanup")
 	}
 }
 
@@ -81,15 +86,17 @@ func TestResidualImpulsePlay_GameEndsBeforeEOT_InvariantClean(t *testing.T) {
 		t.Fatalf("residual-text impulse_play branch should match the phrase")
 	}
 
-	// Source dies before EOT cleanup gets a chance to run.
+	// Source dies before EOT cleanup gets a chance to run. The grant
+	// outlives it (#1190, CR 611.2a).
 	ExpireSourceGrants(gs, src.Timestamp)
 
-	// Advance the turn past GrantTurn to put the grant into the
-	// "leaked" window if it survives. With the fix the grant is
-	// already gone via source-LTB reap and the invariant is clean.
+	// The turn advances without cleanup (the skipped-cleanup shapes).
+	// The untap-step backstop reaps the expired grant before anything
+	// can use it, so the invariant stays clean.
 	gs.Turn = 6
+	SweepLeakedZoneCastGrants(gs)
 	if err := checkZoneCastGrantExpiry(gs); err != nil {
-		t.Errorf("ZoneCastGrantExpiry should be clean after source-LTB reap: %v", err)
+		t.Errorf("ZoneCastGrantExpiry should be clean after the untap backstop: %v", err)
 	}
 }
 

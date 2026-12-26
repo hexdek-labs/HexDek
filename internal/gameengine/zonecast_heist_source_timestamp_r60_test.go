@@ -74,13 +74,16 @@ func TestZoneCastGrantExpiry_HeistGrantStampsSourceTimestamp(t *testing.T) {
 			src.Timestamp, grant.SourceTimestamp)
 	}
 
-	// Drive the canonical leak scenario: source leaves the
-	// battlefield (e.g. destroyed) mid-turn. ExpireSourceGrants
-	// should reap the heist grant. Pre-fix this is a no-op
-	// because SourceTimestamp == 0 short-circuits the function.
+	// #1190: the source leaving the battlefield doesn't end a "this
+	// turn" permission from a resolved ability (CR 611.2a); end-of-turn
+	// cleanup does.
 	ExpireSourceGrants(gs, src.Timestamp)
+	if _, stillThere := gs.ZoneCastGrants[heistTarget]; !stillThere {
+		t.Errorf("heist grant was reaped when its source left; a this-turn permission lasts the turn")
+	}
+	ExpireZoneCastGrants(gs)
 	if _, stillThere := gs.ZoneCastGrants[heistTarget]; stillThere {
-		t.Errorf("heist grant should have been reaped by ExpireSourceGrants(src.Timestamp), but it survived — the grant would now leak past EOT and trip ZoneCastGrantExpiry on next cleanup")
+		t.Errorf("heist grant survived end-of-turn cleanup")
 	}
 }
 
@@ -118,8 +121,13 @@ func TestZoneCastGrantExpiry_MayPlayExiledFreeStampsSourceTimestamp(t *testing.T
 			src.Timestamp, grant.SourceTimestamp)
 	}
 
+	// #1190: a this-turn permission outlives its source; cleanup ends it.
 	ExpireSourceGrants(gs, src.Timestamp)
+	if _, stillThere := gs.ZoneCastGrants[exileTop]; !stillThere && grant.Duration == "until_end_of_turn" {
+		t.Errorf("may_play_exiled_free this-turn grant was reaped when its source left")
+	}
+	ExpireZoneCastGrants(gs)
 	if _, stillThere := gs.ZoneCastGrants[exileTop]; stillThere {
-		t.Errorf("may_play_exiled_free grant should have been reaped by ExpireSourceGrants, but it survived")
+		t.Errorf("may_play_exiled_free grant survived end-of-turn cleanup")
 	}
 }
