@@ -157,6 +157,8 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 		if chainControllerBasicSearchArgs(m.ModKind, m.Args) {
 			return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
 		}
+	case "winnowing":
+		return &gameast.ModificationEffect{ModKind: m.ModKind}
 	case "chain_possessive_controller":
 		// #1322: "That creature's controller creates a 3/3 green Frog
 		// Lizard creature token." (Rapid Hybridization)

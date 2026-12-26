@@ -100,6 +100,8 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
 				Details: map[string]interface{}{"handled": false}})
 		}
+	case "winnowing":
+		resolveWinnowing(gs, src)
 	case "chain_possessive_controller":
 		if !resolveChainPossessiveController(gs, src, e) {
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
