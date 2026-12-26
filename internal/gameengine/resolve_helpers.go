@@ -5427,6 +5427,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveInsteadItGetsResidual(gs, src, raw) {
 		return true
 	}
+	// "each creature target player controls phases out instead"
+	// (Galadriel's Dismissal kicked; residual_each_creature_phases_out.go).
+	if resolveEachCreatureTargetPlayerPhasesOut(gs, src, raw) {
+		return true
+	}
 	// "Two target players each draw a card" (Gleaming Splendor;
 	// residual_two_players_draw.go).
 	if resolveTwoTargetPlayersDrawResidual(gs, src, raw) {
