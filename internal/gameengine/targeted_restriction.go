@@ -206,6 +206,7 @@ func restrictedFromAttacking(p *Permanent) bool {
 func clearUntilNextTurnRestrictions(gs *GameState, seat int) {
 	if gs.Flags != nil {
 		delete(gs.Flags, attackTaxUTNTKey(seat))
+		delete(gs.Flags, opponentAttackRequirementKey(seat))
 	}
 	for _, s := range gs.Seats {
 		if s == nil {
