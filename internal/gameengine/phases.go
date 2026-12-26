@@ -19,6 +19,7 @@ package gameengine
 // Comp-rules citations throughout refer to data/rules/MagicCompRules-20260819.txt.
 
 import (
+	"regexp"
 	"sort"
 	"strings"
 
@@ -117,13 +118,13 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 					(phase == "postcombat_main" && PerCardOwnsTrigger(name, "postcombat_main_controller")) {
 					continue
 				}
-				// "each player's <step>" cards with a hand-written phase
+				// "each player's / each opponent's <step>" cards with a hand-written phase
 				// handler under any of the step event names (Howling Mine,
 				// Nekusar, Bottomless Pit, Braids, ...) keep the handler
 				// only.
-				if strings.EqualFold(strings.TrimSpace(trig.Trigger.Phase), "player") &&
+				if (strings.EqualFold(strings.TrimSpace(trig.Trigger.Phase), "player") || isPlayerOwnedStepPhase(trig.Trigger.Phase)) &&
 					PerCardOwnsTrigger(perm.Card.DisplayName(), "upkeep", "upkeep_controller", "upkeep_start",
-						"draw_step", "draw_step_controller", "end_step", "end_step_controller", "precombat_main_controller") {
+						"draw_step", "draw_step_controller", "end_step", "end_step_controller", "precombat_main_controller", "upkeep_opponent") {
 					continue
 				}
 				// Intervening-if (CR 603.4): checked now, as the step
@@ -149,7 +150,7 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 		return si < sj
 	})
 	for _, p := range toFire {
-		if strings.EqualFold(strings.TrimSpace(p.trig.Trigger.Phase), "player") {
+		if strings.EqualFold(strings.TrimSpace(p.trig.Trigger.Phase), "player") || isPlayerOwnedStepPhase(p.trig.Trigger.Phase) {
 			// "At the beginning of each player's <step>, ... that player
 			// ...": the event's player is the active player.
 			p := p
@@ -311,6 +312,12 @@ func triggerMatchesPhaseStepRaw(t *gameast.Trigger, phase, step, raw string) boo
 	if strings.EqualFold(strings.TrimSpace(t.Phase), "player") {
 		return eachPlayersStepMatches(raw, phase, step)
 	}
+	// Same export shape for "each opponent's / each other player's /
+	// enchanted player's / the chosen player's / the monarch's <step>":
+	// the phase holds the owner word, the step is in the raw clause.
+	if isPlayerOwnedStepPhase(t.Phase) {
+		return playerOwnedStepMatches(raw, phase, step)
+	}
 	ev := strings.ToLower(strings.TrimSpace(t.Event))
 	if ev != "beginning_of_ordinal_step" {
 		return false
@@ -351,6 +358,61 @@ func eachPlayersStepMatches(raw, phase, step string) bool {
 	return false
 }
 
+// playerOwnedStepPhases are the Trigger.Phase owner words the exporter
+// leaves for "<owner>'s <step>" triggers other than "each player's".
+var playerOwnedStepPhases = map[string]bool{
+	"opponent": true, "other_player": true, "enchanted_player": true,
+	"chosen_player": true, "monarch": true,
+}
+
+func isPlayerOwnedStepPhase(phase string) bool {
+	return playerOwnedStepPhases[strings.ToLower(strings.TrimSpace(phase))]
+}
+
+var playerOwnedStepRE = regexp.MustCompile(`(?:each opponent|each other player|enchanted player|the chosen player|the monarch)'s (upkeep|draw step|end step|first main phase|precombat main phase)\b`)
+
+// playerOwnedStepMatches reads the step of an "<owner>'s <step>" trigger
+// clause. Who owns the step is gated by triggerControllerMatchesRaw.
+func playerOwnedStepMatches(raw, phase, step string) bool {
+	r := strings.ToLower(raw)
+	if i := strings.Index(r, ","); i >= 0 {
+		r = r[:i]
+	}
+	m := playerOwnedStepRE.FindStringSubmatch(r)
+	if m == nil {
+		return false
+	}
+	st := strings.ToLower(strings.TrimSpace(step))
+	switch m[1] {
+	case "upkeep":
+		return st == "upkeep"
+	case "draw step":
+		return st == "draw"
+	case "end step":
+		return st == "end" || st == "end_step" || st == "end_of_turn"
+	default:
+		return isPrecombatMainBoundary(strings.ToLower(strings.TrimSpace(phase)), st)
+	}
+}
+
+// playerOwnedStepController reports, for an "<owner>'s <step>" trigger
+// clause, whether the active player is that owner. ok is false when the
+// clause names no such owner.
+func playerOwnedStepController(gs *GameState, perm *Permanent, clause string) (fires, ok bool) {
+	switch {
+	case strings.Contains(clause, "each other player's"):
+		return perm.Controller != gs.Active, true
+	case strings.Contains(clause, "enchanted player's"):
+		seat, legal := EnchantedPlayer(gs, perm)
+		return legal && seat == gs.Active, true
+	case strings.Contains(clause, "the chosen player's"):
+		return chosenPlayerOf(perm) == gs.Active, true
+	case strings.Contains(clause, "the monarch's"):
+		return IsMonarch(gs, gs.Active), true
+	}
+	return false, false
+}
+
 // triggerControllerMatches gates "your" vs "each" wording.
 func triggerControllerMatches(gs *GameState, perm *Permanent, t *gameast.Trigger) bool {
 	return triggerControllerMatchesRaw(gs, perm, t, "")
@@ -378,6 +440,9 @@ func triggerControllerMatchesRaw(gs *GameState, perm *Permanent, t *gameast.Trig
 		r := strings.ToLower(raw)
 		if i := strings.Index(r, ","); i >= 0 {
 			r = r[:i]
+		}
+		if fires, ok := playerOwnedStepController(gs, perm, r); ok {
+			return fires
 		}
 		if strings.Contains(r, "each upkeep") || strings.Contains(r, "each player's upkeep") ||
 			strings.Contains(r, "each end step") || strings.Contains(r, "each player's end step") ||
