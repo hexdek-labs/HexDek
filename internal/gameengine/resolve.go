@@ -3340,7 +3340,11 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 			break
 		}
 	}
-	if copySource == nil {
+	// A targeted copy ("a copy of target artifact token you control") with
+	// no legal target copies nothing: the fallback scan below ignored the
+	// filter's type and controller, so Worldwalker Helm copied an
+	// opponent's Zombie token (tape r9 g804).
+	if copySource == nil && !e.IsCopyOf.Targeted {
 		// Fallback: scan for a permanent on the battlefield, but only one
 		// the copy filter accepts. It used to take ANY permanent, so
 		// Worldwalker Helm's "copy of target artifact token you control"
