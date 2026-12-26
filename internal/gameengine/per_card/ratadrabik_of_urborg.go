@@ -56,40 +56,43 @@ func ratadrabikLegendaryDies(gs *gameengine.GameState, perm *gameengine.Permanen
 		return
 	}
 
-	// Build a cloned token: not legendary, 2/2, black + zombie added,
-	// keep other colors/types.
-	types := []string{"token", "creature", "zombie"}
-	for _, t := range deadCard.Types {
-		if t == "legendary" {
-			continue
-		}
-		dup := false
-		for _, e := range types {
-			if e == t {
-				dup = true
-				break
+	// "Create a token that's a copy of that creature, except it's not
+	// legendary and it's a 2/2 black Zombie in addition to its other
+	// colors and types." A copy keeps the original's name and abilities
+	// (CR 707.2). The old handler built a nameless-ish "<Name> Token"
+	// with no abilities and no AST, outside the token pipeline: its
+	// copied triggers could not be scoped (tape r11 g1003: the
+	// "Varina, Lich Queen Token" copy triggered on an opponent's attack)
+	// and token doublers never saw it.
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		cp := deadCard.DeepCopy()
+		cp.InstanceID = ""
+		types := []string{"token"}
+		for _, t := range deadCard.Types {
+			if t == "legendary" || t == "token" {
+				continue
 			}
-		}
-		if !dup {
 			types = append(types, t)
 		}
-	}
-	colors := []string{"B"}
-	for _, c := range deadCard.Colors {
-		if c == "B" {
-			continue
+		for _, want := range []string{"creature", "zombie"} {
+			if !cardHasType(&gameengine.Card{Types: types}, want) {
+				types = append(types, want)
+			}
 		}
-		colors = append(colors, c)
-	}
-	token := &gameengine.Card{
-		Name:          deadCard.DisplayName() + " Token",
-		Owner:         perm.Controller,
-		Types:         types,
-		Colors:        colors,
-		BasePower:     2,
-		BaseToughness: 2,
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+		cp.Types = types
+		hasBlack := false
+		for _, c := range cp.Colors {
+			if c == "B" {
+				hasBlack = true
+			}
+		}
+		if !hasBlack {
+			cp.Colors = append(cp.Colors, "B")
+		}
+		cp.BasePower, cp.BaseToughness = 2, 2
+		gameengine.MintTokenInstanceID(gs, cp, deadCard.InstanceID, "")
+		return cp
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":     perm.Controller,
 		"copied":   deadCard.DisplayName(),
