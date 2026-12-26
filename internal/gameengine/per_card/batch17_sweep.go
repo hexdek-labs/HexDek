@@ -607,70 +607,13 @@ func lichLordETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 }
 
 // ---------------------------------------------------------------------------
-// Nevinyrral, Urborg Tyrant — "When Nevinyrral enters the battlefield,
-// destroy all artifacts, creatures, and enchantments other than
-// Nevinyrral."
+// Nevinyrral, Urborg Tyrant — no per_card handler. Its ETB ("create a
+// tapped 2/2 black Zombie creature token for each creature that died this
+// turn") and its dies trigger ("you may pay {1}. When you do, destroy all
+// artifacts, creatures, and enchantments") run from its AST. The old
+// handler here put the DIES wipe on the ETB (tape r9 g804: returned by
+// Living Death, it destroyed six permanents).
 // ---------------------------------------------------------------------------
-
-func registerNevinyrral(r *Registry) {
-	r.OnETB("Nevinyrral, Urborg Tyrant", nevinyrralETB)
-}
-
-func nevinyrralETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if gs == nil || perm == nil {
-		return
-	}
-	// Snapshot the target list first — gameengine.DestroyPermanent mutates
-	// the battlefield slice it iterates, which makes in-place iteration
-	// unsafe (skipped or double-visited entries depending on the slice
-	// state).
-	var victims []*gameengine.Permanent
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil || p == perm || p.Card == nil {
-				continue
-			}
-			if p.IsLand() {
-				continue
-			}
-			isTarget := false
-			for _, t := range p.Card.Types {
-				lt := strings.ToLower(t)
-				if lt == "artifact" || lt == "creature" || lt == "enchantment" {
-					isTarget = true
-					break
-				}
-			}
-			if !isTarget && !p.IsCreature() {
-				continue
-			}
-			victims = append(victims, p)
-		}
-	}
-	// Route every destroy through the canonical battlefield-exit API:
-	// DestroyPermanent runs §614 would-be-destroyed replacements, fires
-	// dies / LTB triggers, applies §903.9b commander redirect, and
-	// MOVES THE CARD TO THE OWNER'S GRAVEYARD. The pre-r45 inline
-	// implementation only rebuilt seat.Battlefield without `keep`,
-	// dropping the *Card pointer entirely — 8 real cards "disappeared"
-	// per fire in the Loki r44 / r45 ZoneConservation cluster (game 333
-	// and 472 alone produced 100+ hits between them). Same anti-pattern
-	// as the abdel_adrian May-11 forensics; this is the second sibling
-	// to be swept.
-	destroyed := 0
-	for _, p := range victims {
-		if gameengine.DestroyPermanent(gs, p, perm) {
-			destroyed++
-		}
-	}
-	emit(gs, "nevinyrral_etb", "Nevinyrral, Urborg Tyrant", map[string]interface{}{
-		"seat":      perm.Controller,
-		"destroyed": destroyed,
-	})
-}
 
 // Living Death — handled in stax_spells.go (registerLivingDeath).
 
@@ -1395,7 +1338,6 @@ func registerBatch17Sweep(r *Registry) {
 	registerTormod(r)
 	registerGeth(r)
 	registerLichLordOfUnx(r)
-	registerNevinyrral(r)
 
 	// Artifact tribal
 	registerFoundryInspector(r)

@@ -2229,7 +2229,6 @@ func registerDefaults() {
 	registerNashiMoonSagesScion(Global())
 	registerNehebTheWorthy(Global())
 	registerNellyBorcaImpulsiveAccuser(Global())
-	registerNevinyrral(Global())
 	registerNineFingersKeene(Global())
 	registerNitaForumConciliator(Global())
 	registerNivMizzetTheFiremind(Global())
