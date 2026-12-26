@@ -365,6 +365,17 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 			return 1, true
 		}
 	}
+	// Mox Pearl / Sapphire / Jet / Ruby / Emerald: "{T}: Add {W}." added one
+	// mana of ANY colour. A Mox whose tap ability makes one fixed colour
+	// adds that colour; the any-colour Moxen (Mox Diamond, Mox Opal, Mox
+	// Tantalite) keep the wildcard below.
+	if isMox(name) {
+		if c := moxFixedColor(p.Card); c != "" {
+			p.Tapped = true
+			AddMana(gs, seat, c, 1, name)
+			return 1, true
+		}
+	}
 	if isTalisman(name) || isMox(name) {
 		p.Tapped = true
 		AddMana(gs, seat, "any", 1, name)
@@ -623,4 +634,20 @@ func signetColors(c *Card) []string {
 		}
 	}
 	return nil
+}
+
+// moxFixedColor reads the single colour of a Mox's parsed "{T}: Add {W}."
+// ability; "" when the Mox makes any colour (or its ability didn't parse).
+func moxFixedColor(c *Card) string {
+	if c == nil || c.AST == nil {
+		return ""
+	}
+	for _, ab := range c.AST.Abilities {
+		if act, ok := ab.(*gameast.Activated); ok && act.Cost.Tap {
+			if b := fixedManaBundle(act.Effect); len(b) == 1 && b[0] != "C" {
+				return b[0]
+			}
+		}
+	}
+	return ""
 }
