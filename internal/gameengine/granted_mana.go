@@ -169,14 +169,8 @@ func manaGrants(gs *GameState) []manaGrant {
 				if !ok || len(act.Cost.Extra) != 1 || !strings.Contains(act.Cost.Extra[0], `"`) {
 					continue
 				}
-				if inBand {
-					lvl := g.Counters["level"]
-					if g.Flags != nil && g.Flags["class_level"] > lvl {
-						lvl = g.Flags["class_level"]
-					}
-					if lvl < bandLo || (bandHi >= 0 && lvl > bandHi) {
-						continue
-					}
+				if inBand && !permanentInLevelBand(g, bandLo, bandHi) {
+					continue
 				}
 				spec := parseManaGrant(act)
 				if !spec.ok {
