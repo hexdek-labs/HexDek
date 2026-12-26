@@ -114,6 +114,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessTriggerTailFragment(card)
 	postProcessHasteRider(card)
 	postProcessTutorMVX(card)
+	postProcessChooseTargetsGrant(card)
 	postProcessOracleRecover(card, row.OracleText)
 	postProcessNonSubtypeModal(card, row.OracleText, row.TypeLine)
 	postProcessGraveyardReturnRoll(card, row.OracleText, row.TypeLine)
