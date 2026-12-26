@@ -60,6 +60,11 @@ func cardTypeCheckHolds(c *Card, spec string) (holds, decided bool) {
 func cardTypeCheckTailAllows(gs *GameState, spec string) (allow, decided bool) {
 	ch := currentChain(gs)
 	if ch == nil || len(ch.objects) == 0 {
+		// "If it's a Human, ..." after a buff, which records no chain
+		// object: "it" is the spell's target.
+		if t := announcedPermanentTarget(gs); t != nil {
+			return cardTypeCheckHolds(t.Card, spec)
+		}
 		return false, false
 	}
 	o := ch.objects[len(ch.objects)-1]

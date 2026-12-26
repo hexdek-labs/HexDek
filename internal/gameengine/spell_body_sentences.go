@@ -178,6 +178,9 @@ func spellTailEvaluable(cond interface{}) bool {
 	if _, ok := controlsTypeTailCondition(cond); ok {
 		return true // Unlicensed Disintegration (tape r10 g905)
 	}
+	if _, ok := cardTypeCheckArg(cond); ok {
+		return true // Flare of Faith "if it's a Human" (tape r12 g1102)
+	}
 	if _, ok := targetMVTailCondition(cond); ok {
 		return true // Seedship Impact (tape r11 g1003)
 	}

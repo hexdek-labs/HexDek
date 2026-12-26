@@ -5420,6 +5420,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveRevealAllTypeToHand(gs, src, raw) {
 		return true
 	}
+	// "instead it gets +3/+3 and gains indestructible until end of turn"
+	// (Flare of Faith; residual_instead_it_gets.go).
+	if resolveInsteadItGetsResidual(gs, src, raw) {
+		return true
+	}
 	// "Two target players each draw a card" (Gleaming Splendor;
 	// residual_two_players_draw.go).
 	if resolveTwoTargetPlayersDrawResidual(gs, src, raw) {
