@@ -4278,6 +4278,10 @@ func resolveCounterSpell(gs *GameState, src *Permanent, e *gameast.CounterSpell)
 	casterSeat := controllerSeat(src)
 
 	if e.Unless == nil {
+		// "unless its controller discards their hand" (Perplex).
+		if resolveCounterUnlessDiscardHand(gs, src, e) {
+			return
+		}
 		if n, ok := counterUnlessXAmount(gs, src, e); ok {
 			resolveCounterSpellGenericN(gs, casterSeat, e, n)
 			return
