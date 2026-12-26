@@ -2250,7 +2250,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			gs.LogEvent(Event{Kind: "draw_per_unrecognized", Seat: seat, Source: sourceName(src),
 				Details: map[string]interface{}{"filter": filter}})
 		}
-		gs.LogEvent(Event{Kind: "draw", Seat: seat, Source: sourceName(src), Amount: count})
+		gs.LogEvent(Event{Kind: "draw", Seat: seat, Target: seat, Source: sourceName(src), Amount: count})
 
 	case "put_effect":
 		seat := controllerSeat(src)

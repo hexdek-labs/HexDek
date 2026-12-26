@@ -87,6 +87,7 @@ func chainsDrawReplacement(gs *gameengine.GameState, perm *gameengine.Permanent,
 				gs.LogEvent(gameengine.Event{
 					Kind:   "draw",
 					Seat:   drawSeat,
+					Target: drawSeat,
 					Source: c.DisplayName(),
 					Amount: 1,
 					Details: map[string]interface{}{

@@ -94,6 +94,7 @@ func zurgoOjutaiCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanen
 	gs.LogEvent(gameengine.Event{
 		Kind:   "draw",
 		Seat:   perm.Controller,
+		Target: perm.Controller,
 		Source: perm.Card.DisplayName(),
 		Details: map[string]interface{}{
 			"slug":   slug,

@@ -91,6 +91,7 @@ func ingeniousProdigyUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent
 		gs.LogEvent(gameengine.Event{
 			Kind:   "draw",
 			Seat:   perm.Controller,
+			Target: perm.Controller,
 			Source: perm.Card.DisplayName(),
 			Details: map[string]interface{}{
 				"reason": slug,

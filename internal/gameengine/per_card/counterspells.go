@@ -197,6 +197,7 @@ func arcaneDenialResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			gs.LogEvent(gameengine.Event{
 				Kind:   "draw",
 				Seat:   targetController,
+				Target: targetController,
 				Source: "Arcane Denial",
 				Amount: 2,
 			})
@@ -221,6 +222,7 @@ func arcaneDenialResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			gs.LogEvent(gameengine.Event{
 				Kind:   "draw",
 				Seat:   seat,
+				Target: seat,
 				Source: "Arcane Denial",
 				Amount: 1,
 			})

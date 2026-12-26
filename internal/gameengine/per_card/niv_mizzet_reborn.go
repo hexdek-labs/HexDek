@@ -94,6 +94,7 @@ func nivMizzetRebornETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 			gs.LogEvent(gameengine.Event{
 				Kind:   "draw",
 				Seat:   seat,
+				Target: seat,
 				Source: perm.Card.DisplayName(),
 				Details: map[string]interface{}{
 					"slug":   slug,

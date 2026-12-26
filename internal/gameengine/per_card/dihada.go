@@ -172,6 +172,7 @@ func dihadaMinusThree(gs *gameengine.GameState, src *gameengine.Permanent) {
 			gs.LogEvent(gameengine.Event{
 				Kind:   "draw",
 				Seat:   seat,
+				Target: seat,
 				Source: src.Card.DisplayName(),
 				Details: map[string]interface{}{
 					"slug":   slug,

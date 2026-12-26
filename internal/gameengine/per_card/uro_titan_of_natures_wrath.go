@@ -89,6 +89,7 @@ func uroValueClause(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		gs.LogEvent(gameengine.Event{
 			Kind:   "draw",
 			Seat:   seatIdx,
+			Target: seatIdx,
 			Source: perm.Card.DisplayName(),
 			Details: map[string]interface{}{
 				"reason": slug,

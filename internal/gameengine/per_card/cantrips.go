@@ -47,6 +47,7 @@ func brainstormResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	gs.LogEvent(gameengine.Event{
 		Kind:   "draw",
 		Seat:   seat,
+		Target: seat,
 		Source: "Brainstorm",
 		Amount: drawn,
 	})
@@ -115,6 +116,7 @@ func ponderResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		gs.LogEvent(gameengine.Event{
 			Kind:   "draw",
 			Seat:   seat,
+			Target: seat,
 			Source: "Ponder",
 			Amount: 1,
 		})
@@ -156,6 +158,7 @@ func preordainResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		gs.LogEvent(gameengine.Event{
 			Kind:   "draw",
 			Seat:   seat,
+			Target: seat,
 			Source: "Preordain",
 			Amount: 1,
 		})
@@ -213,6 +216,7 @@ func gitaxianProbeResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 		gs.LogEvent(gameengine.Event{
 			Kind:   "draw",
 			Seat:   seat,
+			Target: seat,
 			Source: "Gitaxian Probe",
 			Amount: 1,
 		})
@@ -255,6 +259,7 @@ func optResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		gs.LogEvent(gameengine.Event{
 			Kind:   "draw",
 			Seat:   seat,
+			Target: seat,
 			Source: "Opt",
 			Amount: 1,
 		})
@@ -298,6 +303,7 @@ func considerResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		gs.LogEvent(gameengine.Event{
 			Kind:   "draw",
 			Seat:   seat,
+			Target: seat,
 			Source: "Consider",
 			Amount: 1,
 		})

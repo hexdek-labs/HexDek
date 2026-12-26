@@ -268,6 +268,7 @@ func consecratedSphinxTrigger(gs *gameengine.GameState, perm *gameengine.Permane
 	gs.LogEvent(gameengine.Event{
 		Kind:   "draw",
 		Seat:   seat,
+		Target: seat,
 		Source: "Consecrated Sphinx",
 		Amount: drawn,
 		Details: map[string]interface{}{

@@ -47,6 +47,7 @@ func decorumDissertationResolve(gs *gameengine.GameState, item *gameengine.Stack
 	gs.LogEvent(gameengine.Event{
 		Kind:   "draw",
 		Seat:   seat,
+		Target: seat,
 		Source: cardName,
 		Amount: drawn,
 	})

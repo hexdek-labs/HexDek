@@ -149,7 +149,7 @@ func resolveLifeDrawResidual(gs *GameState, src *Permanent, raw string) bool {
 			return false
 		}
 		drawn := ldDrawN(gs, seat, n)
-		gs.LogEvent(Event{Kind: "draw", Seat: seat, Source: srcName, Amount: len(drawn)})
+		gs.LogEvent(Event{Kind: "draw", Seat: seat, Target: seat, Source: srcName, Amount: len(drawn)})
 		return true
 	}
 
@@ -185,7 +185,7 @@ func resolveLifeDrawResidual(gs *GameState, src *Permanent, raw string) bool {
 			return false
 		}
 		drawn := ldDrawN(gs, seat, n)
-		gs.LogEvent(Event{Kind: "draw", Seat: seat, Source: srcName, Amount: len(drawn)})
+		gs.LogEvent(Event{Kind: "draw", Seat: seat, Target: seat, Source: srcName, Amount: len(drawn)})
 		LoseLife(gs, seat, lose, srcName)
 		return true
 	}
