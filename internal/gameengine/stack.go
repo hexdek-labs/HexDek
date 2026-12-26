@@ -3759,6 +3759,13 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 			"cast_from_zone": enteringCastZone(gs, perm),
 		})
 
+		// Constellation triggers fire on an enchantment entering. The
+		// non-cast path (FirePermanentETBTriggers) called this; the cast
+		// path never did, so a CAST enchantment triggered no constellation
+		// (tape r14 g1306 #892, #1172: Setessan Champion ignored Brave the
+		// Sands and Well Rested). It returns early for non-enchantments.
+		OnConstellationETB(gs, perm)
+
 		// Observer ETB triggers — scan all OTHER permanents for triggered
 		// abilities that fire when a permanent enters. Mirrors
 		// fireObserverZoneChangeTriggers but for ETB events.
