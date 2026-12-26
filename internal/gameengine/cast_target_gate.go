@@ -85,6 +85,11 @@ func chooseCountWord(w string) (int, bool) {
 // "Destroy target creature. That creature's controller creates …") has at
 // least one legal choice.
 func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) bool {
+	// A modal text spell needs enough modes with legal targets
+	// (modal_text_legality.go: Kolaghan's Command).
+	if !modalTextCastable(gs, seatIdx, card) {
+		return false
+	}
 	// "Counter target spell" with nothing on the stack (counter_cast_gate.go).
 	if counterBodyNeedsSpell(eff) && !stackHasCounterableSpell(gs) {
 		return false

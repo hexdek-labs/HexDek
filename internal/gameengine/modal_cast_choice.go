@@ -95,7 +95,7 @@ func chooseModalTextModes(gs *GameState, seatIdx int, card *Card, modes []string
 				continue
 			}
 			counterTarget = top
-		} else if !modalModeUsefulAtCast(gs, src, mode) {
+		} else if !modalModeLegalAtCast(gs, seatIdx, mode) || !modalModeUsefulAtCast(gs, src, mode) {
 			continue
 		}
 		chosen = append(chosen, i)
@@ -106,7 +106,9 @@ func chooseModalTextModes(gs *GameState, seatIdx int, card *Card, modes []string
 			if len(chosen) >= pick {
 				break
 			}
-			if !taken[i] {
+			// Only a mode with legal targets can be chosen
+			// (modal_text_legality.go).
+			if !taken[i] && modalModeLegalAtCast(gs, seatIdx, modes[i]) {
 				chosen = append(chosen, i)
 				taken[i] = true
 			}
