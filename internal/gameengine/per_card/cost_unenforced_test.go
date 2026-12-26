@@ -36,31 +36,23 @@ func TestBristlyBillCost_InsufficientManaBlocksDouble(t *testing.T) {
 // Kardur — goad flag expires at controller's next upkeep
 // ---------------------------------------------------------------------------
 
-func TestKardurCost_GoadExpiryDelayedTriggerRegistered(t *testing.T) {
+func TestKardurCost_AttackRequirementExpiresAtTurnStart(t *testing.T) {
 	gs := newGame(t, 3)
+	gs.Turn = 3
 	kardur := addPerm(gs, 0, "Kardur, Doomscourge", "creature", "legendary")
-	delayedBefore := len(gs.DelayedTriggers)
-
 	kardurETBGoadFlag(gs, kardur)
-
-	if gs.Flags["kardur_goad_seat"] != 1 {
-		t.Fatalf("expected goad flag set to seat+1=1, got %d", gs.Flags["kardur_goad_seat"])
+	creature := addPerm(gs, 1, "Opponent creature", "creature")
+	gs.Active = 1
+	if !gameengine.MustAttackIfAble(gs, creature) {
+		t.Fatal("missing requirement before expiry")
 	}
-	if len(gs.DelayedTriggers) != delayedBefore+1 {
-		t.Fatalf("expected one delayed-trigger registered for goad expiry; before=%d after=%d",
-			delayedBefore, len(gs.DelayedTriggers))
-	}
-	dt := gs.DelayedTriggers[len(gs.DelayedTriggers)-1]
-	if dt.TriggerAt != "next_upkeep" {
-		t.Errorf("expected TriggerAt=next_upkeep; got %q", dt.TriggerAt)
-	}
-	if dt.ControllerSeat != 0 {
-		t.Errorf("expected ControllerSeat=0; got %d", dt.ControllerSeat)
-	}
-	// Run the cleanup function — flag should clear.
-	dt.EffectFn(gs)
-	if _, present := gs.Flags["kardur_goad_seat"]; present {
-		t.Errorf("goad flag should be cleared after delayed trigger fires")
+	gs.Turn++
+	gs.Active = 0
+	gameengine.UntapAll(gs, 0)
+	gs.Turn++
+	gs.Active = 1
+	if gameengine.MustAttackIfAble(gs, creature) {
+		t.Fatal("requirement survived beginning of source controller's next turn")
 	}
 }
 

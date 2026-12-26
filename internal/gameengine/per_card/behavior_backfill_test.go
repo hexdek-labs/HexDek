@@ -201,19 +201,17 @@ func TestKarador_ETBInitializesUsedFlag(t *testing.T) {
 // Kardur, Doomscourge — ETB sets the goad flag
 // ---------------------------------------------------------------------------
 
-func TestKardur_ETBSetsGoadFlag(t *testing.T) {
+func TestKardur_ETBSetsAttackRequirement(t *testing.T) {
 	gs := newGame(t, 2)
 	kardur := addPerm(gs, 0, "Kardur, Doomscourge", "creature")
-
 	kardurETBGoadFlag(gs, kardur)
-
-	// Encoded as controller+1 so 0 means "off".
-	if gs.Flags["kardur_goad_seat"] != 1 {
-		t.Fatalf("expected kardur_goad_seat = controller+1 = 1; got %d",
-			gs.Flags["kardur_goad_seat"])
+	creature := addPerm(gs, 1, "Opponent creature", "creature")
+	gs.Active = 1
+	if !gameengine.MustAttackIfAble(gs, creature) {
+		t.Fatal("opponent creature has no attack requirement")
 	}
-	if hasEvent(gs, "per_card_partial") < 1 {
-		t.Fatalf("expected partial breadcrumb for engine-side goad enforcement")
+	if gameengine.IsGoaded(creature, gs.Turn) {
+		t.Fatal("Kardur is not actual goad")
 	}
 }
 

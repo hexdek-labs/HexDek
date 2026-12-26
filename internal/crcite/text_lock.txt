@@ -904,6 +904,7 @@
 800.4c	0ddedbe941bf	Unlike two-player games, multiplayer games can continue after one or more players have left the game.
 800.4e	6415aa6b5b09	Unlike two-player games, multiplayer games can continue after one or more players have left the game.
 800.4h	71d34013493c	Unlike two-player games, multiplayer games can continue after one or more players have left the game.
+800.4m	e5a1b0f1d6af	Unlike two-player games, multiplayer games can continue after one or more players have left the game.
 800.4p	94c636e0d1bb	Unlike two-player games, multiplayer games can continue after one or more players have left the game.
 903.10a	02803fb05a7b	The Commander variant includes the following specification for winning and losing the game. All other rules for ending the game also apply. (See rule 104.)
 903.3	98b65a3f207e	Each deck has a legendary card designated as its commander. That card must be either (a) a creature card, (b) a Vehicle card, or (c) a Spacecraft card with one or more power/toughness boxes. This designation is not a characteristic of the object represented by the card; rather, it is an attribute of the card itself. The card retains this designation even when it changes zones.

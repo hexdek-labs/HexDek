@@ -676,9 +676,15 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 	}
 
 	// Hat picks which creatures to attack with (§506.1).
-	chosen := legal // default: all legal attackers (greedy)
+	var chosen []*Permanent
 	if seat.Hat != nil {
 		chosen = seat.Hat.ChooseAttackers(gs, attackerSeat, legal)
+	} else {
+		for _, p := range legal {
+			if p.Power() > 0 {
+				chosen = append(chosen, p)
+			}
+		}
 	}
 
 	// CR §508.1 engine backstop (r62): the Hat's return was previously
@@ -964,9 +970,7 @@ func canAttack(p *Permanent) bool {
 	if p.Flags != nil && p.Flags["detained"] == 1 {
 		return false
 	}
-	if p.Power() <= 0 {
-		return false
-	}
+	// CR 508.1a: power is not a restriction on declaring attackers.
 	return true
 }
 
@@ -1016,9 +1020,7 @@ func canAttackGS(gs *GameState, p *Permanent) bool {
 		((self.attackOnlyIfDefenderControls != nil || len(self.attackGates) > 0) && gs != nil && len(filterAttackUnlessDefenders(gs, p, gs.LivingOpponents(p.Controller))) == 0) {
 		return false
 	}
-	if p.Power() <= 0 {
-		return false
-	}
+	// CR 508.1a: power is not a restriction on declaring attackers.
 	return true
 }
 
@@ -3295,6 +3297,15 @@ func enforceGoadMustAttack(gs *GameState, chosen, legal []*Permanent) []*Permane
 		if !MustAttackIfAble(gs, p) {
 			continue
 		}
+		if len(opponentAttackRequirements(gs, p.Controller)) > 0 {
+			legalDefenders := filterAttackUnlessDefenders(gs, p, gs.LivingOpponents(p.Controller))
+			if len(freeRequirementDefenders(gs, p, legalDefenders)) == 0 {
+				continue // CR 508.1d: no requirement to pay to attack
+			}
+			gs.LogEvent(Event{Kind: "attack_requirement_forced", Seat: p.Controller, Source: p.Card.DisplayName(), Details: map[string]interface{}{"rule": "508.1d", "reason": "must_attack_if_able"}})
+			out = append(out, p)
+			continue
+		}
 		gs.LogEvent(Event{
 			Kind:   "goad_force_attack",
 			Seat:   p.Controller,
@@ -3319,6 +3330,9 @@ func enforceGoadMustAttack(gs *GameState, chosen, legal []*Permanent) []*Permane
 func filterGoaderFromDefenders(gs *GameState, perm *Permanent, livingOpps []int) []int {
 	if gs == nil || perm == nil || len(livingOpps) == 0 {
 		return livingOpps
+	}
+	if req := opponentAttackRequirements(gs, perm.Controller); len(req) > 0 {
+		return opponentRequirementDefenders(gs, perm, livingOpps, req)
 	}
 	if !IsGoaded(perm, gs.Turn) {
 		return livingOpps

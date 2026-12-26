@@ -155,6 +155,8 @@ func AdvanceActiveSeat(gs *GameState) (sameSeatExtraTurn bool) {
 			})
 			return true
 		}
+		// CR 800.4m: this is when the departed player's extra turn would begin.
+		delete(gs.Flags, opponentAttackRequirementKey(seat))
 		// owed to a dead/left seat — drop it and try the next stacked entry
 	}
 
@@ -165,6 +167,7 @@ func AdvanceActiveSeat(gs *GameState) (sameSeatExtraTurn bool) {
 	maxSkips := len(gs.Seats)
 	for skips := 0; ; skips++ {
 		next := nextLiveSeatAfter(gs, from)
+		expireDepartedOpponentRequirementsBetween(gs, from, next)
 		if next == from {
 			// No other live seat (or single-seat game): no rotation possible.
 			gs.Active = next

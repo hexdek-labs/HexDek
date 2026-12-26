@@ -16,8 +16,8 @@ import (
 //	Whenever an attacking creature dies, each opponent loses 1 life
 //	and you gain 1 life.
 //
-// The "goad-everything" ETB rider is engine-side (combat-mandatory
-// flag); we surface it with emitPartial. The death drain is wired
+// The ETB rider is a dynamic attack requirement, not actual goad.
+// The remaining combat-solver review is logged explicitly. The death drain is wired
 // fully — fires on `creature_dies` when the dying creature was
 // attacking (we check perm.Flags["attacking"] which the engine sets
 // during DealCombatDamageStep).
@@ -27,48 +27,15 @@ func registerKardurDoomscourgeCustom(r *Registry) {
 }
 
 func kardurETBGoadFlag(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	const slug = "kardur_etb_goad_all"
 	if gs == nil || perm == nil {
 		return
 	}
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	// Set a flag the engine combat layer can branch on. +1 so default
-	// 0 means "off"; controller seat encoded.
-	gs.Flags["kardur_goad_seat"] = perm.Controller + 1
-	// "Until your next turn": queue a delayed trigger to clear the
-	// goad-seat flag at the start of Kardur's controller's next upkeep.
-	// Without this expiry the flag would persist all game.
-	controller := perm.Controller
-	gs.RegisterDelayedTrigger(&gameengine.DelayedTrigger{
-		TriggerAt:      "next_upkeep",
-		ControllerSeat: controller,
-		SourceCardName: perm.Card.DisplayName(),
-		OneShot:        true,
-		EffectFn: func(gs *gameengine.GameState) {
-			if gs == nil || gs.Flags == nil {
-				return
-			}
-			if gs.Flags["kardur_goad_seat"] == controller+1 {
-				delete(gs.Flags, "kardur_goad_seat")
-				gs.LogEvent(gameengine.Event{
-					Kind:   "per_card_handler",
-					Source: "Kardur, Doomscourge",
-					Details: map[string]interface{}{
-						"slug":   "kardur_goad_expires",
-						"reason": "until_your_next_turn_elapsed",
-						"seat":   controller,
-					},
-				})
-			}
-		},
-	})
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat": perm.Controller,
-	})
-	emitPartial(gs, "kardur_goad_until_next_turn", perm.Card.DisplayName(),
-		"opponent attack-mandatory + redirect-to-other-player not yet enforced by combat layer; flag set with expiry")
+	gameengine.RegisterOpponentAttackRequirementUntilNextTurn(gs, perm.Controller)
+	emit(gs, "kardur_etb_attack_requirement", perm.Card.DisplayName(), map[string]interface{}{"seat": perm.Controller})
+	// Keep this unresolved marker until the global requirement solver and
+	// duration after player departure have been checked. A passing basic
+	// combat probe must not misrepresent this as complete rules coverage.
+	emitPartial(gs, "kardur_attack_requirement_review", perm.Card.DisplayName(), "competing_global_attack_requirements_not_verified")
 }
 
 func kardurAttackerDeathDrain(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -94,8 +61,8 @@ func kardurAttackerDeathDrain(gs *gameengine.GameState, perm *gameengine.Permane
 		drained++
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":          perm.Controller,
-		"opps_drained":  drained,
+		"seat":           perm.Controller,
+		"opps_drained":   drained,
 		"dying_creature": dying.Card.DisplayName(),
 	})
 }
