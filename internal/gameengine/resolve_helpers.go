@@ -5492,6 +5492,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	}
 	// "if that player has no cards in hand, they lose 2 life"
 	// (residual_that_player_step_if.go).
+	// "~ deals 4 damage to that player unless they control a commander"
+	// (residual_that_player_step_unless.go).
+	if resolveThatPlayerStepUnlessResidual(gs, src, raw) {
+		return true
+	}
 	if resolveThatPlayerStepIfResidual(gs, src, raw) {
 		return true
 	}
