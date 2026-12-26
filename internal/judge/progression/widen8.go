@@ -8,6 +8,8 @@ package progression
 // stimulus (DestroyPermanent, the real chokepoint).
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -94,9 +96,24 @@ func CheckAllyDiesTrigger(cardName string, t *gameast.Triggered) ([]*Finding, bo
 		return nil, false
 	}
 	spec := progressionSpec()
+	// "... deals N damage to that creature's controller" / "that
+	// creature's controller loses N life" (Dingus Staff): the player hit
+	// is the dying creature's controller, so the expectation depends on
+	// whose creature died. The generic interpreter reads base "that" as a
+	// creature taking marked damage, which went stale once the engine
+	// bound it to the controller (#1599).
+	perSeat, perSeatN := dyingControllerLifeLoss(t.Raw)
 	expectedSet, ok := expectedFireSet(spec, t.Effect)
-	if !ok {
+	if !ok && !perSeat {
 		return nil, false
+	}
+	expectFor := func(seat int) []*outcome.Delta {
+		if !perSeat {
+			return expectedSet
+		}
+		d := outcome.NewDelta()
+		d.LifeBySeat[seat] = -perSeatN
+		return []*outcome.Delta{d}
 	}
 
 	var findings []*Finding
@@ -116,10 +133,10 @@ func CheckAllyDiesTrigger(cardName string, t *gameast.Triggered) ([]*Finding, bo
 
 	// FIRE: an ally (controller's) creature dies.
 	actual := kill(0)
-	if !matchSet(expectedSet, actual) {
+	if !matchSet(expectFor(0), actual) {
 		findings = append(findings, &Finding{
 			CardName: cardName, Event: "ally_dies", Check: "fire",
-			Expected: describeSet(expectedSet), Actual: actual.String(), Raw: t.Raw,
+			Expected: describeSet(expectFor(0)), Actual: actual.String(), Raw: t.Raw,
 		})
 	}
 
@@ -127,10 +144,10 @@ func CheckAllyDiesTrigger(cardName string, t *gameast.Triggered) ([]*Finding, bo
 	actualOpp := kill(1)
 	if scope.anyController {
 		// "a creature dies" — must ALSO fire for the opponent's creature.
-		if !matchSet(expectedSet, actualOpp) {
+		if !matchSet(expectFor(1), actualOpp) {
 			findings = append(findings, &Finding{
 				CardName: cardName, Event: "ally_dies", Check: "any_controller_fire",
-				Expected: describeSet(expectedSet), Actual: actualOpp.String(), Raw: t.Raw,
+				Expected: describeSet(expectFor(1)), Actual: actualOpp.String(), Raw: t.Raw,
 			})
 		}
 	} else {
@@ -144,4 +161,25 @@ func CheckAllyDiesTrigger(cardName string, t *gameast.Triggered) ([]*Finding, bo
 	}
 	emitAll(findings)
 	return findings, true
+}
+
+var dyingControllerLifeLossRE = regexp.MustCompile(`dies, [^,.]*?(?:deals (\d+) damage to that creature's controller|that creature's controller loses (\d+) life)\.?$`)
+
+// dyingControllerLifeLoss reads "whenever a creature dies, ~ deals N damage
+// to that creature's controller" / "... that creature's controller loses N
+// life" off a trigger's text.
+func dyingControllerLifeLoss(raw string) (bool, int) {
+	m := dyingControllerLifeLossRE.FindStringSubmatch(strings.ToLower(strings.TrimSpace(raw)))
+	if m == nil {
+		return false, 0
+	}
+	v := m[1]
+	if v == "" {
+		v = m[2]
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		return false, 0
+	}
+	return true, n
 }
