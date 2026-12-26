@@ -457,6 +457,22 @@ func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, 
 		// at the source card so logs show the right name.
 		item.Card = src.Card
 	}
+	// CR 603.3d: a triggered ability that requires a target and has no
+	// legal choice is removed from the stack (tape r9 g803 #688-692:
+	// Rhonas's Monument's "target creature you control gets +2/+2" went on
+	// the stack with target_count=0 while its controller's only creature
+	// was still a spell).
+	if triggerHasNoLegalTarget(gs, src, item) {
+		gs.LogEvent(Event{
+			Kind: "trigger_removed", Seat: src.Controller, Target: -1,
+			Source: sourceName(src),
+			Details: map[string]interface{}{
+				"reason": "no_legal_target",
+				"rule":   "603.3d",
+			},
+		})
+		return nil
+	}
 	// Mint an AB AbilityInstance for this triggered ability. The enabler
 	// is the InstanceID of the currently-resolving frame (the spell or
 	// ability whose resolution / event caused this trigger to fire) —
@@ -2700,7 +2716,7 @@ func ResolveStackTop(gs *GameState) {
 		// nothing (r63 PROGRESSION dimension).
 		if item.CostMeta != nil {
 			if ii, ok := item.CostMeta["intervening_if"].(*gameast.Condition); ok && ii != nil {
-				if !evalCondition(gs, item.Source, ii) {
+				if !evalInterveningIfOnStack(gs, item, ii) {
 					gs.LogEvent(Event{
 						Kind: "trigger_fizzled", Seat: item.Controller, Target: -1,
 						Source: name,

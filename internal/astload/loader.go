@@ -109,9 +109,11 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessSpellOrPermanent(card)
 	postProcessEntersOrDies(card)
 	postProcessHasteRider(card)
+	postProcessTutorMVX(card)
 	postProcessOracleRecover(card, row.OracleText)
 	postProcessNonSubtypeModal(card, row.OracleText, row.TypeLine)
 	postProcessGraveyardReturnRoll(card, row.OracleText, row.TypeLine)
+	postProcessDrawColorDamage(card)
 	if hasPlaceholderAbility(card) {
 		card.OracleText = row.OracleText
 	}

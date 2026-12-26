@@ -102,6 +102,11 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 		if needsShare && !sharesColor(c) {
 			continue
 		}
+		// "... with mana value X or less" (astload tutor_mv_x.go; Whir
+		// of Invention, Green Sun's Zenith): X is the resolving spell's.
+		if filterHasExtra(tutor.Query, "mana_value_le_x") && c.EffectiveCMC() > gs.Flags["x"] {
+			continue
+		}
 		if cardMatchesTutorFilter(c, tutor.Query) {
 			matches = append(matches, match{idx: i, card: c})
 		}
@@ -288,6 +293,10 @@ func cardMatchesTutorFilter(c *Card, f gameast.Filter) bool {
 	if c == nil {
 		return false
 	}
+	// Card-side filters operate outside the battlefield (library, graveyard,
+	// hand, exile). Match a read-only characteristic view, not the printed
+	// permanent characteristics. The caller retains the real card identity.
+	c = outsideBattlefieldCardView(c)
 
 	base := strings.ToLower(f.Base)
 

@@ -795,8 +795,10 @@ func dauthiVoidwalkerActivate(gs *gameengine.GameState, src *gameengine.Permanen
 	// (called from the sacrifice path on LTB).
 	gameengine.SacrificePermanent(gs, src, "dauthi_voidwalker_cost")
 
-	// Find an exiled card with a void counter. MVP: pick any opponent's
-	// exiled card (highest CMC creature preferred).
+	// "Choose an exiled card an opponent owns with a void counter on it":
+	// only cards its replacement exiled carry one (tape r7 g601: Norin,
+	// exiled by its own trigger, was chosen and cast for free). Highest
+	// mana value preferred.
 	var bestCard *gameengine.Card
 	bestCMC := -1
 	bestSeat := -1
@@ -805,7 +807,7 @@ func dauthiVoidwalkerActivate(gs *gameengine.GameState, src *gameengine.Permanen
 			continue
 		}
 		for _, c := range s.Exile {
-			if c == nil {
+			if c == nil || c.Owner == seat || !gameengine.HasVoidCounter(c) {
 				continue
 			}
 			cmc := cardCMC(c)

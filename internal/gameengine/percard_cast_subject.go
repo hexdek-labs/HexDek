@@ -162,7 +162,7 @@ func spellWordKnown(w string) bool {
 
 func spellHasWord(spell *Card, w string) bool {
 	if spellTypeWords[w] {
-		return cardHasType(spell, w)
+		return cardHasTypeInZone(spell, "stack", w)
 	}
 	if c, ok := spellColorWords[w]; ok {
 		for _, col := range spell.Colors {
