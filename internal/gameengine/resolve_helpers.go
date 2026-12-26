@@ -5407,6 +5407,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveFreeCastFromHandResidual(gs, src, raw) {
 		return true
 	}
+	// "Two target players each draw a card" (Gleaming Splendor;
+	// residual_two_players_draw.go).
+	if resolveTwoTargetPlayersDrawResidual(gs, src, raw) {
+		return true
+	}
 	// "Players can't cast creature or planeswalker spells until the end
 	// of your next turn" (Single Combat; cast_ban.go).
 	if strings.Contains(strings.ToLower(raw), "can't cast") && applyCastBanText(gs, src, raw) {
