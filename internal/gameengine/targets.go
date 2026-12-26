@@ -48,7 +48,7 @@ func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful b
 	// #1321: "it" / "that creature" in a trigger whose event object is not
 	// the source (an ally attacker, the equipped creature) means that
 	// object, not the Equipment / enchantment carrying the ability.
-	if isPronounBase(f.Base) {
+	if isPronounBase(f.Base) || thatNamesEventObject(gs, f) {
 		if ep := resolvingTriggerEventPerm(gs); ep != nil && IsEffectivelyOnBattlefield(gs, ep) {
 			return []Target{{Kind: TargetKindPermanent, Permanent: ep, Seat: ep.Controller}}
 		}

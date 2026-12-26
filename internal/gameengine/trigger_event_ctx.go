@@ -188,6 +188,36 @@ func eventObjectControllerTarget(gs *GameState, src *Permanent, f gameast.Filter
 	return Target{Kind: TargetKindSeat, Seat: ep.Controller}, true
 }
 
+// reThatObject: "that creature" / "that permanent" ... in a trigger's text;
+// group 2 is the possessive ("that creature's controller").
+var reThatObject = regexp.MustCompile(`\bthat (creature|permanent|artifact|land|planeswalker|enchantment|token)\b('s)?`)
+
+// thatNamesEventObject: a bare "that" subject whose trigger text names the
+// event's object ("whenever another Ally you control enters, put a +1/+1
+// counter on that creature" -- Wartime Protestors). The exporter writes
+// "that creature" as base "that", which otherwise read as the trigger's
+// own source, so Wartime Protestors countered itself. Text that also says
+// "that creature's ..." is ambiguous (the same base can stand for the
+// controller -- Gimli, Counter of Kills) and is left to the existing
+// readings.
+func thatNamesEventObject(gs *GameState, f gameast.Filter) bool {
+	if f.Base != "that" || gs == nil || len(gs.resolvingItems) == 0 {
+		return false
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil || it.Trigger == nil {
+		return false
+	}
+	object := false
+	for _, m := range reThatObject.FindAllStringSubmatch(strings.ToLower(it.Trigger.Raw), -1) {
+		if m[2] != "" {
+			return false
+		}
+		object = true
+	}
+	return object
+}
+
 // reThemPlayer: "them" / "they" naming the event's player ("whenever a
 // player casts a spell, they lose 2 life" -- Liesa; "... deals 4 damage to
 // them" -- Scytheclaw Raptor).
