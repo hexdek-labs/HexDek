@@ -83,6 +83,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessTargetController(card)
 	postProcessTokenTapped(card)
 	postProcessTokenKeywordList(card)
+	postProcessMassTypeList(card)
 	postProcessOtherNoun(card)
 	postProcessSelfThing(card)
 	postProcessTutorCountTapped(card)
