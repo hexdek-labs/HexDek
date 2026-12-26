@@ -413,6 +413,14 @@ func livingDeathResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			}
 		}
 		s.Graveyard = kept
+		// "Each player exiles all creature cards from their graveyard":
+		// the cards really go to exile while the creatures are
+		// sacrificed. Held in a local slice instead, they were in no zone
+		// while the death triggers ran; one that ended the game made the
+		// elimination's orphan sweep cease them, and they then returned
+		// to the battlefield with ceased IDs (#1716). createPermanent
+		// takes each back out of exile on the return.
+		s.Exile = append(s.Exile, exiled[i]...)
 	}
 
 	for i, s := range gs.Seats {
