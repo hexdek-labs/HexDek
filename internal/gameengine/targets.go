@@ -957,15 +957,18 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 			if strings.Contains(base, "and/or") {
 				sep = "and/or"
 			}
-			parts := strings.SplitN(base, sep, 2)
-			leftStr := strings.TrimSpace(parts[0])
-			rightStr := strings.TrimSpace(parts[1])
-			// Strip trailing "s" for plurals ("creatures" → "creature").
-			leftStr = singularize(leftStr)
-			rightStr = singularize(rightStr)
-			leftMatch := hasTypeOrCreature(p, leftStr)
-			rightMatch := hasTypeOrCreature(p, rightStr)
-			if !leftMatch && !rightMatch {
+			// Every part counts: "artifact or creature or enchantment"
+			// (astload's mass type list: Nevinyrral's "destroy all
+			// artifacts, creatures, and enchantments") has three.
+			anyMatch := false
+			for _, part := range strings.Split(base, sep) {
+				// Strip trailing "s" for plurals ("creatures" → "creature").
+				if hasTypeOrCreature(p, singularize(strings.TrimSpace(part))) {
+					anyMatch = true
+					break
+				}
+			}
+			if !anyMatch {
 				return false
 			}
 		} else {
