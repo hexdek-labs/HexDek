@@ -847,7 +847,6 @@ func TestResidualTokens_CompoundAndAnaphoricRefuse(t *testing.T) {
 		"create a 3/3 green raccoon creature token if you control a creature with power 4 or greater",
 		"create an x/x black zombie creature token, where x is a number from 2 to 6 chosen at random",
 		"create your choice of a clue token, a food token, or a treasure token",
-		"create a lander token",
 		"create ten scryb sprites tokens",
 		"create an akroma, angel of wrath token",
 		"create a copy of the chosen card",

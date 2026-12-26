@@ -378,6 +378,7 @@ var (
 		"junk":       "Junk Token",
 		"powerstone": "Powerstone Token",
 		"gold":       "Gold Token",
+		"lander":     "Lander Token",
 	}
 
 	// Substrings that disqualify a body outright. Each names a construct
@@ -1158,6 +1159,8 @@ func mintResidualPredefined(gs *GameState, src *Permanent, seat int,
 			CreatePowerstoneToken(gs, seat)
 		case "gold":
 			CreateGoldToken(gs, seat)
+		case "lander":
+			CreateLanderToken(gs, seat)
 		default:
 			return nil
 		}
