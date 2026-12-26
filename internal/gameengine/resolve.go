@@ -2194,7 +2194,17 @@ func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// self-shuffle fixes). Move the card from its real zone. The live
 	// self-bounce (source still on the battlefield) falls through to the
 	// normal PickTargetHarmful path below.
-	if base == "self" && src != nil && src.Card != nil && !permanentOnBattlefield(gs, src) {
+	// "When this Aura is put into a graveyard from the battlefield, return
+	// it to its owner's hand" (Giant Inheritance, Rancor-style; tape r13
+	// g1205 #1753): the pronoun base ("that_thing" / "it") names the source
+	// when the trigger's event object is the source itself or unset.
+	selfPronoun := false
+	if base == "that_thing" || base == "it" {
+		if ev := resolvingTriggerEventObject(gs); ev == nil || ev == src {
+			selfPronoun = true
+		}
+	}
+	if (base == "self" || selfPronoun) && src != nil && src.Card != nil && !permanentOnBattlefield(gs, src) {
 		if bounceSelfAfterLeave(gs, src, e) {
 			reportEffectOutcome(gs, true)
 			return
