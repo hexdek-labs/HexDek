@@ -87,7 +87,10 @@ func landProducedProfileOn(gs *GameState, land *Permanent) (uint8, bool) {
 			colorless = colorless || ca.colorless
 		}
 	}
-	return mask, colorless
+	// #1297: "{T}: Add ..." granted to the land (Abundant Growth, Gift of
+	// Paradise, Chromatic Lantern).
+	gm, gc := landGrantedManaProfile(gs, land)
+	return mask | gm, colorless || gc
 }
 
 // landCanProduceColorOn is LandCanProduceColor for a land on the
@@ -114,7 +117,10 @@ func landTapIsPainfulOn(gs *GameState, land *Permanent, color string) bool {
 		return false
 	}
 	if LandCanProduceColor(land.Card, color) {
-		return landTapIsPainful(land.Card, color)
+		return landTapIsPainful(land.Card, color) && landGrantedAmount(gs, land, color) == 0
+	}
+	if landGrantedAmount(gs, land, color) > 0 {
+		return false // a granted ability gives it painlessly
 	}
 	b := colorLetterBit(color)
 	painless := false

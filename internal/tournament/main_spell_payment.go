@@ -44,9 +44,15 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 			gameengine.ArtifactManaPotential(permanent) > 0 {
 			return false
 		}
+		// The land planner reads a land's own abilities only (#1297: not
+		// one granted by Gift of Paradise / Chromatic Lantern).
+		if permanent != nil && permanent.IsLand() && gameengine.HasGrantedManaAbility(gs, permanent) {
+			return false
+		}
 		// The land planner can't fund from a mana creature either.
 		if permanent != nil && !permanent.Tapped && !permanent.PhasedOut && !permanent.IsLand() &&
-			!gameengine.IsArtifactOnly(permanent) && gameengine.FreeTapManaAbilityIndex(permanent) >= 0 {
+			!gameengine.IsArtifactOnly(permanent) && (gameengine.FreeTapManaAbilityIndex(permanent) >= 0 ||
+			gameengine.HasGrantedManaAbility(gs, permanent)) {
 			return false
 		}
 	}

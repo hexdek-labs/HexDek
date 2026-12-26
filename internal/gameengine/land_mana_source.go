@@ -20,7 +20,9 @@ func TapLandForColor(gs *GameState, seat *Seat, land *Permanent, color string) b
 	}
 	land.Tapped = true
 	n := 1
-	if landTapIsPainfulOn(gs, land, color) {
+	if g := landGrantedAmount(gs, land, color); g > 1 || (g == 1 && landTapIsPainfulOn(gs, land, color)) {
+		n = g // #1297: the granted ability (Gift of Paradise adds two)
+	} else if landTapIsPainfulOn(gs, land, color) {
 		n = chargeLandTapPain(gs, seat, land, color)
 	}
 	AddMana(gs, seat, color, n, land.Card.DisplayName())
@@ -73,7 +75,9 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 	}
 	land.Tapped = true
 	n := 1
-	if selectedPainful {
+	if g := landGrantedAmount(gs, land, selected); g > 1 {
+		n = g // #1297: the granted ability (Gift of Paradise adds two)
+	} else if selectedPainful {
 		n = chargeLandTapPain(gs, seat, land, selected)
 	}
 	AddMana(gs, seat, selected, n, land.Card.DisplayName())

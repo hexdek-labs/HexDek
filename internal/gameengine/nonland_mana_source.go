@@ -56,11 +56,19 @@ func TapNonlandManaSource(gs *GameState, seat *Seat, p *Permanent) bool {
 		return false
 	}
 	idx := FreeTapManaAbilityIndex(p)
-	if idx < 0 {
+	if idx < 0 && !HasGrantedManaAbility(gs, p) {
 		return false
 	}
 	if p.IsCreature() && p.SummoningSick && !gs.HasKeywordOf(p, "haste") {
 		return false
+	}
+	if idx < 0 {
+		// #1297: a "{T}: Add ..." ability another permanent grants it
+		// (Cryptolith Rite, Paradise Mantle, Tyvar Kell, ...).
+		if grantedManaSuppressed(gs, seat.Idx, p) {
+			return false
+		}
+		return tapForGrantedMana(gs, seat, p)
 	}
 	if supp := StaxCheck(gs, seat.Idx, p, idx); supp.Suppressed {
 		return false
