@@ -68,53 +68,25 @@ func bragoBlinkOnCombatDamage(gs *gameengine.GameState, perm *gameengine.Permane
 
 	flickered := make([]string, 0, len(targets))
 	for _, target := range targets {
-		owner := perm.Controller
 		card := target.Card
-		if card == nil {
-			continue
+		if card == nil || !bragoStillOnBattlefield(gs, target) {
+			continue // an earlier return's trigger already moved it
 		}
+		owner := perm.Controller
 		if card.Owner >= 0 && card.Owner < len(gs.Seats) {
 			owner = card.Owner
 		}
-		isToken := target.IsToken()
-		if !removePermanent(gs, target) {
-			continue
+		// Canonical flicker (#1716): leave-the-battlefield triggers fire
+		// while the permanent is still on the battlefield, then it is
+		// removed and returned with no trigger in between. The old inline
+		// version removed it first and fired the exile triggers while the
+		// card was in no zone; an observer whose trigger ended the game
+		// made the elimination's orphan sweep cease the card, which then
+		// came back onto the battlefield with a ceased ID. A token ceases
+		// and does not return (CR 111.7).
+		if gameengine.FlickerPermanent(gs, target, owner) != nil {
+			flickered = append(flickered, card.DisplayName())
 		}
-		gs.UnregisterReplacementsForPermanent(target)
-		gs.UnregisterContinuousEffectsForPermanent(target)
-		gameengine.FireZoneChangeTriggers(gs, target, card, "battlefield", "exile")
-		gameengine.DetachAll(gs, target)
-		// CR §111.7 / §704.5d — a blinked token ceases to exist; it does NOT
-		// return. (removePermanent already marked its InstanceID ceased.)
-		if isToken {
-			gs.LogEvent(gameengine.Event{
-				Kind:   "flicker_token_ceased",
-				Seat:   perm.Controller,
-				Source: card.DisplayName(),
-				Details: map[string]interface{}{"rule": "111.7", "via": "brago_combat_blink"},
-			})
-			continue
-		}
-
-		newPerm := createPermanent(gs, owner, card, false)
-		if newPerm == nil {
-			continue
-		}
-		flickered = append(flickered, card.DisplayName())
-		gs.LogEvent(gameengine.Event{
-			Kind:   "flicker",
-			Seat:   perm.Controller,
-			Target: owner,
-			Source: perm.Card.DisplayName(),
-			Details: map[string]interface{}{
-				"target_card": card.DisplayName(),
-				"reason":      "brago_combat_blink",
-			},
-		})
-		gameengine.RegisterReplacementsForPermanent(gs, newPerm)
-		// Full canonical ETB cascade (AST ETB triggers, continuous effects,
-		// ETB counters, §614 doublers) — the old subset missed them.
-		gameengine.FirePermanentETBTriggers(gs, newPerm)
 	}
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
@@ -122,4 +94,18 @@ func bragoBlinkOnCombatDamage(gs *gameengine.GameState, perm *gameengine.Permane
 		"flickered": flickered,
 		"count":     len(flickered),
 	})
+}
+
+func bragoStillOnBattlefield(gs *gameengine.GameState, p *gameengine.Permanent) bool {
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, q := range s.Battlefield {
+			if q == p {
+				return true
+			}
+		}
+	}
+	return false
 }
