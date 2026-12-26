@@ -264,6 +264,21 @@ func announcedTargetObject(gs *GameState) (chainObject, bool) {
 
 // chainReferentPermanent is the most recent object of the resolution if it
 // is a permanent still on the battlefield.
+// chainReferentController is the controller of the object the current
+// resolution last acted on, by last known information (it may have left
+// the battlefield).
+func chainReferentController(gs *GameState) (int, bool) {
+	ch := currentChain(gs)
+	if ch == nil || len(ch.objects) == 0 {
+		return -1, false
+	}
+	p := ch.objects[len(ch.objects)-1].perm
+	if p == nil || p.Controller < 0 || p.Controller >= len(gs.Seats) {
+		return -1, false
+	}
+	return p.Controller, true
+}
+
 func chainReferentPermanent(gs *GameState) *Permanent {
 	ch := currentChain(gs)
 	if ch == nil || len(ch.objects) == 0 {

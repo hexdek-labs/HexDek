@@ -280,6 +280,16 @@ func resolveDamageTargetPhrase(gs *GameState, src *Permanent, phrase string) (da
 		out.seats = liveOpponentSeats(gs, seat)
 		return out, !out.empty()
 
+	case "that creature's controller", "its controller":
+		// "Destroy target creature. ... deals 3 damage to that creature's
+		// controller" (Unlicensed Disintegration): the controller of the
+		// creature the earlier sentence acted on, as it last existed.
+		if s, ok := chainReferentController(gs); ok && gs.Seats[s] != nil && !gs.Seats[s].Lost {
+			out.seats = append(out.seats, s)
+			return out, true
+		}
+		return out, false
+
 	case "each player":
 		for i, s := range gs.Seats {
 			if s != nil && !s.Lost {
