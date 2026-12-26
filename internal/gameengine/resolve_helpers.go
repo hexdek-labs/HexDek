@@ -2218,21 +2218,27 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// r63 OUTCOME phase-3 finding: this arm IGNORED its filter arg —
 		// "draw a card for each TAPPED CREATURE TARGET OPPONENT CONTROLS"
 		// (Theft of Dreams) counted the caster's OWN creatures, and a
-		// zero count still floored to 1. The filter text in Args[0] now
-		// drives the count for recognized shapes; the own-creature
-		// default (with no floor) remains only for empty/unrecognized
-		// args, matching the printed default "for each creature you
-		// control" that dominates the corpus.
+		// zero count still floored to 1. The filter text in Args[0]
+		// drives the count. A filter nothing can count draws nothing and
+		// is logged: it used to count the controller's creatures, so
+		// "for each +1/+1 counter on it" (Bloodtracker) or "for each
+		// creature you control with power 4 or greater" (Shaman of the
+		// Great Hunt) drew one card per creature.
 		seat := controllerSeat(src)
 		count := 0
+		filter := strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0)))
+		counted := false
 		if seat >= 0 && seat < len(gs.Seats) {
-			filter := strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0)))
-			count = countPerFilter(gs, seat, filter)
+			count, counted = countPerFilter(gs, src, seat, filter)
 			for i := 0; i < count; i++ {
 				if _, ok := gs.drawOne(seat); !ok {
 					break
 				}
 			}
+		}
+		if !counted {
+			gs.LogEvent(Event{Kind: "draw_per_unrecognized", Seat: seat, Source: sourceName(src),
+				Details: map[string]interface{}{"filter": filter}})
 		}
 		gs.LogEvent(Event{Kind: "draw", Seat: seat, Source: sourceName(src), Amount: count})
 
@@ -5878,11 +5884,19 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	return false
 }
 
-// countPerFilter counts battlefield objects matching a "for each ..."
-// filter string (r63 draw_per/lose_life_per fix). Recognized shapes
-// count exactly; unrecognized shapes fall back to the controller's
-// creature count (the dominant printed default).
-func countPerFilter(gs *GameState, seat int, filter string) int {
+// draw_per filter shapes on the controller's creatures: "with power 4 or
+// greater", "with a +1/+1 counter on it" / "with a counter on it", "with
+// flying" (the exporter keeps a "[with flying" bracket on Winged Portent).
+var (
+	drawPerStatRE    = regexp.MustCompile(`^creature you control with (power|toughness) (\d+) or greater$`)
+	drawPerCounterRE = regexp.MustCompile(`^creature you control with a ([+\-0-9/]+ )?counter on it$`)
+	drawPerKeywordRE = regexp.MustCompile(`^creature you control \[?with (flying|trample|reach|vigilance|lifelink|deathtouch|haste|menace)\]?$`)
+)
+
+// countPerFilter counts a "draw a card for each <filter>" filter for seat
+// (r63 draw_per fix). ok is false when the filter is not a shape it can
+// count; it no longer falls back to the controller's creature count.
+func countPerFilter(gs *GameState, src *Permanent, seat int, filter string) (int, bool) {
 	countSeat := func(idx int, pred func(*Permanent) bool) int {
 		n := 0
 		if idx < 0 || idx >= len(gs.Seats) || gs.Seats[idx] == nil {
@@ -5906,25 +5920,69 @@ func countPerFilter(gs *GameState, seat int, filter string) int {
 	switch {
 	case strings.Contains(filter, "tapped creature") &&
 		(strings.Contains(filter, "opponent controls") || strings.Contains(filter, "that player controls")):
-		return countOpponents(func(p *Permanent) bool { return p.IsCreature() && p.Tapped })
-	case strings.Contains(filter, "creature") && strings.Contains(filter, "opponent controls"):
-		return countOpponents(isCreature)
-	case strings.Contains(filter, "land you control"):
-		return countSeat(seat, func(p *Permanent) bool { return p.IsLand() })
-	case strings.Contains(filter, "artifact you control"):
-		return countSeat(seat, func(p *Permanent) bool { return p.IsArtifact() })
+		return countOpponents(func(p *Permanent) bool { return p.IsCreature() && p.Tapped }), true
+	case filter == "creature target opponent controls" || filter == "creature an opponent controls" ||
+		filter == "creature your opponents control":
+		return countOpponents(isCreature), true
+	case filter == "land you control":
+		return countSeat(seat, func(p *Permanent) bool { return p.IsLand() }), true
+	case filter == "artifact you control":
+		return countSeat(seat, func(p *Permanent) bool { return p.IsArtifact() }), true
 	case filter == "aura you control that's attached to a creature":
 		// Sage's Reverie (tape r9 g802): it counted creatures and drew 3
 		// with one Aura out.
 		return countSeat(seat, func(p *Permanent) bool {
 			return !p.PhasedOut && p.Card != nil && cardHasType(p.Card, "aura") &&
 				p.AttachedTo != nil && p.AttachedTo.IsCreature()
-		})
-	case strings.Contains(filter, "creature you control"), filter == "":
-		return countSeat(seat, isCreature)
+		}), true
+	case filter == "creature you control", filter == "":
+		return countSeat(seat, isCreature), true
+	case filter == "tapped creature target player controls":
+		return countOpponents(func(p *Permanent) bool { return p.IsCreature() && p.Tapped }), true
 	}
-	// Unrecognized filter: dominant default.
-	return countSeat(seat, isCreature)
+	if m := drawPerStatRE.FindStringSubmatch(filter); m != nil {
+		k, _ := strconv.Atoi(m[2])
+		return countSeat(seat, func(p *Permanent) bool {
+			if !p.IsCreature() {
+				return false
+			}
+			if m[1] == "toughness" {
+				return p.Toughness() >= k
+			}
+			return p.Power() >= k
+		}), true
+	}
+	if m := drawPerCounterRE.FindStringSubmatch(filter); m != nil {
+		return countSeat(seat, func(p *Permanent) bool {
+			if !p.IsCreature() {
+				return false
+			}
+			for kind, v := range p.Counters {
+				if v > 0 && (m[1] == "" || kind == strings.TrimSpace(m[1])) {
+					return true
+				}
+			}
+			return false
+		}), true
+	}
+	if m := drawPerKeywordRE.FindStringSubmatch(filter); m != nil {
+		return countSeat(seat, func(p *Permanent) bool { return p.IsCreature() && gs.HasKeywordOf(p, m[1]) }), true
+	}
+	if src != nil {
+		view := src
+		if src.Controller != seat {
+			v := *src
+			v.Controller = seat
+			view = &v
+		}
+		if n, ok := evalCountPhrase(gs, view, filter); ok {
+			return n, true
+		}
+		if n, ok := forEachIterationCountFor(gs, src, seat, filter); ok {
+			return n, true
+		}
+	}
+	return 0, false
 }
 
 // phaseOutReferents picks what a "target creature phases out" / "it phases
