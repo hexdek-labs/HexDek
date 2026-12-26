@@ -939,14 +939,20 @@ func ulrichFrontBuff(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
+	// Prefer another creature, but "target creature" includes Ulrich
+	// himself: alone on the battlefield he buffs himself (tape r9 g803
+	// #694, where skipping him left no target and nothing happened).
 	var best *gameengine.Permanent
 	for _, p := range gs.Seats[seat].Battlefield {
-		if p == nil || p == perm || !p.IsCreature() {
+		if p == nil || p == perm || !p.IsCreature() || p.PhasedOut {
 			continue
 		}
 		if best == nil || p.Power() > best.Power() {
 			best = p
 		}
+	}
+	if best == nil && perm.IsCreature() && !perm.PhasedOut {
+		best = perm
 	}
 	if best == nil {
 		return
