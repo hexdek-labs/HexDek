@@ -255,4 +255,7 @@ func firePermanentUntapped(gs *GameState, perm *Permanent, duringUntapStep bool)
 		"controller_seat": perm.Controller,
 		"untap_step":       duringUntapStep,
 	})
+	// An Aura-granted "whenever this creature becomes untapped" (Well
+	// Rested; granted_untap_trigger.go).
+	fireGrantedUntapTriggers(gs, perm)
 }
