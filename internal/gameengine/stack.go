@@ -3757,13 +3757,15 @@ func attachAuraOnETB(gs *GameState, perm *Permanent) {
 	wantArtifact := strings.Contains(tl, "enchant artifact")
 	// The type line never carries the enchant clause ("Enchantment —
 	// Aura"); read the parsed enchant keyword (#1321).
-	switch parseEnchantKind(perm.Card) {
-	case "land":
-		wantLand = true
-	case "artifact":
-		wantArtifact = true
-	case "creature":
-		wantCreature = true
+	for _, kind := range parseEnchantKinds(perm.Card) {
+		switch kind {
+		case "land":
+			wantLand = true
+		case "artifact":
+			wantArtifact = true
+		case "creature":
+			wantCreature = true
+		}
 	}
 	// "Enchant creature you control" / "… an opponent controls" (#1321:
 	// Sheltered by Ghosts was put on an opponent's creature).
