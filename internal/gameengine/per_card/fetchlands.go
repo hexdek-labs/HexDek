@@ -32,6 +32,11 @@ type fetchLandConfig struct {
 
 	// LifeCost is the life paid as an additional cost (0 for slow fetches).
 	LifeCost int
+
+	// BasicOnly: the card says "a basic land card", so a nonbasic land
+	// with a basic land type (Breeding Pool, a Forest Island) is not a
+	// legal find (tape r15 #996: Evolving Wilds fetched Breeding Pool).
+	BasicOnly bool
 }
 
 // fetchLandDefs maps card names to their fetchland configuration.
@@ -48,13 +53,13 @@ var fetchLandDefs = map[string]fetchLandConfig{
 	"Polluted Delta":      {LandTypes: []string{"island", "swamp"}, LifeCost: 1},
 	"Marsh Flats":         {LandTypes: []string{"plains", "swamp"}, LifeCost: 1},
 	// Slow fetches — no life, enters tapped, any basic.
-	"Evolving Wilds":      {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, EntersTapped: true},
-	"Terramorphic Expanse": {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, EntersTapped: true},
+	"Evolving Wilds":      {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, EntersTapped: true, BasicOnly: true},
+	"Terramorphic Expanse": {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, EntersTapped: true, BasicOnly: true},
 	// Fabled Passage — no life cost; enters tapped unless you control 4+ lands.
 	// MVP: we treat it as untapped (cEDH games usually have 4+ lands when cracked).
-	"Fabled Passage":      {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, LifeCost: 0},
+	"Fabled Passage":      {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, LifeCost: 0, BasicOnly: true},
 	// Prismatic Vista — pay 1 life, any basic, untapped.
-	"Prismatic Vista":     {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, LifeCost: 1},
+	"Prismatic Vista":     {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, LifeCost: 1, BasicOnly: true},
 }
 
 func registerFetchlands(r *Registry) {
@@ -107,7 +112,7 @@ func fetchLandActivated(gs *gameengine.GameState, src *gameengine.Permanent, car
 		if c == nil {
 			continue
 		}
-		if landMatchesFetchTypes(c, cfg.LandTypes) {
+		if landMatchesFetchTypes(c, cfg.LandTypes) && (!cfg.BasicOnly || cardIsBasic(c)) {
 			foundIdx = i
 			break
 		}
@@ -180,6 +185,19 @@ func landMatchesFetchTypes(c *gameengine.Card, landTypes []string) bool {
 		}
 	}
 	return false
+}
+
+// cardIsBasic: the card has the basic supertype.
+func cardIsBasic(c *gameengine.Card) bool {
+	if c == nil {
+		return false
+	}
+	for _, t := range c.Types {
+		if strings.EqualFold(t, "basic") {
+			return true
+		}
+	}
+	return strings.Contains(strings.ToLower(c.TypeLine), "basic")
 }
 
 // shuffleLibraryPerCard shuffles a seat's library. Since the gameengine's
