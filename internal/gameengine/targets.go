@@ -59,6 +59,16 @@ func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful b
 		if ep := eventObjectOther(gs, src); ep != nil && !IsEffectivelyOnBattlefield(gs, ep) {
 			return nil
 		}
+		// A spell's "it" is never the spell itself: "Return target
+		// creature card from your graveyard to the battlefield. Put a
+		// +1/+1 counter on it" (Miraculous Recovery) means the creature
+		// the earlier sentence acted on (tape r9 g801 put the counter on
+		// the spell).
+		if src == nil || !IsEffectivelyOnBattlefield(gs, src) {
+			if p := chainReferentPermanent(gs); p != nil {
+				return []Target{{Kind: TargetKindPermanent, Permanent: p, Seat: p.Controller}}
+			}
+		}
 	}
 	if t, ok := eventObjectControllerTarget(gs, src, f); ok {
 		return []Target{t}
