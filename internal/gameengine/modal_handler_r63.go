@@ -73,6 +73,23 @@ func ResolveModalText(gs *GameState, src *Permanent, raw string) bool {
 		return false
 	}
 
+	// Modes chosen as the spell was cast (modal_cast_choice.go) are the
+	// only ones that run.
+	if chosen, counterTarget, ok := lockedModalChoice(gs, raw); ok {
+		gs.LogEvent(Event{
+			Kind:    "modal_spell",
+			Seat:    controllerSeat(src),
+			Source:  sourceName(src),
+			Details: map[string]interface{}{"modes": len(modes), "chosen": chosen, "locked": true},
+		})
+		for _, i := range chosen {
+			if i >= 0 && i < len(modes) {
+				executeLockedMode(gs, src, modes[i], counterTarget)
+			}
+		}
+		return true
+	}
+
 	// How many modes may we execute?
 	maxPick := pick
 	if orBoth {
