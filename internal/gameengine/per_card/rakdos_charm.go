@@ -41,6 +41,27 @@ func rakdosCharmResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 	seat := item.Controller
 
+	// The announced target decides the mode (#1584 sweep): an artifact is
+	// destroyed, a player's graveyard exiled. The picks below are only for
+	// a lazy resolution with nothing announced.
+	if p, ok := announcedPermanentTarget(gs, item); ok {
+		if p == nil || !cardHasType(p.Card, "artifact") {
+			emitFail(gs, slug, "Rakdos Charm", "announced_artifact_gone", nil)
+			return
+		}
+		name := p.Card.DisplayName()
+		gameengine.DestroyPermanent(gs, p, nil)
+		emit(gs, slug, "Rakdos Charm", map[string]interface{}{
+			"seat": seat, "mode": "destroy_artifact", "target": name,
+		})
+		_ = gs.CheckEnd()
+		return
+	}
+	if ps, ok := announcedSeatTarget(item); ok {
+		rakdosCharmExileGraveyard(gs, seat, ps)
+		return
+	}
+
 	// Mode 2: destroy best opponent artifact (reuses Abrade's picker).
 	if art := bestOpponentArtifact(gs, seat); art != nil {
 		name := art.Card.DisplayName()
@@ -64,24 +85,34 @@ func rakdosCharmResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		}
 	}
 	if target >= 0 {
-		snapshot := append([]*gameengine.Card(nil), gs.Seats[target].Graveyard...)
-		exiled := 0
-		gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
-			for _, c := range snapshot {
-				if c == nil {
-					continue
-				}
-				if instruction.ExileCard(c, target, "graveyard", "Rakdos Charm").FinalZone == "exile" {
-					exiled++
-				}
-			}
-		})
-		emit(gs, slug, "Rakdos Charm", map[string]interface{}{
-			"seat": seat, "mode": "exile_graveyard", "target": target, "exiled": exiled,
-		})
+		rakdosCharmExileGraveyard(gs, seat, target)
 		return
 	}
 
 	emitPartial(gs, slug, "Rakdos Charm", "each_creature_pings_controller_mode_not_modeled_symmetric")
 	emitFail(gs, slug, "Rakdos Charm", "no_artifact_or_graveyard_target", nil)
+}
+
+// rakdosCharmExileGraveyard — "Exile all cards from target player's
+// graveyard."
+func rakdosCharmExileGraveyard(gs *gameengine.GameState, seat, target int) {
+	const slug = "rakdos_charm"
+	if target < 0 || target >= len(gs.Seats) || gs.Seats[target] == nil {
+		return
+	}
+	snapshot := append([]*gameengine.Card(nil), gs.Seats[target].Graveyard...)
+	exiled := 0
+	gameengine.RunExileInstruction(gs, func(instruction *gameengine.ExileInstruction) {
+		for _, c := range snapshot {
+			if c == nil {
+				continue
+			}
+			if instruction.ExileCard(c, target, "graveyard", "Rakdos Charm").FinalZone == "exile" {
+				exiled++
+			}
+		}
+	})
+	emit(gs, slug, "Rakdos Charm", map[string]interface{}{
+		"seat": seat, "mode": "exile_graveyard", "target": target, "exiled": exiled,
+	})
 }
