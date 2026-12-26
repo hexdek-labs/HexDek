@@ -3,6 +3,8 @@ package gameengine
 import (
 	"regexp"
 	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // role_tokens.go — Role tokens (CR 111.10, 303.7): an Aura token attached
@@ -115,9 +117,11 @@ func resolveCreateRoleResidual(gs *GameState, src *Permanent, raw string) bool {
 	kind, phrase := m[1], m[2]
 	seat := src.Controller
 	attacking := strings.Contains(phrase, "attacking")
+	other := strings.Contains(phrase, "another") || strings.Contains(phrase, "other ")
+	yours := strings.Contains(phrase, "you control") && !strings.Contains(phrase, "don't control")
 	var pick *Permanent
 	consider := func(p *Permanent) {
-		if p == nil || !p.IsCreature() || p.PhasedOut || (attacking && !p.IsAttacking()) {
+		if p == nil || !p.IsCreature() || p.PhasedOut || (attacking && !p.IsAttacking()) || (other && p == src) {
 			return
 		}
 		if strings.Contains(phrase, "target") && !CanBeTargetedBy(gs, p, seat) {
@@ -131,8 +135,10 @@ func resolveCreateRoleResidual(gs *GameState, src *Permanent, raw string) bool {
 	case phrase == "it" || strings.HasPrefix(phrase, "this creature") || phrase == "~":
 		if src.IsCreature() && permanentOnBattlefield(gs, src) {
 			pick = src
+		} else if ref := pronounReferent(gs, gameast.Filter{Base: "it"}); ref != nil && ref.IsCreature() {
+			pick = ref // "target creature gets ... create a Role attached to it"
 		}
-	case kind == "cursed" || strings.Contains(phrase, "an opponent controls") || strings.Contains(phrase, "you don't control"):
+	case !yours && (kind == "cursed" || strings.Contains(phrase, "an opponent controls") || strings.Contains(phrase, "you don't control")):
 		for _, opp := range gs.Opponents(seat) {
 			for _, p := range gs.Seats[opp].Battlefield {
 				consider(p)
