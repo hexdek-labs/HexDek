@@ -104,15 +104,20 @@ func academyManufactorReplaces(gs *GameState, seatIdx int, kind string) bool {
 			order = append(order, k)
 		}
 	}
+	// Each resulting token still goes through the token doubler chain
+	// (Doubling Season, Parallel Lives, …): the replacements apply to the
+	// one event in either order and the count is the same. Minting them
+	// directly skipped the doublers. Inside an outer chain mint (the caller
+	// already doubled), createPredefinedViaChain mints once per call.
 	for _, k := range order {
 		for i := 0; i < n; i++ {
 			switch k {
 			case "treasure":
-				createTreasureToken(gs, seatIdx)
+				createPredefinedViaChain(gs, seatIdx, func() { createTreasureToken(gs, seatIdx) })
 			case "clue":
-				createSimpleArtifactToken(gs, seatIdx, "Clue Token", "clue")
+				createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Clue Token", "clue") })
 			case "food":
-				createSimpleArtifactToken(gs, seatIdx, "Food Token", "food")
+				createPredefinedViaChain(gs, seatIdx, func() { createSimpleArtifactToken(gs, seatIdx, "Food Token", "food") })
 			}
 		}
 	}
