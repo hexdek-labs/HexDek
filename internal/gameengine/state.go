@@ -218,6 +218,11 @@ type GameState struct {
 	// ResolveStackTop; empty whenever the engine is at rest.
 	ResolvingCards []*Card
 
+	// lastZoneMove is the #1642 forensic breadcrumb: InstanceID -> last
+	// zone transition seen at the zone-change chokepoint, quoted by the
+	// strict-census "card disappeared" message. Not cloned.
+	lastZoneMove map[string]zoneMoveNote
+
 	// resolvingItems is the StackItem parallel of ResolvingCards (r143):
 	// the stack item whose resolution is currently executing, LIFO so
 	// nested resolutions stay balanced. ResolvingCards holds *Card, which

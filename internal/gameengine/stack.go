@@ -201,6 +201,13 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 		}
 	}
 	gs.Stack = append(gs.Stack, item)
+	if item.Source == nil && item.Kind != "triggered" && item.Kind != "activated" {
+		from := item.CastZone
+		if from == "" {
+			from = ZoneHand
+		}
+		noteZoneMove(gs, item.Card, from, "stack")
+	}
 	if item.Kind == "triggered" && item.Targets == nil {
 		if filter, ok := announceTargetFilter(item); ok {
 			item.Targets = AnnounceTargetsForEffect(gs, item.Source, item.Controller, filter, item.Effect)
