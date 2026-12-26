@@ -1076,6 +1076,17 @@ const (
 	defaultEventRingSize = 512
 )
 
+// untargetedEventKinds: event kinds that never carry a target seat
+// (LogEvent writes Target -1 for them). The acting player is Seat. "draw"
+// is not one: a draw caused by another player's effect has Seat = that
+// player and Target = the player who draws (drawCards).
+var untargetedEventKinds = map[string]bool{
+	"play_land": true, "add_mana": true, "pay_mana": true,
+	"turn_start": true, "mulligan": true, "priority_pass": true,
+	"cast": true, "activate_ability": true, "stack_push": true,
+	"stack_resolve": true, "enter_battlefield": true,
+}
+
 // LogEvent records a structured event per gs.EventPolicy and broadcasts
 // it to every seat's Hat. Keeping this centralized means later phases
 // can add instrumentation (timestamps, invariant checks) in one place.
@@ -1088,6 +1099,13 @@ const (
 // must not retain the *Event past the call (it may point at a stack
 // copy that is not stored anywhere).
 func (gs *GameState) LogEvent(ev Event) {
+	// #1253: Target is "target seat if applicable, -1 otherwise", but
+	// emitters build Event{Kind, Seat, ...} and leave Target at Go's zero
+	// value, so the log claimed seat 0 was the target of a draw, a land
+	// play or a turn start. These kinds never have a target seat.
+	if untargetedEventKinds[ev.Kind] {
+		ev.Target = -1
+	}
 	if gs.EventPolicy != EventLogNone {
 		gs.addResolutionEvidence(&ev)
 	}

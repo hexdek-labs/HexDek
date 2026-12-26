@@ -96,6 +96,7 @@ func drawCards(gs *GameState, seat, n int, src *Permanent, drawStep bool) []*Car
 					gs.LogEvent(Event{
 						Kind:   "draw",
 						Seat:   seat,
+						Target: seat, // the drawer, as in the effect-draw event below (#1253)
 						Source: card.DisplayName(),
 						Amount: 1,
 						Details: map[string]interface{}{
