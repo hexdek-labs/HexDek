@@ -139,7 +139,6 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 		},
 	})
 
-
 	// turnEndingNow is a local helper that checks + consumes the
 	// "turn_ending_now" flag set by Sundial of the Infinite (or any
 	// "end the turn" effect per CR §724, Ending Turns and Phases).
@@ -590,7 +589,7 @@ func takeTurnImpl(gs *gameengine.GameState, hook func(*gameengine.GameState)) {
 	// comment (§379-383) was already documenting this contract — the
 	// engine just wasn't honoring it.
 	gameengine.DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
-	const maxCleanupLoops = 8 // safety cap
+	const maxCleanupLoops = 8                       // safety cap
 	for cleanupLoop := 0; cleanupLoop < maxCleanupLoops; cleanupLoop++ {
 		gs.Phase, gs.Step = "ending", "cleanup"
 		preHand := len(seat.Hand)
@@ -1060,8 +1059,16 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 			// #1325 — cast from exile under its ZoneCastGrant.
 			chosen.CastingZoneGrant = false
 			if grant := gameengine.GetZoneCastGrant(gs, chosen); grant != nil {
-				_, err = gameengine.CastFromZone(gs, seatIdx, chosen, gameengine.ZoneExile, grant, nil)
-				moved = err == nil && !cardInAnyExile(gs, chosen)
+				zone := gameengine.ZoneExile
+				if strings.EqualFold(grant.Zone, gameengine.ZoneGraveyard) {
+					zone = gameengine.ZoneGraveyard
+				}
+				_, err = gameengine.CastFromZone(gs, seatIdx, chosen, zone, grant, nil)
+				if zone == gameengine.ZoneGraveyard {
+					moved = err == nil && !cardInAnyGraveyard(gs, chosen)
+				} else {
+					moved = err == nil && !cardInAnyExile(gs, chosen)
+				}
 			}
 		} else if chosen.CastingEscape {
 			// r132 — escape leaves the graveyard like flashback, so the
@@ -1567,42 +1574,70 @@ func exileGrantCandidates(gs *gameengine.GameState, seatIdx, availableMana int) 
 		if s == nil {
 			continue
 		}
-		for _, c := range s.Exile {
-			if c == nil {
-				continue
-			}
-			c.CastingZoneGrant = false
-			grant := gameengine.GetZoneCastGrant(gs, c)
-			if grant == nil || !strings.EqualFold(grant.Zone, gameengine.ZoneExile) || isLand(c) || hasNoManaCost(c) && grant.ManaCost < 0 {
-				continue
-			}
-			if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
-				continue
-			}
-			if gameengine.CanCastFromZone(gs, seatIdx, c, gameengine.ZoneExile, []*gameengine.ZoneCastPermission{grant}) == nil {
-				continue
-			}
-			cost := grant.ManaCost
-			if cost < 0 {
-				cost = gameengine.CalculateTotalCost(gs, c, seatIdx)
-				if !grant.SpendAnyColor && !gameengine.CanSupplyColoredPips(seat.Mana, c) {
+		// Graveyard grants too: "you may cast a creature spell from your
+		// graveyard this turn" (Chainer), Lurrus, Kess, Yawgmoth's Will.
+		// They were registered and never used: the driver only cast from
+		// exile. A card already offered through its own flashback or
+		// escape keeps that route.
+		zones := []struct {
+			name  string
+			cards []*gameengine.Card
+		}{{gameengine.ZoneExile, s.Exile}, {gameengine.ZoneGraveyard, s.Graveyard}}
+		for _, z := range zones {
+			for _, c := range z.cards {
+				if c == nil {
 					continue
 				}
+				if z.name == gameengine.ZoneGraveyard && (c.CastingFlashback || c.CastingEscape) {
+					continue
+				}
+				c.CastingZoneGrant = false
+				grant := gameengine.GetZoneCastGrant(gs, c)
+				if grant == nil || !strings.EqualFold(grant.Zone, z.name) || isLand(c) || hasNoManaCost(c) && grant.ManaCost < 0 {
+					continue
+				}
+				if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
+					continue
+				}
+				if gameengine.CanCastFromZone(gs, seatIdx, c, z.name, []*gameengine.ZoneCastPermission{grant}) == nil {
+					continue
+				}
+				cost := grant.ManaCost
+				if cost < 0 {
+					cost = gameengine.CalculateTotalCost(gs, c, seatIdx)
+					if !grant.SpendAnyColor && !gameengine.CanSupplyColoredPips(seat.Mana, c) {
+						continue
+					}
+				}
+				if cost > availableMana {
+					continue
+				}
+				if gameengine.CardHasCounterSpell(c) && !hasCounterableTarget(gs, seatIdx) {
+					continue
+				}
+				if needsTargetCreature(c) && !hasTargetCreature(gs, seatIdx) {
+					continue
+				}
+				c.CastingZoneGrant = true
+				out = append(out, c)
 			}
-			if cost > availableMana {
-				continue
-			}
-			if gameengine.CardHasCounterSpell(c) && !hasCounterableTarget(gs, seatIdx) {
-				continue
-			}
-			if needsTargetCreature(c) && !hasTargetCreature(gs, seatIdx) {
-				continue
-			}
-			c.CastingZoneGrant = true
-			out = append(out, c)
 		}
 	}
 	return out
+}
+
+func cardInAnyGraveyard(gs *gameengine.GameState, c *gameengine.Card) bool {
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, g := range s.Graveyard {
+			if g == c {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func cardInAnyExile(gs *gameengine.GameState, c *gameengine.Card) bool {

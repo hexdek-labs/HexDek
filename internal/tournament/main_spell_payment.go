@@ -21,7 +21,7 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 	// A card castable from exile under a grant goes through CastFromZone
 	// (exileGrantCandidates, #1325), which the land planner doesn't fund.
 	for card, grant := range gs.ZoneCastGrants {
-		if card != nil && grant != nil && strings.EqualFold(grant.Zone, gameengine.ZoneExile) &&
+		if card != nil && grant != nil && (strings.EqualFold(grant.Zone, gameengine.ZoneExile) || strings.EqualFold(grant.Zone, gameengine.ZoneGraveyard)) &&
 			(grant.RequireController < 0 || grant.RequireController == seat.Idx) {
 			return false
 		}
