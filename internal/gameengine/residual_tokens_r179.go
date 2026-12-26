@@ -90,6 +90,13 @@ func resolveTokensResidual(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// '... token with "This token's power and toughness are each equal to
+	// the number of <noun> you control."' (Hallowed Haunting, Voice of
+	// Resurgence, Doomed Artisan, Kalonian Twingrove + 2).
+	if resolveResidualCDAToken(gs, src, seat, s) {
+		return true
+	}
+
 	// The main grammar: "create <count> <p/t> <colors> <subtypes> <types>
 	// token(s) [named N] [with <keywords>] [that's tapped and attacking]
 	// [for each X | equal to X | , where x is X]".

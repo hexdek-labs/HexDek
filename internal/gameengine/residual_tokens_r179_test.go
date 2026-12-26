@@ -813,8 +813,6 @@ func TestResidualTokens_InlineAbilityRefuses(t *testing.T) {
 	bodies := []string{
 		`create a 1/1 red mercenary creature token with "{t}: target creature ` +
 			`you control gets +1/+0 until end of turn. activate only as a sorcery."`,
-		`create a green and white elemental creature token with "this token's ` +
-			`power and toughness are each equal to the number of creatures you control."`,
 		`create a colorless equipment artifact token named axe with "equipped ` +
 			`creature gets +1/+0" and equip {2}`,
 		`create zabu, a legendary 2/2 green cat creature token with "landfall - ` +

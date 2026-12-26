@@ -179,6 +179,14 @@ func parseSelfCalcCount(p string) (func(gs *GameState, src *Permanent) int, bool
 // the caller skips rather than guesses.
 func nounToPermPredicate(noun string) (func(*Permanent) bool, bool) {
 	n := strings.TrimSpace(noun)
+	switch n { // irregular plurals ("the number of Elves you control")
+	case "elves":
+		n = "elf"
+	case "dwarves":
+		n = "dwarf"
+	case "wolves":
+		n = "wolf"
+	}
 	n = strings.TrimSuffix(n, "s") // depluralize
 	switch n {
 	case "permanent":
@@ -204,6 +212,15 @@ func nounToPermPredicate(noun string) (func(*Permanent) bool, bool) {
 		}
 		return func(p *Permanent) bool { return permanentHasSubtype(p, sub) }, true
 	default:
+		// Any other single-word noun is a subtype ("Spirits", "Sculptures",
+		// "Treefolk"). Multi-word nouns ("artifacts and/or creatures",
+		// "untapped creatures") stay unrecognised.
+		if n != "" && strings.IndexFunc(n, func(r rune) bool { return r < 'a' || r > 'z' }) < 0 {
+			sub := n
+			return func(p *Permanent) bool {
+				return p != nil && p.Card != nil && (cardHasType(p.Card, sub) || permanentHasSubtype(p, sub))
+			}, true
+		}
 		return nil, false
 	}
 }
