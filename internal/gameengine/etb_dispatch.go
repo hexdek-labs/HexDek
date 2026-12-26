@@ -260,7 +260,23 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	}
 
 	if !faceDown {
-		InvokeETBHook(gs, perm)
+		// A per_card OnETB handler that implements the card's own "when
+		// ~ enters" trigger goes through the ETB-doubler chain like the
+		// AST self-ETB push above (Yarok, Panharmonicon; tape r12 g1103:
+		// Sin, Spira's Punishment's "whenever Sin enters" resolved once
+		// with Yarok out). Handlers for "as ~ enters" replacements and
+		// statics run once.
+		n := 1
+		if perCardETBIsTrigger(perm.Card) {
+			if c, cancelled := FireETBTriggerEventFor(gs, perm, perm); cancelled {
+				n = 0
+			} else if c > 0 {
+				n = c
+			}
+		}
+		for i := 0; i < n; i++ {
+			InvokeETBHook(gs, perm)
+		}
 	}
 
 	if !faceDown && perm.IsSaga() {
