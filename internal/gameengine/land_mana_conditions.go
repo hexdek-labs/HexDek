@@ -94,7 +94,9 @@ func landProducedProfileOn(gs *GameState, land *Permanent) (uint8, bool) {
 	// #1297: "{T}: Add ..." granted to the land (Abundant Growth, Gift of
 	// Paradise, Chromatic Lantern).
 	gm, gc := landGrantedManaProfile(gs, land)
-	return mask | gm, colorless || gc
+	// Tape r15: a basic land type granted by a continuous effect (Urborg,
+	// Yavimaya, Prismatic Omen) carries its intrinsic mana ability.
+	return mask | gm | landEffectiveTypeColorBits(gs, land), colorless || gc
 }
 
 // landCanProduceColorOn is LandCanProduceColor for a land on the

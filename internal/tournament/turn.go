@@ -953,7 +953,7 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 			if card := policy.ChoosePreLandSpell(gs, seatIdx); card != nil {
 				cost := gameengine.CalculateTotalCost(gs, card, seatIdx)
 				reserve := reservedCyclingLand(gs, seat)
-				plan, ok := gameengine.PlanFixedLandSpellPayment(seat, card, cost, seat.Battlefield, reserve)
+				plan, ok := gameengine.PlanFixedLandSpellPayment(gs, seat, card, cost, seat.Battlefield, reserve)
 				if !ok || !tapPlannedManaLands(gs, seat, plan) {
 					tapAllManaSources(gs, seat)
 				}
@@ -1010,7 +1010,7 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 			plans = make(map[*gameengine.Card][]gameengine.SpellLandTap)
 			reserve := reservedCyclingLand(gs, seat)
 			castable = buildCastableListWithPayment(gs, seatIdx, func(card *gameengine.Card, cost int) bool {
-				plan, ok := gameengine.PlanFixedLandSpellPayment(seat, card, cost, seat.Battlefield, reserve)
+				plan, ok := gameengine.PlanFixedLandSpellPayment(gs, seat, card, cost, seat.Battlefield, reserve)
 				if ok {
 					plans[card] = plan
 				}

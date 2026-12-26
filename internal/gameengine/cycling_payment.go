@@ -84,5 +84,5 @@ func PlanCyclingPayment(seat *Seat, card *Card, reserveForLater bool) ([]SpellLa
 	if len(req.Hybrid) != 0 {
 		return nil, false
 	}
-	return planFixedLandMana(payer, mana, cost, "cycling", seat.Battlefield, nil)
+	return planFixedLandMana(nil, payer, mana, cost, "cycling", seat.Battlefield, nil)
 }

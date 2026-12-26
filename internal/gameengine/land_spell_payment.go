@@ -22,7 +22,7 @@ func FixedLandSpellCost(card *Card) bool {
 
 // PlanFixedLandSpellPayment finds the land activations needed for a fixed
 // printed cost. It neither activates mana abilities nor spends floating mana.
-func PlanFixedLandSpellPayment(seat *Seat, card *Card, cost int, lands []*Permanent, reserve *Permanent) ([]SpellLandTap, bool) {
+func PlanFixedLandSpellPayment(gs *GameState, seat *Seat, card *Card, cost int, lands []*Permanent, reserve *Permanent) ([]SpellLandTap, bool) {
 	if !FixedLandSpellCost(card) {
 		return nil, false
 	}
@@ -30,10 +30,10 @@ func PlanFixedLandSpellPayment(seat *Seat, card *Card, cost int, lands []*Perman
 	if cardHasType(card, "creature") {
 		spendType = "creature"
 	}
-	return planFixedLandMana(seat, card.ManaCostString, cost, spendType, lands, reserve)
+	return planFixedLandMana(gs, seat, card.ManaCostString, cost, spendType, lands, reserve)
 }
 
-func planFixedLandMana(seat *Seat, mana string, cost int, spendType string, lands []*Permanent, reserve *Permanent) ([]SpellLandTap, bool) {
+func planFixedLandMana(gs *GameState, seat *Seat, mana string, cost int, spendType string, lands []*Permanent, reserve *Permanent) ([]SpellLandTap, bool) {
 	if seat == nil || cost < 0 {
 		return nil, false
 	}
@@ -63,7 +63,7 @@ func planFixedLandMana(seat *Seat, mana string, cost int, spendType string, land
 			land.Controller != seat.Idx || !land.IsLand() {
 			continue
 		}
-		mask, colorless := landProducedProfileOn(nil, land)
+		mask, colorless := landProducedProfileOn(gs, land)
 		if colorless {
 			mask |= 1 << manaSlotC
 		}
