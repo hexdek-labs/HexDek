@@ -47,3 +47,53 @@ func lastZoneMoveDetail(gs *GameState, id string) string {
 	}
 	return fmt.Sprintf("%s; census at turn %d (%s/%s) seed %d", where, gs.Turn, gs.Phase, gs.Step, gs.Seed)
 }
+
+// ceaseNote is when (and by what) an InstanceID was first ceased (#1716).
+// A "present ... but not in (Minted - Ceased)" hit is a card that came
+// back into a zone after it was ceased; the note says which pass ceased
+// it and whether the game was already over (the orphan sweep that runs
+// when an elimination ends the game mid-resolution, the #1716 shape).
+type ceaseNote struct {
+	turn        int
+	phase, step string
+	by          string
+	gameOver    bool
+}
+
+// noteCease records the first cease of id. Not copied by Clone.
+func noteCease(gs *GameState, id, by string) {
+	if gs == nil || id == "" {
+		return
+	}
+	if gs.ceaseNotes == nil {
+		gs.ceaseNotes = make(map[string]ceaseNote, 64)
+	}
+	if n, ok := gs.ceaseNotes[id]; ok {
+		if n.by == "" && by != "" {
+			n.by = by
+			gs.ceaseNotes[id] = n
+		}
+		return
+	}
+	gs.ceaseNotes[id] = ceaseNote{
+		turn: gs.Turn, phase: gs.Phase, step: gs.Step, by: by,
+		gameOver: gs.Flags != nil && gs.Flags["ended"] == 1,
+	}
+}
+
+// ceasedDetail renders the breadcrumb for the fabrication message: when
+// the ID was ceased, by what, then the last zone move and census point.
+func ceasedDetail(gs *GameState, id string) string {
+	when := "cease not recorded"
+	if n, ok := gs.ceaseNotes[id]; ok {
+		by := n.by
+		if by == "" {
+			by = "a direct cease"
+		}
+		when = fmt.Sprintf("ceased on turn %d (%s/%s) by %s", n.turn, n.phase, n.step, by)
+		if n.gameOver {
+			when += " after the game had ended"
+		}
+	}
+	return when + "; " + lastZoneMoveDetail(gs, id)
+}

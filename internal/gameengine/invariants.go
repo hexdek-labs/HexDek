@@ -351,11 +351,11 @@ func checkZoneConservationByInstanceID(gs *GameState) error {
 				name = gs.MintedInstanceIDNames[id]
 			}
 			if name != "" {
-				return fmt.Errorf("ZoneConservation: InstanceID %q (%s) present in zone %q but not in (Minted - Ceased) — fabrication or stale ceased entry",
-					id, name, presentWhere[id])
+				return fmt.Errorf("ZoneConservation: InstanceID %q (%s) present in zone %q but not in (Minted - Ceased) — fabrication or stale ceased entry (%s)",
+					id, name, presentWhere[id], ceasedDetail(gs, id))
 			}
-			return fmt.Errorf("ZoneConservation: InstanceID %q present in zone %q but not in (Minted - Ceased) — fabrication or stale ceased entry",
-				id, presentWhere[id])
+			return fmt.Errorf("ZoneConservation: InstanceID %q present in zone %q but not in (Minted - Ceased) — fabrication or stale ceased entry (%s)",
+				id, presentWhere[id], ceasedDetail(gs, id))
 		}
 	}
 	// Disappearance: expected \ present must be empty. STRICT mode only.
