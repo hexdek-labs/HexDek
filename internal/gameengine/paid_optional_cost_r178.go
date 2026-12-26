@@ -39,6 +39,10 @@ var (
 	reDrawN       = regexp.MustCompile(`^draw (a|an|one|two|three|four) cards?$`)
 	reEnergyPip   = regexp.MustCompile(`\{e\}`)
 	reHybridOrPhy = regexp.MustCompile(`\{[^}]*[/][^}]*\}`)
+	// reTwoColorHybrid matches a two-colour hybrid pip such as {g/w}
+	// (CR 107.4e): payable with either half. {2/w} and Phyrexian {w/p}
+	// are left to reHybridOrPhy's fail-closed path.
+	reTwoColorHybrid = regexp.MustCompile(`\{([wubrg])/([wubrg])\}`)
 )
 
 // payOptionalCost pays the named optional cost if it is one this engine
@@ -147,8 +151,21 @@ func payOptionalCost(gs *GameState, src *Permanent, name string) (handled, took 
 // closed and keeps the shape on the census burn-down list; handled=true
 // with took=false would quietly retire it as "known, just not paid".
 func payOptionalManaCost(gs *GameState, src *Permanent, seat *Seat, costText string) (handled, took bool) {
-	if reHybridOrPhy.MatchString(costText) {
+	// CR 107.4e — a two-colour hybrid pip ({g/w}) is paid with either
+	// half. Peel those off; every other hybrid or Phyrexian shape still
+	// fails closed. Before this, Emiel the Blessed's "you may pay {G/W}"
+	// and the six other hybrid optional costs in the corpus never paid.
+	printed := costText
+	var hybrids [][2]string
+	for _, m := range reTwoColorHybrid.FindAllStringSubmatch(costText, -1) {
+		hybrids = append(hybrids, [2]string{strings.ToUpper(m[1]), strings.ToUpper(m[2])})
+	}
+	rest := reTwoColorHybrid.ReplaceAllString(costText, "")
+	if reHybridOrPhy.MatchString(rest) {
 		return false, false
+	}
+	if len(hybrids) > 0 {
+		costText = rest
 	}
 	// Energy is not mana. A cost is either all-energy or has none;
 	// nothing in the corpus mixes them.
@@ -188,6 +205,18 @@ func payOptionalManaCost(gs *GameState, src *Permanent, seat *Seat, costText str
 	// Colored pips first: they are the restrictive ones, and generic can
 	// be covered by whatever is left.
 	paidPips := 0
+	for _, h := range hybrids {
+		// Spend whichever half is more plentiful so a later pip of the
+		// scarcer colour still finds mana.
+		first, second := h[0], h[1]
+		if hybridColorCount(p, second) > hybridColorCount(p, first) {
+			first, second = second, first
+		}
+		if PayColoredPip(p, first, "") == "" && PayColoredPip(p, second, "") == "" {
+			return rollback()
+		}
+		paidPips++
+	}
 	for color, n := range c.Colored {
 		for i := 0; i < n; i++ {
 			if PayColoredPip(p, string(color), "") == "" {
@@ -214,9 +243,26 @@ func payOptionalManaCost(gs *GameState, src *Permanent, seat *Seat, costText str
 		return rollback()
 	}
 	SyncManaAfterSpend(seat)
-	gs.Legality.NoteManaSpend(seat.Idx, c.CMC()) // aux payment, not a spell cost
-	logOptionalCostPaid(gs, src, "pay "+costText, c.CMC())
+	gs.Legality.NoteManaSpend(seat.Idx, c.CMC()+len(hybrids)) // aux payment, not a spell cost
+	logOptionalCostPaid(gs, src, "pay "+printed, c.CMC()+len(hybrids))
 	return true, true
+}
+
+// hybridColorCount reads one colour's floating amount from the typed pool.
+func hybridColorCount(p *ColoredManaPool, color string) int {
+	switch color {
+	case "W":
+		return p.W
+	case "U":
+		return p.U
+	case "B":
+		return p.B
+	case "R":
+		return p.R
+	case "G":
+		return p.G
+	}
+	return 0
 }
 
 // chooseCardsToDiscard asks the seat's hat which cards to pitch, falling

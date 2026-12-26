@@ -213,7 +213,7 @@ func TestR178_UnknownCostStillFailsClosed(t *testing.T) {
 		"sacrifice it",
 		"exile a creature card from your graveyard",
 		"pay {x}",
-		"pay {w/b}{w/b}",
+		"pay {w/p}",
 		"choose a nonland card from it",
 		"have it deal damage equal to its power to target creature",
 	}
