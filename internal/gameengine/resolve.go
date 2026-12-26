@@ -502,6 +502,14 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 			// Formidable and friends: "if creatures you control have
 			// total power N or greater" (tape r8 g706: Surrak, the Hunt
 			// Caller logged condition_unrecognized and granted nothing).
+			// "if it's not their turn" / "if it isn't that player's turn"
+			// (Glademuse, Scytheclaw Raptor): the trigger's event player
+			// (the caster) is not the active player.
+			if negated, ok := theirTurnCondition(txt); ok {
+				if seat, ok := thatPlayerEventSeat(gs); ok {
+					return (seat == gs.Active) != negated
+				}
+			}
 			if m := totalPowerRE.FindStringSubmatch(strings.ToLower(txt)); m != nil && src != nil &&
 				src.Controller >= 0 && src.Controller < len(gs.Seats) && gs.Seats[src.Controller] != nil {
 				n, _ := strconv.Atoi(m[1])
