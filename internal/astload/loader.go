@@ -117,6 +117,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessHasteRider(card)
 	postProcessTutorMVX(card)
 	postProcessWinnowing(card)
+	postProcessRecurseTwoTargets(card)
 	postProcessSwallowedByLeviathan(card)
 	postProcessLookAtCount(card)
 	postProcessChooseTargetsGrant(card)
