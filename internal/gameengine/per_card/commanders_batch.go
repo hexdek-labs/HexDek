@@ -1,6 +1,7 @@
 package per_card
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameengine"
@@ -102,6 +103,54 @@ func ardennCombatTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, c
 
 func registerCoram(r *Registry) {
 	r.OnTrigger("Coram, the Undertaker", "creature_attacks", coramAttackTrigger)
+	r.OnETB("Coram, the Undertaker", coramRegisterStaticBuff)
+}
+
+// coramGreatestGraveyardPower is the greatest power among creature cards
+// in all graveyards.
+func coramGreatestGraveyardPower(gs *gameengine.GameState) int {
+	maxPow := 0
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, c := range s.Graveyard {
+			if c != nil && cardHasType(c, "creature") && c.BasePower > maxPow {
+				maxPow = c.BasePower
+			}
+		}
+	}
+	return maxPow
+}
+
+// coramRegisterStaticBuff: "Coram gets +X/+0, where X is the greatest
+// power among creature cards in all graveyards" is a static ability (layer
+// 7c), not part of the attack trigger. It was applied only when Coram
+// attacked, so a blocking Coram had 0 power (tape r10 g901: it blocked
+// with an 8/8 creature card in a graveyard and dealt no damage).
+func coramRegisterStaticBuff(gs *gameengine.GameState, perm *gameengine.Permanent) {
+	if gs == nil || perm == nil || perm.Card == nil {
+		return
+	}
+	src := perm
+	gs.RegisterContinuousEffect(&gameengine.ContinuousEffect{
+		Layer:          gameengine.LayerPT,
+		Sublayer:       "c",
+		Timestamp:      perm.Timestamp,
+		SourcePerm:     src,
+		SourceCardName: "Coram, the Undertaker",
+		ControllerSeat: perm.Controller,
+		HandlerID:      "Coram, the Undertaker:graveyard_power:" + strconv.Itoa(perm.Timestamp),
+		Duration:       gameengine.DurationUntilSourceLeaves,
+		Predicate: func(_ *gameengine.GameState, t *gameengine.Permanent) bool {
+			return t == src
+		},
+		ApplyFn: func(gs *gameengine.GameState, _ *gameengine.Permanent, chars *gameengine.Characteristics) {
+			if chars != nil {
+				chars.Power += coramGreatestGraveyardPower(gs)
+			}
+		},
+	})
 }
 
 func coramAttackTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -125,27 +174,9 @@ func coramAttackTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 		milled += len(result.Cards)
 		milledCards = append(milledCards, result.Graveyard...)
 	}
-	// Apply +X/+0 where X is greatest creature power in all graveyards.
-	maxPow := 0
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, c := range s.Graveyard {
-			if c == nil {
-				continue
-			}
-			if cardHasType(c, "creature") && c.BasePower > maxPow {
-				maxPow = c.BasePower
-			}
-		}
-	}
-	if maxPow > 0 {
-		perm.Modifications = append(perm.Modifications, gameengine.Modification{
-			Power:    maxPow,
-			Duration: "until_end_of_turn",
-		})
-	}
+	// +X/+0 is Coram's static ability (coramRegisterStaticBuff), live
+	// at all times, not an attack bonus.
+	maxPow := coramGreatestGraveyardPower(gs)
 
 	// "During each of your turns, you may play a land or cast a spell from
 	// among cards in all graveyards that were put there from libraries this
