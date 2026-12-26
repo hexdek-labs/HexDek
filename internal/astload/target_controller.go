@@ -31,6 +31,12 @@ var (
 	// controls" — an opponent's creature, and specifically the defending
 	// player's (the engine narrows "defending_player" to the attacked seat).
 	targetDefendingRE = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) defending player controls\b`)
+	// "Whenever this creature deals combat damage to a player, destroy
+	// target artifact that player controls" (Sunder Shaman, Throat
+	// Slitter): the player the trigger's event named. Without the
+	// qualifier the target was any creature/artifact on the table and in
+	// multiplayer usually landed on a different opponent.
+	targetThatPlayerRE = regexp.MustCompile(`\b(another )?target ((?:[a-z+/-]+ ){0,3}?[a-z+/-]+) that player controls\b`)
 	filterType        = reflect.TypeOf(gameast.Filter{})
 )
 
@@ -83,6 +89,10 @@ func recoverTargetController(raw string, root interface{}) {
 		if opp = targetDefendingRE.FindStringSubmatch(r); opp != nil {
 			defending = true
 		}
+	}
+	if you == nil && opp == nil {
+		recoverTargetThatPlayer(r, root)
+		return
 	}
 	if (you == nil) == (opp == nil) {
 		return
@@ -150,6 +160,52 @@ func postProcessTargetController(card *gameast.CardAST) {
 	}
 	for _, f := range card.Faces {
 		postProcessTargetController(f)
+	}
+}
+
+// ThatPlayerControlsExtra marks a target filter worded "target <noun> that
+// player controls": the engine narrows it to the triggering event's player.
+const ThatPlayerControlsExtra = "that_player_controls"
+
+// recoverTargetThatPlayer: the ability names exactly one target, worded
+// "target <noun> that player controls", and carries exactly one targeted
+// filter with no controller scope. "For each opponent, ... target creature
+// that player controls" iterates players instead and is left alone.
+func recoverTargetThatPlayer(r string, root interface{}) {
+	if strings.Contains(r, "for each") {
+		return
+	}
+	m := targetThatPlayerRE.FindStringSubmatch(r)
+	if m == nil {
+		return
+	}
+	for _, w := range strings.Fields(m[2]) {
+		switch w {
+		case "equal", "number", "each", "where", "with", "as", "to", "from", "among",
+			"for", "that", "this", "if", "the", "a", "an", "of", "player", "opponent",
+			"discards", "gets", "gains", "deals", "and", "loses", "sacrifices":
+			return
+		}
+	}
+	var fs []*gameast.Filter
+	targetedFilters(reflect.ValueOf(root), &fs, 0)
+	if len(fs) != 1 || fs[0].YouControl || fs[0].OpponentControls {
+		return
+	}
+	f := fs[0]
+	for _, e := range f.Extra {
+		if e == ThatPlayerControlsExtra {
+			return
+		}
+	}
+	f.Extra = append(f.Extra, ThatPlayerControlsExtra)
+	if m[1] != "" {
+		for _, e := range f.Extra {
+			if e == "another" {
+				return
+			}
+		}
+		f.Extra = append(f.Extra, "another")
 	}
 }
 

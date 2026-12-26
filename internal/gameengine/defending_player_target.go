@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hexdek/hexdek/internal/astload"
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
@@ -23,6 +24,12 @@ const controllerSeatExtra = "controller_seat:"
 // attacking creature is known (the source, or the trigger's event object
 // — "whenever equipped creature attacks").
 func narrowToDefendingPlayer(gs *GameState, src *Permanent, f gameast.Filter) gameast.Filter {
+	if filterHasExtra(f, astload.ThatPlayerControlsExtra) {
+		if seat, ok := thatPlayerEventSeat(gs); ok {
+			return withControllerSeat(f, seat)
+		}
+		return f
+	}
 	if !filterHasExtra(f, "defending_player") {
 		return f
 	}
@@ -45,6 +52,38 @@ func narrowToDefendingPlayer(gs *GameState, src *Permanent, f gameast.Filter) ga
 	out := f
 	out.Extra = append(append([]string(nil), f.Extra...), controllerSeatExtra+strconv.Itoa(seat))
 	return out
+}
+
+// withControllerSeat adds "controller_seat:<seat>" to f unless f already
+// names a seat.
+func withControllerSeat(f gameast.Filter, seat int) gameast.Filter {
+	for _, e := range f.Extra {
+		if strings.HasPrefix(e, controllerSeatExtra) {
+			return f
+		}
+	}
+	out := f
+	out.Extra = append(append([]string(nil), f.Extra...), controllerSeatExtra+strconv.Itoa(seat))
+	return out
+}
+
+// narrowToItemEventPlayer is the announcement-time half of the
+// "target <noun> that player controls" narrowing: a triggered ability
+// being put on the stack is not resolving yet, so its event player is
+// read from the item itself (the player dealt the damage, the player
+// whose upkeep it is). The event's object stands in when the trigger
+// recorded no player (its controller).
+func narrowToItemEventPlayer(item *StackItem, f gameast.Filter) gameast.Filter {
+	if item == nil || !filterHasExtra(f, astload.ThatPlayerControlsExtra) {
+		return f
+	}
+	switch {
+	case item.HasEventCtx && item.EventSeat >= 0:
+		return withControllerSeat(f, item.EventSeat)
+	case item.EventPerm != nil:
+		return withControllerSeat(f, item.EventPerm.Controller)
+	}
+	return f
 }
 
 // controllerSeatAllowed enforces a "controller_seat:<n>" extra.

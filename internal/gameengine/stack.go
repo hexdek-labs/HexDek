@@ -210,6 +210,7 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	}
 	if item.Kind == "triggered" && item.Targets == nil {
 		if filter, ok := announceTargetFilter(item); ok {
+			filter = narrowToItemEventPlayer(item, filter)
 			item.Targets = AnnounceTargetsForEffect(gs, item.Source, item.Controller, filter, item.Effect)
 		}
 	}
