@@ -196,6 +196,7 @@ func TapFilterLand(gs *GameState, seat *Seat, land *Permanent) bool {
 	for _, c := range added {
 		AddMana(gs, seat, c, 1, land.Card.DisplayName())
 	}
+	recordFilterTap(land, paid, added)
 	gs.LogEvent(Event{
 		Kind:   "filter_land",
 		Seat:   seat.Idx,

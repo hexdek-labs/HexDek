@@ -125,6 +125,9 @@ func ReleaseSpeculativeMana(gs *GameState) {
 	if gs == nil {
 		return
 	}
+	// Filter taps first: undoing one refunds the mana that paid it, which
+	// is what lets the paying land's own record untap it below.
+	releaseFilterTaps(gs)
 	for _, seat := range gs.Seats {
 		if seat == nil {
 			continue
@@ -186,6 +189,117 @@ func ReleaseSpeculativeMana(gs *GameState) {
 				Amount: released,
 				Details: map[string]interface{}{
 					"reason": "speculative float released before the pool empties",
+				},
+			})
+		}
+	}
+}
+
+// Filter-land floats (tape r15 g1401 Shadowblood Ridge, g1405 Mossfire
+// Valley). A filter tap ("{B/R}, {T}: Add {B}{B}, {B}{R}, or {R}{R}")
+// consumes floating mana, so it is never a pure tap and SpeculativeManaTap
+// cannot record it. When the pilot floated its mana base in upkeep and
+// spent nothing, the release untapped the land that paid the filter cost
+// only if its own colour happened to be among the filter's output, and the
+// filter land always stayed tapped: the player lost two lands' worth of
+// mana every turn. TapFilterLand now records what it paid and added;
+// while both outputs are still unspent, the release removes them, refunds
+// the payment and untaps the filter land (the state before the filter
+// tap), and the paying land's speculative record then releases as usual.
+
+const flagFilterPaid = "spec_filter_paid"
+
+var filterPaidCodes = map[string]int{"W": 1, "U": 2, "B": 3, "R": 4, "G": 5, "C": 6, "any": 7}
+
+func recordFilterTap(land *Permanent, paid string, added []string) {
+	code, ok := filterPaidCodes[paid]
+	if land == nil || !ok || len(added) == 0 {
+		return
+	}
+	if land.Flags == nil {
+		land.Flags = map[string]int{}
+	}
+	land.Flags[flagFilterPaid] = code
+	for _, c := range added {
+		if slot := letterToColorSlot(c); slot >= 0 && slot < 6 {
+			land.Flags["spec_filter_out_"+speculativeTapFlagKeys[slot][len("spec_float_"):]]++
+		}
+	}
+}
+
+func clearFilterTap(p *Permanent) (paid int, out [6]int) {
+	if p == nil || p.Flags == nil {
+		return 0, out
+	}
+	paid = p.Flags[flagFilterPaid]
+	delete(p.Flags, flagFilterPaid)
+	for i := 0; i < 6; i++ {
+		k := "spec_filter_out_" + speculativeTapFlagKeys[i][len("spec_float_"):]
+		out[i] = p.Flags[k]
+		delete(p.Flags, k)
+	}
+	return paid, out
+}
+
+func releaseFilterTaps(gs *GameState) {
+	for _, seat := range gs.Seats {
+		if seat == nil {
+			continue
+		}
+		for _, p := range seat.Battlefield {
+			if p == nil || p.Flags == nil || p.Flags[flagFilterPaid] == 0 {
+				continue
+			}
+			paid, out := clearFilterTap(p)
+			if !p.Tapped || p.Controller != seat.Idx || seat.Mana == nil {
+				continue
+			}
+			pool := seat.Mana
+			have := poolBuckets(pool)
+			covered := true
+			for k := 0; k < 6; k++ {
+				if have[k] < out[k] {
+					covered = false
+				}
+			}
+			if !covered {
+				continue // the filtered mana was spent
+			}
+			pool.W -= out[0]
+			pool.U -= out[1]
+			pool.B -= out[2]
+			pool.R -= out[3]
+			pool.G -= out[4]
+			pool.C -= out[5]
+			switch paid {
+			case 1:
+				pool.W++
+			case 2:
+				pool.U++
+			case 3:
+				pool.B++
+			case 4:
+				pool.R++
+			case 5:
+				pool.G++
+			case 6:
+				pool.C++
+			case 7:
+				pool.Any++
+			}
+			seat.ManaPool = pool.Total()
+			p.Tapped = false
+			name := ""
+			if p.Card != nil {
+				name = p.Card.DisplayName()
+			}
+			gs.LogEvent(Event{
+				Kind:   "unspent_mana_untapped",
+				Seat:   seat.Idx,
+				Source: name,
+				Amount: 2,
+				Details: map[string]interface{}{
+					"reason": "unspent filter-land float released before the pool empties",
 				},
 			})
 		}
