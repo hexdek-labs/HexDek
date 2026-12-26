@@ -137,6 +137,37 @@ func announceTargetFilter(item *StackItem) (gameast.Filter, bool) {
 	return gameast.Filter{}, false
 }
 
+// announceSpellTargetSpec is announceTargetFilter for a spell being cast,
+// returning the effect that owns the target too. A spell with several
+// effects ("Target creature gains shadow until end of turn. Draw a card":
+// Shadow Rift) arrives as a Sequence, which announceTargetFilter does not
+// open, so the target was picked only at resolution (CR 601.2c says as
+// it is cast) and "whenever ~ becomes the target of a spell" never fired
+// (tape r11 g1002 #1319-#1324: King of the Oathbreakers did not phase
+// out). The first sub-effect with a required single target is the one
+// announced; resolution consumes it only where a sub-effect's filter
+// matches (consumeAnnouncedTargets).
+func announceSpellTargetSpec(item *StackItem) (gameast.Filter, gameast.Effect, bool) {
+	if f, ok := announceTargetFilter(item); ok {
+		return f, item.Effect, true
+	}
+	if item == nil {
+		return gameast.Filter{}, nil, false
+	}
+	seq, ok := item.Effect.(*gameast.Sequence)
+	if !ok {
+		return gameast.Filter{}, nil, false
+	}
+	for _, sub := range seq.Items {
+		cp := *item
+		cp.Effect = sub
+		if f, ok := announceTargetFilter(&cp); ok {
+			return f, sub, true
+		}
+	}
+	return gameast.Filter{}, nil, false
+}
+
 // AnnounceTargets picks announcement-time targets for a required
 // single-target filter on behalf of `controller`. Returns nil when the
 // filter shape is out of scope (multi-target / fan-out) or no legal target
