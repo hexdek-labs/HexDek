@@ -73,7 +73,7 @@ func msBumbleflowerWouldDraw(gs *gameengine.GameState, perm *gameengine.Permanen
 		BasePower:     1,
 		BaseToughness: 1,
 	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() })
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":           perm.Controller,
 		"draws_before":   before,

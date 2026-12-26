@@ -97,7 +97,7 @@ func marrowGnawerActivate(gs *gameengine.GameState, src *gameengine.Permanent, a
 			BasePower:     1,
 			BaseToughness: 1,
 		}
-		enterBattlefieldWithETB(gs, seat, token, false)
+		mintTokens(gs, seat, 1, src, false, func() *gameengine.Card { return token.DeepCopy() })
 		gs.LogEvent(gameengine.Event{
 			Kind:   "create_token",
 			Seat:   seat,

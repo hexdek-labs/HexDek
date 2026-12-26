@@ -43,7 +43,7 @@ func tolsimirMidnightsLightETB(gs *gameengine.GameState, perm *gameengine.Perman
 		BasePower:     5,
 		BaseToughness: 5,
 	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() })
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":  perm.Controller,
 		"token": "Voja Fenstalker (legendary 5/5 G/W Wolf, trample)",

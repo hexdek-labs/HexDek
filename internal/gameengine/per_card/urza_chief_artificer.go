@@ -115,7 +115,7 @@ func urzaChiefEndStep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 		Owner: perm.Controller,
 		Types: []string{"token", "artifact", "creature", "construct"},
 	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() })
 	gs.LogEvent(gameengine.Event{
 		Kind:   "create_token",
 		Seat:   perm.Controller,

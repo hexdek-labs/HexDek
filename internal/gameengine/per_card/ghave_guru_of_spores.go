@@ -90,7 +90,7 @@ func ghaveCounterToToken(gs *gameengine.GameState, src *gameengine.Permanent, ct
 		Colors:        []string{"G"},
 		TypeLine:      "Token Creature — Saproling",
 	}
-	enterBattlefieldWithETB(gs, seat, token, false)
+	mintTokens(gs, seat, 1, src, false, func() *gameengine.Card { return token.DeepCopy() })
 
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":           seat,

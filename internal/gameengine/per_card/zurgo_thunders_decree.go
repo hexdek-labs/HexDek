@@ -53,8 +53,7 @@ func zurgoThundersDecreeAttacks(gs *gameengine.GameState, perm *gameengine.Perma
 			Colors:        []string{"R"},
 			TypeLine:      "Token Creature — Warrior",
 		}
-		tokenPerm := enterBattlefieldWithETB(gs, perm.Controller, token, true)
-		if tokenPerm != nil {
+		for _, tokenPerm := range mintTokens(gs, perm.Controller, 1, perm, true, func() *gameengine.Card { return token.DeepCopy() }) {
 			if tokenPerm.Flags == nil {
 				tokenPerm.Flags = map[string]int{}
 			}

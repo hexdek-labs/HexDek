@@ -38,7 +38,7 @@ func mabelHeirToCragflameETB(gs *gameengine.GameState, perm *gameengine.Permanen
 		Owner: seatIdx,
 		Types: []string{"token", "legendary", "artifact", "equipment", "cragflame_equipment_grant"},
 	}
-	cragflame := enterBattlefieldWithETB(gs, seatIdx, token, false)
+	cragflame := firstToken(mintTokens(gs, seatIdx, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() }))
 	target := pickBestMouseForCragflame(gs.Seats[seatIdx], perm)
 	if cragflame != nil && target != nil {
 		cragflame.AttachedTo = target

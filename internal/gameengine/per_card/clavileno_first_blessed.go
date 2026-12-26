@@ -117,7 +117,7 @@ func clavilenoVampireDies(gs *gameengine.GameState, perm *gameengine.Permanent, 
 		Types:         []string{"token", "creature", "vampire", "demon", "kw:flying"},
 		Colors:        []string{"W", "B"},
 	}
-	enterBattlefieldWithETB(gs, owner, token, true)
+	mintTokens(gs, owner, 1, perm, true, func() *gameengine.Card { return token.DeepCopy() })
 	drawnName := ""
 	if drawn != nil {
 		drawnName = drawn.DisplayName()

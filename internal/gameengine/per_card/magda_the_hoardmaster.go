@@ -71,8 +71,7 @@ func magdaHoardmasterActivated(gs *gameengine.GameState, src *gameengine.Permane
 		Colors:        []string{"R"},
 		TypeLine:      "Token Creature — Scorpion Dragon",
 	}
-	tok := enterBattlefieldWithETB(gs, seat, token, false)
-	if tok != nil {
+	for _, tok := range mintTokens(gs, seat, 1, src, false, func() *gameengine.Card { return token.DeepCopy() }) {
 		if tok.Flags == nil {
 			tok.Flags = map[string]int{}
 		}

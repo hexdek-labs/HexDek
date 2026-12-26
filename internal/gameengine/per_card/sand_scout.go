@@ -56,7 +56,7 @@ func sandScoutLandToGraveyard(gs *gameengine.GameState, perm *gameengine.Permane
 		BasePower:     1,
 		BaseToughness: 1,
 	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() })
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":  perm.Controller,
 		"token": "Sand Warrior",

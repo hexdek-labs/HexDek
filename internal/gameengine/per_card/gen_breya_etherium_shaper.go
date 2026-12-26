@@ -59,8 +59,7 @@ func breyaEtheriumShaperETB(gs *gameengine.GameState, perm *gameengine.Permanent
 			Colors:        []string{"U"},
 			TypeLine:      "Token Artifact Creature — Thopter",
 		}
-		newPerm := enterBattlefieldWithETB(gs, seat, token, false)
-		if newPerm != nil {
+		for _, newPerm := range mintTokens(gs, seat, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() }) {
 			if newPerm.Flags == nil {
 				newPerm.Flags = map[string]int{}
 			}

@@ -31,7 +31,7 @@ func pactOfTheTitanOnCast(gs *gameengine.GameState, item *gameengine.StackItem) 
 		BasePower:     4,
 		BaseToughness: 4,
 	}
-	enterBattlefieldWithETB(gs, casterSeat, token, false)
+	mintTokens(gs, casterSeat, 1, nil, false, func() *gameengine.Card { return token.DeepCopy() })
 
 	gs.RegisterDelayedTrigger(&gameengine.DelayedTrigger{
 		TriggerAt:      "your_next_upkeep",

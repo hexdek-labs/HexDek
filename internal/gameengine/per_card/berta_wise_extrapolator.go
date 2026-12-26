@@ -147,7 +147,7 @@ func bertaActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityI
 			},
 		},
 	}
-	enterBattlefieldWithETB(gs, seatIdx, token, false)
+	mintTokens(gs, seatIdx, 1, src, false, func() *gameengine.Card { return token.DeepCopy() })
 
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat":      seatIdx,

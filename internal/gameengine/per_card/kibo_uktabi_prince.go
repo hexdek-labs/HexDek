@@ -67,7 +67,7 @@ func kiboActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityId
 			Owner: i,
 			Types: []string{"token", "artifact"},
 		}
-		enterBattlefieldWithETB(gs, i, token, false)
+		mintTokens(gs, i, 1, src, false, func() *gameengine.Card { return token.DeepCopy() })
 		gs.LogEvent(gameengine.Event{
 			Kind:   "create_token",
 			Seat:   i,

@@ -47,8 +47,7 @@ func zeriamGriffinDamage(gs *gameengine.GameState, perm *gameengine.Permanent, c
 		Colors:        []string{"W"},
 		TypeLine:      "Token Creature — Griffin",
 	}
-	t := enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	if t != nil {
+	for _, t := range mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() }) {
 		if t.Flags == nil {
 			t.Flags = map[string]int{}
 		}

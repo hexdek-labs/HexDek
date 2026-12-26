@@ -66,7 +66,7 @@ func lathrilCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, c
 			BasePower:     1,
 			BaseToughness: 1,
 		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
+		mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() })
 		gs.LogEvent(gameengine.Event{
 			Kind:   "create_token",
 			Seat:   perm.Controller,

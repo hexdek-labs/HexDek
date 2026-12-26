@@ -427,7 +427,7 @@ func majaTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[s
 		BaseToughness: 1,
 		Types:         []string{"token", "creature", "human", "warrior"},
 	}
-	enterBattlefieldWithETB(gs, seat, token, false)
+	mintTokens(gs, seat, 1, perm, false, func() *gameengine.Card { return token.DeepCopy() })
 	gs.LogEvent(gameengine.Event{
 		Kind:   "create_token",
 		Seat:   seat,
