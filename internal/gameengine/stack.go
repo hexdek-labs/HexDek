@@ -2586,6 +2586,12 @@ func requiredTargetFilter(item *StackItem) (gameast.Filter, bool) {
 			return e.Target, true
 		}
 	case *gameast.Exile:
+		// "Exile target creature card from a graveyard" targets a card,
+		// not a permanent (astload graveyard_exile.go); resolution
+		// searches the graveyard.
+		if filterHasExtra(e.Target, "from_graveyard") {
+			break
+		}
 		if isRequiredSingleTargetFilter(e.Target) {
 			return e.Target, true
 		}

@@ -118,6 +118,10 @@ func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameas
 			!graveyardReturnTargetExists(gs, seatIdx, b.Target) {
 			return false
 		}
+		if x, ok := e.(*gameast.Exile); ok && filterHasExtra(x.Target, "from_graveyard") &&
+			!graveyardReturnTargetExists(gs, seatIdx, x.Target) {
+			return false
+		}
 		if f, ok := announceTargetFilter(&StackItem{Effect: e, Card: card, Controller: seatIdx}); ok &&
 			!hasLegalCastTarget(gs, seatIdx, card, f) {
 			return false

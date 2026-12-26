@@ -1960,6 +1960,14 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 		}
 	}
 
+	// "Exile target <type> card from a graveyard" (astload
+	// graveyard_exile.go): a card in a graveyard, never a permanent on the
+	// battlefield, even when no such card is left.
+	if filterHasExtra(e.Target, "from_graveyard") {
+		reportEffectOutcome(gs, exileFromGraveyard(gs, src, e))
+		return
+	}
+
 	// Check if this is targeting a card in a graveyard (instants/sorceries
 	// can't be permanents on the battlefield).
 	if isGraveyardBounceFilter(base) {
