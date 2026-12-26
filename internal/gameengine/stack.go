@@ -1944,6 +1944,21 @@ func fundResponseMana(gs *GameState, s *Seat, needed int, spell *Card, trace *re
 			trace.record(p.Card.DisplayName(), pips, applied)
 		}
 	}
+	// Pass 3: mana creatures and other nonland, non-artifact sources with
+	// a free {T} mana ability (nonland_mana_source.go).
+	if s.ManaPool < needed {
+		snapshot := make([]*Permanent, len(s.Battlefield))
+		copy(snapshot, s.Battlefield)
+		for _, p := range snapshot {
+			if s.ManaPool >= needed {
+				break
+			}
+			before := s.ManaPool
+			if TapNonlandManaSource(gs, s, p) {
+				trace.record(p.Card.DisplayName(), s.ManaPool-before, true)
+			}
+		}
+	}
 	return s.ManaPool >= needed
 }
 
