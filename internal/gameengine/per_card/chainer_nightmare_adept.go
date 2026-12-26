@@ -13,12 +13,13 @@ import (
 //	Whenever a nontoken creature you control enters, if you didn't cast
 //	it from your hand, it gains haste until your next turn.
 //
-// The reanimator activated cost requires a stack-resolution path that
-// the engine doesn't expose for free-cast-from-graveyard. Per-permanent
+// The activated ability grants a one-cast, until-end-of-turn permission
+// on the creature cards in the graveyard. Per-permanent
 // haste grant on ETB is handled here.
 func registerChainerNightmareAdept(r *Registry) {
 	r.OnTrigger("Chainer, Nightmare Adept", "permanent_etb", chainerNightmareGrantHaste)
 	r.OnActivated("Chainer, Nightmare Adept", chainerNightmareActivate)
+	r.OwnsActivatedEffect("Chainer, Nightmare Adept")
 }
 
 func chainerNightmareGrantHaste(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -60,6 +61,35 @@ func chainerNightmareActivate(gs *gameengine.GameState, src *gameengine.Permanen
 	if gs == nil || src == nil {
 		return
 	}
-	emitPartial(gs, slug, src.Card.DisplayName(),
-		"discard_to_cast_creature_from_graveyard_unimplemented")
+	// "You may cast a creature spell from your graveyard this turn": one
+	// creature card from the controller's graveyard, for its mana cost,
+	// until end of turn. The discarded card (the cost) is already in the
+	// graveyard and is eligible. Tape r11 #613-#621: the ability logged
+	// per_card_partial and the discard bought nothing.
+	seatIdx := src.Controller
+	if seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return
+	}
+	granted := 0
+	for _, c := range gs.Seats[seatIdx].Graveyard {
+		if c == nil || !cardHasType(c, "creature") || gameengine.GetZoneCastGrant(gs, c) != nil {
+			continue
+		}
+		gameengine.RegisterZoneCastGrant(gs, c, &gameengine.ZoneCastPermission{
+			Zone:                 gameengine.ZoneGraveyard,
+			Keyword:              "chainer_cast_creature_from_graveyard",
+			ManaCost:             -1,
+			RequireController:    seatIdx,
+			SourceName:           src.Card.DisplayName(),
+			SourceTimestamp:      src.Timestamp,
+			Duration:             "until_end_of_turn",
+			GrantTurn:            gs.Turn,
+			OncePerTurnPerSource: true,
+		})
+		granted++
+	}
+	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
+		"seat":    seatIdx,
+		"granted": granted,
+	})
 }
