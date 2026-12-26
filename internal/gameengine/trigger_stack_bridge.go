@@ -254,7 +254,14 @@ func perCardEventTriggerExtra(gs *GameState, perm *Permanent, ctx map[string]int
 		return 0
 	}
 	attacker := -1
-	if s, ok := ctx["attacker_seat"].(int); ok {
+	key := "attacker_seat"
+	switch cause {
+	case "combat_damage_player":
+		key = "source_seat"
+	case "lifegain":
+		key = "seat"
+	}
+	if s, ok := ctx[key].(int); ok {
 		attacker = s
 	}
 	return eventTriggerExtra(gs, perm, cause, attacker)
