@@ -2263,6 +2263,7 @@ func registerDefaults() {
 	registerRatadrabikOfUrborg(Global())
 	registerGoblinWelder(Global())
 	registerMarduSiegebreaker(Global())
+	registerDemolitionField(Global())
 	registerReplicatingRing(Global())
 	registerRevelInRiches(Global())
 	registerRexCyberHound(Global())
