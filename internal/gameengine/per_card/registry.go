@@ -2522,6 +2522,7 @@ func registerDefaults() {
 	registerEvercoatUrsine(Global())
 	registerPhoenixFleetAirship(Global())
 	registerArchmageAscension(Global())
+	registerSmugglersShare(Global())
 	registerCycloneSummoner(Global())
 	registerUnstableGlyphbridge(Global())
 	registerSandScout(Global())

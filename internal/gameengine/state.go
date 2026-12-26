@@ -1202,6 +1202,7 @@ type TurnCounters struct {
 	CommittedCrimes     int  // crimes committed this turn (CR §700.13)
 	Milled              int  // cards milled this turn
 	LandsPlayed         int  // lands played this turn
+	LandsEntered        int  // lands that entered the battlefield under this seat's control this turn (played or put)
 	CreaturesDied       int  // creatures that died (went to GY from battlefield) this turn
 	ExiledCards         int  // cards exiled this turn (from any zone)
 	CastFromExile       int  // spells cast from exile this turn (cascade, impulse draw, etc.)
