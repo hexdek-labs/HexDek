@@ -48,22 +48,19 @@ func registerMondrakGloryDominus(r *Registry) {
 	r.OwnsActivatedEffect("Mondrak, Glory Dominus", 1)
 }
 
+// mondrakSetTokenDoubler — "If one or more tokens would be created under
+// your control, twice that many of those tokens are created instead." A
+// replacement on the shared would_create_token chain, like Anointed
+// Procession and Parallel Lives. It used to bump a seat flag nothing read,
+// so Mondrak doubled nothing.
 func mondrakSetTokenDoubler(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	const slug = "mondrak_token_doubler_flag"
-	if gs == nil || perm == nil {
+	const slug = "mondrak_token_doubler"
+	if gs == nil || perm == nil || perm.Card == nil || doublerAlreadyWired(gs, perm) {
 		return
 	}
-	seat := gs.Seats[perm.Controller]
-	if seat == nil {
-		return
-	}
-	if seat.Flags == nil {
-		seat.Flags = map[string]int{}
-	}
-	seat.Flags["token_doubler_count"]++
+	gameengine.RegisterTokenDoublerControllerOnly(gs, perm)
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":            perm.Controller,
-		"doublers_active": seat.Flags["token_doubler_count"],
+		"seat": perm.Controller,
 	})
 }
 
