@@ -1233,6 +1233,17 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 	queueAnnouncedCrime(gs, item)
+	// "Whenever <permanent> becomes the target of a spell" (King of the
+	// Oathbreakers): one event per targeted permanent, once the spell's
+	// targets are announced.
+	for _, t := range item.Targets {
+		if t.Kind == TargetKindPermanent && t.Permanent != nil {
+			FireCardTrigger(gs, "permanent_targeted_by_spell", map[string]interface{}{
+				"perm": t.Permanent, "controller_seat": t.Permanent.Controller,
+				"caster_seat": seatIdx, "card": card,
+			})
+		}
+	}
 
 	// Ride-along legality validator: the announcement is complete — the
 	// spell is on the stack with its targets and CostMeta stamped, and
