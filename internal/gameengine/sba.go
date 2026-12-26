@@ -1077,6 +1077,24 @@ func auraTargetMatchesEnchantClause(gs *GameState, aura, target *Permanent) bool
 			return false
 		}
 	}
+	// "Enchant creature with another Aura attached to it" (Daybreak
+	// Coronet): some other Aura must be attached to the target.
+	if strings.Contains(enchantClauseText(aura.Card), " with another aura attached") && gs != nil {
+		other := false
+		for _, s := range gs.Seats {
+			if s == nil {
+				continue
+			}
+			for _, q := range s.Battlefield {
+				if q != nil && q != aura && q.AttachedTo == target && q.Card != nil && cardHasType(q.Card, "aura") {
+					other = true
+				}
+			}
+		}
+		if !other {
+			return false
+		}
+	}
 	// Controller-restriction check (CR §303.4c / §303.4f). Auras with
 	// "enchant ... you control" or "enchant ... an opponent controls"
 	// become illegally attached when control of the enchanted permanent

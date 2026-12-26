@@ -3847,6 +3847,13 @@ func attachAuraOnETB(gs *GameState, perm *Permanent) {
 				return false
 			}
 		}
+		// A parsed enchant clause decides (any listed type; "with another
+		// Aura attached to it"), the same check the attachment SBA uses:
+		// a multi-type clause took only its first type ("enchant artifact
+		// or creature you control" never attached to a creature).
+		if len(parseEnchantKinds(perm.Card)) > 0 {
+			return auraTargetMatchesEnchantClause(gs, perm, p)
+		}
 		if wantLand {
 			return p.IsLand()
 		}
