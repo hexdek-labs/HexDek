@@ -668,6 +668,11 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			// text (placeholder_targets.go).
 			filter, ok = placeholderActivatedTargetFilter(perm.Card, abilityIdx)
 		}
+		if !ok {
+			// A token-copy target or an untyped effect that starts with
+			// its target (activation_target_gate.go).
+			filter, ok = activationRequiredTargetFilter(ab)
+		}
 		if ok {
 			// r62.1 — predict the activation cost's sacrifice victim BEFORE
 			// picking targets, and exclude it from the legal set. A
