@@ -197,6 +197,23 @@ func eventPlayerPronounTarget(gs *GameState, f gameast.Filter) (Target, bool) {
 	return Target{Kind: TargetKindSeat, Seat: seat}, true
 }
 
+// reTheirTurn: "it's their turn" / "it's not their turn" / "it isn't that
+// player's turn" -- a condition on the trigger's event player.
+var reTheirTurn = regexp.MustCompile(`^it(?:'s| is| isn't)( not)? (?:their|that player's) turn$`)
+
+// theirTurnCondition parses a "their turn" condition; negated reports the
+// "not" / "isn't" form.
+func theirTurnCondition(txt string) (negated, ok bool) {
+	t := strings.ToLower(strings.TrimSpace(txt))
+	t = strings.ReplaceAll(t, "’", "'")
+	t = strings.TrimPrefix(t, "if ")
+	m := reTheirTurn.FindStringSubmatch(t)
+	if m == nil {
+		return false, false
+	}
+	return m[1] != "" || strings.Contains(t, "isn't"), true
+}
+
 // thatPlayerControlsScope reports the event player of the resolving
 // trigger when its text names a permanent "that player controls" and the
 // filter carries no controller scope of its own.
