@@ -353,7 +353,11 @@ func isEntryLifePaymentNode(src *Permanent, effect gameast.Effect) bool {
 // instance per matching doubler.
 func pushTriggeredAbility(gs *GameState, src *Permanent, effect gameast.Effect, interveningIf *gameast.Condition, trig *gameast.Triggered, costMeta map[string]interface{}) *StackItem {
 	item := pushTriggeredAbilityOnce(gs, src, effect, interveningIf, trig, costMeta)
-	if extra := sourceTriggerExtra(gs, src); extra > 0 && effect != nil {
+	extra := sourceTriggerExtra(gs, src)
+	if trig != nil {
+		extra += eventTriggerExtra(gs, src, triggerCause(trig.Trigger.Event, trig.Raw), -1)
+	}
+	if extra > 0 && effect != nil {
 		withoutSourceTriggerDoubling(gs, func() {
 			for i := 0; i < extra; i++ {
 				if gs.Flags != nil && gs.Flags["ended"] == 1 {

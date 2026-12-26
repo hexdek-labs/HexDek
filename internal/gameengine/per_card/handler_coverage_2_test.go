@@ -399,21 +399,8 @@ func TestChoco_LandfallPumpsOne(t *testing.T) {
 // Isshin, Two Heavens as One
 // ---------------------------------------------------------------------
 
-func TestIsshin_AttackSetsActiveSeatFlag(t *testing.T) {
-	gs := newGame(t, 2)
-	isshin := addPerm(gs, 0, "Isshin, Two Heavens as One", "creature")
-
-	atk := addPerm(gs, 0, "Goblin Guide", "creature")
-	isshinOnAttack(gs, isshin, map[string]interface{}{
-		"attacker_perm": atk,
-		"attacker_seat": 0,
-		"attacker_card": atk.Card,
-	})
-
-	if gs.Flags["isshin_active_seat"] != 1 {
-		t.Errorf("isshin_active_seat should be 1 (controller 0 + 1); got %d", gs.Flags["isshin_active_seat"])
-	}
-}
+// Isshin's attack-trigger doubling moved to the engine's event-based
+// trigger doubling (trigger_doubling.go); see trigger_doubling_test.go.
 
 // ---------------------------------------------------------------------
 // Registry smoke check — every dev/handler-coverage-2 commander has an
@@ -436,7 +423,6 @@ func TestHandlerCoverage2_AllRegistered(t *testing.T) {
 		"Giada, Font of Hope",
 		"Ghyrson Starn, Kelermorph",
 		"Choco, Seeker of Paradise",
-		"Isshin, Two Heavens as One",
 	}
 	for _, name := range cards {
 		hasAny := HasETB(name) || HasResolve(name) || HasActivated(name) || hasAnyTrigger(name)

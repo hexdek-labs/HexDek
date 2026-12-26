@@ -223,6 +223,11 @@ type GameState struct {
 	// see trigger_doubling.go. Transient, never cloned.
 	triggerDoublingSuppressed int
 
+	// firingCardEvent is the FireCardTrigger event being dispatched to
+	// per_card handlers, the cause an event-based trigger doubler reads
+	// (trigger_doubling.go). Transient, never cloned.
+	firingCardEvent string
+
 	// lastZoneMove is the #1642 forensic breadcrumb: InstanceID -> last
 	// zone transition seen at the zone-change chokepoint, quoted by the
 	// strict-census "card disappeared" message. Not cloned.

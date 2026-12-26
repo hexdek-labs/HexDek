@@ -51,8 +51,6 @@ func drivnodSetDeathDoublerFlag(gs *gameengine.GameState, perm *gameengine.Perma
 		"seat":     perm.Controller,
 		"doublers": seat.Flags["death_trigger_doubler_count"],
 	})
-	emitPartial(gs, "drivnod_doubles_death_triggers", perm.Card.DisplayName(),
-		"death-trigger doubling requires resolve-time hook to duplicate stack copies; flag set for downstream")
 }
 
 func drivnodIndestructibleActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
