@@ -22,6 +22,10 @@ var (
 	reSelfBasePTLead = regexp.MustCompile(`^(?:until end of turn, )?(?:this creature|~) has base power and toughness (\d+)/(\d+)(.*?)(?: until end of turn)?\.?$`)
 	reSelfBasePTMay  = regexp.MustCompile(`^you may have (?:this creature's|~'s) base power and toughness become (\d+)/(\d+) until end of turn\.?$`)
 	reSelfIsntA      = regexp.MustCompile(`^isn't an? ([a-z]+)$`)
+	// "until end of turn, ~'s base power and toughness become 6/6 and they
+	// gain trample" (Moon Girl and Devil Dinosaur, tape r11 g1001 #387:
+	// its second-draw trigger resolved doing nothing).
+	reSelfBasePTBecome = regexp.MustCompile(`^until end of turn, (?:this creature's|~'s) base power and toughness become (\d+)/(\d+)(?: and (?:it|they) gains? ([a-z, ]+?))?\.?$`)
 )
 
 // resolveSelfBasePTResidual applies the wording above to src. Returns
@@ -34,6 +38,11 @@ func resolveSelfBasePTResidual(gs *GameState, src *Permanent, raw string) bool {
 	var pw, tg, tail string
 	if m := reSelfBasePTMay.FindStringSubmatch(low); m != nil {
 		pw, tg = m[1], m[2]
+	} else if m := reSelfBasePTBecome.FindStringSubmatch(low); m != nil {
+		pw, tg = m[1], m[2]
+		if m[3] != "" {
+			tail = "gains " + m[3]
+		}
 	} else if m := reSelfBasePTLead.FindStringSubmatch(low); m != nil {
 		// The duration must be stated (leading or trailing); a bare
 		// "has base power and toughness 5/5" is a static.
