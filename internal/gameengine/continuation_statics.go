@@ -89,6 +89,16 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, &gameast.ModificationEffect{ModKind: revealLandPickKind, Args: []interface{}{st.Raw}})
 				continue
 			}
+			// "Transform Arlinn Kord." after "0: Create a 2/2 green Wolf
+			// creature token." (tape r14 g1303 #1381, g1305 #1375: the Wolf
+			// was made and Arlinn never transformed).
+			if st.Modification != nil && st.Modification.ModKind == "transform_self" && st.Condition == nil &&
+				len(st.Modification.Args) == 0 {
+				if lr := strings.ToLower(strings.TrimSpace(st.Raw)); lr == "transform ~" || strings.HasPrefix(lr, "transform this ") {
+					out = append(out, &gameast.ModificationEffect{ModKind: "transform_self"})
+					continue
+				}
+			}
 			// #1322: "That creature's controller gains life equal to its
 			// power" (Solitude) continues the ability before it.
 			if st.Modification != nil && st.Modification.ModKind == "chain_possessive_controller" && st.Condition == nil {
