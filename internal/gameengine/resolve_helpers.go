@@ -5452,6 +5452,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// "until end of turn, this creature has base power and toughness 5/3,
 	// gains trample, and isn't a Human" (Werewolf Pack Leader;
 	// residual_self_base_pt.go).
+	// "Wraiths you control have base power and toughness 9/9 until end
+	// of turn" (Lord of the Nazgûl; residual_group_base_pt.go).
+	if resolveGroupBasePTResidual(gs, src, raw) {
+		return true
+	}
 	if resolveSelfBasePTResidual(gs, src, raw) {
 		return true
 	}
