@@ -45,6 +45,7 @@ var (
 	reModeDestroy = regexp.MustCompile(`(?i)\bdestroy\s+target\s+([a-z ]+?)(?:\s+(?:you|an opponent|that)\b|\.|$)`)
 	reModePump    = regexp.MustCompile(`(?i)target\s+creature\s+(?:you control\s+)?gets\s+([+-]\d+)/([+-]\d+)`)
 	reModeCounter = regexp.MustCompile(`(?i)\bcounter\s+target\s+(?:[a-z ]+\s+)?spell`)
+	reModeDiscard = regexp.MustCompile(`(?i)^target\s+(player|opponent)\s+discards\s+(a|one|two|three|\d+)\s+cards?$`)
 )
 
 // ResolveModalText detects and resolves a modal spell from raw residual
@@ -162,6 +163,44 @@ func executeModeText(gs *GameState, src *Permanent, mode string) bool {
 			return true
 		}
 		return false
+	}
+
+	// "Target player / opponent discards a card / two cards" (Kolaghan's
+	// Command; tape r15 g1401 #181: the mode resolved to nothing). Aimed at
+	// the opponent with the most cards in hand; the discarder chooses.
+	if mm := reModeDiscard.FindStringSubmatch(low); mm != nil {
+		n := wordToCount(mm[2])
+		if n <= 0 {
+			return false
+		}
+		opp, most := -1, -1
+		for _, o := range gs.LivingOpponents(seat) {
+			if h := len(gs.Seats[o].Hand); h > most {
+				opp, most = o, h
+			}
+		}
+		if opp < 0 {
+			return false
+		}
+		s := gs.Seats[opp]
+		if n > len(s.Hand) {
+			n = len(s.Hand)
+		}
+		discarded := 0
+		if s.Hat != nil && n > 0 {
+			for _, c := range s.Hat.ChooseDiscard(gs, opp, append([]*Card(nil), s.Hand...), n) {
+				if c != nil && discarded < n {
+					DiscardCard(gs, c, opp)
+					discarded++
+				}
+			}
+		}
+		if discarded < n {
+			discarded += DiscardN(gs, opp, n-discarded, "")
+		}
+		gs.LogEvent(Event{Kind: "discard", Seat: opp, Target: opp, Source: sourceName(src), Amount: discarded,
+			Details: map[string]interface{}{"via": "modal"}})
+		return true
 	}
 
 	// Manifest dread (#1292: Twist Reality's second mode did nothing, yet
