@@ -4344,6 +4344,16 @@ func resolveCopyPermanent(gs *GameState, src *Permanent, e *gameast.CopyPermanen
 	// (copy_permanent_source.go); only an unrecognised target keeps the
 	// old "a creature on the battlefield" pick.
 	copySource, known := copyPermanentSource(gs, src, e)
+	// "a copy of that card / the exiled card": a card in exile or a
+	// graveyard, not a permanent (copy_card_token.go). Checked before the
+	// any-creature fallback, which copied a random creature for "the
+	// exiled card" (Soul Foundry).
+	if copySource == nil && e.AsToken {
+		if c := copyCardSource(gs, src, e); c != nil {
+			mintTokenCopyOfCard(gs, src, c, src.Controller, false)
+			return
+		}
+	}
 	if !known {
 		for _, s := range gs.Seats {
 			if s == nil {
