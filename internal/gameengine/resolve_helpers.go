@@ -5412,6 +5412,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveCommanderToHandResidual(gs, src, raw) {
 		return true
 	}
+	// "until end of turn, this creature has base power and toughness 5/3,
+	// gains trample, and isn't a Human" (Werewolf Pack Leader;
+	// residual_self_base_pt.go).
+	if resolveSelfBasePTResidual(gs, src, raw) {
+		return true
+	}
 
 	// r179 — card draw / discard / life. Anchored at both ends, so a
 	// compound body ("draw a card, then transform this creature") stays
