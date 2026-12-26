@@ -128,6 +128,9 @@ func moveCardWithEntries(gs *GameState, card *Card, ownerSeat int, fromZone, toZ
 }
 
 func finishMoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, dest, reason string, groupedMill bool, instruction *exileInstruction, battlefieldSeat int) MoveResult {
+	if fromZone == "exile" && dest != "exile" {
+		ClearVoidCounter(card)
+	}
 	if fromZone == "library" && dest == "hand" && reason == "draw" {
 		card.drawnIntoHandTurn = gs.Turn + 1
 	}

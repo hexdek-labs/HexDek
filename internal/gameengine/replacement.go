@@ -1292,6 +1292,16 @@ func RegisterDauthiVoidwalker(gs *GameState, p *Permanent) {
 	apply := func(gs *GameState, ev *ReplEvent) {
 		ev.Payload["to_zone"] = "exile"
 		ev.Payload["void_counter"] = true
+		// The void counter goes on the exiled card; the sacrifice ability
+		// may only choose such a card (tape r7 g601 #1135-1148: it cast
+		// Norin, which had been exiled by its own trigger, for free).
+		var card *Card
+		if ev.TargetPerm != nil {
+			card = ev.TargetPerm.Card
+		} else if c, ok := ev.Payload["card"].(*Card); ok {
+			card = c
+		}
+		MarkVoidCounter(card)
 		gs.LogEvent(Event{
 			Kind: "replacement_applied", Seat: p.Controller,
 			Source: "Dauthi Voidwalker",
