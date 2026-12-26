@@ -41,7 +41,9 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 	}
 	mask, colorless := landProducedProfileOn(gs, land)
 	if mask == 0 && !colorless {
-		return false
+		// Only a spend-restricted ability (Ancient Ziggurat, Mishra's
+		// Workshop): tap it when a spell may spend that mana.
+		return tapLandForRestrictedMana(gs, seat, land, spell, -1)
 	}
 	pool := EnsureTypedPool(seat)
 	floating := [6]int{pool.W, pool.U, pool.B, pool.R, pool.G, pool.C}
@@ -75,6 +77,11 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 		if score > best || (score == best && selectedPainful && !painful) {
 			selected, best, selectedPainful = color, score, painful
 		}
+	}
+	// A spend-restricted ability (Castle Doom's "any colour, artifact
+	// spells only") is used when it covers more for a spell it may pay.
+	if tapLandForRestrictedMana(gs, seat, land, spell, best) {
+		return true
 	}
 	land.Tapped = true
 	if addLandManaBundle(gs, seat, land, selected) {

@@ -81,12 +81,16 @@ func TestColoredCostR126_PermissiveCarveOuts(t *testing.T) {
 	if !CanSupplyColoredPips(r126Pool(0, 0, 0, 0, 0, 0, 0), &Card{Name: "token"}) {
 		t.Error("a card with no printed cost must never be blocked")
 	}
-	// Restricted mana (§106.4a) may legally pay this spell and this
-	// function cannot tell, so it declines to judge.
+	// Restricted mana (§106.4a) counts toward a spell it may pay for
+	// (a creature, for creature-only mana) and not toward one it may not.
 	restricted := r126Pool(0, 0, 0, 0, 0, 0, 0)
 	restricted.Restricted = []RestrictedMana{{Amount: 2, Restriction: "creature_spell_only"}}
-	if !CanSupplyColoredPips(restricted, r126Card("{U}{U}")) {
-		t.Error("a pool holding restricted mana must not be judged by this check")
+	creature := &Card{Name: "r126 creature", ManaCostString: "{U}{U}", Types: []string{"creature"}}
+	if !CanSupplyColoredPips(restricted, creature) {
+		t.Error("creature-only restricted mana must count toward a creature spell")
+	}
+	if CanSupplyColoredPips(restricted, r126Card("{U}{U}")) {
+		t.Error("creature-only restricted mana must not count toward an instant")
 	}
 	// Nil pool / nil card are not a licence to block.
 	if !CanSupplyColoredPips(nil, r126Card("{U}")) || !CanSupplyColoredPips(r126Pool(0, 0, 0, 0, 0, 0, 0), nil) {

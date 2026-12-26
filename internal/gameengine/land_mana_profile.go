@@ -59,6 +59,9 @@ type landManaProfile struct {
 	// (Mishra's Workshop, Eldrazi Temple) or an activation restriction,
 	// which this shortcut does not model.
 	bundle []string
+	// spend: plain-tap abilities whose mana may be spent only on some
+	// spells (land_spend_restriction.go). They are not in free/colorless.
+	spend []landSpendAbility
 }
 
 // landCondAbility is one restricted mana ability's contribution.
@@ -142,6 +145,9 @@ func landManaProfileOf(c *Card) landManaProfile {
 	// #1280: an "activate only if …" static restricts the mana ability it
 	// follows (Verge lands restrict only their second colour).
 	restrictionOf := map[*gameast.Activated]string{}
+	// "Spend this mana only to cast ..." restricts the mana ability right
+	// before it (Castle Doom's second ability, not its {C}).
+	spendTagOf := map[*gameast.Activated]string{}
 	var lastMana *gameast.Activated
 	for _, ab := range c.AST.Abilities {
 		switch v := ab.(type) {
@@ -160,6 +166,11 @@ func landManaProfileOf(c *Card) landManaProfile {
 			switch v.Modification.ModKind {
 			case "mana_restriction":
 				spendRestricted = true
+				if lastMana != nil {
+					if tag := landSpendTag(v.Raw); tag != "" {
+						spendTagOf[lastMana] = tag
+					}
+				}
 			case "self_damage":
 				selfDmg = manaRiderAmount(v.Modification.Args)
 			case "activation_restriction":
@@ -194,6 +205,18 @@ func landManaProfileOf(c *Card) landManaProfile {
 			cost.ReturnSelfToHand || cost.RemoveCountersN != nil || len(cost.Extra) > 0 ||
 			(cost.Mana != nil && len(cost.Mana.Symbols) > 0) {
 			continue // not a plain tap
+		}
+		if tag, ok := spendTagOf[act]; ok {
+			ab := landSpendAbility{mask: mask, colorless: colorless, tag: tag}
+			if am, ok := act.Effect.(*gameast.AddMana); ok && am.AnyColorCount > 0 {
+				ab.anyColor = true
+			}
+			ab.bundle = fixedManaBundle(act.Effect)
+			if cost.PayLife != nil {
+				ab.payLife = *cost.PayLife
+			}
+			prof.spend = append(prof.spend, ab)
+			continue
 		}
 		identity := strings.Contains(strings.ToLower(act.Raw), "commander's color identity")
 		colored := mask != 0

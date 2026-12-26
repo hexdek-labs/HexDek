@@ -59,6 +59,12 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.IsMultiManaLand(permanent.Card) {
 			return false
 		}
+		// Nor a land whose mana may be spent only on some spells (Castle
+		// Doom, Ancient Ziggurat, Mishra's Workshop): the planner reads
+		// only its unrestricted mana.
+		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.SpendRestrictedLand(permanent.Card) {
+			return false
+		}
 		// Nor a land that lost its printed abilities (Imprisoned in the
 		// Moon, Song of the Dryads): it reads the printed card.
 		if permanent != nil && !permanent.Tapped && permanent.IsLand() && gameengine.LandManaOverridden(gs, permanent) {

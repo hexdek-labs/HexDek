@@ -79,14 +79,20 @@ func TestBounceLand_EstimateCountsTheWholeTap(t *testing.T) {
 	}
 }
 
-// Mishra's Workshop's {C}{C}{C} may be spent only on artifact spells. The
-// shortcut does not model that restriction, so it keeps the old single
-// unrestricted {C} rather than handing out three unrestricted mana.
+// Mishra's Workshop's {C}{C}{C} may be spent only on artifact spells
+// (land_spend_restriction.go): it never hands out unrestricted mana, and
+// with no artifact spell to pay for it isn't tapped at all.
 func TestBounceLand_SpendRestrictedBundleUnchanged(t *testing.T) {
 	gs, seat, land := bounceLandGame(t, "Mishra's Workshop")
 	TapLandForMana(gs, seat, land, nil)
-	if seat.Mana.Total() != 1 {
-		t.Errorf("Mishra's Workshop gave %d unrestricted mana, want 1", seat.Mana.Total())
+	if seat.Mana.Total() != 0 || land.Tapped {
+		t.Errorf("Mishra's Workshop with no artifact spell: pool %+v, tapped %v; want nothing", *seat.Mana, land.Tapped)
+	}
+	seat.Hand = append(seat.Hand, &Card{Name: "Artifact", Types: []string{"artifact"}, TypeLine: "Artifact", ManaCostString: "{3}"})
+	TapLandForMana(gs, seat, land, nil)
+	p := seat.Mana
+	if p.W+p.U+p.B+p.R+p.G+p.C+p.Any != 0 || p.Total() != 3 {
+		t.Errorf("Mishra's Workshop for an artifact: pool %+v, want three restricted {C} only", *p)
 	}
 }
 

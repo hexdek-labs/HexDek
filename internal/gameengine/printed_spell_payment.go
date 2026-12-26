@@ -14,11 +14,7 @@ func payPrintedSpellMana(seat *Seat, card *Card, cost int) bool {
 }
 
 func printedSpellPayment(pool ColoredManaPool, card *Card, cost int) (ColoredManaPool, bool) {
-	spellType := "noncreature"
-	if cardHasType(card, "creature") {
-		spellType = "creature"
-	}
-	return printedManaPayment(pool, card.ManaCostString, cost, spellType)
+	return printedManaPayment(pool, card.ManaCostString, cost, spellTypeForPool(&pool, card))
 }
 
 func printedManaPayment(pool ColoredManaPool, mana string, cost int, spendType string) (ColoredManaPool, bool) {

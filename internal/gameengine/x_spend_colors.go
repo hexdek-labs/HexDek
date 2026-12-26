@@ -76,11 +76,8 @@ func payXFromColors(p *ColoredManaPool, colors []string, x int, spendType string
 // lower values after, returning the x actually paid, or ok=false when not
 // even x = 0 is payable.
 func payPrintedSpellManaRestrictedX(seat *Seat, card *Card, baseCost, x int, colors []string) (int, bool) {
-	spellType := "noncreature"
-	if cardHasType(card, "creature") {
-		spellType = "creature"
-	}
 	pool := EnsureTypedPool(seat)
+	spellType := spellTypeForPool(pool, card)
 	for ; x >= 0; x-- {
 		p := *pool
 		p.Restricted = append([]RestrictedMana(nil), pool.Restricted...)

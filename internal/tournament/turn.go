@@ -1547,7 +1547,13 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 			continue
 		}
 		cost := gameengine.CalculateTotalCost(gs, c, seatIdx)
-		if (canPlan == nil && cost > availableMana) || (canPlan != nil && !canPlan(c, cost)) {
+		// Spend-restricted mana (Castle Doom, Ancient Ziggurat) counts
+		// only toward a spell it may pay for.
+		availableForCard := availableMana
+		if len(seat.Mana.Restricted) > 0 {
+			availableForCard = gameengine.SpendableManaFor(seat.Mana, c)
+		}
+		if (canPlan == nil && cost > availableForCard) || (canPlan != nil && !canPlan(c, cost)) {
 			// Front face too expensive — try back face if MDFC.
 			if c.IsMDFC() && c.BackFaceCMC > 0 {
 				c.CastingBackFace = true

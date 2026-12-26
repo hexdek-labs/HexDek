@@ -258,14 +258,19 @@ func RestrictionAllows(restriction, spellType string, colorless bool) bool {
 	if r == "" {
 		return true
 	}
+	if tag, ok := strings.CutPrefix(r, spendSpellTagPrefix); ok {
+		return spendSpellTagAllows(tag, spellType)
+	}
+	// spellType may describe the spell (SpellSpendType); spendIs reads
+	// either form.
 	switch r {
 	case "creature_spell_only":
-		return spellType == "creature"
+		return spendIs(spellType, "creature")
 	case "noncreature_or_artifact_activation":
-		return spellType == "noncreature" || spellType == "activated" ||
-			spellType == "instant" || spellType == "sorcery"
+		return spendIs(spellType, "noncreature") || spellType == "activated" ||
+			spendIs(spellType, "instant") || spendIs(spellType, "sorcery")
 	case "artifact_only":
-		return spellType == "artifact" || spellType == "activated"
+		return spendIs(spellType, "artifact") || spellType == "activated"
 	}
 	// Unknown restriction → allow (conservative). Phase-1D audit
 	// confirmed three formerly-dead case arms were never emitted:

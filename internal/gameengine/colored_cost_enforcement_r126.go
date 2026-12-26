@@ -41,6 +41,11 @@ func CanSupplyColoredPips(pool *ColoredManaPool, card *Card) bool {
 	if card == nil {
 		return true
 	}
+	if pool != nil && len(pool.Restricted) > 0 {
+		// Spend-restricted mana counts only where it may pay this card.
+		eff := spendablePoolFor(pool, card)
+		return CanSupplyColoredPipsForCost(&eff, card.ManaCostString)
+	}
 	return CanSupplyColoredPipsForCost(pool, card.ManaCostString)
 }
 

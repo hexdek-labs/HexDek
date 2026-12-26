@@ -165,6 +165,9 @@ func AvailableColoredManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimate
 				continue
 			}
 			mask, colorless := landProducedProfileOn(gs, p)
+			if mask == 0 && !colorless && SpendRestrictedLand(p.Card) {
+				continue // its only mana is spend-restricted
+			}
 			est.addSource(mask, colorless)
 			continue
 		}
