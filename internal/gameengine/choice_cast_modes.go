@@ -60,13 +60,26 @@ func chooseChoiceIndices(gs *GameState, seatIdx int, src *Permanent, e *gameast.
 	if pick > len(e.Options) {
 		pick = len(e.Options)
 	}
+	// Only modes with legal targets can be chosen (choice_mode_legality.go).
+	var card *Card
+	if src != nil {
+		card = src.Card
+	}
+	legal := legalChoiceOptions(gs, seatIdx, card, e)
+	if len(legal) == 0 {
+		return nil
+	}
+	if pick > len(legal) {
+		pick = len(legal)
+	}
 	var chosen []int
 	if seatIdx >= 0 && seatIdx < len(gs.Seats) && gs.Seats[seatIdx] != nil && gs.Seats[seatIdx].Hat != nil {
 		hat := gs.Seats[seatIdx].Hat
-		remaining := append([]gameast.Effect(nil), e.Options...)
-		remainingIdx := make([]int, len(e.Options))
-		for i := range remainingIdx {
-			remainingIdx[i] = i
+		var remaining []gameast.Effect
+		var remainingIdx []int
+		for _, i := range legal {
+			remaining = append(remaining, e.Options[i])
+			remainingIdx = append(remainingIdx, i)
 		}
 		for len(chosen) < pick && len(remaining) > 0 {
 			local := hat.ChooseMode(gs, seatIdx, remaining)
@@ -79,9 +92,7 @@ func chooseChoiceIndices(gs *GameState, seatIdx int, src *Permanent, e *gameast.
 		}
 	}
 	if len(chosen) == 0 {
-		for i := 0; i < pick; i++ {
-			chosen = append(chosen, i)
-		}
+		chosen = append(chosen, legal[:pick]...)
 	}
 	sort.Ints(chosen)
 	return chosen

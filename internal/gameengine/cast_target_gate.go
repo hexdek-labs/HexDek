@@ -113,6 +113,20 @@ func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameas
 	if eff == nil {
 		return true
 	}
+	// A Choice-bodied modal spell needs a mode it can legally choose
+	// (choice_mode_legality.go: Soul Transfer with an empty graveyard).
+	if node := castChoiceNode(gs, &Permanent{Card: card, Controller: seatIdx, Owner: seatIdx, Flags: map[string]int{}}, eff); node != nil {
+		return len(legalChoiceOptions(gs, seatIdx, card, node)) > 0
+	}
+	return effectTargetsExist(gs, seatIdx, card, eff)
+}
+
+// effectTargetsExist: every required single target of eff (or of each
+// step of a Sequence) has a legal choice.
+func effectTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) bool {
+	if eff == nil {
+		return true
+	}
 	effs := []gameast.Effect{eff}
 	if seq, ok := eff.(*gameast.Sequence); ok {
 		effs = seq.Items
