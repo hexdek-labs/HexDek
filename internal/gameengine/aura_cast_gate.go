@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -46,9 +47,44 @@ func auraEnchantFilter(card *Card) (gameast.Filter, bool) {
 
 // auraCastTargetExists: an Aura spell needs a legal object to enchant.
 func auraCastTargetExists(gs *GameState, seatIdx int, card *Card) bool {
+	clause := enchantClauseText(card)
+	// "Enchant creature with another Aura attached to it" (Daybreak
+	// Coronet) and multi-type clauses ("enchant artifact or creature you
+	// control": Moonlit Meditation) are not single-base filters; check
+	// every permanent against the same clause the attachment SBA uses
+	// (tape r12 g1102 #392, g1106 #176: both were cast with nothing legal
+	// to enchant).
+	if cardHasType(card, "aura") && (strings.Contains(clause, " with another aura attached") || len(parseEnchantKinds(card)) > 1) {
+		return auraClauseTargetExists(gs, seatIdx, card, clause)
+	}
 	f, ok := auraEnchantFilter(card)
 	if !ok {
 		return true
 	}
 	return hasLegalCastTarget(gs, seatIdx, card, f)
+}
+
+func auraClauseTargetExists(gs *GameState, seatIdx int, card *Card, clause string) bool {
+	if gs == nil {
+		return true
+	}
+	if slices.Contains(parseEnchantKinds(card), "player") {
+		return true
+	}
+	probe := &Permanent{Card: card, Controller: seatIdx, Owner: seatIdx}
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, p := range s.Battlefield {
+			if p == nil || p.Card == nil || p.PhasedOut || !CanBeTargetedBy(gs, p, seatIdx) {
+				continue
+			}
+			if !auraTargetMatchesEnchantClause(gs, probe, p) {
+				continue
+			}
+			return true
+		}
+	}
+	return false
 }
