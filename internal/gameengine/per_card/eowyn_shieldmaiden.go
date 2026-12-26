@@ -58,8 +58,8 @@ func eowynCombatBegin(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 	if gs.Active != perm.Controller {
 		return
 	}
-	for i := 0; i < 2; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, perm.Controller, 2, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Human Knight Token",
 			Owner:         perm.Controller,
 			BasePower:     2,
@@ -68,8 +68,7 @@ func eowynCombatBegin(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 			Colors:        []string{"R"},
 			TypeLine:      "Token Creature — Human Knight",
 		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	}
+	})
 	humans := 0
 	seat := gs.Seats[perm.Controller]
 	if seat != nil {

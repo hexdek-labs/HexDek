@@ -76,16 +76,17 @@ func vannifarCombatBegin(gs *gameengine.GameState, perm *gameengine.Permanent, c
 	}
 	pick := seat.Hand[0]
 	moveCardBetweenZones(gs, perm.Controller, pick, "hand", "exile", "vannifar_cloak_source")
-	token := &gameengine.Card{
-		Name:          "Cloaked Creature",
-		Owner:         perm.Controller,
-		BasePower:     2,
-		BaseToughness: 2,
-		Types:         []string{"token", "creature"},
-		Colors:        nil,
-		TypeLine:      "Token Creature",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Cloaked Creature",
+			Owner:         perm.Controller,
+			BasePower:     2,
+			BaseToughness: 2,
+			Types:         []string{"token", "creature"},
+			Colors:        nil,
+			TypeLine:      "Token Creature",
+		}
+	})
 	emitPartial(gs, slug, perm.Card.DisplayName(), "cloak_turn_face_up_not_modeled")
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat": perm.Controller,

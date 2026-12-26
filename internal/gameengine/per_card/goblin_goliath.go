@@ -45,8 +45,8 @@ func goblinGoliathETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		}
 		living++
 	}
-	for i := 0; i < living; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, perm.Controller, living, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Goblin Token",
 			Owner:         perm.Controller,
 			Types:         []string{"creature", "token", "goblin", "pip:R"},
@@ -54,8 +54,7 @@ func goblinGoliathETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 			BasePower:     1,
 			BaseToughness: 1,
 		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":      perm.Controller,
 		"opponents": living,

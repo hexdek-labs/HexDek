@@ -42,16 +42,17 @@ func tellahNoncreatureCast(gs *gameengine.GameState, perm *gameengine.Permanent,
 		mv = cardCMC(card)
 	}
 
-	token := &gameengine.Card{
-		Name:          "Hero Token",
-		Owner:         perm.Controller,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "creature", "hero"},
-		Colors:        []string{},
-		TypeLine:      "Token Creature — Hero",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Hero Token",
+			Owner:         perm.Controller,
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "creature", "hero"},
+			Colors:        []string{},
+			TypeLine:      "Token Creature — Hero",
+		}
+	})
 
 	drew := 0
 	if mv >= 4 {

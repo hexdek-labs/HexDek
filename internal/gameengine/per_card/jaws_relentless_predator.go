@@ -41,15 +41,14 @@ func jawsCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 	if amount <= 0 {
 		return
 	}
-	for i := 0; i < amount; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, perm.Controller, amount, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:     "Blood Token",
 			Owner:    perm.Controller,
 			Types:    []string{"token", "artifact", "blood"},
 			TypeLine: "Token Artifact — Blood",
 		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":   perm.Controller,
 		"tokens": amount,

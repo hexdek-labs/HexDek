@@ -62,16 +62,17 @@ func theCouncilOfFourOnCast(gs *gameengine.GameState, perm *gameengine.Permanent
 	if nth != 2 {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Knight Token",
-		Owner:         perm.Controller,
-		BasePower:     2,
-		BaseToughness: 2,
-		Types:         []string{"token", "creature", "knight"},
-		Colors:        []string{"W"},
-		TypeLine:      "Token Creature — Knight",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Knight Token",
+			Owner:         perm.Controller,
+			BasePower:     2,
+			BaseToughness: 2,
+			Types:         []string{"token", "creature", "knight"},
+			Colors:        []string{"W"},
+			TypeLine:      "Token Creature — Knight",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":        perm.Controller,
 		"caster_seat": caster,

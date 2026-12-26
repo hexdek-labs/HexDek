@@ -70,16 +70,17 @@ func elvishWarmasterETB(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 	}
 	perm.Flags["warmaster_token_turn"] = gs.Turn + 1 // +1 so turn 0 isn't the zero-value "not yet fired"
 
-	token := &gameengine.Card{
-		Name:          "Elf Warrior Token",
-		Owner:         perm.Controller,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "creature", "elf", "warrior"},
-		Colors:        []string{"G"},
-		TypeLine:      "Token Creature — Elf Warrior",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Elf Warrior Token",
+			Owner:         perm.Controller,
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "creature", "elf", "warrior"},
+			Colors:        []string{"G"},
+			TypeLine:      "Token Creature — Elf Warrior",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":     perm.Controller,
 		"entering": entering.Card.DisplayName(),

@@ -32,8 +32,8 @@ func acornHarvestResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 	const n = 2
-	for i := 0; i < n; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, seat, n, nil, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Squirrel Token",
 			Owner:         seat,
 			BasePower:     1,
@@ -42,8 +42,7 @@ func acornHarvestResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			Colors:        []string{"G"},
 			TypeLine:      "Token Creature — Squirrel",
 		}
-		enterBattlefieldWithETB(gs, seat, token, false)
-	}
+	})
 	emit(gs, slug, "Acorn Harvest", map[string]interface{}{
 		"seat":   seat,
 		"tokens": n,

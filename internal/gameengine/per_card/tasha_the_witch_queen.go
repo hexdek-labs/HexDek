@@ -54,16 +54,17 @@ func tashaOnSpellCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 	if card.Owner == perm.Controller {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Demon Token",
-		Owner:         perm.Controller,
-		BasePower:     3,
-		BaseToughness: 3,
-		Types:         []string{"token", "creature", "demon"},
-		Colors:        []string{"B"},
-		TypeLine:      "Token Creature — Demon",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Demon Token",
+			Owner:         perm.Controller,
+			BasePower:     3,
+			BaseToughness: 3,
+			Types:         []string{"token", "creature", "demon"},
+			Colors:        []string{"B"},
+			TypeLine:      "Token Creature — Demon",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":  perm.Controller,
 		"spell": card.DisplayName(),

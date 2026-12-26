@@ -54,16 +54,17 @@ func kazuulAttacks(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 	if defenderSeat != perm.Controller {
 		return
 	}
-	token := &gameengine.Card{
-		Name:          "Ogre Token",
-		Owner:         perm.Controller,
-		BasePower:     3,
-		BaseToughness: 3,
-		Types:         []string{"token", "creature", "ogre"},
-		Colors:        []string{"R"},
-		TypeLine:      "Token Creature — Ogre",
-	}
-	enterBattlefieldWithETB(gs, perm.Controller, token, false)
+	mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Ogre Token",
+			Owner:         perm.Controller,
+			BasePower:     3,
+			BaseToughness: 3,
+			Types:         []string{"token", "creature", "ogre"},
+			Colors:        []string{"R"},
+			TypeLine:      "Token Creature — Ogre",
+		}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":     perm.Controller,
 		"attacker": attackerSeat,

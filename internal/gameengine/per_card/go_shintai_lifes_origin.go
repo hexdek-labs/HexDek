@@ -56,16 +56,17 @@ func goShintaiSpawnToken(gs *gameengine.GameState, perm, source *gameengine.Perm
 		return
 	}
 	seat := perm.Controller
-	token := &gameengine.Card{
-		Name:          "Shrine Token",
-		Owner:         seat,
-		BasePower:     1,
-		BaseToughness: 1,
-		Types:         []string{"token", "creature", "enchantment", "shrine"},
-		Colors:        []string{},
-		TypeLine:      "Token Enchantment Creature — Shrine",
-	}
-	enterBattlefieldWithETB(gs, seat, token, false)
+	mintTokens(gs, seat, 1, nil, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Shrine Token",
+			Owner:         seat,
+			BasePower:     1,
+			BaseToughness: 1,
+			Types:         []string{"token", "creature", "enchantment", "shrine"},
+			Colors:        []string{},
+			TypeLine:      "Token Enchantment Creature — Shrine",
+		}
+	})
 	srcName := ""
 	if source != nil && source.Card != nil {
 		srcName = source.Card.DisplayName()

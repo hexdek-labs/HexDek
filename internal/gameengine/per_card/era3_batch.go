@@ -405,14 +405,15 @@ func shorikaiEra3Activate(gs *gameengine.GameState, src *gameengine.Permanent, a
 	if len(seat.Hand) > 0 {
 		gameengine.DiscardCard(gs, seat.Hand[len(seat.Hand)-1], src.Controller)
 	}
-	pilot := &gameengine.Card{
-		Name:          "Pilot Token",
-		Owner:         src.Controller,
-		Types:         []string{"creature", "token", "pilot"},
-		BasePower:     1,
-		BaseToughness: 1,
-	}
-	enterBattlefieldWithETB(gs, src.Controller, pilot, false)
+	mintTokens(gs, src.Controller, 1, src, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Pilot Token",
+			Owner:         src.Controller,
+			Types:         []string{"creature", "token", "pilot"},
+			BasePower:     1,
+			BaseToughness: 1,
+		}
+	})
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
 		"seat": src.Controller,
 	})
@@ -445,15 +446,16 @@ func acererakEra3Attack(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 	tokens := 0
 	for _, opp := range gs.LivingOpponents(perm.Controller) {
 		_ = opp
-		zombie := &gameengine.Card{
-			Name:          "Zombie Token",
-			Owner:         perm.Controller,
-			Types:         []string{"creature", "token", "zombie", "pip:B"},
-			Colors:        []string{"B"},
-			BasePower:     2,
-			BaseToughness: 2,
-		}
-		enterBattlefieldWithETB(gs, perm.Controller, zombie, false)
+		mintTokens(gs, perm.Controller, 1, perm, false, func() *gameengine.Card {
+			return &gameengine.Card{
+				Name:          "Zombie Token",
+				Owner:         perm.Controller,
+				Types:         []string{"creature", "token", "zombie", "pip:B"},
+				Colors:        []string{"B"},
+				BasePower:     2,
+				BaseToughness: 2,
+			}
+		})
 		tokens++
 	}
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{

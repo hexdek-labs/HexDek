@@ -293,15 +293,16 @@ func ajaniAvengerMinusFour(gs *gameengine.GameState, src *gameengine.Permanent) 
 
 // mintAjaniCatToken mints a 2/1 white Cat Warrior token for seat.
 func mintAjaniCatToken(gs *gameengine.GameState, seat int, sourceName, slug string) {
-	tokenCard := &gameengine.Card{
-		Name:          "Cat Warrior Token",
-		Owner:         seat,
-		Types:         []string{"creature", "token", "cat", "warrior", "pip:W"},
-		Colors:        []string{"W"},
-		BasePower:     2,
-		BaseToughness: 1,
-	}
-	enterBattlefieldWithETB(gs, seat, tokenCard, false)
+	mintTokens(gs, seat, 1, nil, false, func() *gameengine.Card {
+		return &gameengine.Card{
+			Name:          "Cat Warrior Token",
+			Owner:         seat,
+			Types:         []string{"creature", "token", "cat", "warrior", "pip:W"},
+			Colors:        []string{"W"},
+			BasePower:     2,
+			BaseToughness: 1,
+		}
+	})
 	gs.LogEvent(gameengine.Event{
 		Kind:   "create_token",
 		Seat:   seat,

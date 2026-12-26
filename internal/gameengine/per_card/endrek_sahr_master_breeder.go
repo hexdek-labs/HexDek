@@ -55,8 +55,8 @@ func endrekSahrCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx ma
 	if x <= 0 {
 		x = cardCMC(card)
 	}
-	for i := 0; i < x; i++ {
-		token := &gameengine.Card{
+	mintTokens(gs, perm.Controller, x, perm, false, func() *gameengine.Card {
+		return &gameengine.Card{
 			Name:          "Thrull Token",
 			Owner:         perm.Controller,
 			BasePower:     1,
@@ -65,8 +65,7 @@ func endrekSahrCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx ma
 			Colors:        []string{"B"},
 			TypeLine:      "Token Creature — Thrull",
 		}
-		enterBattlefieldWithETB(gs, perm.Controller, token, false)
-	}
+	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":       perm.Controller,
 		"cast_spell": card.DisplayName(),
