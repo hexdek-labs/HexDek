@@ -59,6 +59,13 @@ func evalNumber(gs *GameState, src *Permanent, n *gameast.NumberOrRef) (int, boo
 		if s == "that_many" {
 			return evalChainScaling(gs, src, &gameast.ScalingAmount{ScalingKind: "that_much"})
 		}
+		// "rest" — "put the rest into your graveyard" after a pick from
+		// revealed cards (reveal_pick_to_hand.go).
+		if s == "rest" && gs != nil && gs.revealRest > 0 {
+			n := gs.revealRest
+			gs.revealRest = 0
+			return n, true
+		}
 		// "var" is the parser's "I don't understand this scaling" escape
 		// hatch. Read from src.Flags if the handler pre-computed it.
 		if s == "var" && src != nil && src.Flags != nil {
