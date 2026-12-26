@@ -90,6 +90,12 @@ func requiredCastTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameas
 	if f, ok := placeholderSpellTargetFilter(card); ok && !hasLegalCastTarget(gs, seatIdx, card, f) {
 		return false
 	}
+	// A Modification body that starts with its target ("target creature
+	// phases out"; cast_target_gate_modification.go).
+	if f, ok := modificationSpellTargetFilter(card); ok && !hasLegalCastTarget(gs, seatIdx, card, f) &&
+		!kickedInsteadAffordable(gs, seatIdx, card) {
+		return false
+	}
 	if !chosenGraveyardCreatureTargetsExist(gs, seatIdx, card) {
 		return false
 	}
