@@ -1607,7 +1607,6 @@ func registerDefaults() {
 
 	// Batch #24 — B5 combo/value commanders.
 	registerElsha(Global())
-	registerEmiel(Global())
 	registerEdgarMarkov(Global())
 	registerAtraxaGrandUnifier(Global())
 	registerTayam(Global())
