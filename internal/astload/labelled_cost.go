@@ -27,6 +27,7 @@ import (
 // thousands and Loki seeds 11 and 13 hung minting them.
 var labelledCostRE = regexp.MustCompile(`^([^{}:]+?) - ((?:\{[^}]+\})+)`)
 var costSymbolRE = regexp.MustCompile(`\{([^}]+)\}`)
+var bareCostSymbolsRE = regexp.MustCompile(`^(?:\{[^}]+\})+$`)
 
 // LabelledCost splits a labelled cost entry: label ("boast") and the leading
 // symbol run ("{4}{r}"). ok is false when the entry has no such shape.
@@ -75,6 +76,15 @@ func liftLabelledCost(a *gameast.Activated) {
 	}
 	for _, e := range a.Cost.Extra {
 		_, syms, ok := LabelledCost(e)
+		if !ok {
+			// A bare mana entry: "{2}, {T}, Sacrifice this land: ..."
+			// (Demolition Field), "{2}, {T}: ..." (Elixir of Immortality)
+			// left "{2}" in Extra with Cost.Mana null, so the ability
+			// was free (30 abilities in the 2026-10 export).
+			if bare := strings.ToLower(strings.TrimSpace(e)); bareCostSymbolsRE.MatchString(bare) {
+				syms, ok = bare, true
+			}
+		}
 		if !ok {
 			continue
 		}
