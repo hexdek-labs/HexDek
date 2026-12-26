@@ -15,15 +15,19 @@ import (
 // Role token attached to up to one target attacking creature" never did
 // anything (tape r9 g803 #1628-1630: damage 9, not 10 with the Role).
 //
-// Static abilities modelled (each removed with the token):
+// Abilities modelled (each removed with the token):
 //
-//	Monster   +1/+1 and trample
-//	Royal     +1/+1 (its ward {1} is not modelled)
-//	Sorcerer  +1/+1 (its attack scry is not modelled)
-//	Wicked    +1/+1 (its dies drain is not modelled)
-//	Virtuous  +1/+1 for each enchantment you control
-//	Cursed    base power and toughness 1/1
-//	Young Hero (attack trigger, not modelled)
+//	Monster    +1/+1 and trample
+//	Royal      +1/+1 and ward {1}
+//	Sorcerer   +1/+1 and "whenever this creature attacks, scry 1"
+//	Wicked     +1/+1; when it is put into a graveyard from the
+//	           battlefield, each opponent loses 1 life
+//	Virtuous   +1/+1 for each enchantment you control
+//	Cursed     base power and toughness 1/1
+//	Young Hero "whenever this creature attacks, if its toughness is 3 or
+//	           less, put a +1/+1 counter on it"
+//	Questing   (Questing Cosplayer) the abilities of Questing Beast:
+//	           vigilance, deathtouch and haste are modelled
 
 // CreateRoleToken creates a <kind> Role token under seat's control attached
 // to target (through the token doubler chain) and registers its static.
@@ -76,8 +80,15 @@ func registerRoleStatic(gs *GameState, role *Permanent, kind string) {
 	case "monster":
 		registerAnthemPT(gs, role, 1, 1, disc, enchanted)
 		registerKeywordGrant(gs, role, "trample", disc+"_trample", enchanted)
-	case "royal", "sorcerer", "wicked":
+	case "royal":
 		registerAnthemPT(gs, role, 1, 1, disc, enchanted)
+		registerKeywordGrant(gs, role, "ward", disc+"_ward", enchanted) // ward with no cost is ward {1}
+	case "sorcerer", "wicked":
+		registerAnthemPT(gs, role, 1, 1, disc, enchanted)
+	case "questing":
+		for _, kw := range []string{"vigilance", "deathtouch", "haste"} {
+			registerKeywordGrant(gs, role, kw, disc+"_"+kw, enchanted)
+		}
 	case "cursed":
 		registerAnthemSetPT(gs, role, 1, 1, disc, enchanted)
 	case "virtuous":
@@ -103,7 +114,7 @@ func registerRoleStatic(gs *GameState, role *Permanent, kind string) {
 	}
 }
 
-var reCreateRoleResidual = regexp.MustCompile(`^create an? ([a-z]+(?: [a-z]+)?) role token attached to (.+?)\.?$`)
+var reCreateRoleResidual = regexp.MustCompile(`^create an? ([a-z]+(?: [a-z]+)?) role token (?:attached to|and attach it to) (.+?)\.?$`)
 
 // resolveCreateRoleResidual: "create a Monster Role token attached to up
 // to one target attacking creature" and the other "attached to <target>"
@@ -159,4 +170,75 @@ func resolveCreateRoleResidual(gs *GameState, src *Permanent, raw string) bool {
 		return strings.Contains(phrase, "up to one")
 	}
 	return len(CreateRoleToken(gs, seat, kind, pick, src)) > 0
+}
+
+// isRoleNamed reports whether p is a Role token named name (CR 111.10).
+func isRoleNamed(p *Permanent, name string) bool {
+	return p != nil && p.Card != nil && p.IsToken() && cardHasType(p.Card, "role") &&
+		strings.EqualFold(p.Card.DisplayName(), name)
+}
+
+// fireRoleAttackTriggers pushes the attack triggers Sorcerer and Young Hero
+// Roles give the creature they enchant (CR 111.10n, 111.10r).
+func fireRoleAttackTriggers(gs *GameState, atk *Permanent) {
+	if gs == nil || atk == nil || atk.Card == nil {
+		return
+	}
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, role := range s.Battlefield {
+			if role == nil || role.AttachedTo != atk || role.PhasedOut {
+				continue
+			}
+			var trig *gameast.Triggered
+			switch {
+			case isRoleNamed(role, "Sorcerer"):
+				trig = &gameast.Triggered{
+					Trigger: gameast.Trigger{Event: "attack"},
+					Effect:  &gameast.Scry{Count: *gameast.NumInt(1)},
+					Raw:     "whenever this creature attacks, scry 1",
+				}
+			case isRoleNamed(role, "Young Hero"):
+				// Intervening "if its toughness is 3 or less" (CR 603.4):
+				// checked as it would trigger.
+				if gs.ToughnessOf(atk) > 3 {
+					continue
+				}
+				trig = &gameast.Triggered{
+					Trigger: gameast.Trigger{Event: "attack"},
+					Effect: &gameast.CounterMod{
+						Op: "put", Count: *gameast.NumInt(1), CounterKind: "+1/+1",
+						Target: gameast.Filter{Base: "self", Quantifier: "one"},
+					},
+					Raw: "whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it",
+				}
+			default:
+				continue
+			}
+			gs.LogEvent(Event{
+				Kind: "trigger_fires", Seat: atk.Controller, Source: atk.Card.DisplayName(),
+				Details: map[string]interface{}{"event": "attack", "granted_by": role.Card.DisplayName(), "rule": "603.3a"},
+			})
+			PushTriggeredAbilityNode(gs, atk, trig)
+		}
+	}
+}
+
+// fireWickedRoleLeaves: "When this token is put into a graveyard from the
+// battlefield, each opponent loses 1 life" (CR 111.10q).
+func fireWickedRoleLeaves(gs *GameState, role *Permanent, fromZone, toZone string) {
+	if gs == nil || fromZone != "battlefield" || toZone != "graveyard" || !isRoleNamed(role, "Wicked") {
+		return
+	}
+	trig := &gameast.Triggered{
+		Trigger: gameast.Trigger{Event: "self_put_into_graveyard_from_bf"},
+		Effect: &gameast.LoseLife{
+			Amount: *gameast.NumInt(1),
+			Target: gameast.Filter{Base: "each_opponent", Quantifier: "each"},
+		},
+		Raw: "when this token is put into a graveyard from the battlefield, each opponent loses 1 life",
+	}
+	PushTriggeredAbilityNode(gs, role, trig)
 }

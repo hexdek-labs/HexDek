@@ -40,6 +40,7 @@ const grantedAttackPrefix = `"whenever this creature attacks, `
 // token attached to up to one target attacking creature'"; tape r9 g803
 // #1628-1630, no Role was ever created).
 func fireGrantedAttackTriggers(gs *GameState, atk *Permanent) {
+	fireRoleAttackTriggers(gs, atk)
 	for _, eff := range grantedQuotedTriggerEffects(gs, atk, grantedAttackPrefix) {
 		trig := &gameast.Triggered{
 			Trigger: gameast.Trigger{Event: "attack"},
