@@ -64,6 +64,7 @@ func MarkInstanceIDCeased(gs *GameState, id string) {
 		gs.CeasedInstanceIDs = map[string]struct{}{}
 	}
 	gs.CeasedInstanceIDs[id] = struct{}{}
+	noteCease(gs, id, "")
 }
 
 // markPermanentCeaseIfToken is the centralized §704.5d / §111.8 token

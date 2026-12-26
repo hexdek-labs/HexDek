@@ -233,6 +233,11 @@ type GameState struct {
 	// strict-census "card disappeared" message. Not cloned.
 	lastZoneMove map[string]zoneMoveNote
 
+	// ceaseNotes: InstanceID -> when/what first ceased it, quoted by the
+	// census "present ... but not in (Minted - Ceased)" message (#1716).
+	// Not cloned.
+	ceaseNotes map[string]ceaseNote
+
 	// resolvingItems is the StackItem parallel of ResolvingCards (r143):
 	// the stack item whose resolution is currently executing, LIFO so
 	// nested resolutions stay balanced. ResolvingCards holds *Card, which

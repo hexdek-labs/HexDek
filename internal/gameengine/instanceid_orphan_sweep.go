@@ -139,6 +139,7 @@ func SweepOrphanedInstanceIDs(gs *GameState) int {
 		if gs.MintedInstanceIDNames != nil {
 			name = gs.MintedInstanceIDNames[id]
 		}
+		noteCease(gs, id, "the orphan sweep (card in no zone)")
 		MarkInstanceIDCeased(gs, id)
 		gs.LogEvent(Event{
 			Kind:   "iid_orphan_sweep",
