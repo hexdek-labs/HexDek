@@ -52,6 +52,9 @@ var observerOnlyEvents = map[string]bool{
 	"creature_dies":          true,
 	"another_creature_dies":  true,
 	"another_creature_dies_any": true,
+	// "whenever an enchantment you control is put into a graveyard from
+	// the battlefield" (ally_type_to_graveyard.go owns its dispatch).
+	"ally_type_to_gy_from_bf": true,
 }
 
 // observerDeathEvents are the die-family observer events whose nil-Actor

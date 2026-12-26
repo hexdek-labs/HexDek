@@ -579,6 +579,11 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 	// 2. Fire observer triggers: scan all permanents on the battlefield for
 	//    triggered abilities that watch for this zone-change event.
 	fireObserverZoneChangeTriggers(gs, perm, card, events, fromZone, toZone)
+	// "Whenever an enchantment you control is put into a graveyard from the
+	// battlefield" (ally_type_to_graveyard.go).
+	if fromZone == "battlefield" && toZone == "graveyard" {
+		fireAllyTypeToGraveyardTriggers(gs, perm, card)
+	}
 
 	// 3. Fire the per-card hook trigger system for "creature_dies" / "permanent_ltb".
 	// CR §700.4: "dies" = "is put into a graveyard from the battlefield."
@@ -950,6 +955,10 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 					trigEvent = "creature_dies"
 				}
 				if !EventMatchesAny(trigEvent, events) && !isDualLeaveEvent(trigEvent) {
+					continue
+				}
+				// ally_type_to_graveyard.go owns this event.
+				if trigEvent == allyTypeToGraveyardEvent {
 					continue
 				}
 
