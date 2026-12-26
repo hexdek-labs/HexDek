@@ -349,6 +349,26 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 		return none, false
 	}
 	var filter string
+	// "your second spell each turn," (Cosmogrand Zenith), "your first
+	// spell during each opponent's turn,": an ordinal over the caster's
+	// spells this turn (tape r9 g801: Zenith never triggered).
+	if who == "you" {
+		for _, o := range []struct {
+			word string
+			n    string
+		}{{"first", "1"}, {"second", "2"}, {"third", "3"}} {
+			for _, sc := range []struct{ tail, scope string }{
+				{" spell each turn,", "any"},
+				{" spell during each of your turns,", "yours"},
+				{" spell during each opponent's turn,", "opp"},
+				{" spell during each opponent’s turn,", "opp"},
+			} {
+				if strings.HasPrefix(rest, "your "+o.word+sc.tail) {
+					return castRawSpec{who: who, filter: "ordinal:" + o.n + ":" + sc.scope}, true
+				}
+			}
+		}
+	}
 	switch {
 	case strings.HasPrefix(rest, "a spell,"):
 		filter = "any"
@@ -402,7 +422,7 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 
 // observerCastMatchesByRaw matches a nil-Actor cast trigger against the
 // cast (caster seat + spell card).
-func observerCastMatchesByRaw(trig *gameast.Triggered, observer *Permanent, casterSeat int, card *Card) bool {
+func observerCastMatchesByRaw(gs *GameState, trig *gameast.Triggered, observer *Permanent, casterSeat int, card *Card) bool {
 	spec, ok := castSpecFromRaw(trig.Raw)
 	if !ok {
 		return false
@@ -440,6 +460,20 @@ func observerCastMatchesByRaw(trig *gameast.Triggered, observer *Permanent, cast
 		}
 		m, _ := spellHasAllWords(card, strings.Fields(words))
 		return m
+	}
+	if ord, ok2 := strings.CutPrefix(spec.filter, "ordinal:"); ok2 {
+		n, scope, _ := strings.Cut(ord, ":")
+		if casterSeat < 0 || casterSeat >= len(gs.Seats) || gs.Seats[casterSeat] == nil ||
+			strconv.Itoa(gs.Seats[casterSeat].Turn.SpellsCast) != n {
+			return false
+		}
+		switch scope {
+		case "yours":
+			return gs.Active == casterSeat
+		case "opp":
+			return gs.Active != casterSeat
+		}
+		return true
 	}
 	if letter, ok2 := strings.CutPrefix(spec.filter, "color:"); ok2 {
 		if card == nil {

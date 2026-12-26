@@ -2685,8 +2685,41 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			},
 		})
 
+	case "ordinal_trigger_tail":
+		// "your second spell each turn, <effect>" (Cosmogrand Zenith): the
+		// cast dispatcher checked the ordinal (observerCastMatchesByRaw);
+		// resolve the effect text after the condition. A modal "choose
+		// one — • A ; • B" tries each mode in order.
+		otRaw := strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0)))
+		otTail := otRaw
+		if i := strings.Index(otRaw, ","); i >= 0 {
+			otTail = strings.TrimSpace(otRaw[i+1:])
+		}
+		otResolved := false
+		if strings.HasPrefix(otTail, "choose one") && strings.Contains(otTail, "•") {
+			for _, mode := range strings.Split(otTail, "•")[1:] {
+				mode = strings.TrimSpace(strings.TrimRight(strings.TrimSpace(mode), ";."))
+				if mode != "" && resolveResidualByText(gs, src, mode) {
+					otResolved = true
+					break
+				}
+			}
+		} else if otTail != "" {
+			otResolved = resolveStandaloneMill(gs, src, otTail) || resolveResidualByText(gs, src, otTail)
+		}
+		gs.LogEvent(Event{
+			Kind:   "trigger_fragment",
+			Seat:   controllerSeat(src),
+			Source: sourceName(src),
+			Details: map[string]interface{}{
+				"fragment_kind": e.ModKind,
+				"args":          e.Args,
+				"resolved":      otResolved,
+			},
+		})
+
 	case "trigger_fragment_upkeep", "trigger_tail_fragment",
-		"ordinal_trigger_tail", "trigger_fragment_step",
+		"trigger_fragment_step",
 		"trigger_clause", "permanent_trigger_tail":
 		gs.LogEvent(Event{
 			Kind:   "trigger_fragment",

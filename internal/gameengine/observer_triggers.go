@@ -445,7 +445,7 @@ func fireObserverCastTriggers(gs *GameState, casterSeat int, card *Card) {
 							HasTriggerHook(observer.Card.DisplayName(), "spell_cast_by_opponent")) {
 						continue
 					}
-					if !observerCastMatchesByRaw(trig, observer, casterSeat, card) {
+					if !observerCastMatchesByRaw(gs, trig, observer, casterSeat, card) {
 						// Nil-actor cast triggers: who/filter recovered from the raw
 						// oracle wording, fail-closed (r63 observer dispatch fix).
 						continue
