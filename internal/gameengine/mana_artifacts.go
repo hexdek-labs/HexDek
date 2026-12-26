@@ -1,5 +1,11 @@
 package gameengine
 
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
 // CR §106 — artifact mana sources.
 //
 // This file handles the fast-mana staples that the previous engine
@@ -344,6 +350,13 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 	if name == "Mox Opal" && !MetalcraftActive(gs, seat.Idx) {
 		return 0, false
 	}
+	if isTalisman(name) {
+		if colors := talismanColors(p.Card); len(colors) == 2 {
+			p.Tapped = true
+			tapTalisman(gs, seat, p, colors)
+			return 1, true
+		}
+	}
 	if isTalisman(name) || isMox(name) {
 		p.Tapped = true
 		AddMana(gs, seat, "any", 1, name)
@@ -519,4 +532,71 @@ func containsLower(haystack, needle string) bool {
 		}
 	}
 	return false
+}
+
+// talismanColors reads a Talisman's two colours from its parsed
+// "{T}: Add {W} or {B}." ability; nil unless the card also carries the
+// "This artifact deals 1 damage to you" rider (painland_tail).
+func talismanColors(c *Card) []string {
+	if c == nil || c.AST == nil {
+		return nil
+	}
+	var colors []string
+	pain := false
+	for _, ab := range c.AST.Abilities {
+		switch v := ab.(type) {
+		case *gameast.Static:
+			if v.Modification != nil && v.Modification.ModKind == "painland_tail" {
+				pain = true
+			}
+		case *gameast.Activated:
+			ch, ok := v.Effect.(*gameast.Choice)
+			if !ok || len(ch.Options) != 2 {
+				continue
+			}
+			for _, opt := range ch.Options {
+				am, ok := opt.(*gameast.AddMana)
+				if !ok || len(am.Pool) != 1 || len(am.Pool[0].Color) != 1 {
+					return nil
+				}
+				colors = append(colors, strings.ToUpper(am.Pool[0].Color[0]))
+			}
+		}
+	}
+	if !pain || len(colors) != 2 {
+		return nil
+	}
+	return colors
+}
+
+// tapTalisman (tape r13, g1202/g1206): "{T}: Add {C}. {T}: Add {W} or {B}.
+// This artifact deals 1 damage to you." Talismans used to add one mana of
+// ANY colour and never dealt their damage. Now a Talisman adds the colour
+// the hand still needs, and deals 1 damage for it; when neither colour is
+// needed it uses its painless {C}. Like a pain land, the damage of a
+// speculative tap waits until the mana is actually spent (#1280).
+func tapTalisman(gs *GameState, seat *Seat, p *Permanent, colors []string) {
+	name := p.Card.DisplayName()
+	want := seatManaWant(seat)
+	floating := filterFloating(EnsureTypedPool(seat))
+	pick, best := "", 0
+	for _, c := range colors {
+		slot := filterSlot[c]
+		if need := want[slot] - floating[slot]; need > best {
+			pick, best = c, need
+		}
+	}
+	if pick == "" {
+		AddMana(gs, seat, "C", 1, name)
+		return
+	}
+	AddMana(gs, seat, pick, 1, name)
+	if gs.speculativeTapDepth > 0 {
+		if p.Flags == nil {
+			p.Flags = map[string]int{}
+		}
+		p.Flags[flagPendingTapDamage] = 1
+		return
+	}
+	applyLandTapPain(gs, seat, p, 1, 0)
 }
