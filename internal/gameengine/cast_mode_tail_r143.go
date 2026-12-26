@@ -111,6 +111,11 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 		}
 		return countControlledByType(gs, src.Controller, typ) > 0, true
 	}
+	// "If its mana value was N or less, ..." (Seedship Impact): the
+	// spell's target, by its last-known mana value.
+	if n, ok := targetMVTailCondition(args[0]); ok {
+		return targetMVTailAllows(gs, src, n)
+	}
 	mode, ok := castModeConditionArg(args[0])
 	if !ok {
 		return false, false
