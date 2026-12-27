@@ -3585,6 +3585,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	ApplyAsEntersChooseCreatureType(gs, perm)
 	ApplyAsEntersChooseCardName(gs, perm)
 	ApplyStaticETBCounters(gs, perm)
+	// "Each other Elf you control enters with an additional +1/+1 counter
+	// on it" from permanents already on the battlefield (CR 614.1c).
+	ApplyOthersEntersWithAdditionalCounters(gs, perm)
 	// CR §614.1d — generic "enters tapped unless <condition>" static
 	// (checklands / fastlands / slowlands / life- and opponent-count lands).
 	// Inert before this; the land entered untapped for free.
