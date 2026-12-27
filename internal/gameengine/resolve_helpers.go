@@ -3589,6 +3589,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			}
 		}
 		gs.lastDieRoll = rollDieEffect(gs, src, sides)
+		// Rolling always happens, so a reflexive "When you do, ..." after
+		// "roll a d20" (Ancient Bronze Dragon, Ancient Brass Dragon) fires
+		// (CR 603.12).
+		reportEffectOutcome(gs, true)
 
 	// Fact or Fiction piles (pile_split.go).
 	case "opp_separates_piles":

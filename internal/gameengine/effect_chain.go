@@ -133,6 +133,14 @@ func chainSetAmount(gs *GameState, n int) {
 // kind is not one of them.
 func evalChainScaling(gs *GameState, src *Permanent, sa *gameast.ScalingAmount) (int, bool) {
 	switch sa.ScalingKind {
+	case "die_result":
+		// "draw cards equal to the result", "put X counters ..., where X
+		// is the result" (astload var_amounts.go): the most recent die
+		// roll, which the rolling sentence of the same ability made.
+		if gs == nil {
+			return 0, true
+		}
+		return gs.lastDieRoll, true
 	case "life_lost_this_way":
 		if ch := currentChain(gs); ch != nil {
 			return ch.lifeLost, true

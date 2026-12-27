@@ -87,7 +87,22 @@ func varAmountScaling(raw string, selfTrigger bool) *gameast.ScalingAmount {
 	if varThatMuchRE.MatchString(raw) && !strings.Contains(raw, "equal to") {
 		return &gameast.ScalingAmount{ScalingKind: "that_much"}
 	}
+	if isDieResultAmount(raw) {
+		return &gameast.ScalingAmount{ScalingKind: "die_result"}
+	}
 	return nil
+}
+
+// varDieResultRE is "draw cards equal to the result" (Ancient Silver
+// Dragon) / "put X +1/+1 counters ..., where X is the result" (Ancient
+// Bronze Dragon) / "put a number of charge counters on this artifact equal
+// to the result" (Vexing Puzzlebox): the die just rolled. "the result
+// minus 1" (Velukan Dragon) is not this amount.
+var varDieResultRE = regexp.MustCompile(`(?:equal to|where x is) the result\b`)
+
+func isDieResultAmount(raw string) bool {
+	return varDieResultRE.MatchString(raw) && !strings.Contains(raw, "the result minus") &&
+		!strings.Contains(raw, "the result plus")
 }
 
 func postProcessVarAmounts(card *gameast.CardAST) {
@@ -139,7 +154,16 @@ func bindAbilityVarAmounts(ab gameast.Ability) {
 // directly contains) from the sentence raw.
 func bindVarAmounts(eff gameast.Effect, raw string, selfTrigger bool) {
 	bindAs := func(n *gameast.NumberOrRef, verb string) {
-		if n == nil || !n.IsStr || n.Str != "var" {
+		if n == nil || !n.IsStr {
+			return
+		}
+		// "put X +1/+1 counters on ..., where X is the result": X is the
+		// die roll, not a paid {X}.
+		if strings.EqualFold(n.Str, "x") && isDieResultAmount(strings.ToLower(raw)) {
+			*n = *gameast.NumScaling(&gameast.ScalingAmount{ScalingKind: "die_result"})
+			return
+		}
+		if n.Str != "var" {
 			return
 		}
 		if sa := varAmountScaling(raw, selfTrigger); sa != nil {
