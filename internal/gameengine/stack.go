@@ -3872,6 +3872,13 @@ func attachAuraOnETB(gs *GameState, perm *Permanent) {
 		if p == perm || p == nil {
 			return false
 		}
+		// A phased-out permanent is treated as though it doesn't exist
+		// (CR 702.26b): it can't be enchanted. Staggering Insight (tape r18
+		// g1702 #128) and Ordeal of Thassa (r21) went onto phased-out
+		// creatures.
+		if p.PhasedOut {
+			return false
+		}
 		switch ctrlClause {
 		case "you_control":
 			if p.Controller != perm.Controller {
