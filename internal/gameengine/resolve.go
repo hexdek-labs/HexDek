@@ -2773,6 +2773,17 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		"that_creature", "that creature",
 		"this_creature", "this creature",
 		"that_thing", "that":
+		// "Create a token … Sacrifice it at the beginning of the next
+		// end step" (delayed_rider.go): "it" is the object the pronoun
+		// frame names, not the source.
+		if isPronounBase(e.Query.Base) {
+			if ref := pronounReferent(gs, e.Query); ref != nil && ref != src {
+				chainRecordSacrificed(gs, ref)
+				SacrificePermanent(gs, ref, sourceName(src))
+				reportEffectOutcome(gs, !permanentOnBattlefield(gs, ref))
+				return
+			}
+		}
 		// r179 — "sacrifice this enchantment. If you do, ..." (Promise
 		// of Bunrei, Standstill, Grave Peril, Awaken the Sky Tyrant,
 		// Mystery Key, Flame-Kin War Scout). Success requires the
@@ -3299,6 +3310,8 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 	gs.PendingTokenMintChain = nil
 	beginTokenChainMint(gs)
 	defer endTokenChainMint(gs)
+	var created []*Permanent
+	defer func() { chainRecordCreatedTokens(gs, created) }()
 	for i := 0; i < count; i++ {
 		// r166 — the wall-clock backstop, INSIDE the per-token loop.
 		//
@@ -3404,6 +3417,7 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 			SetKeywordFlags(gs, p, "changeling")
 		}
 		gs.Seats[controller].Battlefield = append(gs.Seats[controller].Battlefield, p)
+		created = append(created, p)
 		RegisterReplacementsForPermanent(gs, p)
 		FirePermanentETBTriggers(gs, p)
 	}

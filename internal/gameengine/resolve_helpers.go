@@ -2034,6 +2034,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			},
 		})
 
+	case delayedRiderKind:
+		resolveDelayedRider(gs, src, e)
+
 	case "delayed_trigger":
 		// CR §603.7 — set up a delayed triggered ability. The trigger
 		// fires at a specific game event or phase boundary. Parse args

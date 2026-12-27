@@ -70,6 +70,9 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 				items = append(items, eff)
 			}
 		case *gameast.Static:
+			if bindDelayedRider(items, a) {
+				continue // "… at the beginning of the next end step" (delayed_rider.go)
+			}
 			if eff := spellSentenceEffect(a); eff != nil {
 				items = append(items, eff)
 			}

@@ -38,6 +38,10 @@ type effectChain struct {
 	// resolution countered ("Its controller creates two Treasure tokens"),
 	// 0 when nothing was countered.
 	counteredSeat int
+	// createdTokens are the tokens the most recent create-token effect
+	// of this resolution made ("… Sacrifice it at the beginning of the
+	// next end step"; delayed_rider.go).
+	createdTokens []*Permanent
 }
 
 // chainRecordCountered notes the controller of a spell this resolution

@@ -50,6 +50,11 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 	for j := idx + 1; j < len(ast.Abilities); j++ {
 		st, ok := ast.Abilities[j].(*gameast.Static)
 		if ok {
+			// "… at the beginning of the next end step" defers the
+			// sentence before it (delayed_rider.go).
+			if bindDelayedRider(out, st) {
+				continue
+			}
 			if eff := remainsExiledStaticEffect(st); eff != nil {
 				out = append(out, eff)
 				continue
