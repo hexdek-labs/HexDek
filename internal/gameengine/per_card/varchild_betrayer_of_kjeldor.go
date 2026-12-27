@@ -18,8 +18,8 @@ import (
 // The Survivors are minted through the token pipeline (doublers,
 // token_created). "Can't block" is stamped on each Survivor made under an
 // opponent's control (the engine's blocker gate reads Flags["cant_block"])
-// and lifted when Varchild leaves and its controller takes them. "Can't
-// attack you" isn't modelled.
+// and lifted when Varchild leaves and its controller takes them; "can't
+// attack you" the same way (gameengine.CantAttackSeatFlag).
 
 func init() {
 	registerVarchildBetrayerOfKjeldor(Global())
@@ -75,6 +75,8 @@ func varchildCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, 
 				t.Flags = map[string]int{}
 			}
 			t.Flags["cant_block"] = 1
+			// "... and they can't attack you" (tape r20 g1905).
+			t.Flags[gameengine.CantAttackSeatFlag(perm.Controller)] = 1
 		}
 	}
 	emit(gs, slug, varchildName, map[string]interface{}{
@@ -103,6 +105,7 @@ func varchildLTB(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[s
 			}
 			if p.Flags != nil {
 				delete(p.Flags, "cant_block")
+				delete(p.Flags, gameengine.CantAttackSeatFlag(me))
 			}
 		}
 	}

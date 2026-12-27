@@ -2,6 +2,7 @@ package gameengine
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -109,6 +110,7 @@ func attackAllowedAgainst(gs *GameState, r selfCombatRestrictions, p *Permanent,
 // filterAttackUnlessDefenders narrows a defender pool to the players p may
 // attack. Creatures without the restriction pass through unchanged.
 func filterAttackUnlessDefenders(gs *GameState, p *Permanent, opps []int) []int {
+	opps = filterCantAttackSeats(p, opps)
 	r := selfCombatRestrictionsOf(gs, p)
 	if r.attackOnlyIfDefenderControls == nil && len(r.attackGates) == 0 {
 		return opps
@@ -116,6 +118,27 @@ func filterAttackUnlessDefenders(gs *GameState, p *Permanent, opps []int) []int 
 	out := make([]int, 0, len(opps))
 	for _, d := range opps {
 		if attackAllowedAgainst(gs, r, p, d) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// CantAttackSeatFlag is the per-permanent flag a "can't attack you"
+// restriction stamps: Flags[CantAttackSeatFlag(n)] > 0 means p can't attack
+// seat n. Varchild, Betrayer of Kjeldor's "Survivors your opponents control
+// ... can't attack you" sets it on each Survivor (tape r20 g1905 #436-#448:
+// five Survivors attacked Varchild's controller and took the monarchy).
+func CantAttackSeatFlag(seat int) string { return "cant_attack_seat_" + strconv.Itoa(seat) }
+
+// filterCantAttackSeats drops the seats p is forbidden to attack.
+func filterCantAttackSeats(p *Permanent, opps []int) []int {
+	if p == nil || p.Flags == nil {
+		return opps
+	}
+	out := make([]int, 0, len(opps))
+	for _, d := range opps {
+		if p.Flags[CantAttackSeatFlag(d)] == 0 {
 			out = append(out, d)
 		}
 	}
