@@ -23,6 +23,21 @@ A catalogue of reusable ability parts ("the ability library"). Every card abilit
 
 ## Phases and tasks
 
+### Atoms: the single-game-action layer (draft list, from maintainer review)
+
+An **atom** is one game action with parameters. A card's ability is a trigger or cost or timing wrapper around a sequence of atoms. Example: Opt = cast cost {U} + atom `scry(1)` + atom `draw(1)`.
+
+Draft atom list (to be cross-checked against the existing effect kinds in T0.1; add or strike freely):
+- Life: gain life, lose life, set life, pay life.
+- Cards: draw, discard, mill, scry, surveil, look at top N, reveal, shuffle, search (tutor) with a destination.
+- Zone moves, parameterized by source and destination zone: exile from {battlefield, hand, library, graveyard, stack}, return to the battlefield from {exile, hand, graveyard, library}, put into hand / library (top, bottom, Nth) / graveyard, sacrifice, destroy, bounce.
+- Permanents: tap, untap, phase out, phase in, transform, attach, goad, gain control, copy, create token, put or remove counters, regenerate, fight, deal damage.
+- Spells and stack: counter a spell or ability, copy a spell, cast from a zone, change targets.
+- Mana and turn structure: add mana, extra turn, extra combat, skip a step, become the monarch, take the initiative, the Ring tempts you, venture, vote.
+- Game result: win the game, lose the game.
+
+Each atom gets: one resolver, a parameter schema (who, what, from-zone, to-zone, amount, duration), the CR section it implements, and a table-driven test.
+
 ### Phase 0: agree the vocabulary (1 PR, docs only)
 - T0.1 Define "part": a trigger event, a cost, an effect kind, a target filter shape, a duration, a replacement, a static modification. List the existing kinds (the `Modification` kinds, effect node types, trigger events) as the first draft of the library index.
 - T0.2 Decide where the index lives (proposal: `docs/ability-library.md`, generated from code by a tool, never hand-edited).
