@@ -1018,6 +1018,15 @@ func counterSubjectPerms(gs *GameState, src *Permanent, subject string, intent c
 		}
 		return counterPickPerms(gs, src, f, exclSrc, intent == counterIntentHarmful)
 	}
+	// "double the number of +1/+1 counters on that creature" in an
+	// Equipment's or Aura's "whenever equipped/enchanted creature ..."
+	// ability (Sword of Hours): the creature it is attached to.
+	switch subject {
+	case "that creature", "equipped creature", "enchanted creature":
+		if src != nil && src.AttachedTo != nil && permanentOnBattlefield(gs, src.AttachedTo) {
+			return []*Permanent{src.AttachedTo}
+		}
+	}
 	if isSelfCounterSubject(src, subject) {
 		if src != nil && permanentOnBattlefield(gs, src) {
 			return []*Permanent{src}

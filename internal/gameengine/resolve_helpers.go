@@ -2490,6 +2490,25 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			})
 			return
 		}
+		// "If the result is ..., <effect>" after a die roll
+		// (roll_result_gate.go).
+		if isRollResultCondition(iitCond) {
+			if allow, _ := rollResultConditionAllows(gs, src, iitCond); !allow {
+				gs.LogEvent(Event{
+					Kind:   "if_intervening_tail",
+					Seat:   controllerSeat(src),
+					Source: sourceName(src),
+					Details: map[string]interface{}{
+						"condition": iitCond,
+						"body":      iitBody,
+						"resolved":  false,
+						"reason":    "roll_result_not_satisfied",
+						"roll":      gs.lastDieRoll,
+					},
+				})
+				return
+			}
+		}
 		// "If this is the first time this ability has resolved this turn,
 		// ..." (Teething Wurmlet; astload folds it into its trigger).
 		if strings.EqualFold(strings.TrimSpace(iitCond), "this is the first time this ability has resolved this turn") {

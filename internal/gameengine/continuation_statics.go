@@ -79,6 +79,12 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 					out = append(out, &gameast.ModificationEffect{ModKind: st.Modification.ModKind, Args: st.Modification.Args})
 					continue
 				}
+				// "If the result is 12, ..." after "roll a d12" (Sword of
+				// Hours; roll_result_gate.go).
+				if c, ok := st.Modification.Args[0].(string); ok && isRollResultCondition(c) {
+					out = append(out, &gameast.ModificationEffect{ModKind: st.Modification.ModKind, Args: st.Modification.Args})
+					continue
+				}
 			}
 			// "Its controller may search their library for a basic land
 			// card ..." (Ghost Quarter; chain_controller_basic_search.go).
