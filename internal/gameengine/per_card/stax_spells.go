@@ -439,13 +439,15 @@ func livingDeathResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		_ = i
 	}
 
-	totalReturned := 0
+	// "Then each player puts all cards they exiled this way onto the
+	// battlefield": they enter at the same time.
+	var entries []cardEntry
 	for i, cards := range exiled {
 		for _, c := range cards {
-			enterBattlefieldWithETB(gs, i, c, false)
-			totalReturned++
+			entries = append(entries, cardEntry{seat: i, card: c})
 		}
 	}
+	totalReturned := len(enterBattlefieldTogether(gs, entries, false))
 	emit(gs, "living_death", "Living Death", map[string]interface{}{
 		"seat":     item.Controller,
 		"returned": totalReturned,

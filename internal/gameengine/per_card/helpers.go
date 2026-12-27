@@ -480,6 +480,42 @@ func enterBattlefieldWithETB(gs *gameengine.GameState, seat int, card *gameengin
 	return perm
 }
 
+// cardEntry is one card entering the battlefield under seat's control.
+type cardEntry struct {
+	seat int
+	card *gameengine.Card
+}
+
+// enterBattlefieldTogether puts every card onto the battlefield at the
+// same time, then fires each one's ETB cascade. Permanents entering
+// simultaneously see each other enter (CR 603.6a): an "another creature
+// enters" observer among them triggers for each of the others. Entering
+// them one at a time with enterBattlefieldWithETB let Essence Warden,
+// returned by Living Death with six other creatures, see only the ones
+// after it (tape r17 g1601 #760-#773: 1 life instead of 6).
+func enterBattlefieldTogether(gs *gameengine.GameState, entries []cardEntry, tapped bool) []*gameengine.Permanent {
+	perms := make([]*gameengine.Permanent, 0, len(entries))
+	kwsFor := make([][]string, 0, len(entries))
+	for _, e := range entries {
+		var kws []string
+		if e.card != nil && e.card.AST == nil {
+			e.card.Types, kws = gameengine.SplitTokenTypeKeywords(e.card.Types)
+		}
+		if p := createPermanent(gs, e.seat, e.card, tapped); p != nil {
+			perms = append(perms, p)
+			kwsFor = append(kwsFor, kws)
+		}
+	}
+	for i, p := range perms {
+		gameengine.SetKeywordFlags(gs, p, kwsFor[i]...)
+		gameengine.RegisterReplacementsForPermanent(gs, p)
+	}
+	for _, p := range perms {
+		gameengine.FirePermanentETBTriggers(gs, p)
+	}
+	return perms
+}
+
 // mintTokens creates count tokens built by mk under seat's control through
 // the token pipeline: the would_create_token replacement chain (Doubling
 // Season, Parallel Lives, Anointed Procession), the per-turn token tallies
