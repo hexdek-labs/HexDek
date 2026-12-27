@@ -157,7 +157,17 @@ func spellWordKnown(w string) bool {
 	case "permanent", "historic", "multicolored", "monocolored", "colorless":
 		return true
 	}
-	return false
+	return spellSubtypeWords[w]
+}
+
+// spellSubtypeWords are noncreature subtypes a cast trigger names: "whenever
+// you cast an Aura spell" (Kor Spiritdancer; tape r19 g1802: three Auras,
+// no draw), "an Aura or Equipment spell" (Mister Gutsy, Armory Paladin),
+// "a Lesson, Saga, or Shrine spell" (Guru Pathik), "a Lesson spell" (Aang).
+var spellSubtypeWords = map[string]bool{
+	"aura": true, "equipment": true, "vehicle": true, "saga": true, "lesson": true,
+	"shrine": true, "curse": true, "trap": true, "arcane": true, "class": true,
+	"room": true, "case": true, "background": true, "food": true,
 }
 
 func spellHasWord(spell *Card, w string) bool {
@@ -183,6 +193,9 @@ func spellHasWord(spell *Card, w string) bool {
 		return len(spell.Colors) == 1
 	case "colorless":
 		return len(spell.Colors) == 0
+	}
+	if spellSubtypeWords[w] {
+		return cardHasType(spell, w) || cardHasSubtype(spell, w)
 	}
 	return false
 }

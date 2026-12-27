@@ -447,7 +447,10 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 		// legendary creature spell,": one creature subtype, or words the
 		// cast-subject reader knows (percard_cast_subject.go). Tape r9
 		// g804: Diregraf Colossus never made a Zombie.
-		what, _, ok := strings.Cut(rest, ",")
+		// Cut at the end of the spell phrase, not its first comma: "a
+		// Lesson, Saga, or Shrine spell, put ..." (Guru Pathik).
+		what, _, ok := strings.Cut(rest, " spell,")
+		what += " spell"
 		if !ok {
 			return none, false
 		}
@@ -460,12 +463,31 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 			filter = "subtype:" + words
 			break
 		}
-		if _, known := spellHasAllWords(&Card{}, strings.Fields(words)); !known {
-			return none, false
+		// "an Aura or Equipment spell", "a Lesson, Saga, or Shrine spell":
+		// any one of the listed alternatives ('|' in the filter).
+		alts := castWordAlternatives(words)
+		for _, alt := range alts {
+			if _, known := spellHasAllWords(&Card{}, strings.Fields(alt)); !known {
+				return none, false
+			}
 		}
-		filter = "words:" + words
+		filter = "words:" + strings.Join(alts, "|")
 	}
 	return castRawSpec{who: who, filter: filter}, true
+}
+
+// castWordAlternatives splits "aura, equipment, or vehicle" / "aura or
+// equipment" into its alternatives; a single phrase is one alternative.
+func castWordAlternatives(words string) []string {
+	w := strings.ReplaceAll(words, ", or ", ", ")
+	w = strings.ReplaceAll(w, " or ", ", ")
+	var out []string
+	for _, a := range strings.Split(w, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // observerCastMatchesByRaw matches a nil-Actor cast trigger against the
@@ -506,8 +528,12 @@ func observerCastMatchesByRaw(gs *GameState, trig *gameast.Triggered, observer *
 		if card == nil {
 			return false
 		}
-		m, _ := spellHasAllWords(card, strings.Fields(words))
-		return m
+		for _, alt := range strings.Split(words, "|") {
+			if m, _ := spellHasAllWords(card, strings.Fields(alt)); m {
+				return true
+			}
+		}
+		return false
 	}
 	if ord, ok2 := strings.CutPrefix(spec.filter, "ordinal:"); ok2 {
 		n, scope, _ := strings.Cut(ord, ":")
