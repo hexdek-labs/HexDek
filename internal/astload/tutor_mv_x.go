@@ -33,6 +33,16 @@ func postProcessTutorMVX(card *gameast.CardAST) {
 		return
 	}
 	for _, ab := range card.Abilities {
+		// An activated ability whose X is chosen as it is activated
+		// (Tezzeret the Seeker's "−X: search your library for an artifact
+		// card with mana value X or less"; tape r19 g1804).
+		if act, ok := ab.(*gameast.Activated); ok {
+			raw := strings.ToLower(act.Raw)
+			if tutorMVXRE.MatchString(raw) && !strings.Contains(raw, "where x is") {
+				markTutorMVX(act.Effect, raw)
+			}
+			continue
+		}
 		st, ok := ab.(*gameast.Static)
 		if !ok || st.Modification == nil || st.Modification.ModKind != "typed_spell_effect" {
 			continue

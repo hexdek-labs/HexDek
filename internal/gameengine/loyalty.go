@@ -27,9 +27,8 @@ import (
 // which is set at ETB, not here).
 
 // LoyaltyCost returns the loyalty delta of an activated ability's cost
-// (+N / -N / 0) and whether the ability carries a loyalty cost at all.
-// Variable costs ("−X") are not modeled yet and report no loyalty cost,
-// preserving pre-r61 behavior for those abilities.
+// (+N / -N / 0) and whether the ability carries a fixed loyalty cost.
+// A variable cost ("−X") reports false here; LoyaltyCostIsX reports it.
 func LoyaltyCost(a *gameast.Activated) (int, bool) {
 	if a == nil {
 		return 0, false
@@ -40,6 +39,45 @@ func LoyaltyCost(a *gameast.Activated) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// LoyaltyCostIsX reports whether an activated ability's cost is "−X"
+// loyalty (Tezzeret the Seeker, Ugin, the Spirit Dragon, Chandra,
+// Flamecaller, ...).
+func LoyaltyCostIsX(a *gameast.Activated) bool {
+	if a == nil {
+		return false
+	}
+	for _, x := range a.Cost.Extra {
+		switch strings.ToLower(strings.TrimSpace(x)) {
+		case "−x", "-x":
+			return true
+		}
+	}
+	return false
+}
+
+// chooseLoyaltyX picks X for a "−X" loyalty ability of perm (CR 107.3a:
+// X is chosen as the ability is activated, and CR 606.4 removes that many
+// loyalty counters). The activator's Hat chooses, offered at most one
+// less than the walker's loyalty so it survives; X is never more than the
+// loyalty it has.
+func chooseLoyaltyX(gs *GameState, seatIdx int, perm *Permanent) int {
+	loyalty := 0
+	if perm.Counters != nil {
+		loyalty = perm.Counters["loyalty"]
+	}
+	if loyalty <= 0 {
+		return 0
+	}
+	x := max(loyalty-1, 0)
+	if loyalty == 1 {
+		x = 1
+	}
+	if seatIdx >= 0 && seatIdx < len(gs.Seats) && gs.Seats[seatIdx] != nil && gs.Seats[seatIdx].Hat != nil {
+		x = gs.Seats[seatIdx].Hat.ChooseX(gs, seatIdx, perm.Card, x)
+	}
+	return min(max(x, 0), loyalty)
 }
 
 // parseLoyaltyDelta parses a single Cost.Extra string as a loyalty cost.

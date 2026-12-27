@@ -761,6 +761,15 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		if d, ok := LoyaltyCost(ab); ok {
 			isLoyaltyAbility = true
 			loyaltyDelta = d
+		} else if LoyaltyCostIsX(ab) {
+			// "−X" (tape r19 g1804: Tezzeret the Seeker's −X fetched an
+			// artifact and removed no loyalty). X is chosen now and its
+			// loyalty paid; the effect reads it from the stack item.
+			isLoyaltyAbility = true
+			if !(perm.Flags != nil && perm.Flags["loyalty_used_this_turn"] > 0) {
+				activationX = chooseLoyaltyX(gs, seatIdx, perm)
+			}
+			loyaltyDelta = -activationX
 		} else if ab.Cost.PayLife != nil && *ab.Cost.PayLife > 0 {
 			isLoyaltyAbility = true
 			loyaltyDelta = -*ab.Cost.PayLife
