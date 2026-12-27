@@ -250,6 +250,15 @@ func matchesCounterFilter(si *StackItem, filter gameast.Filter) bool {
 		return false
 	}
 
+	// "Counter target spell with mana value 4 or greater" (Disdainful
+	// Stroke; astload counter_spell_mana_value.go): the spell's mana value
+	// on the stack, X included (CR 202.3e).
+	if filter.ManaValueOp != "" && filter.ManaValue != nil {
+		if si.Card == nil || !compareIntTarget(stackItemManaValue(si), filter.ManaValueOp, *filter.ManaValue) {
+			return false
+		}
+	}
+
 	// Check extras first for negative filters.
 	for _, ex := range filter.Extra {
 		exLow := strings.ToLower(ex)
@@ -548,4 +557,17 @@ func PayCounterUnlessCost(gs *GameState, seat, amount int, target *StackItem) bo
 		},
 	})
 	return true
+}
+
+// stackItemManaValue is a spell's mana value on the stack: its printed (or
+// prototype) mana value plus X for each {X} (CR 202.3e).
+func stackItemManaValue(si *StackItem) int {
+	if si == nil || si.Card == nil {
+		return 0
+	}
+	mv := si.Card.ProtoManaValue()
+	if xs := strings.Count(strings.ToUpper(si.Card.ManaCostString), "{X}"); xs > 0 {
+		mv += xs * si.ChosenX
+	}
+	return mv
 }
