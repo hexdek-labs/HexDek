@@ -170,6 +170,17 @@ func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
 	prevEvent := gs.firingCardEvent
 	gs.firingCardEvent = event
 	defer func() { gs.firingCardEvent = prevEvent }()
+	if event == "token_created" {
+		// The outermost dispatch ends the token-creation event
+		// (token_event_self.go).
+		gs.tokenCreatedFiringDepth++
+		defer func() {
+			gs.tokenCreatedFiringDepth--
+			if gs.tokenCreatedFiringDepth == 0 {
+				gs.tokenEventCards = gs.tokenEventCards[:0]
+			}
+		}()
+	}
 	TriggerHook(gs, event, ctx)
 }
 

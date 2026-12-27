@@ -40,6 +40,11 @@ func stridehangarExtraThopter(gs *gameengine.GameState, perm *gameengine.Permane
 	if gs == nil || perm == nil || perm.Card == nil || ctx == nil {
 		return
 	}
+	// A token made by this event can't replace its own creation (a token
+	// copy of this card; tape r16 g1504).
+	if gameengine.TokenCreatedByCurrentEvent(gs, perm) {
+		return
+	}
 	if seat, ok := ctx["controller_seat"].(int); !ok || seat != perm.Controller {
 		return
 	}

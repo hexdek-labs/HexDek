@@ -217,6 +217,7 @@ func MintTokenInstanceID(gs *GameState, c *Card, sourceID, enablerID string) {
 	if gs == nil || c == nil {
 		return
 	}
+	noteTokenEventCard(gs, c)
 	if c.InstanceID != "" {
 		return
 	}

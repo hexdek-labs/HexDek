@@ -751,6 +751,11 @@ type GameState struct {
 	triggerBatchDepth int
 	pendingTriggers   []*StackItem
 	untapStepTriggers []*StackItem
+	// tokenEventCards are the token cards minted since the current
+	// token-creation event began (token_event_self.go), so a token-creation
+	// replacement on a token made by that event does not apply to it.
+	tokenEventCards         []*Card
+	tokenCreatedFiringDepth int
 	// heldGroupTriggers holds "one or more ..." triggers (cards leaving a
 	// graveyard) until the next time a player would receive priority, so
 	// a group of cards leaving together triggers them once

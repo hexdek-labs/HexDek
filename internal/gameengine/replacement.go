@@ -594,6 +594,7 @@ func FireCreateTokenEventKind(gs *GameState, seat, count int, src *Permanent, ki
 		return 0, true
 	}
 	gs.TokenEventSeq++
+	beginTokenEvent(gs)
 	ev := NewReplEvent("would_create_token")
 	ev.TargetSeat = seat
 	ev.Source = src
