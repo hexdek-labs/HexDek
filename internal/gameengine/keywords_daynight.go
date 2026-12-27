@@ -107,16 +107,12 @@ func IsNeitherDayNorNight(gs *GameState) bool {
 // nightbound state-becomes-day check. Wired into FirePermanentETBTriggers
 // so any permanent entering the battlefield is checked once. CR §702.145d.
 //
-// Cheap fast-path: if the game already has a day/night designation, the
-// underlying MaybeBecomeDay returns immediately. If the entering
-// permanent doesn't carry the keyword we also early-out (so a board
-// full of vanilla permanents pays no scan cost).
+// If the entering permanent doesn't carry the keyword it returns at once
+// (so a board full of vanilla permanents pays no scan cost). Called from
+// both entry paths: FirePermanentETBTriggers and the cast path
+// (resolvePermanentSpellETB).
 func OnDayboundOrNightboundETB(gs *GameState, perm *Permanent) {
 	if gs == nil || perm == nil || perm.Card == nil {
-		return
-	}
-	// Fast path: state is already set; no transition possible from ETB.
-	if !IsNeitherDayNorNight(gs) {
 		return
 	}
 	if !PermHasDaybound(perm) && !PermHasNightbound(perm) {
@@ -128,6 +124,13 @@ func OnDayboundOrNightboundETB(gs *GameState, perm *Permanent) {
 			!astHasKeyword(perm.BackFaceAST, "nightbound") {
 			return
 		}
+	}
+	if !IsNeitherDayNorNight(gs) {
+		// CR 702.145c / 702.145f: a daybound permanent that is front face
+		// up at night (a nightbound one back face up by day) transforms
+		// at once, so one entering then turns over as it arrives.
+		ApplyDayboundNightboundTransforms(gs)
+		return
 	}
 	MaybeBecomeDay(gs, "daybound_or_nightbound_etb")
 }

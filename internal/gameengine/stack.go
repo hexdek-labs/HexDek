@@ -3776,6 +3776,13 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 		// Sands and Well Rested). It returns early for non-enchantments.
 		OnConstellationETB(gs, perm)
 
+		// CR 702.145d: a daybound permanent entering while it is neither
+		// day nor night makes it day. The non-cast path
+		// (FirePermanentETBTriggers) did this; the cast path never did, so
+		// a CAST werewolf never started day/night (tape r18 g1703 Kessig
+		// Naturalist, g1705 Oakshade Stalker never turned over).
+		OnDayboundOrNightboundETB(gs, perm)
+
 		// Observer ETB triggers — scan all OTHER permanents for triggered
 		// abilities that fire when a permanent enters. Mirrors
 		// fireObserverZoneChangeTriggers but for ETB events.
