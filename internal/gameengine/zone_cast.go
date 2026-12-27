@@ -255,6 +255,10 @@ func CastFromZone(
 	if perm == nil {
 		return nil, &CastError{Reason: "no zone_cast_permission"}
 	}
+	// The card is in no zone between leaving its zone and the stack push
+	// (instanceid_sweep_hold.go).
+	beginSweepHold(gs)
+	defer endSweepHold(gs)
 	// A seat-bound permission ("you may cast that card") is usable only by
 	// that seat. CanCastFromZone already refused other seats; the cast path
 	// itself did not, so the stolen card's owner could cast it from their

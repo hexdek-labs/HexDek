@@ -287,6 +287,8 @@ func FireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, f
 // the #1642 last-move breadcrumb for the card (cancelled moves record
 // nothing: the card stays where it was).
 func fireZoneChange(gs *GameState, perm *Permanent, card *Card, ownerSeat int, fromZone, toZone string, entries *battlefieldEntryBatch) string {
+	beginSweepHold(gs)
+	defer endSweepHold(gs)
 	dest := fireZoneChangeInner(gs, perm, card, ownerSeat, fromZone, toZone, entries)
 	if dest != "" {
 		noteZoneMove(gs, card, fromZone, dest)

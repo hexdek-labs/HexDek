@@ -218,6 +218,12 @@ type GameState struct {
 	// ResolveStackTop; empty whenever the engine is at rest.
 	ResolvingCards []*Card
 
+	// sweepHold > 0 while an operation that can hold a card in no zone is
+	// running; orphanSweepPending is a sweep deferred until it closes
+	// (instanceid_sweep_hold.go). Transient, never cloned.
+	sweepHold          int
+	orphanSweepPending bool
+
 	// triggerDoublingSuppressed > 0 while extra instances of a trigger
 	// (or ETB copies already counted with the source doublers) are pushed;
 	// see trigger_doubling.go. Transient, never cloned.

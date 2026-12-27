@@ -61,6 +61,12 @@ func SweepOrphanedInstanceIDs(gs *GameState) int {
 	if gs == nil || len(gs.MintedInstanceIDs) == 0 {
 		return 0
 	}
+	if gs.sweepHold > 0 {
+		// A card may be in transit; run once the operation finishes
+		// (instanceid_sweep_hold.go).
+		gs.orphanSweepPending = true
+		return 0
+	}
 	present := collectPresentInstanceIDsForSweep(gs)
 
 	// r63 conservation firespot (live-grinder zone_conservation cluster:

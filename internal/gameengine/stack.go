@@ -801,8 +801,10 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// for the full CastSpell window; the deferred pop also covers the
 	// cost-failure rollback paths, which return the card to hand.
 	gs.ResolvingCards = append(gs.ResolvingCards, card)
+	beginSweepHold(gs)
 	defer func() {
 		gs.ResolvingCards = gs.ResolvingCards[:len(gs.ResolvingCards)-1]
+		endSweepHold(gs)
 	}()
 
 	// Ride-along legality validator (legality.go): snapshot announcement-
@@ -2741,6 +2743,11 @@ func ResolveStackTop(gs *GameState) {
 	}()
 	item := gs.Stack[len(gs.Stack)-1]
 	gs.Stack = gs.Stack[:len(gs.Stack)-1]
+	// A resolution can hold cards in no zone (a search putting lands onto
+	// the battlefield one at a time); an orphan sweep it causes waits for
+	// it to finish (instanceid_sweep_hold.go).
+	beginSweepHold(gs)
+	defer endSweepHold(gs)
 
 	// Census limbo-window guard (r63, seed-7777 game-76 Biorhythm): from
 	// this pop until the final zone routing below, item.Card is absent
