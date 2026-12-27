@@ -309,7 +309,12 @@ func leaf(spec BoardSpec, eff gameast.Effect, d *Delta) bool {
 			e.Target.Quantifier == "up_to_n" || e.Target.Quantifier == "n" {
 			return false // fan-out tap: later
 		}
-		if len(e.Target.Extra) > 0 || len(e.Target.CreatureTypes) > 0 || len(e.Target.ColorFilter) > 0 {
+		// A mana-value rider ("tap target creature with mana value 2 or
+		// greater", Law-Rune Enforcer) may match no scaffold permanent
+		// (they all have mana value 0): out of scope, like the
+		// power/toughness riders carried in Extra.
+		if len(e.Target.Extra) > 0 || len(e.Target.CreatureTypes) > 0 || len(e.Target.ColorFilter) > 0 ||
+			e.Target.ManaValueOp != "" {
 			return false
 		}
 		switch normBase(e.Target.Base) {
@@ -322,7 +327,8 @@ func leaf(spec BoardSpec, eff gameast.Effect, d *Delta) bool {
 		return false
 
 	case *gameast.UntapEffect:
-		if len(e.Target.Extra) > 0 || len(e.Target.CreatureTypes) > 0 || len(e.Target.ColorFilter) > 0 {
+		if len(e.Target.Extra) > 0 || len(e.Target.CreatureTypes) > 0 || len(e.Target.ColorFilter) > 0 ||
+			e.Target.ManaValueOp != "" {
 			return false
 		}
 		base := normBase(e.Target.Base)
