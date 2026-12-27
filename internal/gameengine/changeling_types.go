@@ -1,6 +1,10 @@
 package gameengine
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
 
 // changeling_types.go — Changeling (rule 702.73a): "This object is every
 // creature type." Several filters compared a wanted creature type against
@@ -24,6 +28,43 @@ func permIsChangeling(p *Permanent) bool {
 		return true
 	}
 	return CardHasKeyword(p.Card, "changeling")
+}
+
+// permIsCreatureTypeByAbility reports whether creature p has creature type
+// w through its own ability rather than its printed type line: changeling
+// (every creature type), or "This creature is the chosen type in addition
+// to its other types" (Roaming Throne, Metallic Mimic, Adaptive Automaton,
+// Titan of Littjara) with w chosen. The layer system already adds the
+// chosen type to p's characteristics, but filters that read printed card
+// data (counter placement on "each Wraith you control", a group base-P/T
+// set, affinity counts) did not see it: tape r19 g1806, a Wraith-chosen
+// Roaming Throne got none of the Nazgûl counters and stayed 4/4 under Lord
+// of the Nazgûl's 9/9. Reads only the card's AST and ChosenCreatureType,
+// so it is safe inside layer evaluation.
+func permIsCreatureTypeByAbility(p *Permanent, w string) bool {
+	w = strings.ToLower(strings.TrimSpace(w))
+	if p == nil || p.Card == nil || !isCreatureTypeWord(w) || !p.IsCreature() {
+		return false
+	}
+	if permIsChangeling(p) {
+		return true
+	}
+	return p.ChosenCreatureType != "" && strings.EqualFold(p.ChosenCreatureType, w) && permHasSelfChosenTypeStatic(p)
+}
+
+// permHasSelfChosenTypeStatic reports whether p's card carries the
+// chosen_type_added static ("this creature is the chosen type in addition
+// to its other types").
+func permHasSelfChosenTypeStatic(p *Permanent) bool {
+	if p == nil || p.Card == nil || p.Card.AST == nil {
+		return false
+	}
+	for _, ab := range p.Card.AST.Abilities {
+		if st, ok := ab.(*gameast.Static); ok && st.Modification != nil && st.Modification.ModKind == "chosen_type_added" {
+			return true
+		}
+	}
+	return false
 }
 
 // creatureTypeWords is the one-word creature type list of rule 205.3m

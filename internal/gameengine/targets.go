@@ -1051,7 +1051,7 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 			// A changeling creature is every creature type: Nazgûl's
 			// "each Wraith you control" exports base "wraith".
 			if p.Card != nil && !hasType(p, base) && !hasType(p, singularize(base)) &&
-				!(p.IsCreature() && permIsChangeling(p) && isCreatureTypeWord(singularize(base))) {
+				!permIsCreatureTypeByAbility(p, singularize(base)) {
 				return false
 			}
 		}
@@ -1230,10 +1230,11 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 				break
 			}
 		}
-		// A changeling creature is every creature type.
-		if !hit && p.IsCreature() && permIsChangeling(p) {
+		// A changeling creature is every creature type; a Roaming Throne is
+		// also its chosen type.
+		if !hit && p.IsCreature() {
 			for _, want := range f.CreatureTypes {
-				if isCreatureTypeWord(want) {
+				if permIsCreatureTypeByAbility(p, want) {
 					hit = true
 					break
 				}

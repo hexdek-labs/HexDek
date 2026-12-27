@@ -218,7 +218,8 @@ func nounToPermPredicate(noun string) (func(*Permanent) bool, bool) {
 		if n != "" && strings.IndexFunc(n, func(r rune) bool { return r < 'a' || r > 'z' }) < 0 {
 			sub := n
 			return func(p *Permanent) bool {
-				return p != nil && p.Card != nil && (cardHasType(p.Card, sub) || permanentHasSubtype(p, sub))
+				return p != nil && p.Card != nil && (cardHasType(p.Card, sub) || permanentHasSubtype(p, sub) ||
+					permIsCreatureTypeByAbility(p, sub))
 			}, true
 		}
 		return nil, false

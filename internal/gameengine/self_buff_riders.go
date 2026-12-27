@@ -111,7 +111,7 @@ func ptTypeMatch(p *Permanent, word string) bool {
 	if permHasSubtypeLoose(p, word) {
 		return true
 	}
-	return isCreatureTypeWord(word) && p.IsCreature() && permIsChangeling(p)
+	return permIsCreatureTypeByAbility(p, word)
 }
 
 func ptCountSeats(gs *GameState, seats []int, pred func(*Permanent) bool) int {

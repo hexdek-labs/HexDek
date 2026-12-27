@@ -187,7 +187,7 @@ func groupCDHasSubtype(gs *GameState, p *Permanent, sub string) bool {
 		return true
 	}
 	// A changeling creature is every creature type (changeling_types.go).
-	return isCreatureTypeWord(sub) && p.IsCreature() && permIsChangeling(p)
+	return permIsCreatureTypeByAbility(p, sub)
 }
 
 func groupCDModifier(w string) func(*GameState, *Permanent) bool {
