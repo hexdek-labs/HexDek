@@ -35,8 +35,8 @@ func registerCounterspellsMRR60(r *Registry) {
 	if r == nil {
 		return
 	}
-	// Unconditional "counter unless controller pays {N}" — counter (engine
-	// convention assumes no pay).
+	// Unconditional "counter unless controller pays {N}": the controller
+	// pays if able, else it is countered.
 	r.OnResolve("Mana Leak", mrCounterFunc("Mana Leak", "mana_leak", nil, 3))
 	r.OnResolve("Mana Tithe", mrCounterFunc("Mana Tithe", "mana_tithe", nil, 1))
 	r.OnResolve("Quench", mrCounterFunc("Quench", "quench", nil, 2))
@@ -48,8 +48,9 @@ func registerCounterspellsMRR60(r *Registry) {
 }
 
 // mrCounterFunc builds a ResolveHandler that counters the first legal
-// opponent spell matching filter. unlessPay > 0 records the soft-counter
-// cost in the event for log fidelity.
+// opponent spell matching filter. unlessPay > 0 is a fixed "unless its
+// controller pays {N}" the controller pays when able; unlessPay < 0 a
+// variable one recorded for log fidelity only.
 func mrCounterFunc(card, slug string, filter func(*gameengine.StackItem) bool, unlessPay int) func(*gameengine.GameState, *gameengine.StackItem) {
 	return func(gs *gameengine.GameState, item *gameengine.StackItem) {
 		if gs == nil || item == nil {
@@ -60,12 +61,27 @@ func mrCounterFunc(card, slug string, filter func(*gameengine.StackItem) bool, u
 			emitFail(gs, slug, card, "no_legal_spell_on_stack", nil)
 			return
 		}
+		// "Unless its controller pays {N}": the controller pays when able
+		// (gameengine.PayCounterUnlessCost — the same policy as the AST
+		// counter path). A negative unlessPay is a variable cost ("{1} for
+		// each …") this handler doesn't compute: still countered.
+		if unlessPay > 0 && gameengine.PayCounterUnlessCost(gs, target.Controller, unlessPay, target) {
+			emit(gs, slug, card, map[string]interface{}{
+				"mode": "unless_paid",
+				"cost": unlessPay,
+			})
+			return
+		}
 		target.Countered = true
 		emitCounter(gs, slug, card, item.Controller, target)
-		if unlessPay > 0 {
+		if unlessPay != 0 {
+			cost := unlessPay
+			if cost < 0 {
+				cost = -cost
+			}
 			emit(gs, slug, card, map[string]interface{}{
 				"mode": "unless_pay",
-				"cost": unlessPay,
+				"cost": cost,
 			})
 		}
 	}

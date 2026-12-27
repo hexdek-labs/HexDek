@@ -119,6 +119,28 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 		}
 	} else if cs.Unless != nil && cs.Unless.Mana != nil {
 		unlessCost := cs.Unless.Mana.CMC()
+		// "Unless its controller pays {X}" (Syncopate, Mindswipe, Power
+		// Sink): X is the counterspell's own X. Paying {0} always
+		// succeeds, so X = 0 counters nothing.
+		hasX := false
+		for _, s := range cs.Unless.Mana.Symbols {
+			if s.IsX {
+				hasX = true
+				unlessCost += gs.Flags["x"]
+			}
+		}
+		if hasX && unlessCost == 0 {
+			gs.LogEvent(Event{
+				Kind:   "counter_spell_paid",
+				Seat:   target.Controller,
+				Source: "generic_counter",
+				Details: map[string]interface{}{
+					"paid_amount": 0,
+					"target_card": stackItemName(target),
+				},
+			})
+			return false
+		}
 		if unlessCost > 0 && canPayUnlessCost(gs, target.Controller, unlessCost) {
 			// Target's controller pays the cost.
 			payUnlessCost(gs, target.Controller, unlessCost)
@@ -497,4 +519,25 @@ func counterUnlessXAmount(gs *GameState, src *Permanent, e *gameast.CounterSpell
 		return 0, false
 	}
 	return n, true
+}
+
+// PayCounterUnlessCost lets the controller of a spell targeted by "counter
+// target spell unless its controller pays {N}" pay N when able (the same
+// always-pay-if-able policy as the AST path above). It reports whether
+// the cost was paid — the spell is then not countered.
+func PayCounterUnlessCost(gs *GameState, seat, amount int, target *StackItem) bool {
+	if amount <= 0 || !canPayUnlessCost(gs, seat, amount) {
+		return false
+	}
+	payUnlessCost(gs, seat, amount)
+	gs.LogEvent(Event{
+		Kind:   "counter_spell_paid",
+		Seat:   seat,
+		Source: "generic_counter",
+		Details: map[string]interface{}{
+			"paid_amount": amount,
+			"target_card": stackItemName(target),
+		},
+	})
+	return true
 }
