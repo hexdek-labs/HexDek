@@ -3463,6 +3463,7 @@ func resolveCreateToken(gs *GameState, src *Permanent, e *gameast.CreateToken) {
 		}
 		p := &Permanent{
 			Card:          card,
+			Owner:         card.Owner,
 			Controller:    controller,
 			Tapped:        e.Tapped,
 			SummoningSick: isCreature,
@@ -3624,6 +3625,7 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 		}
 		p := &Permanent{
 			Card:          card,
+			Owner:         card.Owner,
 			Controller:    controller,
 			Tapped:        e.Tapped,
 			SummoningSick: true,
@@ -4193,6 +4195,7 @@ func placeTutoredCard(gs *GameState, seat int, c *Card, dest string) {
 		EnforceBattlefieldUniqueInstanceID(gs, c, seat)
 		p := &Permanent{
 			Card:          c,
+			Owner:         c.Owner,
 			Controller:    seat,
 			Tapped:        tapped,
 			SummoningSick: true,
@@ -4612,6 +4615,7 @@ func resolveCopyPermanent(gs *GameState, src *Permanent, e *gameast.CopyPermanen
 		}
 		p := &Permanent{
 			Card:          card,
+			Owner:         card.Owner,
 			Controller:    controller,
 			SummoningSick: true,
 			Timestamp:     gs.NextTimestamp(),

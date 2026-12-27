@@ -94,6 +94,21 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	if gs == nil || perm == nil || perm.Card == nil {
 		return
 	}
+	// r63 §108.3 normalization: Card.Owner is the ownership authority;
+	// Permanent.Owner is a denormalized mirror that ~54 raw construction
+	// sites historically left at the zero default (every seat-1+ land or
+	// token entering via an effect path read as owner-0). Align it once
+	// at the single chokepoint every permanent passes — any LATER
+	// divergence is a real mutation and trips the OwnerImmutability
+	// invariant. It runs BEFORE the ended-game early return below: a
+	// permanent that enters after the game ended (a token made by a
+	// trigger still resolving after the last opponent lost) is still on
+	// the battlefield the end-of-game invariant pass inspects (prod
+	// OwnerImmutability hits, 2026-12-27: Citizen/Goblin/Thopter tokens,
+	// Regal Behemoth, Zacama, all Owner=0 on seats 1-3).
+	if perm.Owner != perm.Card.Owner {
+		perm.Owner = perm.Card.Owner
+	}
 	// A game that has ended (a loop guard or the wall-clock deadline
 	// fired mid-resolution) dispatches no more ETB triggers: the ETB
 	// fan-out of a runaway loop kept running for an hour after the game
@@ -107,16 +122,6 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	// see a stamped Card regardless of which mint site brought it. The
 	// helper no-ops for non-tokens and for cards already stamped.
 	EnsureTokenInstanceID(gs, perm)
-	// r63 §108.3 normalization: Card.Owner is the ownership authority;
-	// Permanent.Owner is a denormalized mirror that ~54 raw construction
-	// sites historically left at the zero default (every seat-1+ land or
-	// token entering via an effect path read as owner-0). Align it once
-	// at the single chokepoint every permanent passes — any LATER
-	// divergence is a real mutation and trips the OwnerImmutability
-	// invariant.
-	if perm.Owner != perm.Card.Owner {
-		perm.Owner = perm.Card.Owner
-	}
 	// #1305 — a transforming double-faced card enters front face up with
 	// both face ASTs seeded, so TransformPermanent can turn it over.
 	InitTransformFaces(perm)

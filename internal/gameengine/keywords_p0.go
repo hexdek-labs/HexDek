@@ -142,7 +142,7 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 		}
 	} else {
 		// Use the shared draw pipeline so cycling can feed draw triggers.
-		DrawN(gs, seatIdx, 1, &Permanent{Card: card, Controller: seatIdx})
+		DrawN(gs, seatIdx, 1, &Permanent{Card: card, Owner: card.Owner, Controller: seatIdx})
 	}
 
 	// Fire "when you cycle" triggers on permanents.

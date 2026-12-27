@@ -173,7 +173,7 @@ func hasLegalCastTarget(gs *GameState, seatIdx int, card *Card, f gameast.Filter
 		"pronoun", "pronoun_it":
 		return true
 	}
-	src := &Permanent{Card: card, Controller: seatIdx, Flags: map[string]int{}}
+	src := &Permanent{Card: card, Owner: card.Owner, Controller: seatIdx, Flags: map[string]int{}}
 	if card != nil {
 		src.Owner = card.Owner
 	}

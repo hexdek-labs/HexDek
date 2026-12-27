@@ -4361,7 +4361,7 @@ func payPermanentWard(gs *GameState, item *StackItem, perm *Permanent) {
 	} else if printed, ok := printedWardCost(perm); ok {
 		// The cost printed on the keyword (ward_printed_cost.go).
 		if printed.Type != WardCostMana {
-			tmp := &Permanent{Card: perm.Card, Controller: perm.Controller}
+			tmp := &Permanent{Card: perm.Card, Owner: perm.Card.Owner, Controller: perm.Controller}
 			SetWardCost(nil, tmp, printed)
 			tryPayAltWardCost(gs, item, tmp)
 			delete(wardCostFilters, tmp)
@@ -4397,7 +4397,7 @@ func paySeatScopeWard(gs *GameState, item *StackItem, target *Permanent, entry S
 	// on a dummy permanent so tryPayAltWardCost can read the existing
 	// Flags-based ward kind. Cleaner than threading WardCost through
 	// the legacy alt-payment signature.
-	tmp := &Permanent{Card: target.Card, Controller: target.Controller}
+	tmp := &Permanent{Card: target.Card, Owner: target.Card.Owner, Controller: target.Controller}
 	SetWardCost(nil, tmp, cost)
 	tryPayAltWardCost(gs, item, tmp)
 }

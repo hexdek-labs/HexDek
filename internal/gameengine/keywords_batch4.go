@@ -165,6 +165,7 @@ func CreateOffspringToken(gs *GameState, parent *Permanent) {
 		}
 		p := &Permanent{
 			Card:                   card,
+			Owner:                  card.Owner,
 			Controller:             controller,
 			SummoningSick:          true,
 			Timestamp:              gs.NextTimestamp(),

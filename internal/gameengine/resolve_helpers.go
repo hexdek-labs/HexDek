@@ -578,6 +578,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				} else {
 					p := &Permanent{
 						Card:          card,
+						Owner:         card.Owner,
 						Controller:    seat,
 						Tapped:        false,
 						SummoningSick: true,
@@ -2302,6 +2303,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 					} else {
 						p := &Permanent{
 							Card:          card,
+							Owner:         card.Owner,
 							Controller:    seat,
 							Tapped:        false,
 							SummoningSick: true,
