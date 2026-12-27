@@ -2538,6 +2538,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		}
 		if iitBody != "" {
 			iitResolved = resolveResidualByText(gs, src, iitBody)
+			// "If they do, you create a Lander token" (Divert Disaster):
+			// the residual grammar reads the imperative without the
+			// "you" subject. One retry, no recursion.
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(iitBody), "you "); !iitResolved && ok && rest != "" {
+				iitResolved = resolveResidualByText(gs, src, rest)
+			}
 		}
 		// If the body didn't match residual patterns, try dispatching
 		// any typed Effect args that the loader may have attached.
@@ -5534,6 +5540,9 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	}
 	if resolveItsControllerTokensResidual(gs, src, raw) {
 		return true
+	}
+	if resolveTapAllLandsResidual(gs, src, raw) {
+		return true // Power Sink (counter_unless_riders.go)
 	}
 	if resolveTargetOpponentCreatesResidual(gs, src, raw) {
 		return true

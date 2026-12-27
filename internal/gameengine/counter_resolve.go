@@ -85,6 +85,10 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 		return false
 	}
 
+	// "that spell's controller" / "if they do" riders read these
+	// (counter_unless_riders.go).
+	chainRecordCounterTarget(gs, target.Controller)
+
 	// --- 2. Check "can't be countered" ---
 	if spellCannotBeCountered(target) {
 		gs.LogEvent(Event{
@@ -114,6 +118,7 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 					"target_card": stackItemName(target),
 				},
 			})
+			chainRecordUnlessPaid(gs, true)
 			return false
 		}
 	} else if cs.Unless != nil && cs.Unless.Mana != nil {
@@ -138,6 +143,7 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 					"target_card": stackItemName(target),
 				},
 			})
+			chainRecordUnlessPaid(gs, true)
 			return false
 		}
 		if unlessCost > 0 && tryPayUnlessCost(gs, target.Controller, unlessCost) {
@@ -151,11 +157,15 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 					"target_card": stackItemName(target),
 				},
 			})
+			chainRecordUnlessPaid(gs, true)
 			return false
 		}
 	}
 
 	// --- 4. Counter the spell ---
+	if unlessN >= 0 || (cs.Unless != nil && cs.Unless.Mana != nil) {
+		chainRecordUnlessPaid(gs, false)
+	}
 	target.Countered = true
 	chainRecordCountered(gs, target.Controller)
 	// "If that spell is countered this way, exile it instead of putting

@@ -99,6 +99,11 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 	if len(args) == 0 {
 		return false, false
 	}
+	// "If they do, ..." / "If that player doesn't, ..." after a
+	// counter-unless (counter_unless_riders.go).
+	if allow, decided, matched := unlessResponseTailAllows(gs, src, args[0]); matched {
+		return allow, decided
+	}
 	// #1260 — "if {G} was spent to cast this spell, ..."
 	if need, ok := spentColorsTailCondition(args[0]); ok {
 		return spentColorsAllow(gs, src, need)

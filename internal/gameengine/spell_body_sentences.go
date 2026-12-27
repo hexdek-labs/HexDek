@@ -180,6 +180,9 @@ func spellTailEvaluable(cond interface{}) bool {
 	if _, ok := spentColorsTailCondition(cond); ok {
 		return true // #1260
 	}
+	if isPrevActionResponseTail(cond) {
+		return true // "if they do" after a counter-unless (counter_unless_riders.go)
+	}
 	if _, ok := controlsTypeTailCondition(cond); ok {
 		return true // Unlicensed Disintegration (tape r10 g905)
 	}

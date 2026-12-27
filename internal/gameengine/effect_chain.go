@@ -38,6 +38,13 @@ type effectChain struct {
 	// resolution countered ("Its controller creates two Treasure tokens"),
 	// 0 when nothing was countered.
 	counteredSeat int
+	// counterTargetSeat is seat+1 of the controller of the spell a
+	// counterspell in this resolution targeted, countered or not ("deals X
+	// damage to that spell's controller"); unlessPaid is 1 when that
+	// controller paid the "unless" cost, 2 when they didn't, 0 when there
+	// was no unless cost (counter_unless_riders.go).
+	counterTargetSeat int
+	unlessPaid        int
 	// createdTokens are the tokens the most recent create-token effect
 	// of this resolution made ("… Sacrifice it at the beginning of the
 	// next end step"; delayed_rider.go).

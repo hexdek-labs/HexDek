@@ -1115,7 +1115,12 @@ func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 	if boundThatPlayerGone(gs, e.Target) {
 		return
 	}
-	targets := PickTargetHarmful(gs, src, e.Target)
+	var targets []Target
+	if t, ok := thatSpellsControllerTarget(gs, e); ok {
+		targets = []Target{t} // Mindswipe (counter_unless_riders.go)
+	} else {
+		targets = PickTargetHarmful(gs, src, e.Target)
+	}
 	// A REQUIRED "target X" damage effect with no legal target fizzles at the
 	// §608.2b resolution gate (stack.go ResolveStackTop) before reaching here,
 	// so it never manufactures a target. Untargeted damage shapes that found
