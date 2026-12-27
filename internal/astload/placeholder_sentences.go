@@ -35,6 +35,8 @@ import (
 //
 // Lines that are not sentences of the spell's effect:
 //   - "Buyback {N}" becomes the buyback keyword the engine already reads;
+// Whole-line groups: Tempting offer (placeholderTemptingOffer) and
+// friend-or-foe (placeholderFriendOrFoe).
 //   - "Splice onto Arcane {…}" is dropped (the engine has no splice; the
 //     card loses only an option it never had).
 
@@ -189,6 +191,10 @@ func postProcessPlaceholderSentences(card *gameast.CardAST, name, oracle, typeLi
 			continue
 		}
 		if ab := placeholderTemptingOffer(line); ab != nil {
+			out = append(out, ab)
+			continue
+		}
+		if ab := placeholderFriendOrFoe(line); ab != nil {
 			out = append(out, ab)
 			continue
 		}
@@ -443,4 +449,48 @@ func placeholderKeywordLine(line string, have map[string]bool) bool {
 		}
 	}
 	return true
+}
+
+// "For each player, choose friend or foe. Each friend <F>. Each foe <G>."
+// (Pir's Whim, Virtus's Maneuver). The caster chooses itself as a friend
+// and every opponent as a foe — a legal choice for each player and the
+// one that wins the exchange — so the line becomes "<F> for you; each
+// opponent <G>".
+var placeholderFriendOrFoeRE = regexp.MustCompile(`^for each player, choose friend or foe\. each friend ([^.]+)\. each foe ([^.]+)\.?$`)
+
+var placeholderFriendEffects = map[string]func() gameast.Effect{
+	"searches their library for a land card, puts it onto the battlefield tapped, then shuffles": func() gameast.Effect {
+		return &gameast.Tutor{Query: gameast.Filter{Base: "land_card", Quantifier: "one"}, Destination: "battlefield_tapped",
+			Count: *gameast.NumInt(1), ShuffleAfter: true}
+	},
+	"returns a creature card from their graveyard to their hand": func() gameast.Effect {
+		return &gameast.Recurse{Query: gameast.Filter{Base: "creature", Quantifier: "one"}, FromZone: "your_graveyard", Destination: "hand"}
+	},
+}
+
+var placeholderFoeEffects = map[string]func() gameast.Effect{
+	"sacrifices an artifact or enchantment of their choice": func() gameast.Effect {
+		return &gameast.Sacrifice{Query: gameast.Filter{Base: "artifact or enchantment", Quantifier: "one"}, Actor: "each_opponent"}
+	},
+	"sacrifices a creature of their choice": func() gameast.Effect {
+		return &gameast.Sacrifice{Query: gameast.Filter{Base: "creature", Quantifier: "one"}, Actor: "each_opponent"}
+	},
+}
+
+func placeholderFriendOrFoe(line string) gameast.Ability {
+	m := placeholderFriendOrFoeRE.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	friend, ok1 := placeholderFriendEffects[m[1]]
+	foe, ok2 := placeholderFoeEffects[m[2]]
+	if !ok1 || !ok2 {
+		return nil
+	}
+	return &gameast.Static{
+		Modification: &gameast.Modification{ModKind: "typed_spell_effect", Args: []interface{}{
+			&gameast.Sequence{Items: []gameast.Effect{friend(), foe()}},
+		}},
+		Raw: line,
+	}
 }
