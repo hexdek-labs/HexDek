@@ -4424,15 +4424,29 @@ func payManaWard(gs *GameState, item *StackItem, perm *Permanent, wardCost int) 
 	if casterSeat == nil {
 		return
 	}
+	// Untapped sources count: the floating pool is usually empty once the
+	// spell's own cost is paid (tape r23 #1792: Claim the Precious
+	// countered by ward {2} with three untapped Islands). Same lazy
+	// funding as "counter unless its controller pays" (#1913).
 	willPay := casterSeat.ManaPool >= wardCost
+	if !willPay {
+		est := AvailableResponseManaEstimate(gs, casterSeat)
+		willPay = est.Total() >= wardCost
+	}
 	if willPay && casterSeat.Hat != nil {
 		if wp, ok := casterSeat.Hat.(WardPayer); ok {
 			willPay = wp.ShouldPayWard(gs, item.Controller, item, perm, wardCost)
 		}
 	}
 	if willPay {
-		casterSeat.ManaPool -= wardCost
-		SyncManaAfterSpend(casterSeat)
+		if casterSeat.ManaPool >= wardCost {
+			casterSeat.ManaPool -= wardCost
+			SyncManaAfterSpend(casterSeat)
+		} else {
+			willPay = FundAndPayGenericCost(gs, casterSeat, wardCost, "ward", perm.Card.DisplayName())
+		}
+	}
+	if willPay {
 		gs.Legality.NoteManaSpend(item.Controller, wardCost) // aux payment, not spell cost
 		gs.LogEvent(Event{
 			Kind:   "ward_paid",
