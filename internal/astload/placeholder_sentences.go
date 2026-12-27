@@ -109,8 +109,10 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 	// "Create a token that's a copy of [another] target nonlegendary
 	// creature you control[, except it has haste]." / "Create five tokens
 	// that are copies of …" (Kiki-Jiki, Orthion, Cogwork Assembler).
+	// "…, except it's an artifact in addition to its other types" (Molten
+	// Duplication) adds the type to the copy (CR 707.9b).
 	{
-		re: regexp.MustCompile(`^create (a token that's a copy|two tokens that are copies|three tokens that are copies|four tokens that are copies|five tokens that are copies) of (another )?target (.+?)(, except it has haste)?$`),
+		re: regexp.MustCompile(`^create (a token that's a copy|two tokens that are copies|three tokens that are copies|four tokens that are copies|five tokens that are copies) of (another )?target (.+?)(, except it has haste|, except it's an artifact in addition to its other types)?$`),
 		build: func(m []string) []gameast.Effect {
 			f, ok := libraryTuckFilter(m[3])
 			if !ok {
@@ -122,8 +124,11 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 			n := map[string]int{"a token that's a copy": 1, "two tokens that are copies": 2, "three tokens that are copies": 3,
 				"four tokens that are copies": 4, "five tokens that are copies": 5}[m[1]]
 			ct := &gameast.CreateToken{Count: *gameast.NumInt(n), IsCopyOf: &f}
-			if m[4] != "" {
+			switch m[4] {
+			case ", except it has haste":
 				ct.Keywords = []string{"haste"}
+			case ", except it's an artifact in addition to its other types":
+				ct.Types = []string{"artifact"}
 			}
 			return []gameast.Effect{ct}
 		},

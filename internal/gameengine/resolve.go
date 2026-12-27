@@ -3636,6 +3636,14 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 		if card.InstanceID != "" {
 			mintEvent.MintedTokenIDs = append(mintEvent.MintedTokenIDs, card.InstanceID)
 		}
+		// "… except it's an artifact in addition to its other types"
+		// (Molten Duplication): the exception is part of the copy's
+		// copiable values (CR 707.9b).
+		for _, t := range e.Types {
+			if t = strings.ToLower(strings.TrimSpace(t)); t != "" && !cardHasTypeWord(card, t) {
+				card.Types = append(card.Types, t)
+			}
+		}
 		p := &Permanent{
 			Card:          card,
 			Owner:         card.Owner,
