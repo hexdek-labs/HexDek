@@ -1037,6 +1037,13 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		seat.Hand = append(seat.Hand, card)
 		return &CastError{Reason: "insufficient_mana"}
 	}
+	// Tape r18: a float whose lands were tapped for the wrong colours is
+	// re-tapped for this spell's pips (float_reroute.go).
+	if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace &&
+		len(pool.Restricted) == 0 && !CanSupplyColoredPips(pool, card) {
+		RerouteFloatFor(gs, seat, card.ManaCostString)
+		pool = EnsureTypedPool(seat)
+	}
 	if xColors := xSpendColors(card); chosenX > 0 && len(xColors) > 0 && len(altCostMeta) == 0 &&
 		card.ManaCostString != "" && !card.CastingBackFace {
 		// #1291: "Spend only black mana on X" (Drain Life).

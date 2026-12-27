@@ -526,6 +526,13 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	// CR 202.1a / 107.4a — every coloured pip needs mana of its colour.
 	// Hand casts gate on this in the castable list; the command zone had
 	// no gate, so a {G}{U}{R} commander was cast off Mountains.
+	// Tape r18 (Ragost, g1702): a float whose lands were tapped for the
+	// wrong colours is re-tapped for the commander's pips first
+	// (float_reroute.go).
+	if !CanSupplyColoredPips(p, cmdr) && len(p.Restricted) == 0 {
+		RerouteFloatFor(gs, seat, cmdr.ManaCostString)
+		p = EnsureTypedPool(seat)
+	}
 	if !CanSupplyColoredPips(p, cmdr) {
 		return &CastError{Reason: "insufficient_colored_mana"}
 	}

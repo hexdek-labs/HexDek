@@ -322,9 +322,16 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 		if seat.ManaPool < 1 {
 			return 0, false // can't pay the {1} activation cost
 		}
-		before := poolBuckets(EnsureTypedPool(seat))
-		seat.ManaPool -= 1
-		SyncManaAfterSpend(seat)
+		// Pay the {1} with the colour that costs the seat least (tape
+		// r18 g1706: Simic Signet ate Gimbal's only {R}).
+		pool := EnsureTypedPool(seat)
+		before := poolBuckets(pool)
+		if debitAbilityGenericPip(seat, pool, signetColors(p.Card)) == "" {
+			seat.ManaPool -= 1
+			SyncManaAfterSpend(seat)
+		} else {
+			seat.ManaPool = pool.Total()
+		}
 		paid := signetPaidBucket(before, poolBuckets(EnsureTypedPool(seat)))
 		p.Tapped = true
 		// Tape r13: "{1}, {T}: Add {U}{R}" added two mana of ANY colour.

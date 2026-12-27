@@ -155,7 +155,9 @@ func TapFilterLand(gs *GameState, seat *Seat, land *Permanent) bool {
 	have := filterFloating(p)
 	paid := ""
 	if len(f.costColors) == 0 {
-		paid = debitGenericPip(p, "")
+		// Pay the {1} with the colour that costs the seat least (tape
+		// r18 g1701: both of Coram's filters ate its {B}).
+		paid = debitAbilityGenericPip(seat, p, f.out)
 	} else {
 		// Spend the hybrid colour the hand needs least; fall back to Any.
 		best, bestSurplus := "", -1<<30

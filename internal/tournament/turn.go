@@ -1576,7 +1576,10 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 		// quantity question stays with the `cost > availableMana` check
 		// below, which uses the REDUCED total; pips are not reduced, so
 		// they are read off the printed cost. See CanSupplyColoredPips.
-		if canPlan == nil && !gameengine.CanSupplyColoredPips(seat.Mana, c) {
+		// Tape r18: counting lands the cast can re-tap for another
+		// colour (CastSpell reroutes the float, float_reroute.go).
+		if canPlan == nil && !gameengine.CanSupplyColoredPips(seat.Mana, c) &&
+			(len(seat.Mana.Restricted) != 0 || !gameengine.CanRerouteFloatFor(gs, seat, c.ManaCostString)) {
 			continue
 		}
 		// CR 601.2f: a printed additional cost (sacrifice / discard / life)
