@@ -261,17 +261,37 @@ func ApplyCumulativeUpkeep(gs *GameState, perm *Permanent) {
 		ageCounters = perm.Counters["age"]
 	}
 
-	costPerCounter := 1
-	if perm.Flags != nil {
-		if v, ok := perm.Flags["cumulative_upkeep_cost"]; ok && v > 0 {
-			costPerCounter = v
+	// The printed cost (cumulative_upkeep_cost.go); the legacy flag is a
+	// generic {N} per age counter for cards without a parsed cost.
+	spec, hasSpec := cumulativeUpkeepCostOf(perm.Card)
+	if !hasSpec {
+		costPerCounter := 1
+		if perm.Flags != nil {
+			if v, ok := perm.Flags["cumulative_upkeep_cost"]; ok && v > 0 {
+				costPerCounter = v
+			}
 		}
+		spec = cumulativeUpkeepCost{mana: "{" + itoaBatch(costPerCounter) + "}"}
 	}
-	totalCost := ageCounters * costPerCounter
+	totalCost := 0
+	paid := false
+	if spec.life > 0 {
+		// Life can be paid only if the life total is at least the amount
+		// (CR 119.4); the payer never pays itself to 0 life.
+		totalCost = ageCounters * spec.life
+		if seat.Life > totalCost {
+			LoseLife(gs, seatIdx, totalCost, perm.Card.DisplayName())
+			paid = true
+		}
+	} else {
+		cost := strings.Repeat(spec.mana, ageCounters)
+		totalCost = cmcFromManaCostString(cost)
+		// Untapped sources pay too: the pool is empty in the upkeep
+		// (fund_generic_cost.go).
+		paid = FundAndPayManaCost(gs, seat, cost, "cumulative_upkeep", perm.Card.DisplayName())
+	}
 
-	// Untapped sources pay too: the pool is empty in the upkeep
-	// (fund_generic_cost.go).
-	if FundAndPayGenericCost(gs, seat, totalCost, "cumulative_upkeep", perm.Card.DisplayName()) {
+	if paid {
 		gs.LogEvent(Event{
 			Kind:   "cumulative_upkeep_paid",
 			Seat:   seatIdx,

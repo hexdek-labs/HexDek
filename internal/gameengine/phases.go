@@ -209,7 +209,7 @@ func FirePhaseTriggers(gs *GameState, phase, step string) {
 				if p == nil || p.Flags == nil {
 					continue
 				}
-				if p.Flags["cumulative_upkeep_cost"] <= 0 {
+				if !hasCumulativeUpkeep(p) {
 					continue
 				}
 				// Defensive: skip if the permanent has already left the
