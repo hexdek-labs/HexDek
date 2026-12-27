@@ -1513,6 +1513,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// base for the caster, each accepting opponent, and the caster again
 	// per accepting opponent (keywords_tempting_offer.go). Each opponent
 	// decides by DefaultTemptingOfferAccept (tempting_offer_accept.go).
+	// Friend-or-foe "each foe" choices (each_opponent_choices.go).
+	case "each_opponent_taps_all_but_one":
+		resolveEachOpponentTapsAllButOne(gs, src)
+	case "each_opponent_returns_own_creature":
+		resolveEachOpponentReturnsOwnCreature(gs, src)
+
 	case "tempting_offer":
 		if base, ok := modArgEffect(e.Args, 0); ok {
 			ResolveTemptingOffer(gs, controllerSeat(src), base, DefaultTemptingOfferAccept(gs, base))

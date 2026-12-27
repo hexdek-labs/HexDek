@@ -3568,6 +3568,12 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 				if filterHasExtra(*e.IsCopyOf, "token") && !p.IsToken() {
 					continue
 				}
+				// "a copy of a creature they control" (Zndrsplt's
+				// Judgment): the fallback honours the filter's type and
+				// controller too; with no match it copies nothing.
+				if plainCopyBase(e.IsCopyOf.Base) && (!matchesPermanentIn(gs, *e.IsCopyOf, p) || !matchesControl(*e.IsCopyOf, p.Controller, controller)) {
+					continue
+				}
 				copySource = p
 				break
 			}

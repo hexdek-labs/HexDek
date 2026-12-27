@@ -510,6 +510,15 @@ var placeholderFriendEffects = map[string]func() gameast.Effect{
 	"returns a creature card from their graveyard to their hand": func() gameast.Effect {
 		return &gameast.Recurse{Query: gameast.Filter{Base: "creature", Quantifier: "one"}, FromZone: "your_graveyard", Destination: "hand"}
 	},
+	// Regna's Sanction.
+	"puts a +1/+1 counter on each creature they control": func() gameast.Effect {
+		return &gameast.CounterMod{Op: "put", Count: *gameast.NumInt(1), CounterKind: "+1/+1",
+			Target: gameast.Filter{Base: "creature", Quantifier: "each", YouControl: true}}
+	},
+	// Zndrsplt's Judgment.
+	"creates a token that's a copy of a creature they control": func() gameast.Effect {
+		return &gameast.CreateToken{Count: *gameast.NumInt(1), IsCopyOf: &gameast.Filter{Base: "creature", Quantifier: "one", YouControl: true}}
+	},
 }
 
 var placeholderFoeEffects = map[string]func() gameast.Effect{
@@ -518,6 +527,14 @@ var placeholderFoeEffects = map[string]func() gameast.Effect{
 	},
 	"sacrifices a creature of their choice": func() gameast.Effect {
 		return &gameast.Sacrifice{Query: gameast.Filter{Base: "creature", Quantifier: "one"}, Actor: "each_opponent"}
+	},
+	// Regna's Sanction / Zndrsplt's Judgment: each opponent chooses
+	// among its own creatures (engine each_opponent_choices.go).
+	"chooses one untapped creature they control, then taps the rest": func() gameast.Effect {
+		return &gameast.ModificationEffect{ModKind: "each_opponent_taps_all_but_one"}
+	},
+	"returns a creature they control to its owner's hand": func() gameast.Effect {
+		return &gameast.ModificationEffect{ModKind: "each_opponent_returns_own_creature"}
 	},
 }
 
