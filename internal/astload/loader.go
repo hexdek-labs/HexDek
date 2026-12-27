@@ -85,6 +85,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessLibraryTuckTarget(card)
 	postProcessTargetController(card)
 	postProcessMassPlayerScope(card)
+	postProcessGainControlAllThatPlayer(card)
 	postProcessUntargetedBounce(card)
 	postProcessTokenTapped(card)
 	postProcessTokenKeywordList(card)
