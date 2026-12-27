@@ -43,5 +43,5 @@ func matchesMassPermanent(gs *GameState, f gameast.Filter, p *Permanent) bool {
 	if sub, ok := nonSubtypeMassFilter(f); ok {
 		return IsCreatureWithoutSubtype(gs, p, sub)
 	}
-	return matchesPermanent(f, p)
+	return matchesPermanentIn(gs, f, p)
 }

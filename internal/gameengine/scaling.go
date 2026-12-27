@@ -385,7 +385,7 @@ func countMatchingPermanents(gs *GameState, seatIdx int, f *gameast.Filter) int 
 		if p == nil {
 			continue
 		}
-		if matchesPermanent(*f, p) {
+		if matchesPermanentIn(gs, *f, p) {
 			count++
 		}
 	}

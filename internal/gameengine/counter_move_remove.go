@@ -32,7 +32,7 @@ func preferCounterHolder(gs *GameState, src *Permanent, f gameast.Filter, kind s
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if p == nil || p.Counters == nil || p.Counters[kind] <= 0 || !matchesPermanent(f, p) || !matchesControl(f, i, seat) {
+			if p == nil || p.Counters == nil || p.Counters[kind] <= 0 || !matchesPermanentIn(gs, f, p) || !matchesControl(f, i, seat) {
 				continue
 			}
 			mine := p.Controller == seat
@@ -63,7 +63,7 @@ func moveFromSelfTargets(gs *GameState, src *Permanent, f gameast.Filter, target
 	}
 	if seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil {
 		for _, p := range gs.Seats[seat].Battlefield {
-			if p != nil && p != src && matchesPermanent(f, p) {
+			if p != nil && p != src && matchesPermanentIn(gs, f, p) {
 				return []Target{{Kind: TargetKindPermanent, Permanent: p, Seat: seat}}
 			}
 		}

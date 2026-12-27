@@ -633,7 +633,7 @@ func checkLegalityTargets(gs *GameState, obs *LegalityObservation) []LegalityVio
 			if t.Kind != TargetKindPermanent || t.Permanent == nil {
 				continue
 			}
-			if !matchesPermanent(filter, t.Permanent) {
+			if !matchesPermanentIn(gs, filter, t.Permanent) {
 				name := "<unknown>"
 				if t.Permanent.Card != nil {
 					name = t.Permanent.Card.DisplayName()

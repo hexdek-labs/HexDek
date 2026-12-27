@@ -174,7 +174,7 @@ func resolveSpreeSpell(gs *GameState, item *StackItem) bool {
 		if p, ok := targets[i]; ok {
 			// The removal mode's announced target, if still legal.
 			f, _ := placeholderTargetFilter(text)
-			if p != nil && permanentOnBattlefield(gs, p) && matchesPermanent(f, p) {
+			if p != nil && permanentOnBattlefield(gs, p) && matchesPermanentIn(gs, f, p) {
 				switch {
 				case strings.HasPrefix(text, "destroy"):
 					done = DestroyPermanent(gs, p, src)

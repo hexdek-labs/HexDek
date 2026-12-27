@@ -498,7 +498,7 @@ func legalSinglePermanentTargets(gs *GameState, f gameast.Filter, srcSeat int, s
 			if excludeSrc && p == src {
 				continue
 			}
-			if !matchesPermanent(f, p) {
+			if !matchesPermanentIn(gs, f, p) {
 				continue
 			}
 			// §702.18 (shroud) / §702.11 (hexproof) / §702.11d (hexproof
@@ -599,7 +599,7 @@ func consumeAnnouncedTargets(gs *GameState, srcSeat int, src *Permanent, f gamea
 				continue
 			}
 			if !anyT {
-				if !matchesControl(f, p.Controller, srcSeat) || !matchesPermanent(f, p) {
+				if !matchesControl(f, p.Controller, srcSeat) || !matchesPermanentIn(gs, f, p) {
 					continue
 				}
 			}
@@ -682,7 +682,7 @@ func pickNPermanentTargets(gs *GameState, f gameast.Filter, srcSeat int, src *Pe
 			if harmful && allowFewer && i == srcSeat && !f.YouControl {
 				continue
 			}
-			if !matchesPermanent(f, p) {
+			if !matchesPermanentIn(gs, f, p) {
 				continue
 			}
 			if f.Targeted && !CanBeTargetedByCombat(gs, p, srcSeat, srcCard) {
@@ -831,7 +831,7 @@ func normalizeBase(base string) string {
 // This is the universal permanent-side filter matcher used by PickTarget for
 // Destroy, Exile, Bounce, Tap, Untap, GainControl, Sacrifice, and other
 // battlefield operations.
-func matchesPermanent(f gameast.Filter, p *Permanent) bool {
+func matchesPermanentBase(f gameast.Filter, p *Permanent) bool {
 	// CR §702.26a — a phased-out permanent is treated as though it does not
 	// exist. It can't be targeted, isn't affected by spells/abilities, and
 	// isn't counted by "for each" / "each" effects. matchesPermanent is the

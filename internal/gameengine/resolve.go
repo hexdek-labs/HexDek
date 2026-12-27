@@ -2942,7 +2942,7 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		// that seat's hat). Build the candidate pool, then delegate the choice.
 		var candidates []*Permanent
 		for _, p := range gs.Seats[seat].Battlefield {
-			if matchesPermanent(e.Query, p) {
+			if matchesPermanentIn(gs, e.Query, p) {
 				candidates = append(candidates, p)
 			}
 		}

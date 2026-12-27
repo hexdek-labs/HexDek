@@ -1284,7 +1284,7 @@ func isTargetStillLegal(gs *GameState, item *StackItem, t Target) bool {
 			// still passes and only a genuinely-changed one fizzles. Non-curated
 			// effects (ok==false) keep the prior behavior (no filter re-check).
 			if filter, ok := requiredTargetFilter(item); ok {
-				if !matchesPermanent(filter, t.Permanent) {
+				if !matchesPermanentIn(gs, filter, t.Permanent) {
 					return false
 				}
 				if !matchesControl(filter, t.Permanent.Controller, item.Controller) {
