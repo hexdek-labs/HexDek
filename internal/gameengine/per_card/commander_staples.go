@@ -74,13 +74,17 @@ func solRingActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 
 // ---------------------------------------------------------------------------
 // Mana Vault — {T}: Add {C}{C}{C}.
-// At the beginning of your upkeep, if Mana Vault is tapped, it deals
-// 1 damage to you. Does not untap during your untap step. {4}: Untap.
+// Oracle: "This artifact doesn't untap during your untap step. At the
+// beginning of your upkeep, you may pay {4}. If you do, untap this
+// artifact. At the beginning of your draw step, if this artifact is
+// tapped, it deals 1 damage to you."
 // ---------------------------------------------------------------------------
 
 func registerManaVault(r *Registry) {
 	r.OnActivated("Mana Vault", manaVaultActivate)
-	r.OnTrigger("Mana Vault", "upkeep_controller", manaVaultUpkeep)
+	// The damage is at the beginning of the DRAW step (tape r19 g1805:
+	// it was dealt in the upkeep, before the {4} untap could avoid it).
+	r.OnTrigger("Mana Vault", "draw_step", manaVaultDrawStepDamage)
 }
 
 func manaVaultActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
@@ -132,8 +136,8 @@ func manaVaultActivate(gs *gameengine.GameState, src *gameengine.Permanent, abil
 	}
 }
 
-func manaVaultUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "mana_vault_upkeep"
+func manaVaultDrawStepDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
+	const slug = "mana_vault_draw_step"
 	if gs == nil || perm == nil {
 		return
 	}
