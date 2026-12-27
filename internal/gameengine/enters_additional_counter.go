@@ -14,7 +14,7 @@ import (
 // type enters with an additional +1/+1 counter on it" (Metallic Mimic).
 //
 // These are replacement effects that modify how another permanent enters
-// (CR 614.1c, 614.12). No engine path read them: the exporter writes them
+// (CR 614.12). No engine path read them: the exporter writes them
 // as enters_additional_counter / each_other_qualified_rider / parsed_tail
 // statics that nothing handles, so the creature entered with no counter
 // (lane 30 probe). This applies them as the permanent enters, next to the
@@ -123,7 +123,7 @@ func ApplyOthersEntersWithAdditionalCounters(gs *GameState, ent *Permanent) {
 				Details: map[string]interface{}{
 					"entering":     ent.Card.DisplayName(),
 					"counter_kind": "+1/+1",
-					"rule":         "614.1c",
+					"rule":         "614.12",
 				},
 			})
 		}
