@@ -38,6 +38,16 @@ Draft atom list (to be cross-checked against the existing effect kinds in T0.1; 
 
 Each atom gets: one resolver, a parameter schema (who, what, from-zone, to-zone, amount, duration), the CR section it implements, and a table-driven test.
 
+### Continuous-effect parts (statics: anthems, lords, control change), added after maintainer review
+
+Atoms are single actions. Statics are different: they are continuous effects that apply in a CR layer for a duration. They are parts too, each with a layer, a subject filter and a duration:
+- Gain control (layer 2; until end of turn, while a source stays, or permanent). Atom `gain_control` starts it; the continuous effect is the part that keeps it applied and ends it.
+- Anthems and P/T changes (layer 7): "creatures you control get +N/+N", set base P/T, counters-based.
+- Lords and keyword grants (layer 6): "<qualified> creatures you control have <keyword>", including granted quoted abilities.
+- Type, subtype, colour and ability-removal effects (layers 4, 5, 6): changeling, "is a Swamp in addition", "loses all abilities".
+- Cost modifiers, restrictions ("can't attack", "can't be blocked"), and replacement/prevention effects (own part family, CR 614/615).
+Each gets one implementation, a parameter schema (subject filter, layer, duration, source-dependence) and a table-driven test, plus the dependency-order behavior (CR 613.8) tested once centrally.
+
 ### Phase 0: agree the vocabulary (1 PR, docs only)
 - T0.1 Define "part": a trigger event, a cost, an effect kind, a target filter shape, a duration, a replacement, a static modification. List the existing kinds (the `Modification` kinds, effect node types, trigger events) as the first draft of the library index.
 - T0.2 Decide where the index lives (proposal: `docs/ability-library.md`, generated from code by a tool, never hand-edited).
