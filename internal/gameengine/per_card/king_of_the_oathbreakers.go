@@ -29,7 +29,11 @@ func init() {
 const kingOathbreakersName = "King of the Oathbreakers"
 
 func registerKingOfTheOathbreakers(r *Registry) {
-	r.OnTrigger(kingOathbreakersName, "permanent_targeted_by_spell", kingOathbreakersTargeted)
+	// The watched-permanent check is the trigger condition: a spell
+	// targeting anything else does not trigger it at all (tape r13 g1202,
+	// r14 g1302: it went on the stack for an opponent's Bracers, Queen
+	// Marchesa and Lyse Hext and resolved doing nothing).
+	r.OnTriggerIf(kingOathbreakersName, "permanent_targeted_by_spell", kingOathbreakersTargeted, kingOathbreakersTargetedTriggers)
 	r.OnTrigger(kingOathbreakersName, "permanent_phased_in", kingOathbreakersPhasedIn)
 }
 
@@ -51,6 +55,14 @@ func kingOathbreakersWatches(king, p *gameengine.Permanent) bool {
 		}
 	}
 	return gameengine.CardIsCreatureType(p.Card, "spirit")
+}
+
+func kingOathbreakersTargetedTriggers(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if ctx == nil {
+		return false
+	}
+	target, _ := ctx["perm"].(*gameengine.Permanent)
+	return kingOathbreakersWatches(perm, target) && !target.PhasedOut
 }
 
 func kingOathbreakersTargeted(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
