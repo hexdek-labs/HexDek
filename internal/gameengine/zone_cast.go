@@ -302,6 +302,13 @@ func CastFromZone(
 			return nil, err
 		}
 	}
+	// A spell with a required target can't be cast from exile or a
+	// graveyard either when nothing is a legal target (CR 601.2c, as in
+	// CastSpell): Emerge Unscathed was rebound-cast with no creature to
+	// target (tape r17 g1602 #68).
+	if len(targets) == 0 && !HasOverload(card) && !requiredCastTargetsExist(gs, seatIdx, card, eff) {
+		return nil, &CastError{Reason: "no_legal_target"}
+	}
 
 	// Wave 3b: Drannith Magistrate — opponents can't cast spells from
 	// anywhere other than their hands. This applies to ALL non-hand zone

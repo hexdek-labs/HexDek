@@ -30,9 +30,16 @@ func modificationSpellTargetFilter(card *Card) (gameast.Filter, bool) {
 			continue
 		}
 		if st.Modification.ModKind != "typed_spell_effect" && st.Modification.ModKind != "spell_effect" {
-			continue
-		}
-		if _, ok := st.Modification.Args[0].(*gameast.Modification); !ok {
+			// A spell body exported straight as a kind with string args
+			// ("Target creature you control gains protection from the
+			// color of your choice": Emerge Unscathed's
+			// protection_from_scope) is read the same way when its
+			// sentence starts with its target. It was cast, and
+			// rebound-cast, with no creature (tapes r16 g1502, r17 g1602).
+			if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(st.Raw)), "target ") || modArgsHaveEffect(st.Modification.Args) {
+				continue
+			}
+		} else if _, ok := st.Modification.Args[0].(*gameast.Modification); !ok {
 			return gameast.Filter{}, false // the body is a typed effect: the normal gate reads it
 		}
 		// "target artifact or creature's owner" (Lost in Space) is refused
@@ -40,6 +47,17 @@ func modificationSpellTargetFilter(card *Card) (gameast.Filter, bool) {
 		return leadingTargetFilter(st.Raw)
 	}
 	return gameast.Filter{}, false
+}
+
+// modArgsHaveEffect: some arg is a typed effect (the normal gate reads
+// those).
+func modArgsHaveEffect(args []interface{}) bool {
+	for _, a := range args {
+		if _, ok := a.(gameast.Effect); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // kickedInsteadAffordable: card has "if this spell was kicked, ...
