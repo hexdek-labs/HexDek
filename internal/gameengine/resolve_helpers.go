@@ -2403,6 +2403,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(raw), "to one or more players, "); ok {
 			raw = rest
 		}
+		// "<trigger remnant>, you may pay {B}. If you do, ..." —
+		// untyped_optional_cost.go pays and reports to the gate.
+		if resolveUntypedOptionalCost(gs, src, raw) {
+			return
+		}
 		if !resolveResidualByText(gs, src, raw) {
 			gs.LogEvent(Event{
 				Kind:   "untyped_effect",

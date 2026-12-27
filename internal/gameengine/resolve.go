@@ -275,10 +275,19 @@ func resolveSequence(gs *GameState, src *Permanent, e *gameast.Sequence) {
 		}()
 	}
 	for _, item := range foldTutorPutDestination(e.Items) {
+		// "If you do, X and Y": the exporter emits the gate around X and
+		// Y as the next sibling (Kalastria Highborn: "target player loses
+		// 2 life and you gain 2 life"). Every corpus did_prior_action gate
+		// with trailing siblings is the last sentence of its ability, so
+		// a closed gate closes the rest of the Sequence too.
+		gateClosed := gs != nil && isDidPriorActionGate(item) && priorActionOutcome(gs) != PriorActionSucceeded
 		if gs != nil {
 			gs.Flags[flagEffectOutcome] = int(PriorActionUnknown)
 		}
 		ResolveEffect(gs, src, item)
+		if gateClosed {
+			break
+		}
 		if gs != nil {
 			// Only the NAMED set may report. Anything else publishes
 			// Unknown, so an incidental report from deep inside an

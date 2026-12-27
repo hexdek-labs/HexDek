@@ -167,7 +167,18 @@ func priorActionReportingKind(item gameast.Effect) bool {
 		//   return_effect -> ResolveEffect(&gameast.Bounce{})
 		// Both are 1 corpus node each. Every other Modification kind is
 		// excluded — see the census for why each one is unreportable.
+		if untypedOptionalCostReports(e) {
+			// "<trigger remnant>, you may pay <cost>" (untyped_optional_cost.go).
+			return true
+		}
 		return e.ModKind == "exile_effect" || e.ModKind == "return_effect"
 	}
 	return false
+}
+
+// isDidPriorActionGate reports whether a Sequence item is an "if you do"
+// gate (a Conditional on did_prior_action).
+func isDidPriorActionGate(item gameast.Effect) bool {
+	c, ok := item.(*gameast.Conditional)
+	return ok && c != nil && c.Condition != nil && c.Condition.Kind == "did_prior_action"
 }
