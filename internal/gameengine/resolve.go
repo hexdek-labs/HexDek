@@ -4343,6 +4343,9 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 		return
 	}
 	seat := src.Controller
+	// "with mana value X or less" (Rally the Ancestors): bound the filter
+	// by this resolution's X (reanimate_those.go).
+	e = reanimateBindManaValueX(gs, src, e)
 	// How many cards: "all <X> cards" returns every match, "up to N /
 	// up to X target <X> cards" returns up to N (Rot Hulk's X is the
 	// number of opponents, Marshal's Anthem's the times it was kicked).
@@ -4450,6 +4453,7 @@ func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.R
 		return false
 	}
 	reanimateGrantModifications(gs, seat, c, e)
+	chainRecordReturned(gs, seat, c)
 	return true
 }
 

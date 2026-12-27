@@ -172,13 +172,79 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 			return []gameast.Effect{act, placeholderMarker{}}
 		},
 	},
+	// "Return each creature card with mana value X or less from your
+	// graveyard to the battlefield." (Rally the Ancestors) — every match;
+	// the X bound is read at resolution (mana_value<=x).
+	{
+		re: regexp.MustCompile(`^return each creature card with mana value x or less from your graveyard to the battlefield$`),
+		build: func(m []string) []gameast.Effect {
+			return []gameast.Effect{&gameast.Reanimate{
+				Query:    gameast.Filter{Base: "creature", Quantifier: "all", Extra: []string{ManaValueAtMostX}},
+				FromZone: "your_graveyard", Destination: "battlefield", Controller: "you",
+			}}
+		},
+	},
+	// "Return X target creature cards from your graveyard to the
+	// battlefield." (Wake the Dead) — up to X, chosen at resolution.
+	{
+		re: regexp.MustCompile(`^return x target creature cards from your graveyard to the battlefield$`),
+		build: func(m []string) []gameast.Effect {
+			return []gameast.Effect{&gameast.Reanimate{
+				Query:    gameast.Filter{Base: "creature", Quantifier: "n", Count: gameast.NumStr("x")},
+				FromZone: "your_graveyard", Destination: "battlefield", Controller: "you",
+			}}
+		},
+	},
+	// "Exile / Sacrifice those creatures at the beginning of your next
+	// upkeep / the next end step." — every creature the spell returned.
+	{
+		re: regexp.MustCompile(`^(exile|sacrifice) those creatures (at the beginning of (?:your next upkeep|the next end step))$`),
+		build: func(m []string) []gameast.Effect {
+			those := gameast.Filter{Base: "that_thing", Quantifier: "all"}
+			var act gameast.Effect = &gameast.Exile{Target: those}
+			if m[1] == "sacrifice" {
+				act = &gameast.Sacrifice{Query: those, Actor: "controller"}
+			}
+			return []gameast.Effect{act, placeholderMarker{at: m[2]}}
+		},
+	},
+	// "Exile <this spell>." — the spell exiles itself as it resolves.
+	{
+		re: regexp.MustCompile(`^exile ~$`),
+		build: func(m []string) []gameast.Effect {
+			return []gameast.Effect{&gameast.Exile{Target: gameast.Filter{Base: "self", Quantifier: "one"}}}
+		},
+	},
+	// "Cast this spell only during combat on an opponent's turn." (Wake
+	// the Dead) — read by CastTimingRestrictionOK.
+	{
+		re: regexp.MustCompile(`^cast this spell only during combat on an opponent's turn$`),
+		build: func(m []string) []gameast.Effect {
+			return []gameast.Effect{placeholderCastTiming{text: m[0]}}
+		},
+	},
 }
+
+// ManaValueAtMostX is the Extra marker for "with mana value X or less":
+// the engine bounds the filter by the spell's X at resolution.
+const ManaValueAtMostX = "mana_value<=x"
 
 // placeholderHaste / placeholderMarker are build-time stand-ins: the haste
 // rider is folded into the effect before it, the marker becomes the
 // delayed_trigger Static the exporter writes.
 type placeholderHaste struct{ gameast.UnknownEffect }
-type placeholderMarker struct{ gameast.UnknownEffect }
+type placeholderMarker struct {
+	gameast.UnknownEffect
+	// at is the marker text; "" means the next end step.
+	at string
+}
+
+// placeholderCastTiming is "Cast this spell only during …": the
+// cast_timing_restriction Static the exporter writes elsewhere.
+type placeholderCastTiming struct {
+	gameast.UnknownEffect
+	text string
+}
 type placeholderSkip struct{ gameast.UnknownEffect }
 type placeholderSorcery struct{ gameast.UnknownEffect }
 
@@ -333,9 +399,18 @@ func placeholderLine(line string) ([]gameast.Ability, bool) {
 					})
 				}
 			case placeholderMarker:
+				at := e.(placeholderMarker).at
+				if at == "" {
+					at = placeholderNextEndStep
+				}
 				out = append(out, &gameast.Static{
-					Modification: &gameast.Modification{ModKind: "delayed_trigger", Args: []interface{}{placeholderNextEndStep}},
-					Raw:          placeholderNextEndStep,
+					Modification: &gameast.Modification{ModKind: "delayed_trigger", Args: []interface{}{at}},
+					Raw:          at,
+				})
+			case placeholderCastTiming:
+				out = append(out, &gameast.Static{
+					Modification: &gameast.Modification{ModKind: "cast_timing_restriction", Args: []interface{}{e.(placeholderCastTiming).text}},
+					Raw:          s,
 				})
 			default:
 				out = append(out, &gameast.Static{

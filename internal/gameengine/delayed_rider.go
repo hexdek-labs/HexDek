@@ -138,6 +138,10 @@ func resolveDelayedRider(gs *GameState, src *Permanent, e *gameast.ModificationE
 		if src != nil && permanentOnBattlefield(gs, src) {
 			refs = []*Permanent{src}
 		}
+	} else if ch := currentChain(gs); ch != nil && f.Quantifier == "all" && len(ch.returned) > 0 {
+		// "Exile / Sacrifice those creatures": every creature the
+		// resolution returned (reanimate_those.go).
+		refs = append(refs, ch.returned...)
 	} else if ch := currentChain(gs); ch != nil && len(ch.createdTokens) > 0 {
 		refs = append(refs, ch.createdTokens...)
 	} else if p := chainReferentPermanent(gs); p != nil {

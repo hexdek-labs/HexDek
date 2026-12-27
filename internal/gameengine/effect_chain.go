@@ -49,6 +49,10 @@ type effectChain struct {
 	// of this resolution made ("… Sacrifice it at the beginning of the
 	// next end step"; delayed_rider.go).
 	createdTokens []*Permanent
+	// returned are the permanents this resolution's Reanimate put onto
+	// the battlefield ("Exile those creatures at the beginning of your
+	// next upkeep"; reanimate_those.go).
+	returned []*Permanent
 }
 
 // chainRecordCountered notes the controller of a spell this resolution
