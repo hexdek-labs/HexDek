@@ -2696,6 +2696,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	}
 	gs.Seats[seatIdx].Flags["damage_taken_this_turn"] = 1
 	gs.Seats[seatIdx].Turn.DamageReceived += amount
+	recordDealtDamageToPlayer(src, seatIdx) // dealt_damage_to_you.go
 	if keywordActive(gs, src, "lifelink") {
 		gainCombatLifelink(gs, src, amount)
 	}

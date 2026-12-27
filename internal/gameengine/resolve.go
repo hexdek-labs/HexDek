@@ -1319,6 +1319,7 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 			gs.Seats[t.Seat].Flags = map[string]int{}
 		}
 		gs.Seats[t.Seat].Flags["damage_taken_this_turn"] = 1
+		recordDealtDamageToPlayer(src, t.Seat) // dealt_damage_to_you.go
 		gs.Seats[t.Seat].Flags["lost_life_this_turn"] += modified
 		gs.Seats[t.Seat].Flags["life_lost_this_turn"] += modified
 		gs.LogEvent(Event{

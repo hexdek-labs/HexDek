@@ -129,6 +129,8 @@ func ResetTurnTallies(gs *GameState, activeSeat int) bool {
 	delete(gs.Flags, "creature_died_this_turn")
 	delete(gs.Flags, "permanents_to_graveyard_this_turn")
 	delete(gs.Flags, flagCombatPhasesThisTurn)
+	// "creature that dealt damage to you this turn" (dealt_damage_to_you.go).
+	clearDealtDamageToPlayerFlags(gs)
 
 	for i, s := range gs.Seats {
 		if s == nil {

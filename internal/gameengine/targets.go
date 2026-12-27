@@ -42,6 +42,9 @@ func PickTargetHarmful(gs *GameState, src *Permanent, f gameast.Filter) []Target
 
 func pickTargetIntent(gs *GameState, src *Permanent, f gameast.Filter, harmful bool) []Target {
 	f = narrowToDefendingPlayer(gs, src, f)
+	if src != nil {
+		f = bindDealtDamageToYou(f, src.Controller)
+	}
 	if ref := pronounReferent(gs, f); ref != nil {
 		return []Target{{Kind: TargetKindPermanent, Permanent: ref, Seat: ref.Controller}}
 	}
@@ -476,6 +479,7 @@ func pickPermanentTargetIntent(gs *GameState, f gameast.Filter, srcSeat int, src
 // announcement-time picker can hand the same legal set to hat.ChooseTarget
 // (§608.2a) that the engine policy pick operates on.
 func legalSinglePermanentTargets(gs *GameState, f gameast.Filter, srcSeat int, src *Permanent) []Target {
+	f = bindDealtDamageToYou(f, srcSeat)
 	nb := normalizeBase(f.Base)
 	excludeSrc := nb == "another" || nb == "other" || filterHasExtra(f, "another")
 	var srcCard *Card
@@ -837,6 +841,9 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 		return false
 	}
 	if p != nil && !controllerSeatAllowed(f, p) {
+		return false
+	}
+	if !dealtDamageToYouAllowed(f, p) {
 		return false
 	}
 	if p == nil || p.Card == nil {
