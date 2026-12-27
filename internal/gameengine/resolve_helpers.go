@@ -184,8 +184,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// AI knows to attack with it. Args carry the target filter hint.
 	// -----------------------------------------------------------------
 	case "goad":
-		targets := goadAllTargets(gs, src, e.Args)
-		if targets == nil {
+		targets, scoped := goadScopedTargets(gs, src, e.Args)
+		if !scoped {
+			targets = goadAllTargets(gs, src, e.Args)
+		}
+		if targets == nil && !scoped {
 			targets = pickTargetFromModArgs(gs, src, e.Args)
 		}
 		for _, t := range targets {
