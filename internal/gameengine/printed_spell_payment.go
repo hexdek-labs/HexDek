@@ -2,8 +2,36 @@ package gameengine
 
 // payPrintedSpellMana commits the payment only after every required pip
 // can be paid. Free and alternative costs use their own cast paths.
-func payPrintedSpellMana(seat *Seat, card *Card, cost int) bool {
+// Phyrexian pips are paid with mana of their colour or 2 life each (CR
+// 107.4f), never with other mana (phyrexian_activation.go).
+func payPrintedSpellMana(gs *GameState, seat *Seat, card *Card, cost int) bool {
 	pool := EnsureTypedPool(seat)
+	if mc := manaCostFromString(card.ManaCostString); manaCostHasPhyrexian(mc) {
+		payStr, lifePips, ok := planPhyrexianPips(seat, mc)
+		if !ok {
+			return false
+		}
+		payment, ok := printedManaPayment(*pool, payStr, cost-lifePips, spellTypeForPool(pool, card))
+		if !ok {
+			return false
+		}
+		*pool = payment
+		seat.ManaPool = pool.Total()
+		if lifePips > 0 && gs != nil {
+			LoseLife(gs, seat.Idx, 2*lifePips, card.DisplayName())
+			gs.LogEvent(Event{
+				Kind:   "pay_life",
+				Seat:   seat.Idx,
+				Amount: 2 * lifePips,
+				Source: card.DisplayName(),
+				Details: map[string]interface{}{
+					"reason": "phyrexian_mana",
+					"rule":   "107.4f",
+				},
+			})
+		}
+		return true
+	}
 	payment, ok := printedSpellPayment(*pool, card, cost)
 	if !ok {
 		return false

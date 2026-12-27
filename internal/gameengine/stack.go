@@ -1055,7 +1055,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		chosenX = paidX
 		cost = baseCost + chosenX
 	} else if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace {
-		if !payPrintedSpellMana(seat, card, cost) {
+		if !payPrintedSpellMana(gs, seat, card, cost) {
 			seat.Hand = append(seat.Hand, card)
 			return &CastError{Reason: "insufficient_colored_mana"}
 		}

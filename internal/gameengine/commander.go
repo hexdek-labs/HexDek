@@ -543,7 +543,7 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	spellType := "creature"
 	if cmdr.ManaCostString != "" && !cmdr.CastingBackFace {
 		before := *p
-		if !payPrintedSpellMana(seat, cmdr, totalCost) {
+		if !payPrintedSpellMana(gs, seat, cmdr, totalCost) {
 			return &CastError{Reason: "insufficient_colored_mana"}
 		}
 		gs.LogEvent(Event{

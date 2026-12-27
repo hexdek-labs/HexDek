@@ -38,7 +38,7 @@ func planPhyrexianPips(seat *Seat, m *gameast.ManaCost) (payStr string, lifePips
 		return "", 0, false
 	}
 	p := EnsureTypedPool(seat)
-	avail := map[string]int{"W": p.W, "U": p.U, "B": p.B, "R": p.R, "G": p.G}
+	avail := map[string]int{"W": p.W, "U": p.U, "B": p.B, "R": p.R, "G": p.G, "C": p.C}
 	anyLeft := p.Any
 	take := func(c string) bool {
 		if avail[c] > 0 {
@@ -64,14 +64,54 @@ func planPhyrexianPips(seat *Seat, m *gameast.ManaCost) (payStr string, lifePips
 			b.WriteString(s.Raw)
 			continue
 		}
-		if len(s.Color) == 1 && take(strings.ToUpper(s.Color[0])) {
-			b.WriteString("{" + strings.ToLower(s.Color[0]) + "}")
-			continue
+		paid := false
+		for _, c := range s.Color {
+			if take(strings.ToUpper(c)) {
+				b.WriteString("{" + strings.ToLower(c) + "}")
+				paid = true
+				break
+			}
 		}
-		lifePips++
+		if !paid {
+			lifePips++
+		}
 	}
 	if lifePips > 0 && seat.Life <= 2*lifePips {
 		return "", 0, false
 	}
 	return b.String(), lifePips, true
+}
+
+// manaCostFromString parses a printed mana cost ("{1}{B/P}{B/P}") into
+// symbols for planPhyrexianPips: a Phyrexian symbol carries its colours,
+// a single-colour symbol its colour, every other symbol only its text.
+func manaCostFromString(cost string) *gameast.ManaCost {
+	mc := &gameast.ManaCost{}
+	for {
+		start := strings.IndexByte(cost, '{')
+		if start < 0 {
+			break
+		}
+		end := strings.IndexByte(cost[start:], '}')
+		if end < 0 {
+			break
+		}
+		raw := cost[start : start+end+1]
+		cost = cost[start+end+1:]
+		sym := gameast.ManaSymbol{Raw: raw}
+		inner := strings.ToUpper(raw[1 : len(raw)-1])
+		parts := strings.Split(inner, "/")
+		if len(parts) > 1 && parts[len(parts)-1] == "P" {
+			sym.IsPhyrexian = true
+			for _, part := range parts[:len(parts)-1] {
+				if len(part) == 1 && strings.Contains("WUBRGC", part) {
+					sym.Color = append(sym.Color, strings.ToLower(part))
+				}
+			}
+		} else if len(inner) == 1 && strings.Contains("WUBRG", inner) {
+			sym.Color = []string{strings.ToLower(inner)}
+		}
+		mc.Symbols = append(mc.Symbols, sym)
+	}
+	return mc
 }
