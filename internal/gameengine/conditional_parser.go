@@ -142,10 +142,15 @@ var (
 	// reason: reYouControl matched "you control no X" first, so the
 	// negation never ran and the gate read false where it should read
 	// true.
-	reControlCount    = regexp.MustCompile(`^you control (\w+) or (more|fewer|less) (.+)$`)
-	reControlExactly  = regexp.MustCompile(`^you control exactly (\w+) (.+)$`)
-	reGraveyardCount  = regexp.MustCompile(`^there are (?:(\d+)|five|four|three|seven|ten) or more cards in your graveyard`)
-	reGraveyardGE     = regexp.MustCompile(`^(?:you have |there are )(?:(\d+)|five|four|three|seven|ten) or more (?:cards? )?(?:in (?:your )?graveyard|(?:creature|instant|sorcery|mana value) cards? in your graveyard|mana values? among cards in your graveyard)`)
+	reControlCount   = regexp.MustCompile(`^you control (\w+) or (more|fewer|less) (.+)$`)
+	reControlExactly = regexp.MustCompile(`^you control exactly (\w+) (.+)$`)
+	// reGraveyardGE: "there are / you have N or more [<type>] cards in
+	// your graveyard" and "N or more mana values among cards in your
+	// graveyard". The count is a digit or a number word; the qualifier
+	// narrows what is counted (graveyard_count_gate.go). The old pair of
+	// regexes matched the number words without capturing them, so
+	// "seven or more cards" parsed as ">= 0" and always held.
+	reGraveyardGE     = regexp.MustCompile(`^(?:you have |there are )(\d+|two|three|four|five|six|seven|eight|nine|ten) or more (cards?|(creature|instant|sorcery|land|artifact|enchantment|permanent|instant and/or sorcery) cards?|mana values? among cards) in (?:your )?graveyard`)
 	reLifeGE          = regexp.MustCompile(`^(?:you have|your life total is) (\d+) or more life`)
 	reLifeLE          = regexp.MustCompile(`^(?:you have|your life total is) (\d+) or less life`)
 	reLifeMoreThan    = regexp.MustCompile(`^you have at least (\d+) life more than your starting life total`)
@@ -266,13 +271,8 @@ func parseConditionText(cond string) *gameast.Condition {
 		return &gameast.Condition{Kind: "you_dont_control", Args: []interface{}{m[1]}}
 	}
 
-	if m := reGraveyardCount.FindStringSubmatch(cond); m != nil {
-		n, _ := strconv.Atoi(m[1])
-		return &gameast.Condition{Kind: "card_count_zone", Args: []interface{}{"graveyard", ">=", n}}
-	}
-	if m := reGraveyardGE.FindStringSubmatch(cond); m != nil {
-		n, _ := strconv.Atoi(m[1])
-		return &gameast.Condition{Kind: "card_count_zone", Args: []interface{}{"graveyard", ">=", n}}
+	if c := graveyardCountCondition(cond); c != nil {
+		return c
 	}
 
 	if m := reLifeGE.FindStringSubmatch(cond); m != nil {

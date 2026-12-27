@@ -590,6 +590,11 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		zone, _ := c.Args[0].(string)
 		op, _ := c.Args[1].(string)
 		n, _ := asInt(c.Args[2])
+		if len(c.Args) > 3 {
+			// A qualified count (graveyard_count_gate.go).
+			q, _ := c.Args[3].(string)
+			return compareInt(countQualifiedGraveyard(gs, src, q), op, n)
+		}
 		count := countCardsInZone(gs, src, zone, "you")
 		return compareInt(count, op, n)
 
