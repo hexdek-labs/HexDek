@@ -17,7 +17,7 @@ import (
 // Implementation: listen on "spell_cast" and gate on caster_seat ==
 // controller && SpellsCastThisTurn == 2.
 func registerKraumViolentCacophony(r *Registry) {
-	r.OnTrigger("Kraum, Violent Cacophony", "spell_cast", kraumViolentCacophonyTrigger)
+	r.OnTriggerIf("Kraum, Violent Cacophony", "spell_cast", kraumViolentCacophonyTrigger, nthSpellThisTurnTrigger(2, false, nil))
 }
 
 func kraumViolentCacophonyTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -30,9 +30,6 @@ func kraumViolentCacophonyTrigger(gs *gameengine.GameState, perm *gameengine.Per
 		return
 	}
 	if casterSeat < 0 || casterSeat >= len(gs.Seats) || gs.Seats[casterSeat] == nil {
-		return
-	}
-	if gs.Seats[casterSeat].SpellsCastThisTurn != 2 {
 		return
 	}
 	perm.AddCounter("+1/+1", 1)

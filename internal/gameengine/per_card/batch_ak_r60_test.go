@@ -27,6 +27,7 @@ func TestBatchAK_AllRegistered(t *testing.T) {
 	addPerm(gs, 0, "Mind's Dilation", "enchantment")
 	addLibrary(gs, 1, "A")
 	before := len(gs.EventLog)
+	gs.Seats[1].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 1,
 		"spell_name":  "X",
@@ -295,6 +296,7 @@ func TestMindsDilation_ExilesTopOnFirstOppSpell(t *testing.T) {
 	}
 	gs.Seats[1].Library = []*gameengine.Card{topCard, bottomCard}
 
+	gs.Seats[1].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 1,
 		"spell_name":  "Counterspell",
@@ -329,11 +331,13 @@ func TestMindsDilation_FiresOnlyOnFirstOppSpellPerTurn(t *testing.T) {
 	}
 
 	// Opp casts their 1st spell — should fire.
+	gs.Seats[1].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 1,
 		"spell_name":  "X1",
 	})
 	// Opp casts their 2nd spell — should NOT fire (gated by first-this-turn).
+	gs.Seats[1].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 1,
 		"spell_name":  "X2",
@@ -354,6 +358,7 @@ func TestMindsDilation_RegistersZoneCastGrantForNonland(t *testing.T) {
 	nonland := &gameengine.Card{Name: "Brainstorm", Owner: 1, Types: []string{"instant"}}
 	gs.Seats[1].Library = []*gameengine.Card{nonland}
 
+	gs.Seats[1].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 1,
 		"spell_name":  "X",
@@ -382,6 +387,7 @@ func TestMindsDilation_DoesNotGrantCastForLand(t *testing.T) {
 	land := &gameengine.Card{Name: "Island", Owner: 1, Types: []string{"land"}}
 	gs.Seats[1].Library = []*gameengine.Card{land}
 
+	gs.Seats[1].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 1,
 		"spell_name":  "X",
@@ -401,6 +407,7 @@ func TestMindsDilation_DoesNotFireOnOwnControllerCast(t *testing.T) {
 
 	// Controller (seat 0) casts a spell — Dilation's trigger gates on
 	// opponent, so this is a no-op.
+	gs.Seats[0].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 0,
 		"spell_name":  "X",
@@ -416,6 +423,7 @@ func TestMindsDilation_EmptyOppLibraryFailsGracefully(t *testing.T) {
 	addPerm(gs, 0, "Mind's Dilation", "enchantment")
 	// Opp library empty.
 
+	gs.Seats[1].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": 1,
 		"spell_name":  "X",

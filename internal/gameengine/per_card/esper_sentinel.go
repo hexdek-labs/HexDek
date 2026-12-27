@@ -31,7 +31,12 @@ import (
 // per-trigger decision hook — match the established Study/Remora
 // policy.
 func registerEsperSentinel(r *Registry) {
-	r.OnTrigger("Esper Sentinel", "noncreature_spell_cast", esperSentinelOnCast)
+	// "An opponent casts their first noncreature spell each turn" is the
+	// trigger condition, checked at cast (tape r13 g1202: it went on the
+	// stack for S2's second and third noncreature spells and resolved
+	// doing nothing).
+	r.OnTriggerIf("Esper Sentinel", "noncreature_spell_cast", esperSentinelOnCast,
+		nthSpellThisTurnTrigger(1, true, noncreatureSpellKind))
 }
 
 func esperSentinelOnCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -48,27 +53,6 @@ func esperSentinelOnCast(gs *gameengine.GameState, perm *gameengine.Permanent, c
 	}
 	opp := gs.Seats[caster]
 	if opp == nil {
-		return
-	}
-
-	// "First noncreature spell each turn" gate. Count noncreature
-	// casts in this seat's per-turn cast log. The cast that just
-	// fired this trigger is already recorded (RecordCast runs before
-	// fireCastTriggers), so first-spell means count == 1.
-	nonCreatureCount := 0
-	for _, rec := range opp.Turn.Casts {
-		isCreature := false
-		for _, t := range rec.Types {
-			if t == "creature" {
-				isCreature = true
-				break
-			}
-		}
-		if !isCreature {
-			nonCreatureCount++
-		}
-	}
-	if nonCreatureCount != 1 {
 		return
 	}
 

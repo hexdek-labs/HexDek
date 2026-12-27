@@ -1,8 +1,6 @@
 package per_card
 
 import (
-	"strconv"
-	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
@@ -24,9 +22,8 @@ import (
 //
 // Scope of THIS handler:
 //   - Implements the "opponent's second spell each turn → draw a card" clause
-//     (CR §603), mirroring the proven Monologue Tax tally: a per-opponent
-//     spell count stored in the permanent's Flags, reset each turn, firing a
-//     single draw when an opponent casts their second spell.
+//     (CR §603): nthSpellThisTurnTrigger checks at cast that an opponent
+//     cast their second spell this turn, and the trigger draws one card.
 //   - Lifelink is a keyword handled by the engine's combat layer (not inert).
 //   - The combat clause ("opponent attacks YOU/your planeswalkers with 2+
 //     creatures → draw") is DEFERRED: the per-card "creature_attacks" trigger
@@ -44,7 +41,10 @@ func init() {
 }
 
 func registerMangaraTheDiplomat(r *Registry) {
-	r.OnTrigger("Mangara, the Diplomat", "spell_cast_by_opponent", mangaraDiplomatOnOpponentCast)
+	// "An opponent casts their second spell each turn" is the trigger
+	// condition, checked at cast against every spell they cast this turn.
+	r.OnTriggerIf("Mangara, the Diplomat", "spell_cast_by_opponent", mangaraDiplomatOnOpponentCast,
+		nthSpellThisTurnTrigger(2, true, nil))
 }
 
 func mangaraDiplomatOnOpponentCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -57,24 +57,6 @@ func mangaraDiplomatOnOpponentCast(gs *gameengine.GameState, perm *gameengine.Pe
 		return
 	}
 	if casterSeat == perm.Controller {
-		return
-	}
-
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	if perm.Flags["mangara_turn_stamp"] != gs.Turn {
-		for k := range perm.Flags {
-			if strings.HasPrefix(k, "mangara_seat_") {
-				delete(perm.Flags, k)
-			}
-		}
-		perm.Flags["mangara_turn_stamp"] = gs.Turn
-	}
-
-	key := "mangara_seat_" + strconv.Itoa(casterSeat)
-	perm.Flags[key]++
-	if perm.Flags[key] != 2 {
 		return
 	}
 

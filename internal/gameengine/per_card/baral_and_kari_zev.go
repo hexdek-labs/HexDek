@@ -15,11 +15,14 @@ import (
 //	create First Mate Ragavan, a legendary 2/1 red Monkey Pirate
 //	creature token. It gains haste until end of turn.
 //
-// Implementation: track first-instant-or-sorcery-each-turn via perm
-// flag. Free-cast resolution path is non-trivial — we always make the
+// Implementation: nthSpellThisTurnTrigger checks at cast that this is
+// your first instant or sorcery spell this turn. Free-cast resolution path is non-trivial — we always make the
 // Ragavan token instead (the safer side of the choice).
 func registerBaralAndKariZev(r *Registry) {
-	r.OnTrigger("Baral and Kari Zev", "instant_or_sorcery_cast", baralKariFirstSpell)
+	// "You cast your first instant or sorcery spell each turn" is the
+	// trigger condition, checked at cast.
+	r.OnTriggerIf("Baral and Kari Zev", "instant_or_sorcery_cast", baralKariFirstSpell,
+		nthSpellThisTurnTrigger(1, false, instantOrSorcerySpellKind))
 }
 
 func baralKariFirstSpell(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -31,15 +34,6 @@ func baralKariFirstSpell(gs *gameengine.GameState, perm *gameengine.Permanent, c
 	if casterSeat != perm.Controller {
 		return
 	}
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	turnKey := "baral_kari_fired_turn"
-	if perm.Flags[turnKey] == gs.Turn+1 {
-		return
-	}
-	perm.Flags[turnKey] = gs.Turn + 1
-
 	tok := gameengine.CreateCreatureToken(gs, perm.Controller, "First Mate Ragavan",
 		[]string{"legendary", "creature", "monkey", "pirate", "pip:R"}, 2, 1)
 	if tok != nil {

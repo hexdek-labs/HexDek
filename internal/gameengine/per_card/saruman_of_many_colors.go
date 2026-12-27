@@ -26,7 +26,7 @@ import (
 //     for the cast pipeline. The actual free-cast hand-off is partial.
 func registerSarumanOfManyColors(r *Registry) {
 	r.OnETB("Saruman of Many Colors", sarumanOfManyColorsETB)
-	r.OnTrigger("Saruman of Many Colors", "spell_cast", sarumanOfManyColorsSecondSpell)
+	r.OnTriggerIf("Saruman of Many Colors", "spell_cast", sarumanOfManyColorsSecondSpell, nthSpellThisTurnTrigger(2, false, nil))
 }
 
 func sarumanOfManyColorsETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -58,9 +58,6 @@ func sarumanOfManyColorsSecondSpell(gs *gameengine.GameState, perm *gameengine.P
 		return
 	}
 	if casterSeat < 0 || casterSeat >= len(gs.Seats) || gs.Seats[casterSeat] == nil {
-		return
-	}
-	if gs.Seats[casterSeat].SpellsCastThisTurn != 2 {
 		return
 	}
 	castCard, _ := ctx["card"].(*gameengine.Card)

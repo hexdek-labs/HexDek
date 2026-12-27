@@ -12,6 +12,9 @@ import (
 // scaffold with the trigger condition stripped).
 
 func fireOppCast(gs *gameengine.GameState, casterSeat int, spellName string) {
+	// The engine counts the cast (IncrementCastCount) before the cast
+	// triggers fire; "their second spell each turn" reads that count.
+	gs.Seats[casterSeat].SpellsCastThisTurn++
 	gameengine.FireCardTrigger(gs, "spell_cast_by_opponent", map[string]interface{}{
 		"caster_seat": casterSeat,
 		"spell_name":  spellName,
@@ -74,6 +77,9 @@ func TestMonologueTax_PerOpponentAndTurnReset(t *testing.T) {
 	// New turn resets the per-opponent tally.
 	gs.Turn++
 	gs.Seats[0].Turn.TreasuresCreated = 0
+	for _, seat := range gs.Seats {
+		seat.SpellsCastThisTurn = 0
+	}
 	fireOppCast(gs, 1, "next-turn-1")
 	if got := gs.Seats[0].Turn.TreasuresCreated; got != 0 {
 		t.Fatalf("first spell of new turn must not trigger, got %d", got)

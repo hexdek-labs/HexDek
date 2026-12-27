@@ -1,8 +1,6 @@
 package per_card
 
 import (
-	"strconv"
-	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
@@ -27,21 +25,22 @@ import (
 // Reset() without touching the shared registry.go default table.
 //
 // Implementation (CR §603 triggered ability):
-//   - Listen on "spell_cast_by_opponent". The event fires for every cast;
-//     we gate on casterSeat != controller (it IS an opponent's spell).
-//   - Track a per-opponent spell tally for the current turn in the Monologue
-//     Tax permanent's Flags, resetting whenever gs.Turn advances. When an
-//     opponent's tally reaches EXACTLY 2 (their second spell this turn), mint
+//   - Listen on "spell_cast_by_opponent". It triggers only when an
+//     opponent casts their second spell this turn (nthSpellThisTurnTrigger,
+//     checked at cast against every spell they cast this turn), and mints
 //     one Treasure for Monologue Tax's controller.
-//   - Counting beyond 2 is intentionally ignored — the ability only triggers
-//     on the second spell, not every subsequent spell.
 func init() {
 	registerMonologueTax(Global())
 	AddResetHook(registerMonologueTax)
 }
 
 func registerMonologueTax(r *Registry) {
-	r.OnTrigger("Monologue Tax", "spell_cast_by_opponent", monologueTaxOnOpponentCast)
+	// "An opponent casts their second spell each turn" is the trigger
+	// condition, checked at cast against every spell they cast this turn
+	// (counting this handler's own resolutions missed spells cast before
+	// Monologue Tax entered and put a trigger on the stack for every spell).
+	r.OnTriggerIf("Monologue Tax", "spell_cast_by_opponent", monologueTaxOnOpponentCast,
+		nthSpellThisTurnTrigger(2, true, nil))
 }
 
 func monologueTaxOnOpponentCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -55,26 +54,6 @@ func monologueTaxOnOpponentCast(gs *gameengine.GameState, perm *gameengine.Perma
 	}
 	// Only an opponent's spell counts.
 	if casterSeat == perm.Controller {
-		return
-	}
-
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	// Reset the per-opponent tally at each new turn.
-	if perm.Flags["monologue_turn_stamp"] != gs.Turn {
-		for k := range perm.Flags {
-			if strings.HasPrefix(k, "monologue_seat_") {
-				delete(perm.Flags, k)
-			}
-		}
-		perm.Flags["monologue_turn_stamp"] = gs.Turn
-	}
-
-	key := "monologue_seat_" + strconv.Itoa(casterSeat)
-	perm.Flags[key]++
-	// Trigger fires only on the opponent's SECOND spell this turn.
-	if perm.Flags[key] != 2 {
 		return
 	}
 

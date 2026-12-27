@@ -25,7 +25,7 @@ import (
 //     controller and emit a "stella_lee_copy_spell" event for the
 //     stack-copy mechanism.
 func registerStellaLeeWildCard(r *Registry) {
-	r.OnTrigger("Stella Lee, Wild Card", "spell_cast", stellaSecondSpellExile)
+	r.OnTriggerIf("Stella Lee, Wild Card", "spell_cast", stellaSecondSpellExile, nthSpellThisTurnTrigger(2, false, nil))
 	r.OnActivated("Stella Lee, Wild Card", stellaActivateCopy)
 }
 
@@ -39,7 +39,7 @@ func stellaSecondSpellExile(gs *gameengine.GameState, perm *gameengine.Permanent
 		return
 	}
 	seat := gs.Seats[perm.Controller]
-	if seat == nil || seat.SpellsCastThisTurn != 2 {
+	if seat == nil {
 		return
 	}
 	if len(seat.Library) == 0 {

@@ -21,11 +21,9 @@ import (
 // the opp's owner-scoped zone correctly).
 //
 // Implementation:
-//   - OnTrigger("spell_cast_by_opponent"): gate on caster != controller
-//     AND first-spell-this-turn-for-this-caster (tracked via
-//     perm.Flags["minds_dilation_fired_caster_<i>_turn_<n>"], same
-//     per-permanent flag shape baral_and_kari_zev.go uses for its
-//     "first instant or sorcery each turn" gate).
+//   - OnTriggerIf("spell_cast_by_opponent"): triggers only when an
+//     opponent casts their first spell this turn
+//     (nthSpellThisTurnTrigger, checked at cast).
 //   - Effect: top of caster's library → caster's exile via
 //     MoveCard(gs, top, caster_seat, "library", "exile", reason). The
 //     post-#685 ownerSeat-explicit MoveCard primitive routes the
@@ -47,7 +45,10 @@ import (
 // the AST it was built against. Emit a partial when the dataset and
 // modern oracle diverge for downstream auditors.
 func registerMindsDilation(r *Registry) {
-	r.OnTrigger("Mind's Dilation", "spell_cast_by_opponent", mindsDilationOppCast)
+	// "An opponent casts their first spell each turn" is the trigger
+	// condition, checked at cast against every spell they cast this turn.
+	r.OnTriggerIf("Mind's Dilation", "spell_cast_by_opponent", mindsDilationOppCast,
+		nthSpellThisTurnTrigger(1, true, nil))
 }
 
 func mindsDilationOppCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -66,18 +67,6 @@ func mindsDilationOppCast(gs *gameengine.GameState, perm *gameengine.Permanent, 
 	if caster == nil || caster.Lost {
 		return
 	}
-
-	// First-spell-this-turn-per-caster gate. Use a single perm.Flag
-	// key per (caster, turn) pair; cleared on turn rollover by virtue
-	// of the key embedding gs.Turn.
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	flagKey := mindsDilationFlagKey(casterSeat, gs.Turn)
-	if perm.Flags[flagKey] != 0 {
-		return
-	}
-	perm.Flags[flagKey] = 1
 
 	// Exile the top of caster's library. Library[0] is the top per the
 	// Praetor's Grasp convention; same slice convention everywhere in
@@ -126,13 +115,6 @@ func mindsDilationOppCast(gs *gameengine.GameState, perm *gameengine.Permanent, 
 	// in 95%+ of pods).
 	emitPartial(gs, slug, "Mind's Dilation",
 		"opponent_first_cast_option_modern_oracle_unmodeled_uses_dataset_wording")
-}
-
-func mindsDilationFlagKey(casterSeat, turn int) string {
-	// Key shape mirrors baral_and_kari_zev's perm-Flags-by-turn idiom.
-	// Embedding both seat AND turn means a fresh key is generated each
-	// turn for each opponent — no manual cleanup needed.
-	return "minds_dilation_fired_" + intToKey(casterSeat) + "_t" + intToKey(turn)
 }
 
 func mindsDilationIsLand(c *gameengine.Card) bool {

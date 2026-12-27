@@ -23,7 +23,7 @@ import (
 // BEFORE fireCastTriggers fires the "spell_cast" event, so we can read
 // Seats[caster].SpellsCastThisTurn directly.
 func registerKraum(r *Registry) {
-	r.OnTrigger("Kraum, Ludevic's Opus", "spell_cast", kraumTrigger)
+	r.OnTriggerIf("Kraum, Ludevic's Opus", "spell_cast", kraumTrigger, nthSpellThisTurnTrigger(2, true, nil))
 }
 
 func kraumTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -41,10 +41,9 @@ func kraumTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 	if casterSeat < 0 || casterSeat >= len(gs.Seats) || gs.Seats[casterSeat] == nil {
 		return
 	}
-	count := gs.Seats[casterSeat].SpellsCastThisTurn
-	if count != 2 {
-		return // only the second spell triggers the draw
-	}
+	// Only the second spell triggers; nthSpellThisTurnTrigger checked that
+	// at cast time, and more spells may have been cast since.
+	count := 2
 
 	// Draw a card for Kraum's controller.
 	drawOne(gs, controller, perm.Card.DisplayName())
