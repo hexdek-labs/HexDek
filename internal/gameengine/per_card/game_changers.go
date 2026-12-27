@@ -760,8 +760,7 @@ func jeskasWillResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 	if bestOpp >= 0 && bestHandSize > 0 {
 		manaAdded = bestHandSize
-		s.ManaPool += manaAdded
-		gameengine.SyncManaAfterAdd(s, manaAdded)
+		gameengine.CreditTypedMana(s, "R", manaAdded)
 		// Credit the in-window mana ADD to any in-flight legality window for
 		// this seat (the mirror of NoteManaSpend; gameengine.AddMana does this
 		// automatically, but this raw-pool add bypasses it). Jeska's Will can

@@ -49,8 +49,7 @@ func cabalRitualResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		amount = 5
 	}
 
-	s.ManaPool += amount
-	gameengine.SyncManaAfterAdd(s, amount)
+	gameengine.CreditTypedMana(s, "B", amount)
 	gs.LogEvent(gameengine.Event{
 		Kind:   "add_mana",
 		Seat:   seat,

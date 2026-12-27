@@ -46,7 +46,7 @@ func azulaFirebending(gs *gameengine.GameState, perm *gameengine.Permanent, ctx 
 	if seat == nil || seat.Lost {
 		return
 	}
-	seat.ManaPool += 2
+	gameengine.CreditTypedMana(seat, "R", 2)
 	gs.LogEvent(gameengine.Event{
 		Kind:   "add_mana",
 		Seat:   perm.Controller,

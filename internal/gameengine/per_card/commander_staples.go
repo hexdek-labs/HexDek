@@ -54,8 +54,7 @@ func solRingActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 	src.Tapped = true
 	seat := src.Controller
 	s := gs.Seats[seat]
-	s.ManaPool += 2
-	gameengine.SyncManaAfterAdd(s, 2)
+	gameengine.CreditTypedMana(s, "C", 2)
 	gs.LogEvent(gameengine.Event{
 		Kind:   "add_mana",
 		Seat:   seat,
@@ -99,8 +98,7 @@ func manaVaultActivate(gs *gameengine.GameState, src *gameengine.Permanent, abil
 		src.Tapped = true
 		seat := src.Controller
 		s := gs.Seats[seat]
-		s.ManaPool += 3
-		gameengine.SyncManaAfterAdd(s, 3)
+		gameengine.CreditTypedMana(s, "C", 3)
 		gs.LogEvent(gameengine.Event{
 			Kind:   "add_mana",
 			Seat:   seat,
@@ -175,8 +173,7 @@ func darkRitualResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		return
 	}
 	s := gs.Seats[seat]
-	s.ManaPool += 3
-	gameengine.SyncManaAfterAdd(s, 3)
+	gameengine.CreditTypedMana(s, "B", 3)
 	gs.LogEvent(gameengine.Event{
 		Kind:   "add_mana",
 		Seat:   seat,

@@ -45,8 +45,7 @@ func ashnodsAltarActivated(gs *gameengine.GameState, src *gameengine.Permanent, 
 	gameengine.SacrificePermanent(gs, victim, "ashnods_altar")
 
 	// Add {C}{C} = 2 colorless mana.
-	gs.Seats[seat].ManaPool += 2
-	gameengine.SyncManaAfterAdd(gs.Seats[seat], 2)
+	gameengine.CreditTypedMana(gs.Seats[seat], "C", 2)
 
 	emit(gs, slug, "Ashnod's Altar", map[string]interface{}{
 		"seat":       seat,

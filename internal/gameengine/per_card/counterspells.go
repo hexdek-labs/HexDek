@@ -309,8 +309,7 @@ func manaDrainResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 				if s == nil || s.Lost {
 					return
 				}
-				s.ManaPool += cmc
-				gameengine.SyncManaAfterAdd(s, cmc)
+				gameengine.CreditTypedMana(s, "C", cmc)
 				gs.LogEvent(gameengine.Event{
 					Kind:   "add_mana",
 					Seat:   seat,

@@ -75,7 +75,7 @@ func fireLordZukoFirebending(gs *gameengine.GameState, perm *gameengine.Permanen
 	if x <= 0 {
 		return
 	}
-	seat.ManaPool += x
+	gameengine.CreditTypedMana(seat, "R", x)
 	gs.LogEvent(gameengine.Event{
 		Kind:   "add_mana",
 		Seat:   perm.Controller,

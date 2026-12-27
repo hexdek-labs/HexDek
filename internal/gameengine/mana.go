@@ -1115,6 +1115,35 @@ func SyncManaAfterSpend(seat *Seat) {
 
 // SyncManaAfterAdd reconciles the typed pool after a direct ManaPool addition
 // (ManaPool += N or ManaPool++). Credits the delta as Any-color mana.
+// CreditTypedMana adds amount mana of color ("W".."G", "C") to seat's
+// typed pool without logging, for per_card handlers that log their own
+// add_mana event. Tape r16 g1506: handlers that did `ManaPool += n` +
+// SyncManaAfterAdd credited ANY-colour mana, so Dark Ritual's {B}{B}{B}
+// paid for Consider's {U}.
+func CreditTypedMana(seat *Seat, color string, amount int) {
+	if seat == nil || amount <= 0 || seat.LeftGame {
+		return
+	}
+	p := EnsureTypedPool(seat)
+	switch color {
+	case "W":
+		p.W += amount
+	case "U":
+		p.U += amount
+	case "B":
+		p.B += amount
+	case "R":
+		p.R += amount
+	case "G":
+		p.G += amount
+	case "C":
+		p.C += amount
+	default:
+		p.Any += amount
+	}
+	seat.ManaPool = p.Total()
+}
+
 func SyncManaAfterAdd(seat *Seat, amount int) {
 	if seat == nil || seat.Mana == nil || amount <= 0 {
 		return

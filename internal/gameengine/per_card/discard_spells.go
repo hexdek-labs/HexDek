@@ -289,7 +289,7 @@ func wasteNotTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx m
 		})
 	} else if cardHasType(card, "land") {
 		if seat >= 0 && seat < len(gs.Seats) {
-			gs.Seats[seat].ManaPool += 2
+			gameengine.CreditTypedMana(gs.Seats[seat], "B", 2)
 		}
 		emit(gs, "waste_not_mana", "Waste Not", map[string]interface{}{
 			"seat":     seat,

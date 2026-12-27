@@ -40,7 +40,9 @@ func yurlokGroupMana(gs *gameengine.GameState, src *gameengine.Permanent, abilit
 		if s == nil || s.Lost {
 			continue
 		}
-		s.ManaPool += 3
+		for _, c := range []string{"B", "R", "G"} {
+			gameengine.CreditTypedMana(s, c, 1)
+		}
 		gs.LogEvent(gameengine.Event{
 			Kind:   "add_mana",
 			Seat:   i,

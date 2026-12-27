@@ -46,8 +46,7 @@ func manaCryptActivate(gs *gameengine.GameState, src *gameengine.Permanent, abil
 	src.Tapped = true
 	seat := src.Controller
 	s := gs.Seats[seat]
-	s.ManaPool += 2
-	gameengine.SyncManaAfterAdd(s, 2)
+	gameengine.CreditTypedMana(s, "C", 2)
 	gs.LogEvent(gameengine.Event{
 		Kind:   "add_mana",
 		Seat:   seat,

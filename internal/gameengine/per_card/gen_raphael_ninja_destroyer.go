@@ -69,7 +69,7 @@ func raphaelNinjaDestroyerEnrage(gs *gameengine.GameState, perm *gameengine.Perm
 	if seat == nil {
 		return
 	}
-	seat.ManaPool += amount
+	gameengine.CreditTypedMana(seat, "R", amount)
 	// R58: register a ManaPoolExemption({R}) until end of turn so the
 	// enrage mana persists across phase boundaries. The seat flag tally
 	// is retained for downstream consumers that read it.

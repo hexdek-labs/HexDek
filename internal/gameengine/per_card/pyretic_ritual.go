@@ -42,8 +42,7 @@ func pyreticRitualResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 		return
 	}
 
-	s.ManaPool += 3
-	gameengine.SyncManaAfterAdd(s, 3)
+	gameengine.CreditTypedMana(s, "R", 3)
 	gs.LogEvent(gameengine.Event{
 		Kind:   "add_mana",
 		Seat:   seat,
