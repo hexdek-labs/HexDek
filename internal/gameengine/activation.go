@@ -1061,6 +1061,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				})
 			}
 			if phyLife > 0 {
+				gs.Legality.NotePhyrexianLife(seatIdx, phyLife/2)
 				LoseLife(gs, seatIdx, phyLife, perm.Card.DisplayName())
 				gs.LogEvent(Event{
 					Kind:   "pay_life",

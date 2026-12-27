@@ -170,6 +170,10 @@ type LegalityObservation struct {
 	// +1 over-pay (judge r62 finding: seed 840043 seat 2 x8, extort
 	// commander Sorin of House Markov).
 	AuxManaSpentDuringWindow int
+	// PhyrexianLifePips counts the Phyrexian pips of the announced cost
+	// that were paid with 2 life instead of mana (CR 107.4f): each lowers
+	// the mana that leaves the pool by one.
+	PhyrexianLifePips int
 }
 
 // ActionLabel renders the canonical Action string for violations.
@@ -412,6 +416,21 @@ func (v *LegalityValidator) NoteManaSpend(seatIdx, amount int) {
 	for _, obs := range v.active {
 		if obs != nil && obs.Seat == seatIdx {
 			obs.AuxManaSpentDuringWindow += amount
+		}
+	}
+}
+
+// NotePhyrexianLife records that pips Phyrexian pips of the cost being paid
+// by seatIdx were paid with life, on the innermost in-flight observation
+// for that seat (the cast or activation whose cost it is).
+func (v *LegalityValidator) NotePhyrexianLife(seatIdx, pips int) {
+	if v == nil || pips <= 0 {
+		return
+	}
+	for i := len(v.active) - 1; i >= 0; i-- {
+		if obs := v.active[i]; obs != nil && obs.Seat == seatIdx {
+			obs.PhyrexianLifePips += pips
+			return
 		}
 	}
 }
@@ -740,6 +759,8 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 	default:
 		return nil
 	}
+	// A Phyrexian pip paid with 2 life spends no mana (CR 107.4f).
+	expected -= obs.PhyrexianLifePips
 
 	if spent == expected {
 		return nil

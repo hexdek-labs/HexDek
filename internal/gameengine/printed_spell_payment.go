@@ -18,6 +18,7 @@ func payPrintedSpellMana(gs *GameState, seat *Seat, card *Card, cost int) bool {
 		*pool = payment
 		seat.ManaPool = pool.Total()
 		if lifePips > 0 && gs != nil {
+			gs.Legality.NotePhyrexianLife(seat.Idx, lifePips)
 			LoseLife(gs, seat.Idx, 2*lifePips, card.DisplayName())
 			gs.LogEvent(Event{
 				Kind:   "pay_life",
