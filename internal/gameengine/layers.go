@@ -575,6 +575,9 @@ func GetEffectiveCharacteristics(gs *GameState, perm *Permanent) *Characteristic
 	// keyword from the GRAVEYARD zone — a source the SourcePerm-keyed §613
 	// registry can't hold — so they apply as a direct layer-6 pass here.
 	applyIncarnationGraveyardGrants(gs, perm, chars)
+	// "Can't have or gain <kw>" (Archetype cycle) after every grant; see
+	// mod_kind_opp_lose_kw.go.
+	applyLayer(gs, perm, chars, LayerAbility, layerAbilityCantHave)
 	applyLayer(gs, perm, chars, LayerPT, "a")
 	applyLayer(gs, perm, chars, LayerPT, "b")
 	applyLayer(gs, perm, chars, LayerPT, "c")
@@ -3186,6 +3189,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// "<qualified> creatures you control have <kw>" (Gimbal, Sliver lords);
 	// see mod_kind_typed_you_control_have.go.
 	registerTypedYouControlHave(gs, p)
+	// "creatures your opponents control lose <kw> and can't have or gain
+	// <kw>" (Archetype cycle); see mod_kind_opp_lose_kw.go.
+	registerOppLoseKeyword(gs, p)
 	registerCommanderCastAnthems(gs, p)
 	// "this creature has <kw> as long as you control a/an/another <X>" —
 	// conditional self keyword grant; see mod_tail_conditional_keyword.go.
