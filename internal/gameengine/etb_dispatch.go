@@ -94,6 +94,13 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	if gs == nil || perm == nil || perm.Card == nil {
 		return
 	}
+	// A game that has ended (a loop guard or the wall-clock deadline
+	// fired mid-resolution) dispatches no more ETB triggers: the ETB
+	// fan-out of a runaway loop kept running for an hour after the game
+	// was over (prod hang 2026-12-27).
+	if (gs.Flags != nil && gs.Flags["ended"] == 1) || CheckGameDeadline(gs, "etb_dispatch") {
+		return
+	}
 	// Defensive auto-stamp: per_card token mints that haven't migrated to
 	// MintTokenInstanceID yet still arrive at the ETB dispatcher without
 	// an InstanceID. Catch them here so observer triggers + invariants

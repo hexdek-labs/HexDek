@@ -2738,6 +2738,9 @@ func FireConstellationTriggers(gs *GameState, seatIdx int, enchantment *Permanen
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
 		return
 	}
+	if gs.Flags != nil && gs.Flags["ended"] == 1 {
+		return
+	}
 	// Snapshot — resolving effects (token mints, draws) may mutate the
 	// battlefield slice mid-iteration.
 	perms := make([]*Permanent, len(gs.Seats[seatIdx].Battlefield))

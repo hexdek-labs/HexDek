@@ -4451,6 +4451,9 @@ func resolveCopyPermanent(gs *GameState, src *Permanent, e *gameast.CopyPermanen
 		gs.LogEvent(Event{Kind: "copy_permanent", Source: sourceName(src)})
 		return
 	}
+	if e.AsToken && noteCopyToken(gs) {
+		return // runaway copy loop: the game ended as a draw
+	}
 	// The copied permanent is the one the effect names
 	// (copy_permanent_source.go); only an unrecognised target keeps the
 	// old "a creature on the battlefield" pick.

@@ -942,7 +942,7 @@ func applyLayer(gs *GameState, perm *Permanent, chars *Characteristics, layer in
 	// effects within this layer if dependency relationships exist.
 	// DependencyOrder handles cycle detection and falls back to the
 	// timestamp order (already established above) when circular.
-	candidates = DependencyOrder(candidates, gs)
+	candidates = cachedDependencyOrder(gs, layer, sublayer, candidates)
 	for _, ce := range candidates {
 		if ce.Predicate != nil {
 			// Swallow panics defensively — a buggy handler in one card

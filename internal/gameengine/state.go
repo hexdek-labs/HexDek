@@ -438,6 +438,17 @@ type GameState struct {
 
 	charCacheEpoch uint64
 
+	// layerOrder memoises applyLayer's §613.8 dependency sort for the
+	// current epoch (layer_order_cache.go). Not cloned: a clone gets a
+	// new cacheID, which resets it.
+	layerOrder        map[layerOrderKey]layerOrderEntry
+
+	// Token copies of permanents made this turn (runaway_budget.go).
+	copyTokenTurn int
+	copyTokens    int
+	layerOrderEpoch   uint64
+	layerOrderCacheID uint64
+
 	// r159 — free list of n*n dependency matrices for DependencyOrder.
 	// A list rather than one buffer because DependencyOrder re-enters
 	// itself through effectDependsOn -> Predicate -> characteristics.
