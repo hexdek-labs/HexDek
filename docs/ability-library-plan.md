@@ -48,6 +48,15 @@ Atoms are single actions. Statics are different: they are continuous effects tha
 - Cost modifiers, restrictions ("can't attack", "can't be blocked"), and replacement/prevention effects (own part family, CR 614/615).
 Each gets one implementation, a parameter schema (subject filter, layer, duration, source-dependence) and a table-driven test, plus the dependency-order behavior (CR 613.8) tested once centrally.
 
+### Duration and delayed-trigger parts (added after maintainer review)
+
+Duration is a first-class parameter on every continuous effect and on every delayed trigger, not a per-card detail:
+- **Durations:** until end of turn, until your next turn (or next upkeep/end step), until a source leaves the battlefield, while a condition holds, for as long as something remains true (for example "as long as it remains exiled"), this combat, and permanent.
+- **Reflexive triggers ("when you do"):** an effect that fires only if the preceding action actually happened (cast, draw, discard, sacrifice, pay). One implementation, parameterized by the preceding action.
+- **Event-scoped delayed triggers:** "the next time you [cast / draw / discard / ...] this turn", "when an opponent next draws / discards / casts", "at the beginning of the next end step". One implementation, parameterized by the watched event, whose action counts, how many times, and when it expires.
+- **Colour adding, power/toughness changes and counters** are already continuous-effect parts and atoms above; the duration parameter applies to all of them.
+Each gets a table-driven test that checks the expiry (cleanup step, leaving the battlefield, turn change) and that a delayed trigger fires once, for the right player, and then goes away.
+
 ### Phase 0: agree the vocabulary (1 PR, docs only)
 - T0.1 Define "part": a trigger event, a cost, an effect kind, a target filter shape, a duration, a replacement, a static modification. List the existing kinds (the `Modification` kinds, effect node types, trigger events) as the first draft of the library index.
 - T0.2 Decide where the index lives (proposal: `docs/ability-library.md`, generated from code by a tool, never hand-edited).
