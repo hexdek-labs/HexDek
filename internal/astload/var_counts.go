@@ -59,7 +59,7 @@ var (
 	}
 	cpWhereX     = regexp.MustCompile(`\bwhere x is ([^.;]+)`)
 	cpWholeHand  = regexp.MustCompile(`\bdiscards? (?:your|their|his or her) hand\b`)
-	cpPhraseStop = regexp.MustCompile(` (?:and|then|instead|until|if|unless)\b| to (?:any|target|each|that|it|you|him|her|them|~|this|another)\b`)
+	cpPhraseStop = regexp.MustCompile(` (?:and|then|instead|until|if|unless)\b| to (?:any|target|each|that|it|you|him|her|them|~|this|another|defending)\b`)
 	cpMultiplier = regexp.MustCompile(`^(?:the )?(twice|three times) (?:the )?`)
 )
 

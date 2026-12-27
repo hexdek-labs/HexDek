@@ -264,6 +264,12 @@ func cpPermanentPredicate(gs *GameState, src *Permanent, np string) (func(*Perma
 			preds = append(preds, func(q *Permanent) bool { return q.IsAttacking() })
 		case "tapped":
 			preds = append(preds, func(q *Permanent) bool { return q.Tapped })
+		case "equipped":
+			// "the number of equipped creatures you control" (Barret
+			// Wallace, Jor Kadeen): an Equipment is attached to it.
+			preds = append(preds, func(q *Permanent) bool { return permanentIsEquipped(gs, q) })
+		case "enchanted":
+			preds = append(preds, func(q *Permanent) bool { return permanentIsEnchanted(gs, q) })
 		case "untapped":
 			preds = append(preds, func(q *Permanent) bool { return !q.Tapped })
 		case "nonbasic":
