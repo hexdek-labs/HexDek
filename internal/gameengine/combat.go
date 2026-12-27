@@ -402,6 +402,7 @@ func CombatPhase(gs *GameState) {
 		"active_seat": attacker,
 	})
 	StateBasedActions(gs)
+	runStepHook(gs)
 	PriorityRound(gs)
 	if gs.CheckEnd() {
 		return
@@ -418,6 +419,7 @@ func CombatPhase(gs *GameState) {
 		return
 	}
 	StateBasedActions(gs)
+	runStepHook(gs)
 	PriorityRound(gs)
 	if gs.CheckEnd() {
 		return
@@ -464,6 +466,7 @@ func CombatPhase(gs *GameState) {
 	attackers = CheckSneak(gs, attacker, attackers, blockerMap)
 
 	StateBasedActions(gs)
+	runStepHook(gs)
 	PriorityRound(gs)
 	if gs.CheckEnd() {
 		return
@@ -528,6 +531,16 @@ func CombatPhase(gs *GameState) {
 // FireBeginCombatTriggersForTest is the exported seam the PROGRESSION
 // checker drives as its begin-combat stimulus (the same dispatch
 // CombatPhase runs at §603.6a).
+// runStepHook calls gs.StepHook, if any, then checks state-based actions
+// for whatever the hook did.
+func runStepHook(gs *GameState) {
+	if gs.StepHook == nil || gs.CheckEnd() {
+		return
+	}
+	gs.StepHook(gs)
+	StateBasedActions(gs)
+}
+
 func FireBeginCombatTriggersForTest(gs *GameState, activeSeat int) {
 	fireBeginningOfCombatTriggers(gs, activeSeat)
 }

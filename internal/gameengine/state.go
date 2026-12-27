@@ -134,6 +134,13 @@ type GameState struct {
 	// reach the tap. Must not mutate gs.
 	EventTap func(gs *GameState, ev *Event)
 
+	// StepHook, when non-nil, is called as each combat step's priority
+	// window opens (gs.Phase/gs.Step name the step), before the players
+	// are polled. A scripted driver (the rules-board harness in
+	// internal/masbench) uses it to take its moves for that step. Nil in
+	// production. Not copied by CloneForRollout.
+	StepHook func(gs *GameState)
+
 	// Cards points at the loaded corpus. Resolver handlers reach in via
 	// Cards.Get(name) when they need to spawn token cards or reveal cards.
 	Cards *astload.Corpus

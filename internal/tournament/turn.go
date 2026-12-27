@@ -1988,6 +1988,42 @@ func tryPlayLand(gs *gameengine.GameState, seatIdx int) bool {
 	if chosen == nil {
 		return false
 	}
+	return putLandOntoBattlefield(gs, seatIdx, chosen)
+}
+
+// PlayLandFromHand plays card from seatIdx's hand as the seat's land drop
+// (CR 305.1): it needs an unused land drop this turn and the land in hand,
+// then runs the same battlefield entry the hat-driven land play uses. A
+// scripted caller (the rules-board harness, internal/masbench) names the
+// land instead of asking the hat. Timing (a main phase of the seat's own
+// turn with an empty stack, CR 305.1) is the caller's.
+func PlayLandFromHand(gs *gameengine.GameState, seatIdx int, card *gameengine.Card) bool {
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || card == nil || !isLand(card) {
+		return false
+	}
+	if !canPlayAnotherLand(gs, seatIdx) {
+		return false
+	}
+	return putLandOntoBattlefield(gs, seatIdx, card)
+}
+
+// SetLandsPlayedThisTurn sets how many lands the seat has played this turn,
+// for a harness that starts a game in the middle of a turn.
+func SetLandsPlayedThisTurn(gs *gameengine.GameState, seatIdx, n int) {
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	if n <= 0 {
+		delete(gs.Flags, playedLandKey(seatIdx))
+		return
+	}
+	gs.Flags[playedLandKey(seatIdx)] = n
+}
+
+// putLandOntoBattlefield moves chosen from the seat's hand onto the
+// battlefield as its land play.
+func putLandOntoBattlefield(gs *gameengine.GameState, seatIdx int, chosen *gameengine.Card) bool {
+	seat := gs.Seats[seatIdx]
 	if !removeCard(&seat.Hand, chosen) {
 		return false
 	}
