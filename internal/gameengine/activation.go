@@ -989,6 +989,29 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				payXFromColors(p, xColors, activationX*xs, "activation")
 				seat.ManaPool = p.Total()
 				seat.ManaPool -= cost - activationX*xs
+			} else if costStr := activationManaString(ab.Cost.Mana); activationHasColoredPips(costStr) {
+				// Tape r19 g1803: Wolfbitten Captive's {1}{G} was paid with
+				// Sol Ring's {C}{C}. Each coloured pip of an activation cost
+				// needs mana of its colour (CR 107.4a), as a spell's
+				// does; a float tapped for the wrong colours is re-tapped
+				// first (float_reroute.go).
+				p := EnsureTypedPool(seat)
+				if !CanSupplyColoredPipsForCost(p, costStr) {
+					RerouteFloatFor(gs, seat, costStr)
+					p = EnsureTypedPool(seat)
+				}
+				paid, ok := printedManaPayment(*p, costStr, cost, "activated")
+				if !ok {
+					if ab.Cost.Tap {
+						perm.Tapped = false
+					}
+					return &CastError{Reason: "insufficient_colored_mana"}
+				}
+				*p = paid
+				// ManaPool stays the authority for the total (a legacy
+				// pool can hold more than the typed buckets show);
+				// SyncManaAfterSpend reconciles below.
+				seat.ManaPool -= cost
 			} else {
 				seat.ManaPool -= cost
 			}
@@ -1525,4 +1548,32 @@ func ActivationXCount(act *gameast.Activated) int {
 		return 0
 	}
 	return manaCostXCount(act.Cost.Mana)
+}
+
+// activationManaString is an activation cost's mana symbols as a cost
+// string ("{1}{g}").
+func activationManaString(m *gameast.ManaCost) string {
+	if m == nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, sym := range m.Symbols {
+		b.WriteString(sym.Raw)
+	}
+	return b.String()
+}
+
+// activationHasColoredPips: the cost string has a pip that only some
+// colours of mana can pay (a coloured, colourless-{C} or hybrid symbol).
+func activationHasColoredPips(costStr string) bool {
+	if costStr == "" {
+		return false
+	}
+	req := ParseCostRequirements(costStr)
+	for slot := 0; slot < 6; slot++ {
+		if req.Pure[slot]-req.Soft[slot] > 0 {
+			return true
+		}
+	}
+	return len(req.Hybrid) > 0
 }
