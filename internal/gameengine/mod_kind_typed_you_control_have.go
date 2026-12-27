@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -63,6 +64,10 @@ func typedHaveScope(scope string) (pred func(*Permanent) bool, other bool, ok bo
 			return func(t *Permanent) bool { return t.Card != nil && cardHasType(t.Card, "artifact") }, other, true
 		case adj == "enchantment":
 			return func(t *Permanent) bool { return t.Card != nil && cardHasType(t.Card, "enchantment") }, other, true
+		case adj == "nontoken":
+			// "Nontoken creatures you control have riot" (Rhythm of the
+			// Wild, Uncivil Unrest; tape r13 g1205).
+			return func(t *Permanent) bool { return !t.IsToken() }, other, true
 		case strings.HasPrefix(adj, "non") || adj == "tapped" || adj == "untapped" || adj == "attacking" ||
 			adj == "blocking" || adj == "legendary" || adj == "nontoken" || adj == "multicolored" || adj == "colorless":
 			return nil, false, false
@@ -90,6 +95,10 @@ func typedHaveKeywords(s string) ([]string, bool) {
 	return out, len(out) > 0
 }
 
+// reTypedHaveRaw reads "<scope> you control have <keywords>" from a raw
+// parsed_tail sentence.
+var reTypedHaveRaw = regexp.MustCompile(`^(.+?) you control have ([a-z ,]+)$`)
+
 func registerTypedYouControlHave(gs *GameState, p *Permanent) {
 	if gs == nil || p == nil || p.Card == nil || p.Card.AST == nil {
 		return
@@ -97,15 +106,34 @@ func registerTypedYouControlHave(gs *GameState, p *Permanent) {
 	src := p
 	for i, ab := range p.Card.AST.Abilities {
 		st, ok := ab.(*gameast.Static)
-		if !ok || st.Modification == nil || st.Modification.ModKind != "typed_you_control_have" || st.Condition != nil {
+		if !ok || st.Modification == nil || st.Condition != nil {
 			continue
 		}
-		args := st.Modification.Args
-		if len(args) < 2 {
+		var scope, kwText string
+		switch st.Modification.ModKind {
+		case "typed_you_control_have":
+			args := st.Modification.Args
+			if len(args) < 2 {
+				continue
+			}
+			scope, _ = args[0].(string)
+			kwText, _ = args[1].(string)
+		case "parsed_tail":
+			// The same sentence left as a bare parsed_tail ("nontoken
+			// creatures you control have riot": Rhythm of the Wild never
+			// gave riot, tape r13 g1205). Lord-grammar sentences are
+			// registered by the lord path.
+			if st.Modification.Layer != "" || parsedTailIsLord(st.Raw) {
+				continue
+			}
+			m := reTypedHaveRaw.FindStringSubmatch(strings.ToLower(strings.TrimSpace(st.Raw)))
+			if m == nil {
+				continue
+			}
+			scope, kwText = m[1], m[2]
+		default:
 			continue
 		}
-		scope, _ := args[0].(string)
-		kwText, _ := args[1].(string)
 		match, other, ok := typedHaveScope(scope)
 		if !ok {
 			continue

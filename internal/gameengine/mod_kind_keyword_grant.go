@@ -81,6 +81,9 @@ func registerKeywordGrantStatics(gs *GameState, p *Permanent) {
 var anthemExtraKeywords = map[string]bool{
 	"melee": true, "wither": true, "prowess": true, "exalted": true,
 	"extort": true, "myriad": true, "flanking": true,
+	// Riot is read as the creature enters (ApplyRiot), so a granted riot
+	// works once the grant reaches the entering creature.
+	"riot": true,
 }
 
 func creatureAnthemKeyword(kw string) bool {
