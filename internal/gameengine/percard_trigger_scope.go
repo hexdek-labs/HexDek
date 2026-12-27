@@ -141,6 +141,13 @@ func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx 
 		if ent != nil && perCardChosenTypeMismatch(gs, perm, family, ent) {
 			return true
 		}
+		// "Whenever a nontoken creature you control enters" never
+		// triggers off a token (lane 30: Lonis, Preston, The Great Henge,
+		// Anafenza, Kin-Tree Spirit put a do-nothing trigger on the stack
+		// for every token, the tape r17 Guardian Project shape).
+		if ent != nil && perCardSubjectMismatch(perm, family, ent) {
+			return true
+		}
 	}
 	scope := perCardEventScope(perm.Card, event, family)
 	switch scope & perCardScopeSeatMask {
@@ -265,6 +272,12 @@ func perCardSubjectMismatch(perm *Permanent, family string, subj *Permanent) boo
 					return false
 				}
 				filter = f
+			case "enter":
+				i := strings.Index(subject, " enter")
+				if i < 0 {
+					return false
+				}
+				filter = subject[:i]
 			case "sacrifice":
 				f, ok := strings.CutPrefix(subject, "you sacrifice ")
 				if !ok {
