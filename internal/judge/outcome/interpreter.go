@@ -385,6 +385,14 @@ func accumulate(spec BoardSpec, eff gameast.Effect, d *Delta) bool {
 			if e.Target.Quantifier == "each" || e.Target.Quantifier == "all" {
 				return false // fan-out: phase 2
 			}
+			// "each of up to two (other) target creatures": several
+			// targets, each getting n. The single-target prediction
+			// below would under-count; out of scope, never guessed.
+			if e.Target.Count != nil {
+				if c, ok := e.Target.Count.IntVal(); !ok || c != 1 {
+					return false
+				}
+			}
 			if spec.OppCreatures+spec.OwnCreatures == 0 && !spec.SrcIsCreature {
 				return false
 			}
