@@ -1,0 +1,64 @@
+# Ability library: project plan (draft for review)
+
+Status: **draft for maintainer critique** (requested by Titanic Mistake in #dev-work). Nothing here is built yet. Edit or strike any task.
+
+## Goal
+
+A catalogue of reusable ability parts ("the ability library"). Every card ability is a composition of parts from the library. Each part has exactly one resolver, one owner location, and one table-driven test over many real cards. Fixing a part fixes every card that uses it. Cards that bridge several clusters are composed from parts, not hand-coded.
+
+## Why
+
+- 18.3% of cards (5,917 of 32,417, prod export of 2026-10-16) have at least one ability the parser left as `parsed_effect_residual` (4,441 cards) or `untyped_effect` (1,668 cards). Those resolve and do nothing.
+- Blind tape reviews r10 to r17 keep finding the same defect shapes under different cards (dropped second clause, wrong player, phantom trigger, granted keyword lost).
+- 1,803 files in `internal/gameengine/per_card/` are hand-written behavior. Many handlers fire on every event and check their own condition (#1465).
+- There is no list of which part handles which cluster. About 200 `case "..."` arms in `resolve_helpers.go` and `resolve.go` carry most effect resolution, spread over several switch sites.
+
+## Prior art to build on (do not redo)
+
+- `scripts/semantic_clusters.py` and `scripts/cluster_priority.py` (clusters ranked by EDH play weight via `edhrec_rank`).
+- `scripts/ast_corpus_health.py`, `scripts/coverage_honest.py`, `scripts/audit_unknown_effects.py`.
+- `docs/audit-percard-registry-r60.md`, `docs/ast-corpus-health-r60.md`.
+- The live gap list on prod (`muninn/parser_gaps.json`).
+- Lane census of 2026-12-27: cluster signature = (ability kind, trigger event or cost shape, effect kinds), 5,864 clusters.
+
+## Phases and tasks
+
+### Phase 0: agree the vocabulary (1 PR, docs only)
+- T0.1 Define "part": a trigger event, a cost, an effect kind, a target filter shape, a duration, a replacement, a static modification. List the existing kinds (the `Modification` kinds, effect node types, trigger events) as the first draft of the library index.
+- T0.2 Decide where the index lives (proposal: `docs/ability-library.md`, generated from code by a tool, never hand-edited).
+
+### Phase 1: the census tool, committed (1 to 2 PRs)
+- T1.1 Turn the 2026-12-27 census script into a committed tool (Go preferred, so it runs in CI against the same loader the engine uses, including load-time fix-ups). Output: cluster table with card count, unresolved count, play weight.
+- T1.2 Join with `edhrec_rank` (existing `cluster_priority.py`) and with tape-review flags (a small CSV of flagged card names per round, kept out of the main tree if it is noise).
+- T1.3 Publish the table as the library index (T0.2). It is regenerated, never edited by hand.
+
+### Phase 2: part ownership and tests (several small PRs, one per part family)
+- T2.1 For each of the top clusters, name the single resolver, move stray duplicates behind it, and add a table-driven test: many real prod AST rows through a 4-seat game, asserting effect, controller and target.
+- T2.2 Order (proposal, to be re-ranked by T1.2): unresolved residual statics and spells (about 1,900 cards), enter triggers with residual effects (410), mana abilities with a residual clause (276), activated abilities with an extra cost (239), phase and attack triggers with a residual effect, then combat-damage and death triggers.
+- T2.3 Phrase mining: for each unresolved cluster, rank the most common residual phrases, so each parser rule fixes many cards.
+
+### Phase 3: compose bridge cards from parts
+- T3.1 Replace hand-written per_card handlers that duplicate a library part with a composition of parts. Start with handlers that the judge or tapes flagged, and with the 1,039 hand-coded `custom` statics.
+- T3.2 A card whose behavior spans several clusters (for example "that player draws, then discards, unless they pay") is expressed as a sequence of parts. Add the sequencing and "unless" / "when you do" glue once, in the library, with tests.
+
+### Phase 4: gates
+- T4.1 CI check: a card that resolves through a part not in the library index fails the gate, or is on an explicit allow-list that shrinks over time.
+- T4.2 A coverage number per cluster in the generated index: resolved / total cards, and tape flags per round.
+
+## Metrics
+
+- Cards with an unresolved ability (now 18.3%), per round.
+- Clean-game streak from the blind tape reviews (the headline metric).
+- Per-cluster flag counts across rounds. A cluster should drop to zero flags once its part is owned and tested.
+
+## Out of scope
+
+Format changes, i18n, the Cavern of Souls decision (#1176), new set data, bracket tags.
+
+## Open questions for review
+
+1. Is the index generated from code (proposal) or kept by hand?
+2. Should the census tool live in Go (CI, same loader) or stay Python (existing scripts)?
+3. Ranking: raw card count, EDH play weight, tape flag count, or a mix?
+4. Should Phase 3 (replacing hand-coded handlers) wait until Phases 1 and 2 have measured results?
+5. Who owns each part family: one maintainer per family, or the lane rotation?
