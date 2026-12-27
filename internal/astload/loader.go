@@ -111,6 +111,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessMassOpponentController(card)
 	postProcessReanimateDestination(card)
 	postProcessTokenCopyTarget(card)
+	postProcessCopyHaste(card)
 	postProcessTargetCreatureQualifiers(card)
 	postProcessGraveyardReturn(card)
 	postProcessGraveyardExile(card)

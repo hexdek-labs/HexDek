@@ -21,7 +21,10 @@ import (
 // modification the engine grants until end of turn. The rider Static is
 // then dropped so it can't fire on its own.
 
-var hasteRiderRE = regexp.MustCompile(`^(?:that token|those tokens|the token|it|they|those creatures) gains? haste until end of turn\.?$`)
+// The duration is optional: "That token gains haste." (Saheeli Rai's −2,
+// Nahiri) is the same rider — the token is exiled or sacrificed at the
+// next end step anyway.
+var hasteRiderRE = regexp.MustCompile(`^(?:that token|those tokens|the token|it|they|those creatures) gains? haste(?: until end of turn)?\.?$`)
 
 func postProcessHasteRider(card *gameast.CardAST) {
 	if card == nil {
@@ -88,6 +91,17 @@ func addHasteToMade(eff gameast.Effect, depth int) bool {
 	}
 	switch e := eff.(type) {
 	case *gameast.CreateToken:
+		for _, k := range e.Keywords {
+			if strings.EqualFold(k, "haste") {
+				return true
+			}
+		}
+		e.Keywords = append(e.Keywords, "haste")
+		return true
+	case *gameast.CopyPermanent:
+		if !e.AsToken {
+			return false
+		}
 		for _, k := range e.Keywords {
 			if strings.EqualFold(k, "haste") {
 				return true

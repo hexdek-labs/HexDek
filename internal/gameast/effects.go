@@ -419,6 +419,9 @@ type CopyPermanent struct {
 	baseEffect
 	Target  Filter `json:"target"`
 	AsToken bool   `json:"as_token,omitempty"`
+	// Keywords the token copy also has ("That token gains haste"; folded
+	// in by astload haste_rider.go — not written by the exporter).
+	Keywords []string `json:"keywords,omitempty"`
 }
 
 func (CopyPermanent) Kind() string { return "copy_permanent" }

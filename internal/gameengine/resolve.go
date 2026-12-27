@@ -3606,6 +3606,7 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 	}
 	beginTokenChainMint(gs)
 	defer endTokenChainMint(gs)
+	var made []*Permanent
 	for i := 0; i < count; i++ {
 		// §800.4a: stop if the controller left the game mid-loop (see
 		// resolveCreateToken).
@@ -3636,10 +3637,20 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 			// + invariant checks can walk the lineage.
 			CopiedTargetInstanceID: mintEvent.BaseCharacteristics.SourceInstanceID,
 		}
+		// "… except it has haste" / "That token gains haste" (astload
+		// copy_haste.go, haste_rider.go): the copy's added keywords, before
+		// the replacement registration and ETB cascade read them.
+		if len(e.Keywords) > 0 {
+			SetKeywordFlags(gs, p, e.Keywords...)
+		}
 		gs.Seats[controller].Battlefield = append(gs.Seats[controller].Battlefield, p)
 		RegisterReplacementsForPermanent(gs, p)
 		FirePermanentETBTriggers(gs, p)
+		made = append(made, p)
 	}
+	// "Sacrifice it / Exile that token at the beginning of the next end
+	// step" names these tokens (delayed_rider.go).
+	chainRecordCreatedTokens(gs, made)
 	if count > 0 || len(mintEvent.MintedTokenIDs) > 0 {
 		RecordTokenMintEvent(gs, mintEvent)
 	}
@@ -4622,9 +4633,15 @@ func resolveCopyPermanent(gs *GameState, src *Permanent, e *gameast.CopyPermanen
 			Counters:      map[string]int{},
 			Flags:         map[string]int{},
 		}
+		if len(e.Keywords) > 0 {
+			SetKeywordFlags(gs, p, e.Keywords...)
+		}
 		gs.Seats[controller].Battlefield = append(gs.Seats[controller].Battlefield, p)
 		RegisterReplacementsForPermanent(gs, p)
 		FirePermanentETBTriggers(gs, p)
+		// "Sacrifice it at the beginning of the next end step" names
+		// this token (delayed_rider.go).
+		chainRecordCreatedTokens(gs, []*Permanent{p})
 		gs.LogEvent(Event{
 			Kind:   "create_token_copy",
 			Seat:   controller,
