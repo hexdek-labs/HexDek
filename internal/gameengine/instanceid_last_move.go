@@ -35,6 +35,46 @@ func noteZoneMove(gs *GameState, card *Card, from, to string) {
 	gs.lastZoneMove[card.InstanceID] = zoneMoveNote{
 		from: from, to: to, turn: gs.Turn, phase: gs.Phase, step: gs.Step,
 	}
+	reviveOrphanSweptCard(gs, card.InstanceID)
+}
+
+// orphanSweepCeaseBy is the noteCease tag of SweepOrphanedInstanceIDs.
+const orphanSweepCeaseBy = "the orphan sweep (card in no zone)"
+
+// reviveOrphanSweptCard undoes an orphan-sweep cease of a real card the
+// engine is moving now: a card that moves exists (CR 110). The sweep can
+// only see "in no zone", and a cast path holds its card in no zone
+// between leaving the graveyard and the stack push, while it pays costs:
+// Eviscerator's Insight flashed back, its sacrifice cost killed Blood
+// Artist, Blood Artist's drain ended the game, and the game-end sweep
+// ceased the in-flight card before the push (local repro, seed 5448;
+// prod #1716: Fleshbag Marauder, "last move exile->stack"). Same rule and
+// owner gate as the sweep's resurrection pass: OG cards only, and never a
+// card whose owner has left the game (CR 800.4a).
+func reviveOrphanSweptCard(gs *GameState, id string) {
+	if _, ceased := gs.CeasedInstanceIDs[id]; !ceased || len(id) < 4 || id[2:4] != "OG" {
+		return
+	}
+	if n, ok := gs.ceaseNotes[id]; !ok || n.by != orphanSweepCeaseBy {
+		return
+	}
+	if owner, ok := gs.MintedInstanceIDOwners[id]; ok && owner >= 0 && owner < len(gs.Seats) &&
+		gs.Seats[owner] != nil && gs.Seats[owner].LeftGame {
+		return
+	}
+	delete(gs.CeasedInstanceIDs, id)
+	delete(gs.ceaseNotes, id)
+	gs.LogEvent(Event{
+		Kind:   "iid_orphan_resurrect",
+		Seat:   -1,
+		Target: -1,
+		Source: gs.MintedInstanceIDNames[id],
+		Details: map[string]interface{}{
+			"instance_id": id,
+			"rule":        "110_moved_card_not_ceased",
+			"reason":      "orphan_swept_card_moved_by_the_engine",
+		},
+	})
 }
 
 // lastZoneMoveDetail renders the breadcrumb for a violation message:
