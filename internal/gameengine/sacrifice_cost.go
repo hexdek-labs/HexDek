@@ -26,7 +26,10 @@ type sacrificeSpec struct {
 	count         int  // how many permanents
 	excludeSource bool // "another" / "other"
 	attached      bool // "sacrifice enchanted/equipped creature"
-	match         func(gs *GameState, p *Permanent) bool
+	// chosenType: "... of the chosen type" (Etchings of the Chosen, Doom
+	// Cannon): the victim must be the source's chosen creature type.
+	chosenType bool
+	match      func(gs *GameState, p *Permanent) bool
 }
 
 var (
@@ -88,6 +91,12 @@ func parseSacrificeSpec(raw string) (sacrificeSpec, bool) {
 		return sacrificeSpec{attached: true, count: 1}, true
 	}
 	spec := sacrificeSpec{count: 1}
+	// "a creature of the chosen type" (tape r19 g1806: Etchings of the
+	// Chosen, Spirit chosen, sacrificed Teysa, a Human Advisor).
+	if rest, ok := strings.CutSuffix(phrase, " of the chosen type"); ok {
+		spec.chosenType = true
+		phrase = rest
+	}
 	if mm := reSacOther.FindStringSubmatch(phrase); mm != nil {
 		spec.excludeSource = true
 		phrase = mm[2]
@@ -302,6 +311,10 @@ func FindSacrificeVictims(gs *GameState, seatIdx int, source *Permanent, ab *gam
 			continue
 		}
 		if spec.excludeSource && p == source {
+			continue
+		}
+		if spec.chosenType && (source == nil || source.ChosenCreatureType == "" ||
+			!PermanentIsCreatureType(gs, p, source.ChosenCreatureType)) {
 			continue
 		}
 		if spec.match(gs, p) {

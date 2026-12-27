@@ -209,7 +209,7 @@ func TestParseSacrificeSpec_Shapes(t *testing.T) {
 		{"sacrifice three treasures: draw a card", true, false, 3, false},
 		{"{2}{w}, sacrifice three other creatures: exile ~", true, false, 3, true},
 		{"{3}, {t}, sacrifice another creature or artifact: draw a card", true, false, 1, true},
-		{"{1}, sacrifice a creature of the chosen type: x", false, false, 0, false},
+		{"{1}, sacrifice a creature of the chosen type: x", true, false, 1, false}, // chosenType (sacrifice_chosen_type_test.go)
 		{"sacrifice a creature named feral shadow, a creature named breathstealer, and this creature: search", false, false, 0, false},
 		{"{3}{b}{b}, {t}, sacrifice x other creatures: return", false, false, 0, false},
 		{"{2}, {t}: surveil 1", false, false, 0, false},
