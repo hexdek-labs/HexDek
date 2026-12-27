@@ -111,6 +111,15 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 			matches = append(matches, match{idx: i, card: c})
 		}
 	}
+	// "search your library and/or graveyard" (astload tutor_named.go): the
+	// graveyard's matching cards are candidates too.
+	if filterHasExtra(tutor.Query, "also_graveyard") {
+		for _, c := range gs.Seats[casterSeat].Graveyard {
+			if c != nil && cardMatchesTutorFilter(c, tutor.Query) {
+				matches = append(matches, match{idx: -1, card: c, fromGraveyard: true})
+			}
+		}
+	}
 
 	// If "up to" or "all", adjust count to actual matches found.
 	if isUpTo || isAll {
@@ -150,9 +159,13 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 	// Build a removal set, then rebuild library without those cards.
 	removeSet := map[int]bool{}
 	for _, m := range matches {
+		if m.fromGraveyard {
+			removeFromZone(gs.Seats[casterSeat], m.card, ZoneGraveyard)
+			continue
+		}
 		removeSet[m.idx] = true
 	}
-	newLib := make([]*Card, 0, len(lib)-len(matches))
+	newLib := make([]*Card, 0, max(len(lib)-len(matches), 0))
 	for i, c := range lib {
 		if !removeSet[i] {
 			newLib = append(newLib, c)
@@ -537,6 +550,13 @@ func cardMatchesTutorFilter(c *Card, f gameast.Filter) bool {
 	// --- Extra adjective filters (negative) ---
 	for _, ex := range f.Extra {
 		exLow := strings.ToLower(ex)
+		// "a card named X" (astload tutor_named.go).
+		if name, ok := strings.CutPrefix(exLow, "named:"); ok {
+			if !tutorCardHasName(c, name) {
+				return false
+			}
+			continue
+		}
 		switch exLow {
 		case "nonland", "non-land", "non_land":
 			if cardHasType(c, "land") {
@@ -734,6 +754,26 @@ func pickBestTutorMatches(matches []match, count int, baseType string) []match {
 type match struct {
 	idx  int
 	card *Card
+	// fromGraveyard: found in the graveyard ("search your library and/or
+	// graveyard"), not the library; idx is unused.
+	fromGraveyard bool
+}
+
+// tutorCardHasName: c is named name (lower case), either face.
+func tutorCardHasName(c *Card, name string) bool {
+	if c == nil {
+		return false
+	}
+	full := strings.ToLower(c.DisplayName())
+	if full == name {
+		return true
+	}
+	for _, face := range strings.Split(full, " // ") {
+		if strings.TrimSpace(face) == name {
+			return true
+		}
+	}
+	return false
 }
 
 // tutorSharesColorWithLegend reads Ringsight's "a card that shares a color
