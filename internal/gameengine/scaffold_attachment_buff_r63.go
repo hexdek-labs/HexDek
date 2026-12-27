@@ -180,7 +180,8 @@ func parseAttachmentKeywords(clause string) []string {
 		} else {
 			protection = false
 		}
-		if (attachmentGrantableKeywords[k] || strings.HasPrefix(k, "protection from ")) && !seen[k] {
+		_, _, numbered := grantedNKeyword(k)
+		if (attachmentGrantableKeywords[k] || numbered || strings.HasPrefix(k, "protection from ")) && !seen[k] {
 			out = append(out, k)
 			seen[k] = true
 		}

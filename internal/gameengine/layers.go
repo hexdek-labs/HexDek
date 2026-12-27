@@ -2702,8 +2702,16 @@ func registerAnthemSetPT(gs *GameState, src *Permanent, pow, tough int, disc str
 // keyword to matching permanents.
 func registerKeywordGrant(gs *GameState, src *Permanent, kw string, disc string,
 	pred func(*GameState, *Permanent) bool) {
+	nName, nVal, numbered := grantedNKeyword(kw)
 	applyFn := func(_ *GameState, _ *Permanent, chars *Characteristics) {
 		if !charsHaveType(chars.Types, "creature") {
+			return
+		}
+		// "annihilator 2", "afflict 3": a Keyword ability carrying its N
+		// (granted_n_keywords.go).
+		if numbered {
+			chars.Abilities = append(append([]gameast.Ability(nil), chars.Abilities...),
+				&gameast.Keyword{Name: nName, Args: []interface{}{nVal}, Raw: kw})
 			return
 		}
 		// Each instance of exalted triggers separately (exalted is a triggered ability, CR 702.83a), so a

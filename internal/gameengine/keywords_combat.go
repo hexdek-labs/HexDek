@@ -613,8 +613,9 @@ func GetAnnihilatorN(gs *GameState, p *Permanent) int {
 	if !keywordActive(gs, p, "annihilator") {
 		return 0
 	}
-	// Extract N from AST keyword args (e.g. "annihilator 6" → Args[0] = 6).
-	if n := keywordNFromAST(p, "annihilator"); n > 0 {
+	// N from every instance, printed or granted ("annihilator 6" →
+	// Args[0] = 6; Eldrazi Conscription's granted annihilator 2).
+	if n := keywordNTotal(gs, p, "annihilator"); n > 0 {
 		return n
 	}
 	return 1 // Default annihilator 1 if not specified.
@@ -715,8 +716,9 @@ func GetAfflictN(gs *GameState, p *Permanent) int {
 	if !keywordActive(gs, p, "afflict") {
 		return 0
 	}
-	// Extract N from AST keyword args (e.g. "afflict 3" → Args[0] = 3).
-	if n := keywordNFromAST(p, "afflict"); n > 0 {
+	// N from every instance, printed or granted ("afflict 3"; Lost
+	// Monarch of Ifnir's "other Zombies you control have afflict 3").
+	if n := keywordNTotal(gs, p, "afflict"); n > 0 {
 		return n
 	}
 	return 1

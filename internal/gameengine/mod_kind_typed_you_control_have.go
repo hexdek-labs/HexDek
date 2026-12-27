@@ -87,7 +87,7 @@ func typedHaveKeywords(s string) ([]string, bool) {
 	var out []string
 	for _, k := range strings.Split(s, ",") {
 		k = strings.TrimSpace(k)
-		if k == "" || !creatureAnthemKeyword(k) {
+		if _, _, numbered := grantedNKeyword(k); k == "" || (!creatureAnthemKeyword(k) && !numbered) {
 			return nil, false
 		}
 		out = append(out, k)
