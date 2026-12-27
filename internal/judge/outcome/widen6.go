@@ -343,6 +343,12 @@ func leafGrantAbility(spec BoardSpec, e *gameast.GrantAbility, d *Delta) (bool, 
 	if strings.TrimSpace(e.AbilityName) == "" {
 		return true, false
 	}
+	// Goad (CR 701.15) is a status the engine applies to the creature
+	// (GoadCreature), not a granted ability: no GrantedAbilities entry,
+	// so nothing in the aggregate delta moves.
+	if strings.EqualFold(strings.TrimSpace(e.AbilityName), "goad") {
+		return true, true
+	}
 	base := normBase(e.Target.Base)
 	q := e.Target.Quantifier
 

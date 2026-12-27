@@ -146,6 +146,16 @@ func expandSetValuedLeaf(spec BoardSpec, eff gameast.Effect, prefixes []*Delta) 
 		if !ok || n <= 0 || e.Divided || !cleanFilter(e.Target) {
 			return nil, true, false
 		}
+		// "each of X targets" (widen11.go): every split of the targets.
+		if c, multi, cok := multiTargetCount(spec, e.Target); !cok {
+			return nil, true, false
+		} else if multi {
+			out := multiAnyTargetDamage(spec, n, c, prefixes)
+			if len(out) == 0 || len(out) > maxDisjuncts {
+				return nil, true, false
+			}
+			return out, true, true
+		}
 		var out []*Delta
 		for _, pre := range prefixes {
 			hitOpp := pre.clone()

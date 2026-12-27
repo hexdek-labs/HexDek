@@ -265,6 +265,29 @@ func accumulate(spec BoardSpec, eff gameast.Effect, d *Delta) bool {
 			// Below lethal-for-scaffold threshold only: phase 1 boards
 			// use 4/4 creatures and never run SBAs mid-check, so marked
 			// damage is fully observable.
+			// "each of two target creatures" (widen11.go): every target
+			// takes n.
+			c, multi, cok := multiTargetCount(spec, e.Target)
+			if !cok {
+				return false
+			}
+			if multi {
+				// "each of two target creatures" must pick two, crossing
+				// to own creatures; harmful "up to two" stays on the
+				// opponent's (post-#1052, as removalCount).
+				k := scaffoldCreatureTargets(spec)
+				if e.Target.Quantifier == "up_to_n" {
+					k = spec.OppCreatures
+				}
+				if c > k {
+					c = k
+				}
+				if c == 0 {
+					return false
+				}
+				d.MarkedDamage += n * c
+				return true
+			}
 			d.MarkedDamage += n
 			return true
 		case "any", "any_target", "any target", "":
