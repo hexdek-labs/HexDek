@@ -2569,6 +2569,7 @@ func resolveUntap(gs *GameState, src *Permanent, e *gameast.UntapEffect) {
 	// already-UNTAPPED permanents and no-oped (22 corpus shapes: Aphetto
 	// Alchemist, Cat-Owl, Burst of Energy...). Prefer a TAPPED candidate.
 	targets = preferTapState(gs, src, e.Target, targets, true)
+	targets = preferOwnTappedMulti(gs, src, e.Target, targets)
 	// Fallback: if no target found, untap the source permanent.
 	if len(targets) == 0 && src != nil {
 		targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
@@ -2599,6 +2600,41 @@ func resolveUntap(gs *GameState, src *Permanent, e *gameast.UntapEffect) {
 			UntapPermanent(gs, t.Permanent, "untap_target_effect")
 		}
 	}
+}
+
+// preferOwnTappedMulti re-picks a multi-target untap ("untap up to three
+// lands", "untap two target creatures") from the controller's own tapped
+// permanents. The multi-pick ranked every seat's matching permanents, and
+// resolveUntap then drops other players' picks (side-correct greedy), so
+// in a 4-player game Frantic Search untapped none of its caster's tapped
+// lands (tapes r14 g1302, r15 g1401, r16 g1501, g1502). A filter that
+// names opponents' permanents keeps the policy's pick.
+func preferOwnTappedMulti(gs *GameState, src *Permanent, f gameast.Filter, targets []Target) []Target {
+	if src == nil || src.Controller < 0 || f.OpponentControls {
+		return targets
+	}
+	if f.Quantifier != "n" && f.Quantifier != "up_to_n" {
+		return targets
+	}
+	n := 1
+	if f.Count != nil {
+		if v, ok := f.Count.IntVal(); ok && v > 0 {
+			n = v
+		}
+	}
+	out := make([]Target, 0, n)
+	for _, t := range legalSinglePermanentTargets(gs, f, src.Controller, src) {
+		if len(out) == n {
+			break
+		}
+		if t.Permanent != nil && t.Permanent.Controller == src.Controller && t.Permanent.Tapped {
+			out = append(out, t)
+		}
+	}
+	if len(out) == 0 {
+		return targets
+	}
+	return out
 }
 
 // preferTapState swaps a tap/untap pick for a same-filter candidate in
