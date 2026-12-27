@@ -1397,7 +1397,16 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 		if modified <= 0 {
 			return
 		}
-		t.Permanent.MarkedDamage += modified
+		// CR 120.3d: damage to a creature from a source with wither or
+		// infect becomes -1/-1 counters, combat or not (a fight with
+		// Massacre Girl, Known Killer's granted wither; tape r16 g1505
+		// #383: the damage was marked and wore off at cleanup).
+		if src != nil && gs.IsCreatureOf(t.Permanent) &&
+			(HasWither(gs, src) || keywordActive(gs, src, "infect")) {
+			ApplyWitherDamageToCreature(gs, src, t.Permanent, modified)
+		} else {
+			t.Permanent.MarkedDamage += modified
+		}
 		dealt = modified
 		gs.LogEvent(Event{
 			Kind:   "damage",
