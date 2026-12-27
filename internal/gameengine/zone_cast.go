@@ -476,6 +476,14 @@ func CastFromZone(
 	// reap later). No-op when the card had no registered grant (flashback /
 	// escape / Bolas paths that build a local permission).
 	RemoveZoneCastGrant(gs, card)
+	// CR 406.3a: a card exiled face down (Rev, Tithe Extractor; Gonti;
+	// Edward Kenway) is turned face up to be cast. Left face down it
+	// resolved as a 2/2 creature: Arlinn Kord, cast from Rev's exile, had
+	// no planeswalker type, so its loyalty abilities skipped every loyalty
+	// rule and it took creature pumps and attacked (tape r23 g2205).
+	// Zone-cast permissions never cast a card face down (morph and
+	// disguise cast from hand on their own paths).
+	card.FaceDown = false
 	// #1334: a card cast out of exile is a new object; an "until ~ leaves"
 	// source (Hostage Taker) no longer tracks it. Sever the link so the
 	// source's ExiledByMe / LinkedExile stop claiming a card that is now
