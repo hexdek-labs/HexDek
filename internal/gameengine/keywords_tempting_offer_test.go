@@ -114,10 +114,16 @@ func TestTemptingOffer_AllAccept_FourCopies(t *testing.T) {
 	if len(recipients) != 4 {
 		t.Fatalf("recipients count = %d, want 4 (controller + 3 opponents)", len(recipients))
 	}
-	// Every seat drew exactly one card.
+	// Every opponent drew one card; the caster drew one plus one more
+	// for each opponent who accepted ("For each opponent who does, you
+	// draw a card" — the printed Tempting offer rider).
 	for i, seat := range gs.Seats {
-		if got := len(seat.Hand); got != startHand[i]+1 {
-			t.Fatalf("seat %d hand size = %d, want %d", i, got, startHand[i]+1)
+		want := startHand[i] + 1
+		if i == 1 {
+			want = startHand[i] + 4
+		}
+		if got := len(seat.Hand); got != want {
+			t.Fatalf("seat %d hand size = %d, want %d", i, got, want)
 		}
 	}
 }
@@ -191,15 +197,20 @@ func TestTemptingOffer_CopiesTargetEachRecipientsResources_Draw(t *testing.T) {
 	accept := func(seat int) bool { return seat == 3 || seat == 0 }
 	ResolveTemptingOffer(gs, 2, drawOneEffect(), accept)
 
-	// Recipients 2, 3, 0 each draw one — verify per-seat that the draw
-	// came from THEIR own library, not the controller's.
+	// Accepters 3 and 0 each draw one; the caster (2) draws one plus one
+	// per accepter — verify per-seat that each draw came from THEIR own
+	// library, not the controller's.
 	for _, seat := range []int{2, 3, 0} {
-		if got := len(gs.Seats[seat].Hand); got != startHand[seat]+1 {
-			t.Fatalf("seat %d hand = %d, want %d", seat, got, startHand[seat]+1)
+		n := 1
+		if seat == 2 {
+			n = 3
 		}
-		if got := len(gs.Seats[seat].Library); got != startLib[seat]-1 {
+		if got := len(gs.Seats[seat].Hand); got != startHand[seat]+n {
+			t.Fatalf("seat %d hand = %d, want %d", seat, got, startHand[seat]+n)
+		}
+		if got := len(gs.Seats[seat].Library); got != startLib[seat]-n {
 			t.Fatalf("seat %d library = %d, want %d (drew from own library)",
-				seat, got, startLib[seat]-1)
+				seat, got, startLib[seat]-n)
 		}
 	}
 	// Seat 1 declined → no change to their hand or library.
@@ -225,10 +236,15 @@ func TestTemptingOffer_CopiesTargetEachRecipientsResources_GainLife(t *testing.T
 	// Every seat gained exactly 1 life — the gain landed on the
 	// recipient's seat, not the controller's, because the synthetic
 	// source's Controller field steers the default target.
+	// The caster gains one more per accepter (3 accepters).
 	for i, s := range gs.Seats {
-		if s.Life != startLife[i]+1 {
+		want := startLife[i] + 1
+		if i == 0 {
+			want = startLife[i] + 4
+		}
+		if s.Life != want {
 			t.Fatalf("seat %d life = %d, want %d (gain_life copy must apply to recipient)",
-				i, s.Life, startLife[i]+1)
+				i, s.Life, want)
 		}
 	}
 }

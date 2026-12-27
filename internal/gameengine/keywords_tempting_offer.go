@@ -143,8 +143,22 @@ func ResolveTemptingOffer(
 		src := syntheticTemptingOfferSource(seat)
 		ResolveEffect(gs, src, baseEffect)
 	}
+	// "For each opponent who does, [you get the base effect again]": the
+	// caster's extra copy per accepting opponent.
+	for range recipients[1:] {
+		ResolveEffect(gs, syntheticTemptingOfferSource(controllerSeat), baseEffect)
+	}
 
 	return recipients
+}
+
+// modArgEffect returns args[i] as an Effect.
+func modArgEffect(args []interface{}, i int) (gameast.Effect, bool) {
+	if i < 0 || i >= len(args) {
+		return nil, false
+	}
+	e, ok := args[i].(gameast.Effect)
+	return e, ok && e != nil
 }
 
 // syntheticTemptingOfferSource builds the minimal *Permanent used to

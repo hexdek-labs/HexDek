@@ -1509,6 +1509,15 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	case "temp_control":
 		resolveTempControlMod(gs, src)
 
+	// "Tempting offer — <base>" (astload placeholder_sentences.go): the
+	// base for the caster, each accepting opponent, and the caster again
+	// per accepting opponent (keywords_tempting_offer.go). No decision
+	// layer is wired, so opponents decline (a legal choice for each).
+	case "tempting_offer":
+		if base, ok := modArgEffect(e.Args, 0); ok {
+			ResolveTemptingOffer(gs, controllerSeat(src), base, nil)
+		}
+
 	case "connives":
 		n := 1
 		if len(e.Args) > 0 {

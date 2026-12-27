@@ -188,6 +188,10 @@ func postProcessPlaceholderSentences(card *gameast.CardAST, name, oracle, typeLi
 			out = append(out, &gameast.Keyword{Name: "buyback", Args: []interface{}{m[1]}, Raw: line})
 			continue
 		}
+		if ab := placeholderTemptingOffer(line); ab != nil {
+			out = append(out, ab)
+			continue
+		}
 		abs, ok := placeholderLine(line)
 		if !ok {
 			return
@@ -198,6 +202,58 @@ func postProcessPlaceholderSentences(card *gameast.CardAST, name, oracle, typeLi
 		return
 	}
 	card.Abilities = out
+}
+
+// "Tempting offer — <base>. Each opponent may <the same>. For each opponent
+// who does, <the base again for you>." (Tempt with Discovery, Bunnies,
+// Vengeance, Immortality, Reflections). The base becomes a
+// "tempting_offer" effect that the engine resolves through
+// ResolveTemptingOffer (keywords_tempting_offer.go): once for the caster,
+// once for each accepting opponent and once more for the caster per
+// accepting opponent.
+var placeholderTemptingOfferRE = regexp.MustCompile(`^tempting offer — (.+?)\. (?:then )?each opponent may [^.]+\. for each opponent who (?:does|searches a library this way), [^.]+(?:\. then each player who searched a library this way shuffles)?\.?$`)
+
+var placeholderTemptBases = []struct {
+	re    *regexp.Regexp
+	build func(m []string) gameast.Effect
+}{
+	{regexp.MustCompile(`^search your library for a land card and put it onto the battlefield$`), func(m []string) gameast.Effect {
+		return &gameast.Tutor{Query: gameast.Filter{Base: "land_card", Quantifier: "one"}, Destination: "battlefield",
+			Count: *gameast.NumInt(1), ShuffleAfter: true}
+	}},
+	{regexp.MustCompile(`^draw a card and create a 1/1 white rabbit creature token$`), func(m []string) gameast.Effect {
+		pt := [2]int{1, 1}
+		return &gameast.Sequence{Items: []gameast.Effect{
+			&gameast.Draw{Count: *gameast.NumInt(1), Target: gameast.Filter{Base: "self", Quantifier: "one"}},
+			&gameast.CreateToken{Count: *gameast.NumInt(1), PT: &pt, Types: []string{"rabbit"}, Color: []string{"W"}},
+		}}
+	}},
+	{regexp.MustCompile(`^create x 1/1 red elemental creature tokens with haste$`), func(m []string) gameast.Effect {
+		pt := [2]int{1, 1}
+		return &gameast.CreateToken{Count: *gameast.NumStr("x"), PT: &pt, Types: []string{"elemental"}, Color: []string{"R"}, Keywords: []string{"haste"}}
+	}},
+	{regexp.MustCompile(`^return a creature card from your graveyard to the battlefield$`), func(m []string) gameast.Effect {
+		return &gameast.Reanimate{Query: gameast.Filter{Base: "creature", Quantifier: "one"}, FromZone: "your_graveyard",
+			Destination: "battlefield", Controller: "you"}
+	}},
+}
+
+func placeholderTemptingOffer(line string) gameast.Ability {
+	m := placeholderTemptingOfferRE.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	for _, b := range placeholderTemptBases {
+		if bm := b.re.FindStringSubmatch(m[1]); bm != nil {
+			return &gameast.Static{
+				Modification: &gameast.Modification{ModKind: "typed_spell_effect", Args: []interface{}{
+					&gameast.ModificationEffect{ModKind: "tempting_offer", Args: []interface{}{b.build(bm)}},
+				}},
+				Raw: line,
+			}
+		}
+	}
+	return nil
 }
 
 // placeholderLine rebuilds one oracle line; ok=false when any of its
