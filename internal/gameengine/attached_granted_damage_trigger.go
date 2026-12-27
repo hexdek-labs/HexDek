@@ -24,6 +24,17 @@ var attachmentGrantKinds = map[string]bool{
 	"aura_buff_grant": true, "equip_buff_grant": true, "aura_grant": true, "equip_grant": true,
 }
 
+// attachmentInlineGrantKinds carry ONLY the quoted ability, without its
+// quotes, in args[0]: "Enchanted creature has 'Whenever this creature deals
+// combat damage to a player, draw a card.'" (Combat Research, Sixth Sense,
+// Mischievous Catgeist, Mark of Sakiko, Security Bypass; tape r18 g1702 and
+// r19 g1802: Combat Research's draw never fired) and "... 'Whenever this
+// creature attacks, ...'" (Invocation of Saint Traft, Animal Friend,
+// Ghostly Touch, Distracting Geist, Conformer Shuriken, ...).
+var attachmentInlineGrantKinds = map[string]bool{
+	"aura_inline_ability": true, "equip_inline_ability": true,
+}
+
 const grantedCombatDamagePrefix = `"whenever this creature deals combat damage to a player, `
 
 // grantedCombatDamageEffects returns the quoted combat-damage-to-a-player
@@ -73,10 +84,19 @@ func grantedQuotedTriggerEffects(gs *GameState, p *Permanent, prefix string) []s
 			}
 			for _, ab := range a.Card.AST.Abilities {
 				st, ok := ab.(*gameast.Static)
-				if !ok || st.Modification == nil || !attachmentGrantKinds[st.Modification.ModKind] {
+				if !ok || st.Modification == nil {
 					continue
 				}
-				clause := strings.ToLower(firstStringArg(st.Modification.Args))
+				var clause string
+				switch {
+				case attachmentGrantKinds[st.Modification.ModKind]:
+					clause = strings.ToLower(firstStringArg(st.Modification.Args))
+				case attachmentInlineGrantKinds[st.Modification.ModKind]:
+					// The quoted ability alone, quotes stripped.
+					clause = `"` + strings.ToLower(strings.TrimSpace(firstStringArg(st.Modification.Args)))
+				default:
+					continue
+				}
 				i := strings.Index(clause, grantedCombatDamagePrefix)
 				if i < 0 {
 					continue
