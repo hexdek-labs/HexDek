@@ -143,6 +143,10 @@ func FireCardTrigger(gs *GameState, event string, ctx map[string]interface{}) {
 	// Emblems (CR 114) have no permanent to hang a per_card handler on;
 	// their triggered abilities are dispatched from the same events.
 	fireEmblemTriggers(gs, event, ctx)
+	if event == "token_created" {
+		// Parsed "whenever you create a token" triggers (token_created_ast.go).
+		fireTokenCreatedASTTriggers(gs, ctx)
+	}
 	if TriggerHook == nil {
 		return
 	}

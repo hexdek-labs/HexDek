@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -329,9 +330,33 @@ func sacrificeFilterMatches(raw string, victim *Permanent, bearer *Permanent) (b
 		return cardHasType(victim.Card, "land"), true
 	case strings.Contains(raw, "sacrifice a permanent,"), strings.Contains(raw, "sacrifice another permanent,"):
 		return true, true
+	case strings.Contains(raw, "sacrifice a token,"), strings.Contains(raw, "sacrifice another token,"):
+		// "Whenever you sacrifice a token" (The Sackville-Bagginses,
+		// Eloise, Burdened Aerialist) and "whenever you create or
+		// sacrifice a token" (Mirkwood Bats; tape r20 g1902: six token
+		// sacrifices, no life lost).
+		return victim.IsToken(), true
+	case strings.Contains(raw, "sacrifice a nontoken permanent,"), strings.Contains(raw, "sacrifice another nontoken permanent,"):
+		return !victim.IsToken(), true
+	}
+	// "Whenever you sacrifice a Clue / a Food / a Treasure / a Blood
+	// token" (Graf Mole, Rapacious Guest, Captain Lannery Storm, Sanguine
+	// Brushstroke ...), "a Clue or Food" (Jenny Flint).
+	if m := sacrificeArtifactTokenRE.FindStringSubmatch(raw); m != nil {
+		for _, sub := range strings.Split(m[1], " or ") {
+			sub = strings.TrimSuffix(strings.TrimSpace(sub), " token")
+			if permHasSubtypeLoose(victim, sub) {
+				return true, true
+			}
+		}
+		return false, true
 	}
 	return false, false
 }
+
+// sacrificeArtifactTokenRE: "sacrifice a clue,", "sacrifice a blood token,",
+// "sacrifice a clue or food,".
+var sacrificeArtifactTokenRE = regexp.MustCompile(`sacrifice an? ((?:clue|food|treasure|blood|map|powerstone|gold|incubator|junk|shard)(?: token)?(?: or (?:clue|food|treasure|blood|map|powerstone|gold|incubator|junk|shard)(?: token)?)*),`)
 
 // FireSacrificeASTTriggers fires "whenever you sacrifice a <filter>," AST
 // triggers after `sacSeat` sacrificed `victim`. Same alias-to-nowhere shape
@@ -368,7 +393,7 @@ func FireSacrificeASTTriggers(gs *GameState, sacSeat int, victim *Permanent) {
 					continue
 				}
 				raw := strings.ToLower(trig.Raw)
-				if !strings.Contains(raw, "whenever you sacrifice") {
+				if !strings.Contains(raw, "whenever you sacrifice") && !strings.Contains(raw, "whenever you create or sacrifice") {
 					continue
 				}
 				matched, recognized := sacrificeFilterMatches(raw, victim, p)
