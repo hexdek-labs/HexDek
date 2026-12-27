@@ -26,6 +26,12 @@ import (
 //     creature gains haste. Exile/Sacrifice it at the beginning of the
 //     next end step." (Goryo's Vengeance, Shallow Grave, Corpse Dance,
 //     Footsteps of the Goryo)
+//   - threaten-style steal: "Gain control of target creature [until end
+//     of turn]. Untap that creature. It gains haste until end of turn.
+//     [Sacrifice it at the beginning of the next end step.]" (Slave of
+//     Bolas, Unexpected Request, Harness by Force — one target; its strive
+//     cost for more targets is not charged). Unexpected Request's optional
+//     "you may attach an Equipment" is declined.
 //
 // Lines that are not sentences of the spell's effect:
 //   - "Buyback {N}" becomes the buyback keyword the engine already reads;
@@ -61,10 +67,41 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 			}}
 		},
 	},
-	// "That creature gains haste [until end of turn]." — folded into the
-	// Reanimate before it (see placeholderFoldHaste).
+	// "Gain control of target creature [until end of turn]." (Slave of
+	// Bolas, Unexpected Request). "Gain control of any number of target
+	// creatures until end of turn" (Harness by Force) takes one target: the
+	// strive cost for more is not charged, so more would be free.
 	{
-		re:    regexp.MustCompile(`^(?:that creature|it) gains haste(?: until end of turn)?$`),
+		re: regexp.MustCompile(`^gain control of (?:target creature|any number of target creatures)( until end of turn)?$`),
+		build: func(m []string) []gameast.Effect {
+			dur := "permanent"
+			if m[1] != "" {
+				dur = "until_end_of_turn"
+			}
+			return []gameast.Effect{&gameast.GainControl{
+				Target:   gameast.Filter{Base: "creature", Quantifier: "one", Targeted: true},
+				Duration: dur,
+			}}
+		},
+	},
+	// "Untap that creature." / "Untap those creatures."
+	{
+		re: regexp.MustCompile(`^untap (?:that creature|those creatures|it)$`),
+		build: func(m []string) []gameast.Effect {
+			return []gameast.Effect{&gameast.UntapEffect{Target: gameast.Filter{Base: "that_creature", Quantifier: "one"}}}
+		},
+	},
+	// Optional riders the spell may decline ("you may"), and a strive
+	// reminder that costs nothing with one target: no effect.
+	{
+		re:    regexp.MustCompile(`^(?:you may attach an equipment you control to that creature|if you do, unattach it at the beginning of the next end step|strive — this spell costs \{[0-9a-z]+\}(?:\{[0-9a-z]+\})* more to cast for each target beyond the first)$`),
+		build: func(m []string) []gameast.Effect { return []gameast.Effect{placeholderSkip{}} },
+	},
+	// "That creature gains haste [until end of turn]." — folded into the
+	// Reanimate before it (see placeholderFoldHaste), else granted to the
+	// creature the spell acted on.
+	{
+		re:    regexp.MustCompile(`^(?:that creature|it|those creatures|they) gains? haste(?: until end of turn)?$`),
 		build: func(m []string) []gameast.Effect { return []gameast.Effect{placeholderHaste{}} },
 	},
 	// "Exile it / Sacrifice that creature at the beginning of the next end
@@ -87,6 +124,7 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 // delayed_trigger Static the exporter writes.
 type placeholderHaste struct{ gameast.UnknownEffect }
 type placeholderMarker struct{ gameast.UnknownEffect }
+type placeholderSkip struct{ gameast.UnknownEffect }
 
 var placeholderBuybackRE = regexp.MustCompile(`^buyback (\{[0-9a-z]+\})$`)
 var placeholderReminderRE = regexp.MustCompile(`\s*\([^)]*\)`)
@@ -145,9 +183,17 @@ func placeholderLine(line string) ([]gameast.Ability, bool) {
 		}
 		for _, e := range effs {
 			switch e.(type) {
+			case placeholderSkip:
 			case placeholderHaste:
 				if !placeholderFoldHaste(out) {
-					return nil, false
+					out = append(out, &gameast.Static{
+						Modification: &gameast.Modification{ModKind: "typed_spell_effect", Args: []interface{}{&gameast.GrantAbility{
+							AbilityName: "haste",
+							Target:      gameast.Filter{Base: "that_creature", Quantifier: "one"},
+							Duration:    "until_end_of_turn",
+						}}},
+						Raw: s,
+					})
 				}
 			case placeholderMarker:
 				out = append(out, &gameast.Static{
