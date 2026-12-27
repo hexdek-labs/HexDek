@@ -3613,6 +3613,12 @@ func resolveCreateTokenCopy(gs *GameState, src *Permanent, e *gameast.CreateToke
 		if SeatHasLeftGame(gs, controller) {
 			break
 		}
+		// The per-turn token-copy cap (runaway_budget.go) bounds a copy
+		// loop here too: Kiki-Jiki with Deceiver Exarch untapping it made
+		// copies without limit (only CopyPermanent counted them).
+		if noteCopyToken(gs) {
+			break
+		}
 		// InstanceID Phase 5: MintTokenAsCopyOf DeepCopys + clears the
 		// inherited InstanceID + mints a fresh TK ID. Closes the same-
 		// InstanceID duplication leak that drove fabrication detection

@@ -101,13 +101,40 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 	// Reanimate before it (see placeholderFoldHaste), else granted to the
 	// creature the spell acted on.
 	{
-		re:    regexp.MustCompile(`^(?:that creature|it|those creatures|they) gains? haste(?: until end of turn)?$`),
+		re:    regexp.MustCompile(`^(?:that creature|it|those creatures|they|that token|the token|those tokens) gains? haste(?: until end of turn)?$`),
 		build: func(m []string) []gameast.Effect { return []gameast.Effect{placeholderHaste{}} },
+	},
+	// "Create a token that's a copy of [another] target nonlegendary
+	// creature you control[, except it has haste]." / "Create five tokens
+	// that are copies of …" (Kiki-Jiki, Orthion, Cogwork Assembler).
+	{
+		re: regexp.MustCompile(`^create (a token that's a copy|two tokens that are copies|three tokens that are copies|four tokens that are copies|five tokens that are copies) of (another )?target (.+?)(, except it has haste)?$`),
+		build: func(m []string) []gameast.Effect {
+			f, ok := libraryTuckFilter(m[3])
+			if !ok {
+				return nil
+			}
+			if m[2] != "" {
+				f.Extra = append(f.Extra, "another")
+			}
+			n := map[string]int{"a token that's a copy": 1, "two tokens that are copies": 2, "three tokens that are copies": 3,
+				"four tokens that are copies": 4, "five tokens that are copies": 5}[m[1]]
+			ct := &gameast.CreateToken{Count: *gameast.NumInt(n), IsCopyOf: &f}
+			if m[4] != "" {
+				ct.Keywords = []string{"haste"}
+			}
+			return []gameast.Effect{ct}
+		},
+	},
+	// "Activate only as a sorcery." — the activated ability's timing.
+	{
+		re:    regexp.MustCompile(`^activate only as a sorcery$`),
+		build: func(m []string) []gameast.Effect { return []gameast.Effect{placeholderSorcery{}} },
 	},
 	// "Exile it / Sacrifice that creature at the beginning of the next end
 	// step." — the action plus the delayed_trigger marker.
 	{
-		re: regexp.MustCompile(`^(exile|sacrifice) (?:it|that creature) ` + placeholderNextEndStep + `$`),
+		re: regexp.MustCompile(`^(exile|sacrifice) (?:it|that creature|them|that token|those tokens) ` + placeholderNextEndStep + `$`),
 		build: func(m []string) []gameast.Effect {
 			that := gameast.Filter{Base: "that_thing", Quantifier: "one"}
 			var act gameast.Effect = &gameast.Exile{Target: that}
@@ -125,6 +152,7 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 type placeholderHaste struct{ gameast.UnknownEffect }
 type placeholderMarker struct{ gameast.UnknownEffect }
 type placeholderSkip struct{ gameast.UnknownEffect }
+type placeholderSorcery struct{ gameast.UnknownEffect }
 
 var placeholderBuybackRE = regexp.MustCompile(`^buyback (\{[0-9a-z]+\})$`)
 var placeholderReminderRE = regexp.MustCompile(`\s*\([^)]*\)`)
@@ -133,14 +161,15 @@ func postProcessPlaceholderSentences(card *gameast.CardAST, name, oracle, typeLi
 	if card == nil || len(card.Abilities) == 0 {
 		return
 	}
+	tl := strings.ToLower(typeLine)
+	if !strings.Contains(tl, "instant") && !strings.Contains(tl, "sorcery") {
+		postProcessPlaceholderActivated(card, name, oracle)
+		return
+	}
 	for _, ab := range card.Abilities {
 		if !isPlaceholderAbility(ab) {
 			return
 		}
-	}
-	tl := strings.ToLower(typeLine)
-	if !strings.Contains(tl, "instant") && !strings.Contains(tl, "sorcery") {
-		return
 	}
 	text := strings.ToLower(strings.ReplaceAll(oracle, "’", "'"))
 	if n := strings.ToLower(strings.TrimSpace(name)); n != "" {
@@ -184,6 +213,8 @@ func placeholderLine(line string) ([]gameast.Ability, bool) {
 		for _, e := range effs {
 			switch e.(type) {
 			case placeholderSkip:
+			case placeholderSorcery:
+				out = append(out, placeholderSorceryStatic)
 			case placeholderHaste:
 				if !placeholderFoldHaste(out) {
 					out = append(out, &gameast.Static{
@@ -237,5 +268,123 @@ func placeholderFoldHaste(out []gameast.Ability) bool {
 		r.WithModifications = append(r.WithModifications, "haste")
 		return true
 	}
+	if ct, ok := st.Modification.Args[0].(*gameast.CreateToken); ok && ct.IsCopyOf != nil {
+		for _, k := range ct.Keywords {
+			if k == "haste" {
+				return true
+			}
+		}
+		ct.Keywords = append(ct.Keywords, "haste")
+		return true
+	}
 	return false
+}
+
+// placeholderSorceryStatic marks "Activate only as a sorcery." inside a
+// rebuilt line; postProcessPlaceholderActivated turns it into the
+// ability's timing restriction.
+var placeholderSorceryStatic = &gameast.Static{Modification: &gameast.Modification{ModKind: "placeholder_sorcery_timing"}}
+
+var placeholderActivatedRE = regexp.MustCompile(`^((?:\{[0-9wubrgcx]\})*)(?:, )?(\{t\})?: (.+)$`)
+var placeholderManaSymRE = regexp.MustCompile(`\{([0-9wubrgcx])\}`)
+
+// postProcessPlaceholderActivated rebuilds a permanent whose activated
+// ability the exporter wrote as a placeholder ("{T}: Create a token
+// that's a copy of target nonlegendary creature you control, except it
+// has haste. Sacrifice it at the beginning of the next end step." —
+// Kiki-Jiki). Each oracle line must be either a keyword line the card
+// already carries as Keyword nodes, or "<mana and/or {T}>: <sentences>"
+// with every sentence understood; otherwise the card stays as exported.
+// The first sentence is the ability's effect and the rest follow it as
+// the continuation statics the exporter writes for parsed abilities.
+func postProcessPlaceholderActivated(card *gameast.CardAST, name, oracle string) {
+	var kept []gameast.Ability
+	keywords := map[string]bool{}
+	placeholders := 0
+	for _, ab := range card.Abilities {
+		switch a := ab.(type) {
+		case *gameast.Keyword:
+			keywords[strings.ToLower(strings.TrimSpace(a.Name))] = true
+			kept = append(kept, ab)
+		default:
+			if !isPlaceholderAbility(ab) {
+				return
+			}
+			placeholders++
+		}
+	}
+	if placeholders == 0 || len(card.Faces) > 0 {
+		return
+	}
+	text := strings.ToLower(strings.ReplaceAll(oracle, "’", "'"))
+	if n := strings.ToLower(strings.TrimSpace(name)); n != "" {
+		text = strings.ReplaceAll(text, n, "~")
+	}
+	var built []gameast.Ability
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(placeholderReminderRE.ReplaceAllString(line, ""))
+		if line == "" {
+			continue
+		}
+		if placeholderKeywordLine(line, keywords) {
+			continue
+		}
+		m := placeholderActivatedRE.FindStringSubmatch(line)
+		if m == nil || (m[1] == "" && m[2] == "") {
+			return
+		}
+		abs, ok := placeholderLine(m[3])
+		if !ok || len(abs) == 0 {
+			return
+		}
+		first, ok := abs[0].(*gameast.Static)
+		if !ok || first.Modification == nil || first.Modification.ModKind != "typed_spell_effect" {
+			return
+		}
+		eff, ok := first.Modification.Args[0].(gameast.Effect)
+		if !ok {
+			return
+		}
+		act := &gameast.Activated{Effect: eff, Raw: line}
+		if m[1] != "" {
+			mc := &gameast.ManaCost{}
+			for _, sym := range placeholderManaSymRE.FindAllStringSubmatch(m[1], -1) {
+				ms := gameast.ManaSymbol{Raw: "{" + sym[1] + "}"}
+				switch c := sym[1]; {
+				case c == "x":
+					ms.IsX = true
+				case c >= "0" && c <= "9":
+					ms.Generic = int(c[0] - '0')
+				default:
+					ms.Color = []string{strings.ToUpper(c)}
+				}
+				mc.Symbols = append(mc.Symbols, ms)
+			}
+			act.Cost.Mana = mc
+		}
+		act.Cost.Tap = m[2] != ""
+		built = append(built, act)
+		for _, ab := range abs[1:] {
+			if ab == placeholderSorceryStatic {
+				act.TimingRestriction = "sorcery"
+				continue
+			}
+			built = append(built, ab)
+		}
+	}
+	if len(built) == 0 {
+		return
+	}
+	card.Abilities = append(kept, built...)
+}
+
+// placeholderKeywordLine: "Haste" / "Flying, haste" — every keyword is
+// already a Keyword node on the card.
+func placeholderKeywordLine(line string, have map[string]bool) bool {
+	for _, k := range strings.Split(line, ",") {
+		if !have[strings.TrimSpace(k)] {
+			return false
+		}
+	}
+	return true
 }
