@@ -2449,6 +2449,9 @@ func exileFromGraveyard(gs *GameState, src *Permanent, e *gameast.Exile) bool {
 	if src == nil {
 		return false
 	}
+	if q := e.Target.Quantifier; (q == "all" || q == "each") && filterHasExtra(e.Target, "from_graveyard") {
+		return exileAllFromGraveyards(gs, src, e)
+	}
 	seat := src.Controller
 
 	// "Your graveyard" is the controller's; "an opponent's" is theirs. An
@@ -2495,6 +2498,72 @@ func exileFromGraveyard(gs *GameState, src *Permanent, e *gameast.Exile) bool {
 		return true
 	}
 	return false
+}
+
+// exileAllFromGraveyards — "exile all <type> cards from <whose> graveyard"
+// (astload graveyard_mass_exile.go): every matching card in the named
+// graveyards. "Target player's graveyard" is one player's: the opponent
+// whose graveyard holds the most matching cards (graveyard hate), or the
+// controller's own when no opponent's holds any.
+func exileAllFromGraveyards(gs *GameState, src *Permanent, e *gameast.Exile) bool {
+	seat := src.Controller
+	filter := e.Target
+	filter.Extra = nil
+	for _, x := range e.Target.Extra {
+		if x != "all_graveyards" && x != "target_player_graveyard" {
+			filter.Extra = append(filter.Extra, x)
+		}
+	}
+	matches := func(s int) int {
+		n := 0
+		if s >= 0 && s < len(gs.Seats) && gs.Seats[s] != nil {
+			for _, c := range gs.Seats[s].Graveyard {
+				if cardMatchesFilter(c, filter) {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	var seats []int
+	switch {
+	case filterHasExtra(e.Target, "target_player_graveyard"):
+		best, bestN := -1, 0
+		for _, o := range gs.LivingOpponents(seat) {
+			if n := matches(o); n > bestN {
+				best, bestN = o, n
+			}
+		}
+		if best < 0 && !e.Target.OpponentControls && matches(seat) > 0 {
+			best = seat
+		}
+		if best >= 0 {
+			seats = []int{best}
+		}
+	case e.Target.YouControl:
+		seats = []int{seat}
+	case e.Target.OpponentControls:
+		seats = gs.Opponents(seat)
+	default: // all graveyards
+		for i := range gs.Seats {
+			seats = append(seats, i)
+		}
+	}
+	exiled := 0
+	for _, s := range seats {
+		if s < 0 || s >= len(gs.Seats) || gs.Seats[s] == nil {
+			continue
+		}
+		for _, c := range append([]*Card(nil), gs.Seats[s].Graveyard...) {
+			if !cardMatchesFilter(c, filter) {
+				continue
+			}
+			chainRecordCard(gs, c) // #1290
+			MoveCard(gs, c, s, "graveyard", "exile", "exile-from-gy")
+			exiled++
+		}
+	}
+	return exiled > 0
 }
 
 // exileStackSpell removes a matching spell from the stack and exiles its card.
