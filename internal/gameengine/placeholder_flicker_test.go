@@ -138,10 +138,48 @@ func TestPlaceholderFlicker_TimeTwistNoncreatureGetsNoCounter(t *testing.T) {
 	}
 }
 
+// Hide on the Ceiling: "Exile X target artifacts and/or creatures. Return
+// the exiled cards …" — X targets (the picker reads the locked X), all
+// back at the end step.
+func TestPlaceholderFlicker_HideOnTheCeilingTakesXTargets(t *testing.T) {
+	c, err := astload.LoadReader(strings.NewReader(strings.TrimSpace(placeholderFlickerRows)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ast, _ := c.Get("Hide on the Ceiling")
+	gs := NewGameState(4, rand.New(rand.NewSource(11)), nil)
+	gs.Turn, gs.Active = 5, 0
+	gs.Phase, gs.Step = "main", "precombat_main"
+	var opp []*Permanent
+	for s := 1; s <= 3; s++ {
+		opp = append(opp, addBattlefield(gs, s, "Opp Bear", 2, 2, "creature"))
+	}
+	card := &Card{Name: "Hide on the Ceiling", AST: ast, Owner: 0, Types: []string{"instant"}, CMC: 1}
+	gs.Stack = append(gs.Stack, &StackItem{ID: 1, Controller: 0, Card: card, ChosenX: 2, Effect: collectSpellEffect(card)})
+	ResolveStackTop(gs)
+	DrainStack(gs)
+	gone := 0
+	for _, p := range opp {
+		if !permOnBattlefield(gs, p) {
+			gone++
+		}
+	}
+	if gone != 2 {
+		t.Fatalf("X=2 exiled %d permanents, want 2", gone)
+	}
+	FireDelayedTriggers(gs, "ending", "end")
+	for i, p := range opp {
+		if flickerCardOnBattlefield(gs, i+1, p.Card) == nil {
+			t.Errorf("seat %d's creature did not come back at the end step", i+1)
+		}
+	}
+}
+
 const placeholderFlickerRows = `
 {"name": "Turn to Mist", "oracle_text": "Exile target creature. Return that card to the battlefield under its owner's control at the beginning of the next end step.", "type_line": "Instant", "mana_cost": "{1}{W/U}", "cmc": 2.0, "colors": ["U", "W"], "ast": {"__ast_type__": "CardAST", "name": "Turn to Mist", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "custom", "args": ["turn_to_mist"], "layer": null}, "raw": "<per-card:turn_to_mist>"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
 {"name": "Voidwalk", "oracle_text": "Exile target creature. Return it to the battlefield under its owner's control at the beginning of the next end step.\nCipher (Then you may exile this spell card encoded on a creature you control. Whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost.)", "type_line": "Sorcery", "mana_cost": "{3}{U}", "cmc": 4.0, "colors": ["U"], "ast": {"__ast_type__": "CardAST", "name": "Voidwalk", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "custom", "args": ["voidwalk"], "layer": null}, "raw": "<per-card:voidwalk>"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
 {"name": "Eerie Interlude", "oracle_text": "Exile any number of target creatures you control. Return those cards to the battlefield under their owner's control at the beginning of the next end step.", "type_line": "Instant", "mana_cost": "{2}{W}", "cmc": 3.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Eerie Interlude", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "custom", "args": ["eerie_interlude"], "layer": null}, "raw": "<per-card:eerie_interlude>"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
 {"name": "Ghostway", "oracle_text": "Exile each creature you control. Return those cards to the battlefield under their owner's control at the beginning of the next end step.", "type_line": "Instant", "mana_cost": "{2}{W}", "cmc": 3.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Ghostway", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "custom", "args": ["ghostway"], "layer": null}, "raw": "<per-card:ghostway>"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
 {"name": "Teferi's Time Twist", "oracle_text": "Exile target permanent you control. Return that card to the battlefield under its owner's control at the beginning of the next end step. If it enters as a creature, it enters with an additional +1/+1 counter on it.", "type_line": "Instant", "mana_cost": "{1}{U}", "cmc": 2.0, "colors": ["U"], "ast": {"__ast_type__": "CardAST", "name": "Teferi's Time Twist", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "custom", "args": ["teferis_time_twist"], "layer": null}, "raw": "<per-card:teferis_time_twist>"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+{"name": "Hide on the Ceiling", "oracle_text": "Exile X target artifacts and/or creatures. Return the exiled cards to the battlefield under their owners' control at the beginning of the next end step.", "type_line": "Instant", "mana_cost": "{X}{U}", "cmc": 1.0, "colors": ["U"], "ast": {"__ast_type__": "CardAST", "name": "Hide on the Ceiling", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "custom", "args": ["hide_on_the_ceiling"], "layer": null}, "raw": "<long-tail:hide_on_the_ceiling>"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
 `

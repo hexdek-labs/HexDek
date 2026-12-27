@@ -10,7 +10,7 @@ import (
 // placeholder_flicker.go — "Exile target creature. Return that card to the
 // battlefield under its owner's control at the beginning of the next end
 // step." (Turn to Mist, Voidwalk, Eerie Interlude, Ghostway, Teferi's Time
-// Twist). The exporter wrote these instants/sorceries as a single
+// Twist, Hide on the Ceiling). The exporter wrote these instants/sorceries as a single
 // "<per-card:…>" / "<long-tail:…>" placeholder with no handler behind it,
 // so the spell resolved, did nothing and logged nothing (lane 28 corpus
 // probe, issue #1847). The engine already has the delayed-return flicker
@@ -18,7 +18,7 @@ import (
 // flicker_r63.go); this rebuilds the spell as an Exile node whose raw text
 // carries the return clause, so that part runs.
 
-var placeholderFlickerRE = regexp.MustCompile(`^exile (target|any number of target|up to (?:one|two|three) target|each) (.+?)\. ` +
+var placeholderFlickerRE = regexp.MustCompile(`^exile (target|any number of target|up to (?:one|two|three) target|x target|each) (.+?)\. ` +
 	`return (?:that card|it|those cards|them|the exiled cards) to the battlefield under (?:its|their) owner(?:'s|s') control at the beginning of the next end step\.` +
 	`( if it enters as a creature, it enters with an additional \+1/\+1 counter on it\.)?$`)
 
@@ -66,6 +66,9 @@ func postProcessPlaceholderFlicker(card *gameast.CardAST, oracle, typeLine strin
 		f.Quantifier, f.Targeted = "each", false
 	case q == "any number of target":
 		f.Quantifier, f.Count = "up_to_n", gameast.NumInt(100)
+	case q == "x target":
+		// The picker reads the spell's locked X for a count of "x".
+		f.Quantifier, f.Count = "n", gameast.NumStr("x")
 	case strings.HasPrefix(q, "up to "):
 		f.Quantifier, f.Count = "up_to_n", gameast.NumInt(placeholderFlickerUpTo[strings.Fields(q)[2]])
 	}
