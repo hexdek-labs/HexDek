@@ -1169,6 +1169,11 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 			if !attacksAloneGate(atk, ab, declared) {
 				continue
 			}
+			// "Whenever a goaded creature attacks" (Vengeful Ancestor)
+			// fires for the bearer's own attack only when it is goaded.
+			if spec := classifyAttackTrigger(ab.Raw); spec.goaded && !spec.matchesAttacker(gs, atk) {
+				continue
+			}
 			gs.LogEvent(Event{
 				Kind: "trigger_fires", Seat: atk.Controller,
 				Source: atk.Card.DisplayName(),

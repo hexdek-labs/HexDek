@@ -72,6 +72,7 @@ type attackTriggerSpec struct {
 	powerAtMost    int    // >0: power <= N required
 	powerAtLeast   int    // >0: power >= N required
 	needsEquipment bool   // attacker must have an Equipment attached
+	goaded         bool   // attacker must be goaded ("a goaded creature")
 }
 
 // classifyAttackTrigger extracts and classifies the actor phrase of an
@@ -136,6 +137,9 @@ func classifyTriggerActor(actor string) attackTriggerSpec {
 		return attackTriggerSpec{class: atkAnyCreature, flying: -1}
 	case "an equipped creature you control":
 		return attackTriggerSpec{class: atkAllyYouControl, needsEquipment: true}
+	case "a goaded creature":
+		// Vengeful Ancestor: any controller's goaded attacker.
+		return attackTriggerSpec{class: atkAnyCreature, goaded: true}
 	}
 
 	// "a creature you control with power N or less/greater".
@@ -225,6 +229,9 @@ func (s attackTriggerSpec) matchesAttacker(gs *GameState, atk *Permanent) bool {
 		return false
 	}
 	if s.powerAtLeast > 0 && gs.PowerOf(atk) < s.powerAtLeast {
+		return false
+	}
+	if s.goaded && !IsGoaded(atk, gs.Turn) {
 		return false
 	}
 	if s.needsEquipment {
