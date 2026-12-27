@@ -281,6 +281,10 @@ func returnDelayedFlicker(gs *GameState, card *Card, controlSeat int, addPlusOne
 	// §122.1 — the +1/+1 counter is part of the returning event; stamp it
 	// BEFORE the ETB cascade so ETB-counter observers (Hardened Scales,
 	// Doubling Season) see the entering permanent in its final state.
+	// Only a creature gets it: "if it enters as a creature, it enters with
+	// an additional +1/+1 counter" (Teferi's Time Twist); the creature-only
+	// spells (Otherworldly Journey) are unaffected.
+	addPlusOne = addPlusOne && cardHasTypeName(card, "creature")
 	if addPlusOne {
 		newPerm.Counters["+1/+1"] = 1
 	}
