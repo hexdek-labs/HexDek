@@ -43,7 +43,7 @@ Each atom gets: one resolver, a parameter schema (who, what, from-zone, to-zone,
 - T0.2 Decide where the index lives (proposal: `docs/ability-library.md`, generated from code by a tool, never hand-edited).
 
 ### Phase 1: the census tool, committed (1 to 2 PRs)
-- T1.1 Turn the 2026-12-27 census script into a committed tool (Go preferred, so it runs in CI against the same loader the engine uses, including load-time fix-ups). Output: cluster table with card count, unresolved count, play weight.
+- T1.1 Turn the 2026-12-27 census script into a committed tool (Go, decided, so it runs in CI against the same loader the engine uses, including load-time fix-ups). Output: cluster table with card count, unresolved count, play weight.
 - T1.2 Join with `edhrec_rank` (existing `cluster_priority.py`) and with tape-review flags (a small CSV of flagged card names per round, kept out of the main tree if it is noise).
 - T1.3 Publish the table as the library index (T0.2). It is regenerated, never edited by hand.
 
@@ -78,7 +78,7 @@ Format changes, i18n, the Cavern of Souls decision (#1176), new set data, bracke
 ## Open questions for review
 
 1. Is the index generated from code (proposal) or kept by hand?
-2. Should the census tool live in Go (CI, same loader) or stay Python (existing scripts)?
+2. ~~Should the census tool live in Go or stay Python?~~ **Decided (Titanic Mistake): everything in the ability library is Go.** The census tool, the index generator and the part registry are Go, using the same loader the engine uses. The existing Python scripts (`semantic_clusters.py`, `cluster_priority.py`) are references to port, not dependencies.
 3. Ranking: raw card count, EDH play weight, tape flag count, or a mix?
 4. Should Phase 3 (replacing hand-coded handlers) wait until Phases 1 and 2 have measured results?
 5. Who owns each part family: one maintainer per family, or the lane rotation?
