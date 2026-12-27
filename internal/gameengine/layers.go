@@ -570,6 +570,8 @@ func GetEffectiveCharacteristics(gs *GameState, perm *Permanent) *Characteristic
 	// effects, so they close the layer-4 pass (r107).
 	applyCreatureTypeSuppression(perm, chars)
 	applyLayer(gs, perm, chars, LayerColor, "")
+	var layer6Base [16]string
+	baseKeywords := append(layer6Base[:0], chars.Keywords...)
 	applyLayer(gs, perm, chars, LayerAbility, "")
 	// Incarnation graveyard statics (Anger/Brawn/Filth/Wonder/Valor) grant a
 	// keyword from the GRAVEYARD zone — a source the SourcePerm-keyed §613
@@ -578,6 +580,7 @@ func GetEffectiveCharacteristics(gs *GameState, perm *Permanent) *Characteristic
 	// "Can't have or gain <kw>" (Archetype cycle) after every grant; see
 	// mod_kind_opp_lose_kw.go.
 	applyLayer(gs, perm, chars, LayerAbility, layerAbilityCantHave)
+	chars.Keywords = canonicalGrantedKeywordOrder(baseKeywords, chars.Keywords)
 	applyLayer(gs, perm, chars, LayerPT, "a")
 	applyLayer(gs, perm, chars, LayerPT, "b")
 	applyLayer(gs, perm, chars, LayerPT, "c")
