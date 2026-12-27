@@ -29,8 +29,21 @@ func init() {
 const varchildName = "Varchild, Betrayer of Kjeldor"
 
 func registerVarchildBetrayerOfKjeldor(r *Registry) {
-	r.OnTrigger(varchildName, "combat_damage_player", varchildCombatDamage)
-	r.OnTrigger(varchildName, "permanent_ltb", varchildLTB)
+	// Only Varchild's own combat damage and its own leaving trigger these
+	// (tape r17 g1605 #330-#340: they went on the stack for another
+	// creature's damage and another creature dying).
+	r.OnTriggerIf(varchildName, "combat_damage_player", varchildCombatDamage, varchildDealtDamage)
+	r.OnTriggerIf(varchildName, "permanent_ltb", varchildLTB, varchildLeaves)
+}
+
+func varchildDealtDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	src, _ := ctx["source_perm"].(*gameengine.Permanent)
+	return perm != nil && src == perm
+}
+
+func varchildLeaves(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	leaving, _ := ctx["perm"].(*gameengine.Permanent)
+	return perm != nil && leaving == perm
 }
 
 func varchildCombatDamage(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

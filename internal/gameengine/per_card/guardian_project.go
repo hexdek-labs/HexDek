@@ -34,7 +34,44 @@ import (
 // "other" qualifier — graveyard creatures with the same name as the
 // entering creature, even if they're copies, block the trigger).
 func registerGuardianProject(r *Registry) {
-	r.OnTrigger("Guardian Project", "nonland_permanent_etb", guardianProjectETB)
+	// "Whenever a nontoken creature you control enters, if it has a
+	// different name ..." is checked when the creature enters, and again
+	// on resolution (intervening if). Token creatures used to put a
+	// do-nothing trigger on the stack each (tape r17 g1605: 20 on T36).
+	r.OnTriggerIf("Guardian Project", "nonland_permanent_etb", guardianProjectETB, guardianProjectTriggers)
+}
+
+func guardianProjectTriggers(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if gs == nil || perm == nil || ctx == nil {
+		return false
+	}
+	entering, _ := ctx["perm"].(*gameengine.Permanent)
+	if entering == nil || entering.Card == nil || !entering.IsCreature() || entering.IsToken() || entering.Controller != perm.Controller {
+		return false
+	}
+	return guardianProjectNameUnique(gs, perm.Controller, entering) == ""
+}
+
+// guardianProjectNameUnique returns "" when the entering creature's name
+// differs from each other creature its controller controls and each
+// creature card in that player's graveyard, else the blocking reason.
+func guardianProjectNameUnique(gs *gameengine.GameState, seatIdx int, entering *gameengine.Permanent) string {
+	seat := gs.Seats[seatIdx]
+	if seat == nil {
+		return "no_seat"
+	}
+	name := entering.Card.DisplayName()
+	for _, p := range seat.Battlefield {
+		if p != nil && p != entering && p.Card != nil && p.IsCreature() && p.Card.DisplayName() == name {
+			return "battlefield_name_collision"
+		}
+	}
+	for _, c := range seat.Graveyard {
+		if c != nil && cardIsCreature(c) && c.DisplayName() == name {
+			return "graveyard_name_collision"
+		}
+	}
+	return ""
 }
 
 func guardianProjectETB(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
