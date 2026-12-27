@@ -57,6 +57,12 @@ Duration is a first-class parameter on every continuous effect and on every dela
 - **Colour adding, power/toughness changes and counters** are already continuous-effect parts and atoms above; the duration parameter applies to all of them.
 Each gets a table-driven test that checks the expiry (cleanup step, leaving the battlefield, turn change) and that a delayed trigger fires once, for the right player, and then goes away.
 
+### Permission parts and traceable seat-level state (added after maintainer review)
+
+- **Duration includes "until a permanent leaves play"** (and "for as long as it remains exiled"): the duration is tied to a specific object, and ends when that object leaves the battlefield or changes zones.
+- **Play/cast permission parts** are their own family with their own handlers: "you may cast / play this from [graveyard, exile, library top, opponent's hand] [as long as / this turn / until X]" (Gravecrawler is the example: cast from graveyard while you control a Zombie). Parameters: source zone, which cards, who, any cost change or restriction, expiry. The engine already has a `zone_cast_grants` record and a `ZoneCastGrantExpiry` invariant; the part formalizes it and the tests cover grant, use, and expiry.
+- **Seat-level toggles must be traceable:** a duration that turns something on or off for a seat ("can't cast spells", "extra land drop", "skip your next untap", monarch, day/night, "can't gain life") is recorded as a seat-level flag with a source object, a start event and an expiry, and shows up in the game log and in tapes. That makes each one auditable, and the invariant checker can verify that every flag has a live source or a pending expiry and nothing is left on after its source is gone.
+
 ### Phase 0: agree the vocabulary (1 PR, docs only)
 - T0.1 Define "part": a trigger event, a cost, an effect kind, a target filter shape, a duration, a replacement, a static modification. List the existing kinds (the `Modification` kinds, effect node types, trigger events) as the first draft of the library index.
 - T0.2 Decide where the index lives (proposal: `docs/ability-library.md`, generated from code by a tool, never hand-edited).
