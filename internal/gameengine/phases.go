@@ -449,6 +449,15 @@ func triggerControllerMatchesRaw(gs *GameState, perm *Permanent, t *gameast.Trig
 			strings.Contains(r, "beginning of each") {
 			return true
 		}
+		// "At the beginning of the end step, sacrifice this creature"
+		// (Lightning Skelemental, Ball Lightning and ~25 more) names no
+		// player: it is every end step, not only its controller's. Tape
+		// r14 g1304: Lightning Skelemental, returned by Living Death on
+		// another player's turn, survived three end steps until its
+		// controller's own.
+		if strings.HasPrefix(r, "at the beginning of the end step") {
+			return true
+		}
 		if strings.Contains(r, "each opponent's") || strings.Contains(r, "opponent's upkeep") ||
 			strings.Contains(r, "opponent's end step") {
 			return perm.Controller != gs.Active
