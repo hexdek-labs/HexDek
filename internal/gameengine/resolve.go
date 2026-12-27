@@ -2910,6 +2910,17 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		if src != nil {
 			actorSeats = append(actorSeats, gs.Opponents(src.Controller)...)
 		}
+	case "each_other_player":
+		// "Each other player sacrifices a creature" (Rampage of the
+		// Valkyries, Savra): every player still in the game but the
+		// controller.
+		if src != nil {
+			for i, s := range gs.Seats {
+				if s != nil && !s.Lost && i != src.Controller {
+					actorSeats = append(actorSeats, i)
+				}
+			}
+		}
 	case "each_player":
 		// Every non-lost player sacrifices.
 		for i, s := range gs.Seats {
