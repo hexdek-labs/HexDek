@@ -8,7 +8,7 @@ import (
 )
 
 // constellation_dispatch_r63_test.go — mechanic-probe (CONSTELLATION, CR
-// §702.131). Generic-AST constellation payoffs (Eidolon of Blossoms,
+// an ability word, CR 207.2c). Generic-AST constellation payoffs (Eidolon of Blossoms,
 // Doomwake Giant, Underworld Coinsmith, …) were INERT: the dedicated
 // dispatcher FireConstellationTriggers only LOGGED a constellation_trigger
 // event and didn't even detect the Static[ability_word "constellation" →

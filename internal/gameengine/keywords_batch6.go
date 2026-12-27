@@ -34,8 +34,8 @@ package gameengine
 //   - Space Sculptor       — §702.173
 //   - Visit                — §702.177
 //   - Max Speed            — §702.178
-//   - Tiered               — §702.182
-//   - Job Select           — §702.183
+//   - Tiered               — §702.183
+//   - Job Select           — §702.182
 //   - Solved               — §702.169
 //   - Mayhem               — §702.187
 //   - Infinity             — §702.190

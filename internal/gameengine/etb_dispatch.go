@@ -328,12 +328,12 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 		"cast_from_zone": enteringCastZone(gs, perm),
 	})
 
-	// CR §702.182 — Eerie fires on enchantment ETBs for the entering
+	// Eerie (an ability word, CR 207.2c) fires on enchantment ETBs for the entering
 	// permanent's controller. Cheap early return inside the hook when
 	// the entering permanent isn't an enchantment.
 	OnEnchantmentETB(gs, perm)
 
-	// CR §702.131 — Constellation fires on enchantment ETBs the same
+	// Constellation (an ability word, CR 207.2c) fires on enchantment ETBs the same
 	// way Eerie does. The hook returns early for non-enchantments.
 	OnConstellationETB(gs, perm)
 

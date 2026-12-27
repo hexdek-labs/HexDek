@@ -1,13 +1,15 @@
 package gameengine
 
-// keywords_eerie.go — CR §702.182 Eerie (Duskmourn: House of Horror, 2024).
+// keywords_eerie.go — Eerie (Duskmourn: House of Horror, 2024). Eerie is an
+// ability word with no rules entry of its own (CR 207.2c); "fully unlock"
+// is CR 709.5i.
 //
 // Eerie is a triggered ability gated on either of two events:
 //
 //   - An enchantment the controller controls enters the battlefield.
 //   - The controller fully unlocks a Room (both halves unlocked).
 //
-// Reminder text (§702.182a):
+// Ability text:
 //
 //   "Eerie — When an enchantment you control enters or you fully
 //    unlock a Room, [effect]."
@@ -65,7 +67,7 @@ func HasEerie(card *Card) bool {
 // Both must be set. A non-Room permanent (one whose Card.Types doesn't
 // include "room" — Rooms are an enchantment subtype) returns false even
 // when both flags happen to be set, since "fully unlock a Room" per
-// §702.182a is specifically about Rooms.
+// CR 709.5i is specifically about permanents with a shared type line (Rooms).
 //
 // Returns false for nil perm.
 func IsRoomFullyUnlocked(perm *Permanent) bool {
@@ -82,7 +84,7 @@ func IsRoomFullyUnlocked(perm *Permanent) bool {
 }
 
 // OnEnchantmentETB fires one "eerie" trigger per eerie-carrying
-// permanent on `enteredPerm`'s controller's battlefield. CR §702.182a,
+// permanent on `enteredPerm`'s controller's battlefield (eerie: CR 207.2c),
 // first branch.
 //
 // Gating rules:
@@ -142,14 +144,14 @@ func OnEnchantmentETB(gs *GameState, enteredPerm *Permanent) {
 			Details: map[string]interface{}{
 				"cause":         "enchantment_etb",
 				"trigger_perm":  enteredName,
-				"rule":          "702.182a",
+				"rule":          "207.2c",
 			},
 		})
 	}
 }
 
 // OnRoomFullyUnlocked fires one "eerie" trigger per eerie-carrying
-// permanent on the Room's controller's battlefield. CR §702.182a,
+// permanent on the Room's controller's battlefield (eerie: CR 207.2c; CR 709.5i),
 // second branch.
 //
 // The caller is responsible for actually transitioning the Room's
@@ -203,7 +205,7 @@ func OnRoomFullyUnlocked(gs *GameState, room *Permanent) {
 			Details: map[string]interface{}{
 				"cause":        "room_unlocked",
 				"trigger_perm": roomName,
-				"rule":         "702.182a",
+				"rule":         "207.2c",
 			},
 		})
 	}

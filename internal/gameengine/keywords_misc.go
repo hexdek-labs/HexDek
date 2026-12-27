@@ -2722,8 +2722,9 @@ func constellationTriggerFromCard(card *Card) *gameast.Triggered {
 }
 
 // FireConstellationTriggers fires constellation triggers when an
-// enchantment enters the battlefield under seatIdx's control (CR §702.131 —
-// "whenever this or another enchantment you control enters"). Called once
+// enchantment enters the battlefield under seatIdx's control ("whenever
+// this or another enchantment you control enters"; constellation is an
+// ability word with no rules entry of its own, CR 207.2c). Called once
 // per enchantment ETB from OnConstellationETB, AFTER the entering enchantment
 // is already on the battlefield, so the controller's own newly-entered
 // constellation source self-triggers (property b).
@@ -2757,7 +2758,7 @@ func FireConstellationTriggers(gs *GameState, seatIdx int, enchantment *Permanen
 			Source: p.Card.DisplayName(),
 			Details: map[string]interface{}{
 				"enchantment": enchantmentName(enchantment),
-				"rule":        "702.131",
+				"rule":        "207.2c",
 			},
 		})
 		// Resolve the actual effect (r63 fix). Skip if there's no wrapped

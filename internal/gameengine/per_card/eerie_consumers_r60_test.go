@@ -8,7 +8,7 @@ import (
 
 // -----------------------------------------------------------------------------
 // eerie_consumers_r60 — 6 handlers wired in eerie_consumers_r60.go
-// covering the DSK Eerie keyword family (CR §702.182).
+// covering the DSK Eerie family (an ability word, CR 207.2c).
 // -----------------------------------------------------------------------------
 
 // eerieCtx builds the ctx OnEnchantmentETB / OnRoomFullyUnlocked forward.

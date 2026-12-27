@@ -332,7 +332,7 @@ func TestConstellation_PerSeatIndependent(t *testing.T) {
 	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, carrier)
 
 	// Enchantment enters under SEAT 1 — seat 0's constellation must NOT
-	// trigger per CR §702.131 ("an enchantment YOU CONTROL").
+	// trigger ("an enchantment YOU CONTROL"; constellation is an ability word, CR 207.2c).
 	enemyEnch := sm_makePerm(1, sm_makeEnchantmentCard("Enemy Aura", "Static text."))
 	gs.Seats[1].Battlefield = append(gs.Seats[1].Battlefield, enemyEnch)
 

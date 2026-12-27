@@ -52,7 +52,7 @@ import (
 //     the controller may retarget; this engine's retarget pass runs
 //     separately, so ApplyTiered itself does not solicit new targets.
 //   - Failure modes: insufficient mana for the requested tier count is
-//     all-or-nothing (matches Replicate semantics — §702.56 / §702.182
+//     all-or-nothing (matches Replicate semantics — §702.56 / §702.183
 //     are sibling alt-cost mechanics and partial payment is not allowed
 //     for a single cast-time decision).
 
@@ -141,7 +141,7 @@ func TieredTiers(item *StackItem) int {
 // stack with the same modes pre-selected. Returns the number of copies
 // actually placed on the stack.
 //
-// Per §601.2c modes must be selected as the spell is cast. Per §702.182
+// Per §601.2c modes must be selected as the spell is cast. Per §702.183a
 // tier payments happen in the same step. The implementation enforces
 // both invariants by failing all-or-nothing if the controller cannot pay
 // the full requested tier cost.
@@ -183,7 +183,7 @@ func ApplyTiered(gs *GameState, item *StackItem, modes []int, tiers int) int {
 		Amount: len(normalized),
 		Details: map[string]interface{}{
 			"modes": append([]int(nil), normalized...),
-			"rule":  "702.182",
+			"rule":  "702.183a",
 		},
 	})
 
@@ -202,7 +202,7 @@ func ApplyTiered(gs *GameState, item *StackItem, modes []int, tiers int) int {
 				"cost_each":  cost,
 				"total_cost": totalCost,
 				"available":  seat.ManaPool,
-				"rule":       "702.182",
+				"rule":       "702.183a",
 			},
 		})
 		item.CostMeta["tiered_tiers"] = 0
@@ -221,7 +221,7 @@ func ApplyTiered(gs *GameState, item *StackItem, modes []int, tiers int) int {
 		Details: map[string]interface{}{
 			"cost_each":  cost,
 			"total_cost": totalCost,
-			"rule":       "702.182",
+			"rule":       "702.183a",
 		},
 	})
 
@@ -265,7 +265,7 @@ func ApplyTiered(gs *GameState, item *StackItem, modes []int, tiers int) int {
 				"stack_id":   copyItem.ID,
 				"copy_index": i + 1,
 				"of_total":   tiers,
-				"rule":       "702.182+707.10",
+				"rule":       "702.183a+707.10",
 			},
 		})
 	}

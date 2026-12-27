@@ -242,7 +242,7 @@ func TestGYAudit_Dredge_BlockedIfLibraryTooSmall(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Jump-start (§702.131) — discard a card as additional cost; spell exiles.
+// Jump-start (§702.133) — discard a card as additional cost; spell exiles.
 // ---------------------------------------------------------------------------
 
 func TestGYAudit_JumpStart_DiscardsAndExiles(t *testing.T) {
@@ -266,7 +266,7 @@ func TestGYAudit_JumpStart_DiscardsAndExiles(t *testing.T) {
 		t.Error("jump-start discard cost must put the discarded card in the graveyard")
 	}
 	if len(gs.Stack) != 1 || !ShouldExileOnResolve(gs.Stack[0]) {
-		t.Fatal("jump-start spell must be flagged exile_on_resolve (§702.131a)")
+		t.Fatal("jump-start spell must be flagged exile_on_resolve (§702.133a)")
 	}
 	ResolveStackTop(gs)
 	if !inExile(gs.Seats[0], spell) || inGrave(gs.Seats[0], spell) {

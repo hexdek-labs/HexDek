@@ -8,7 +8,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Test helpers — Eerie (CR §702.182)
+// Test helpers — Eerie (an ability word, CR 207.2c)
 // ---------------------------------------------------------------------------
 
 func newEerieGame(t *testing.T) *GameState {
@@ -216,7 +216,7 @@ func TestOnEnchantmentETB_FiresForSameControllerEerie(t *testing.T) {
 	sawLog := false
 	for _, ev := range gs.EventLog {
 		if ev.Kind == "eerie_trigger" && ev.Seat == 0 {
-			if rule, _ := ev.Details["rule"].(string); rule == "702.182a" {
+			if rule, _ := ev.Details["rule"].(string); rule == "207.2c" {
 				if cause, _ := ev.Details["cause"].(string); cause == "enchantment_etb" {
 					sawLog = true
 					break
@@ -225,7 +225,7 @@ func TestOnEnchantmentETB_FiresForSameControllerEerie(t *testing.T) {
 		}
 	}
 	if !sawLog {
-		t.Error("expected an eerie_trigger event with rule 702.182a, cause enchantment_etb")
+		t.Error("expected an eerie_trigger event with rule 207.2c, cause enchantment_etb")
 	}
 }
 

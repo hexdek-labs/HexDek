@@ -5,7 +5,7 @@ import (
 )
 
 // eerie_consumers_r60.go — per_card OnTrigger handlers for the
-// Duskmourn (DSK) Eerie keyword family (CR §702.182, ability word).
+// Duskmourn (DSK) Eerie family (an ability word, CR 207.2c).
 //
 // Per the Versailles Phase 1B audit (PR #477 §3) `eerie` is one of 29
 // engine-emitted events with no per_card consumer wired. The engine

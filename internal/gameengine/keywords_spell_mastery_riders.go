@@ -7,20 +7,20 @@ import (
 )
 
 // keywords_spell_mastery_riders.go — round-33 rider wiring for
-// §702.106 Spell Mastery (Magic Origins 2015) and §702.131
-// Constellation (Journey into Nyx 2014).
+// §702.106 Spell Mastery (Magic Origins 2015) and Constellation
+// (Journey into Nyx 2014; an ability word with no rules entry, CR 207.2c).
 //
 // IMPORTANT — Constellation timing note:
 //
 // The round-33 task spec asked to wire Constellation into
 // resolveGatedRider. That would be timing-wrong: resolveGatedRider
-// fires DURING resolveSequence (effect resolution), but CR §702.131
+// fires DURING resolveSequence (effect resolution), but
 // constellation is a triggered ability keyed on enchantment ETB —
 // AFTER the spell-resolves-as-permanent step. If constellation were
 // called from resolveGatedRider, FireConstellationTriggers would scan
 // a battlefield that doesn't yet contain the resolving enchantment.
 //
-// The correct hook point — matching the existing §702.182 Eerie
+// The correct hook point — matching the existing Eerie
 // pattern (OnEnchantmentETB) — is FirePermanentETBTriggers in
 // etb_dispatch.go. OnConstellationETB sits next to OnEnchantmentETB
 // there and runs at the right moment in the ETB cascade.
@@ -185,7 +185,7 @@ func countInstantsAndSorceriesInGraveyard(gs *GameState, seatIdx int) int {
 }
 
 // ===========================================================================
-// §702.131 — Constellation
+// Constellation (ability word, CR 207.2c)
 // ===========================================================================
 //
 // "Constellation — Whenever this or another enchantment enters the
@@ -194,9 +194,9 @@ func countInstantsAndSorceriesInGraveyard(gs *GameState, seatIdx int) int {
 // Triggered ability, NOT a resolve-time gating rider. Wired here for
 // detector + ETB hook completeness; the actual hook into the engine
 // runs from FirePermanentETBTriggers in etb_dispatch.go (next to
-// OnEnchantmentETB / Eerie), which is the timing CR §702.131 demands.
+// OnEnchantmentETB / Eerie), which is when a constellation trigger happens.
 
-// HasConstellationRider reports whether the card has the §702.131
+// HasConstellationRider reports whether the card has the constellation
 // constellation keyword. Detection paths:
 //
 //  1. AST keyword named "constellation".
@@ -218,7 +218,7 @@ func HasConstellationRider(card *Card) bool {
 		strings.Contains(text, "constellation -")
 }
 
-// OnConstellationETB is the §702.131 ETB hook. Called from
+// OnConstellationETB is the constellation ETB hook. Called from
 // FirePermanentETBTriggers when ANY permanent enters the battlefield;
 // the hook returns early when the entering perm isn't an enchantment.
 //

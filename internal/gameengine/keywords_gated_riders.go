@@ -34,7 +34,7 @@ package gameengine
 // resolution (guarded by gs.Flags["_gated_rider_depth"] so nested
 // Sequence nodes can't re-fire).
 //
-// Constellation (§702.131) is NOT included here despite the round-33
+// Constellation (an ability word, CR 207.2c) is NOT included here despite the round-33
 // task spec asking for it; constellation is a triggered ability on
 // enchantment ETB, wired via OnConstellationETB in
 // keywords_spell_mastery_riders.go and called from
