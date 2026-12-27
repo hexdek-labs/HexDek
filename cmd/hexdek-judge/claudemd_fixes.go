@@ -247,12 +247,13 @@ func MergeClaudemdFixesIntoIndex(idx *CitationIndex, fixes map[string][]Claudemd
 	return unmappedSlugs
 }
 
-// claudemdPath resolves the CLAUDE.md location for the citation
-// index. Honors the CLAUDEMD_PATH env var (used by tests with
-// synthetic fixtures) and falls back to the worktree-root CLAUDE.md.
+// claudemdPath resolves the resolved-fixes log location for the citation
+// index (docs/resolved-fixes-log.md; the Resolved table moved out of
+// CLAUDE.md on 2026-12-27). Honors the CLAUDEMD_PATH env var (used by
+// tests with synthetic fixtures) and falls back to the worktree-root file.
 func claudemdPath() string {
 	if p := os.Getenv("CLAUDEMD_PATH"); p != "" {
 		return p
 	}
-	return "CLAUDE.md"
+	return "docs/resolved-fixes-log.md"
 }

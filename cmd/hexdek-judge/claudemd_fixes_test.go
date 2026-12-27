@@ -255,10 +255,10 @@ func TestBuildCitationIndex_AttachesHistoricalFixesAndUpdatesCounts(t *testing.T
 // ---------------------------------------------------------------------------
 
 func TestParseClaudemdResolvedFixes_RealCLAUDEmdSmoke(t *testing.T) {
-	if _, err := os.Stat("../../CLAUDE.md"); err != nil {
-		t.Skip("CLAUDE.md not at expected path — skipping production smoke")
+	if _, err := os.Stat("../../docs/resolved-fixes-log.md"); err != nil {
+		t.Skip("resolved-fixes-log.md not at expected path — skipping production smoke")
 	}
-	fixes, err := parseClaudemdResolvedFixes("../../CLAUDE.md")
+	fixes, err := parseClaudemdResolvedFixes("../../docs/resolved-fixes-log.md")
 	if err != nil {
 		t.Fatalf("parse real CLAUDE.md: %v", err)
 	}
