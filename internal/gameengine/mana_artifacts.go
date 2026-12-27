@@ -322,8 +322,10 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 		if seat.ManaPool < 1 {
 			return 0, false // can't pay the {1} activation cost
 		}
+		before := poolBuckets(EnsureTypedPool(seat))
 		seat.ManaPool -= 1
 		SyncManaAfterSpend(seat)
+		paid := signetPaidBucket(before, poolBuckets(EnsureTypedPool(seat)))
 		p.Tapped = true
 		// Tape r13: "{1}, {T}: Add {U}{R}" added two mana of ANY colour.
 		// Add the two printed colours.
@@ -331,6 +333,11 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 			for _, c := range colors {
 				AddMana(gs, seat, c, 1, name)
 			}
+			// Tape r19: a Signet floated in upkeep and never spent stayed
+			// tapped, with the land that paid its {1}, all turn. Record
+			// the tap like a filter land's (mana_speculative_float.go) so
+			// the release refunds the {1} and untaps both.
+			recordFilterTap(p, paid, colors)
 			return 2, true
 		}
 		AddMana(gs, seat, "any", 2, name)
@@ -450,6 +457,22 @@ func upperColor(c string) string {
 		return string(c[0] - 32)
 	}
 	return c
+}
+
+// signetPaidBucket names the pool bucket a Signet's {1} came out of
+// ("" when it can't tell), in recordFilterTap's codes.
+func signetPaidBucket(before, after [7]int) string {
+	names := [7]string{"W", "U", "B", "R", "G", "C", "any"}
+	paid := ""
+	for i := range before {
+		switch d := before[i] - after[i]; {
+		case d == 1 && paid == "":
+			paid = names[i]
+		case d != 0:
+			return ""
+		}
+	}
+	return paid
 }
 
 // isSignet recognizes the ten Ravnica-guild signets (Azorius, Dimir,
