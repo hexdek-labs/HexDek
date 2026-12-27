@@ -4278,6 +4278,31 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 	if fromHand {
 		picks = putFromHandPicks(gs.Seats[seat].Hand, e.Query, limit)
 	}
+	// "Put target creature card from an opponent's graveyard onto the
+	// battlefield under your control" (Gruesome Encore, Ashen Powder,
+	// Puppeteer Clique; astload reanimate_opponent_graveyard.go): the
+	// best match in any opponent's graveyard.
+	if e.FromZone == "opponent_graveyard" {
+		var best *Card
+		bestSeat := -1
+		for _, opp := range gs.Opponents(seat) {
+			if opp < 0 || opp >= len(gs.Seats) || gs.Seats[opp] == nil {
+				continue
+			}
+			for _, c := range gs.Seats[opp].Graveyard {
+				if cardMatchesFilter(c, e.Query) && (best == nil || c.CMC > best.CMC) {
+					best, bestSeat = c, opp
+				}
+			}
+		}
+		if best == nil || !reanimateFromZone(gs, src, bestSeat, seat, best, e.Destination == "battlefield_tapped", "graveyard") {
+			reportEffectOutcome(gs, false)
+			return
+		}
+		reanimateGrantModifications(gs, seat, best, e)
+		reportEffectOutcome(gs, true)
+		return
+	}
 	if len(picks) == 0 {
 		reportEffectOutcome(gs, false)
 		return

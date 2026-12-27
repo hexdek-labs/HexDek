@@ -109,6 +109,8 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessAbilityWordTail(card)
 	postProcessRollTable(card)
 	postProcessMassOpponentController(card)
+	postProcessReanimateOpponentGraveyard(card)
+	postProcessPronounBuffGrant(card)
 	postProcessReanimateDestination(card)
 	postProcessTokenCopyTarget(card)
 	postProcessCopyHaste(card)
