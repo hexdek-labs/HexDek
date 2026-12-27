@@ -981,6 +981,22 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				}
 				cost += activationX * xs
 			}
+			// Phyrexian pips (CR 107.4f): each is paid with mana of its
+			// colour or 2 life, decided before anything is paid
+			// (phyrexian_activation.go).
+			payStr := activationManaString(ab.Cost.Mana)
+			phyLife := 0
+			if manaCostHasPhyrexian(ab.Cost.Mana) {
+				s, lifePips, ok := planPhyrexianPips(seat, ab.Cost.Mana)
+				if !ok {
+					if ab.Cost.Tap {
+						perm.Tapped = false
+					}
+					return &CastError{Reason: "insufficient_phyrexian_payment"}
+				}
+				payStr, phyLife = s, 2*lifePips
+				cost -= lifePips
+			}
 			// Tape r15 g1406: spend-restricted mana ("Spend this mana only
 			// to cast an artifact spell" — Castle Doom) can't pay for an
 			// activated ability unless its restriction says so.
@@ -1005,7 +1021,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				payXFromColors(p, xColors, activationX*xs, "activation")
 				seat.ManaPool = p.Total()
 				seat.ManaPool -= cost - activationX*xs
-			} else if costStr := activationManaString(ab.Cost.Mana); activationHasColoredPips(costStr) {
+			} else if costStr := payStr; activationHasColoredPips(costStr) {
 				// Tape r19 g1803: Wolfbitten Captive's {1}{G} was paid with
 				// Sol Ring's {C}{C}. Each coloured pip of an activation cost
 				// needs mana of its colour (CR 107.4a), as a spell's
@@ -1041,6 +1057,19 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 					Details: map[string]interface{}{
 						"reason": "activation_cost",
 						"rule":   "602.1",
+					},
+				})
+			}
+			if phyLife > 0 {
+				LoseLife(gs, seatIdx, phyLife, perm.Card.DisplayName())
+				gs.LogEvent(Event{
+					Kind:   "pay_life",
+					Seat:   seatIdx,
+					Amount: phyLife,
+					Source: perm.Card.DisplayName(),
+					Details: map[string]interface{}{
+						"reason": "phyrexian_mana",
+						"rule":   "107.4f",
 					},
 				})
 			}
