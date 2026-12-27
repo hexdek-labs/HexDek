@@ -1,10 +1,11 @@
 package gameengine
 
-// keywords_metalcraft.go — Metalcraft (CR §702.97, Scars of Mirrodin 2010).
+// keywords_metalcraft.go — Metalcraft (Scars of Mirrodin 2010). Metalcraft is
+// an ability word: it has no rules entry of its own (CR 207.2c).
 //
-// CR §702.97a: Metalcraft is an ability word. It indicates a static
+// Metalcraft is an ability word. It indicates a static
 //               ability of the form "As long as you control three or
-//               more artifacts, [effect]." Per §702.97a, artifact
+//               more artifacts, [effect]." Artifact
 //               types like creature/enchantment/land/planeswalker that
 //               are ALSO artifacts (artifact creatures, equipment,
 //               artifact lands, etc.) all count toward the threshold —
@@ -213,7 +214,7 @@ func ApplyMetalcraftRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":           "702.97",
+			"rule":           "207.2c",
 			"artifact_count": ArtifactCount(gs, src.Controller),
 		},
 	})
@@ -228,7 +229,7 @@ func ApplyMetalcraftRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":   "702.97",
+			"rule":   "207.2c",
 			"reason": "rider_payload_not_in_ast",
 		},
 	})

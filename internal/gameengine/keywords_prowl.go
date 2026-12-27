@@ -216,7 +216,7 @@ func CastWithProwl(gs *GameState, seatIdx int, card *Card, prowlCost int) (*Cost
 		Source: card.DisplayName(),
 		Amount: prowlCost,
 		Details: map[string]interface{}{
-			"rule": "702.74a",
+			"rule": "702.76a",
 		},
 	})
 	return &CostPaymentResult{}, nil

@@ -1,8 +1,8 @@
 package gameengine
 
 // keywords_gated_riders.go — unifying dispatch for the resolve-time
-// gated riders (Threshold §702.74, Metalcraft §702.97, Hellbent
-// §702.45, Spell Mastery §702.106). Each rider has its own
+// gated riders (Threshold, Metalcraft, Hellbent, Spell Mastery: ability
+// words with no rules entries, CR 207.2c). Each rider has its own
 // ApplyXxxRider executor that independently checks HasXxx + XxxActive
 // and resolves the tagged payload; this file batches them so the
 // resolver only needs to know one entry point.
@@ -17,8 +17,8 @@ package gameengine
 // e.g. "Threshold — ..." plus "Metalcraft — ...") gets each rider
 // evaluated independently, and any that are active fire in order. The
 // ordering is deterministic so corpus tests don't flake; the choice
-// of order is by §-section ascending alphabetical (Hellbent §702.45,
-// Metalcraft §702.97, Threshold §702.74) — but we keep declaration
+// of order would be alphabetical (Hellbent, Metalcraft, Threshold) —
+// but we keep declaration
 // order for code-reading clarity (Threshold first since it's the
 // oldest pattern in the codebase). If a card needs a specific firing
 // order across riders, the per_card layer can short-circuit by
@@ -71,7 +71,7 @@ func resolveGatedRider(gs *GameState, src *Permanent) int {
 	if ApplyCovenRider(gs, src) {
 		fired++
 	}
-	// Round-33 (this branch) — Spell Mastery §702.106. Joins the
+	// Round-33 (this branch) — Spell Mastery. Joins the
 	// bundle alongside the round-33-elsewhere batch above.
 	if ApplySpellMasteryRider(gs, src) {
 		fired++

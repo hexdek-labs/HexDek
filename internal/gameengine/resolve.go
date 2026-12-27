@@ -227,8 +227,8 @@ func ResolveEffect(gs *GameState, src *Permanent, effect gameast.Effect) {
 func resolveSequence(gs *GameState, src *Permanent, e *gameast.Sequence) {
 	// Resolve-time gated-rider hooks. Two independent depth counters:
 	//   _max_speed_rider_depth — §702.178 (round 25)
-	//   _gated_rider_depth     — §702.74 Threshold + §702.97 Metalcraft
-	//                            + §702.45 Hellbent, batched via
+	//   _gated_rider_depth     — Threshold + Metalcraft
+	//                            + Hellbent (ability words, CR 207.2c), batched via
 	//                            resolveGatedRider in keywords_gated_riders.go
 	// Each fires at most once per spell resolution; nested Sequence
 	// nodes increment + decrement so the rider only fires when the

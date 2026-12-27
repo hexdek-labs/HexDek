@@ -8,7 +8,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Test helpers — Threshold (CR §702.72)
+// Test helpers — Threshold (an ability word, CR 207.2c)
 // ---------------------------------------------------------------------------
 
 func newThresholdGame(t *testing.T) *GameState {
@@ -215,7 +215,7 @@ func TestThresholdActive_NilOrInvalidIsFalse(t *testing.T) {
 
 func TestThresholdGraveCount_IsSeven(t *testing.T) {
 	if ThresholdGraveCount != 7 {
-		t.Errorf("ThresholdGraveCount: want 7 (CR §702.72a), got %d", ThresholdGraveCount)
+		t.Errorf("ThresholdGraveCount: want 7, got %d", ThresholdGraveCount)
 	}
 }
 
@@ -277,14 +277,14 @@ func TestApplyThresholdRider_FiresWhenActive(t *testing.T) {
 	sawRider := false
 	for _, ev := range gs.EventLog {
 		if ev.Kind == "threshold_rider" {
-			if rule, _ := ev.Details["rule"].(string); rule == "702.72" {
+			if rule, _ := ev.Details["rule"].(string); rule == "207.2c" {
 				sawRider = true
 				break
 			}
 		}
 	}
 	if !sawRider {
-		t.Error("expected a threshold_rider event with rule 702.72")
+		t.Error("expected a threshold_rider event with rule 207.2c")
 	}
 }
 

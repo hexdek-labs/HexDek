@@ -8,7 +8,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Tempting offer tests — CR §702.74
+// Tempting offer tests — an ability word, CR 207.2c
 // ---------------------------------------------------------------------------
 
 func newTemptingOfferGame(t *testing.T, seats int) *GameState {

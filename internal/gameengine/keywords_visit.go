@@ -1,6 +1,6 @@
 package gameengine
 
-// keywords_visit.go — Visit (CR §702.177) as a state-flag + trigger
+// keywords_visit.go — Visit (CR 702.159) as a state-flag + trigger
 // scaffold.
 //
 // Visit is the set-specific room/vehicle "tap to enter" mechanic. The

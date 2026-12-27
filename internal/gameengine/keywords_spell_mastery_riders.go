@@ -7,8 +7,8 @@ import (
 )
 
 // keywords_spell_mastery_riders.go — round-33 rider wiring for
-// §702.106 Spell Mastery (Magic Origins 2015) and Constellation
-// (Journey into Nyx 2014; an ability word with no rules entry, CR 207.2c).
+// Spell Mastery (Magic Origins 2015) and Constellation (Journey into Nyx
+// 2014); both are ability words with no rules entry (CR 207.2c).
 //
 // IMPORTANT — Constellation timing note:
 //
@@ -30,7 +30,7 @@ import (
 // cleanly.
 
 // ===========================================================================
-// §702.106 — Spell Mastery
+// Spell Mastery (ability word, CR 207.2c)
 // ===========================================================================
 //
 // "Spell mastery — [effect] if there are two or more instant and/or
@@ -138,7 +138,7 @@ func ApplySpellMasteryRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":               "702.106",
+			"rule":               "207.2c",
 			"instant_sorcery_in_grave": graveCount,
 		},
 	})
@@ -153,7 +153,7 @@ func ApplySpellMasteryRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":   "702.106",
+			"rule":   "207.2c",
 			"reason": "rider_payload_not_in_ast",
 		},
 	})

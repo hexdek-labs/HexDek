@@ -6,12 +6,13 @@ import (
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
-// keywords_hellbent.go — Hellbent (CR §702.45, Dissension 2006).
+// keywords_hellbent.go — Hellbent (Dissension 2006), an ability word with
+// no rules entry of its own (CR 207.2c).
 //
-// CR §702.45a: "Hellbent — [effect]" is a static keyword ability that
+// "Hellbent — [effect]" is a static ability that
 //               applies as long as the controller has no cards in
 //               hand. Functionally an "as long as" rider, same shape
-//               as Threshold (CR §702.74) and Metalcraft (§702.105):
+//               as Threshold and Metalcraft (also ability words):
 //               an always-on condition the resolver / per_card layer
 //               consults at evaluation time, with no triggered ETB
 //               component.
@@ -35,7 +36,7 @@ import (
 //   Per_card handlers that have a Hellbent rider pre-computed can also
 //   call HellbentActive directly without going through the AST.
 
-// HasHellbent reports whether the card carries the §702.45 rider.
+// HasHellbent reports whether the card carries the hellbent rider.
 // Detection paths (mirrors HasStrive):
 //
 //  1. cardHasKeywordByName(card, "hellbent") — modern AST tagging.
@@ -165,7 +166,7 @@ func ApplyHellbentRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":      "702.45",
+			"rule":      "207.2c",
 			"hand_size": handSize,
 		},
 	})
@@ -180,7 +181,7 @@ func ApplyHellbentRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":   "702.45",
+			"rule":   "207.2c",
 			"reason": "rider_payload_not_in_ast",
 		},
 	})

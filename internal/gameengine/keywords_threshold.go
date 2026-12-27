@@ -6,7 +6,8 @@ import (
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
-// keywords_threshold.go — CR §702.72 Threshold (Odyssey, 2001).
+// keywords_threshold.go — Threshold (Odyssey, 2001), an ability word with
+// no rules entry of its own (CR 207.2c).
 //
 // Threshold is a passive ability-word gating mechanic:
 //
@@ -46,7 +47,7 @@ import (
 // graveyard.
 
 // ThresholdGraveCount is the number of cards in YOUR graveyard
-// required for threshold-gated effects to be active. CR §702.72a.
+// required for threshold-gated effects to be active.
 const ThresholdGraveCount = 7
 
 // HasThreshold reports whether the card prints a threshold ability.
@@ -171,7 +172,7 @@ func ApplyThresholdRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":         "702.72",
+			"rule":         "207.2c",
 			"grave_count":  len(gs.Seats[src.Controller].Graveyard),
 			"grave_needed": ThresholdGraveCount,
 		},
@@ -187,7 +188,7 @@ func ApplyThresholdRider(gs *GameState, src *Permanent) bool {
 		Seat:   src.Controller,
 		Source: src.Card.DisplayName(),
 		Details: map[string]interface{}{
-			"rule":   "702.72",
+			"rule":   "207.2c",
 			"reason": "rider_payload_not_in_ast",
 		},
 	})

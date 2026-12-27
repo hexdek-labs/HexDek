@@ -8,7 +8,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Metalcraft tests — CR §702.97 (Scars of Mirrodin, 2010)
+// Metalcraft tests — an ability word, CR 207.2c (Scars of Mirrodin, 2010)
 // ---------------------------------------------------------------------------
 
 func newMetalcraftGame(t *testing.T) *GameState {

@@ -7,7 +7,7 @@ import (
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
-// Round-29 tests for Hellbent (CR §702.45). Mirrors the Threshold /
+// Round-29 tests for Hellbent (an ability word, CR 207.2c). Mirrors the Threshold /
 // Metalcraft predicate pattern.
 
 func hb_makeGame(t *testing.T) *GameState {

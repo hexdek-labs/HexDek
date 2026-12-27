@@ -1,6 +1,6 @@
 package gameengine
 
-// keywords_tempting_offer.go — Tempting offer (CR §702.74 / Commander
+// keywords_tempting_offer.go — Tempting offer (an ability word, CR 207.2c; Commander
 // 2013 + Conspiracy political effect).
 //
 // Printed pattern:
@@ -46,7 +46,7 @@ import (
 // left). Return true to accept the offer for that seat.
 type TemptingOfferAccept func(seat int) bool
 
-// ResolveTemptingOffer resolves a Tempting offer rider. CR §702.74.
+// ResolveTemptingOffer resolves a Tempting offer rider.
 //
 // The base effect resolves once for `controllerSeat` (the "original"
 // copy), then each living opponent in turn-order from controllerSeat's
@@ -106,7 +106,7 @@ func ResolveTemptingOffer(
 					Kind: "tempting_offer_decline",
 					Seat: oppSeat,
 					Details: map[string]interface{}{
-						"rule":       "702.74",
+						"rule":       "207.2c",
 						"controller": controllerSeat,
 					},
 				})
@@ -117,7 +117,7 @@ func ResolveTemptingOffer(
 				Kind: "tempting_offer_accept",
 				Seat: oppSeat,
 				Details: map[string]interface{}{
-					"rule":       "702.74",
+					"rule":       "207.2c",
 					"controller": controllerSeat,
 				},
 			})
@@ -129,7 +129,7 @@ func ResolveTemptingOffer(
 		Seat:   controllerSeat,
 		Amount: len(recipients),
 		Details: map[string]interface{}{
-			"rule":       "702.74",
+			"rule":       "207.2c",
 			"recipients": append([]int(nil), recipients...),
 		},
 	})

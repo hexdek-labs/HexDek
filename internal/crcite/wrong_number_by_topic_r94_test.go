@@ -102,6 +102,20 @@ var r94WrongByTopic = []struct {
 	{"701.32", "populate", "Set in Motion", "701.36a"},
 	{"702.137", "magecraft", "Spectacle", "nothing — §207.2c, ability words have no CR entry"},
 
+	// Lane 31 — the gated-rider ability words cited other keywords'
+	// numbers (lane 29 report item 6). Each number checked by exact
+	// section-header match: §702.72 Champion, §702.74 Evoke, §702.97
+	// Scavenge, §702.105 Dethrone, §702.45 Bushido, §702.106 Hidden
+	// Agenda, §702.177 Exhaust (Visit is §702.159).
+	{"702.72", "threshold", "Champion", "nothing — §207.2c, ability words have no CR entry"},
+	{"702.74", "threshold", "Evoke", "nothing — §207.2c, ability words have no CR entry"},
+	{"702.97", "metalcraft", "Scavenge", "nothing — §207.2c, ability words have no CR entry"},
+	{"702.105", "metalcraft", "Dethrone", "nothing — §207.2c, ability words have no CR entry"},
+	{"702.45", "hellbent", "Bushido", "nothing — §207.2c, ability words have no CR entry"},
+	{"702.106", "spell mastery", "Hidden Agenda", "nothing — §207.2c, ability words have no CR entry"},
+	{"702.74", "tempting offer", "Evoke", "nothing — §207.2c, ability words have no CR entry"},
+	{"702.177", "visit", "Exhaust", "702.159"},
+
 	// r179 — the INVERSE direction, which this table never covered.
 	//
 	// Two entries above already encode that §701.15 IS Goad, and they

@@ -32,7 +32,7 @@ package gameengine
 //   - Freerunning          — CR §702.173
 //   - Gift                 — CR §702.174
 //   - Space Sculptor       — §702.173
-//   - Visit                — §702.177
+//   - Visit                — §702.159
 //   - Max Speed            — §702.178
 //   - Tiered               — §702.183
 //   - Job Select           — §702.182
@@ -456,7 +456,7 @@ func CanCastForFreerunning(gs *GameState, seatIdx int) bool {
 // lives in keywords_stubs_tail.go.
 
 // ---------------------------------------------------------------------------
-// §702.177 — Visit
+// §702.159 — Visit
 // ---------------------------------------------------------------------------
 // HasVisit / ApplyVisit / VisitedThisTurn / ClearVisitFlags live in
 // keywords_visit.go where the mechanic is implemented as a per-permanent
