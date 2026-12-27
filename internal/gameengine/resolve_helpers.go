@@ -2666,7 +2666,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		if !oeResolved {
 			raw := modArgString(e.Args, 0)
 			if raw != "" {
-				oeResolved = resolveResidualByText(gs, src, raw)
+				oeResolved = resolveMayAttachEntering(gs, src, raw) || resolveResidualByText(gs, src, raw)
 			}
 		}
 		gs.LogEvent(Event{
