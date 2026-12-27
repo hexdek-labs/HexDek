@@ -55,6 +55,17 @@ func abradeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		default:
 			crt = p
 		}
+	} else if modes, chosen := gameengine.CastModalModes(item); chosen {
+		// The mode chosen as Abrade was cast (CR 700.2a) decides what it
+		// does (tape r16 g1505 #988: mode 0, "3 damage to target
+		// creature", was chosen and the handler destroyed Arcane Signet).
+		art = nil
+		switch modes[0] {
+		case 0:
+			crt = bestThreeDamageCreatureTarget(gs, seat)
+		case 1:
+			art = bestOpponentArtifact(gs, seat)
+		}
 	} else if art == nil {
 		crt = bestThreeDamageCreatureTarget(gs, seat)
 	}

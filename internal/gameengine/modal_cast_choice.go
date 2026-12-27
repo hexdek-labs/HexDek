@@ -31,6 +31,18 @@ const (
 	costMetaModalCounter = "modal_counter_target"
 )
 
+// CastModalModes returns the mode indices (0-based, printed order) chosen
+// when the modal spell on item was cast, for per_card OnResolve handlers
+// that implement a modal spell themselves. ok is false when the cast
+// recorded no choice.
+func CastModalModes(item *StackItem) ([]int, bool) {
+	if item == nil || item.CostMeta == nil {
+		return nil, false
+	}
+	modes, ok := item.CostMeta[costMetaModalModes].([]int)
+	return modes, ok && len(modes) > 0
+}
+
 // parseModalText reads a "choose N —" modal text: its modes, how many to
 // choose, and whether fewer may be chosen ("up to N", "one or both",
 // "one or more").
