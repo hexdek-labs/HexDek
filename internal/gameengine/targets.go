@@ -107,6 +107,20 @@ func pickTargetIntentRaw(gs *GameState, src *Permanent, f gameast.Filter, harmfu
 		return allPermanentTargets(gs, f, srcSeat)
 	}
 
+	// "X target creatures" / "untap X target lands" / "tap up to X target
+	// creatures": the exporter writes Count "x", which IntVal can't read,
+	// so the pick fell back to ONE target (Mass Manipulation stole one
+	// creature for any X). Use the X locked in as the spell or ability
+	// went on the stack (gs.Flags["x"], CR 107.3). An X of 0, or a
+	// "where X is …" count that never sets the flag, keeps the old pick.
+	if n, ok := xTargetCount(gs, f); ok {
+		allowFewer := f.Quantifier == "up_to_n"
+		if isPlayerFilter(f) {
+			return pickNPlayerTargets(gs, f, srcSeat, n, allowFewer)
+		}
+		return pickNPermanentTargets(gs, f, srcSeat, src, n, allowFewer, harmful)
+	}
+
 	// r62 — announcement-time targeting (CR §601.2c / §602.2b). When the
 	// resolving stack item carried targets chosen at announcement (stamped
 	// by CastSpell / ActivateAbility, hat-consulted per §608.2a, and
@@ -1374,4 +1388,24 @@ func filterHasExtra(f gameast.Filter, word string) bool {
 		}
 	}
 	return false
+}
+
+// xTargetCount reports the number of targets for a Filter whose Count is
+// the variable "x", read from the resolving spell's or ability's locked X.
+func xTargetCount(gs *GameState, f gameast.Filter) (int, bool) {
+	if gs == nil || !f.Targeted {
+		return 0, false
+	}
+	switch f.Quantifier {
+	case "one", "exact", "n", "up_to_n":
+	default:
+		return 0, false
+	}
+	if v, ok := f.Count.StrVal(); !ok || !strings.EqualFold(v, "x") {
+		return 0, false
+	}
+	if n := gs.Flags["x"]; n > 0 {
+		return n, true
+	}
+	return 0, false
 }
