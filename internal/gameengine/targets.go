@@ -225,7 +225,7 @@ func pickTargetIntentRaw(gs *GameState, src *Permanent, f gameast.Filter, harmfu
 
 	// Player-ish filters.
 	if isPlayerFilter(f) {
-		return pickPlayerTarget(gs, f, srcSeat)
+		return pickPlayerTargetFrom(gs, f, srcSeat, src)
 	}
 
 	// Permanent/creature/card filters on the battlefield.
@@ -261,7 +261,8 @@ func isPlayerFilter(f gameast.Filter) bool {
 		"target_player", "target player",
 		"each_opponent", "each opponent",
 		"target_opponent", "target opponent",
-		"that_player", "player_or_planeswalker":
+		"that_player", "player_or_planeswalker",
+		"defending", "defending_player", "defending player":
 		return true
 	}
 	return false
@@ -311,6 +312,30 @@ func allPermanentTargets(gs *GameState, f gameast.Filter, srcSeat int) []Target 
 
 // pickPlayerTarget selects a single seat target.
 func pickPlayerTarget(gs *GameState, f gameast.Filter, srcSeat int) []Target {
+	return pickPlayerTargetFrom(gs, f, srcSeat, nil)
+}
+
+// defendingPlayerOf is the player attacked by the source, the creature it
+// is attached to (an Equipment's "equipped creature"), or the resolving
+// trigger's event creature, whichever is attacking a player.
+func defendingPlayerOf(gs *GameState, src *Permanent) (int, bool) {
+	cands := []*Permanent{src}
+	if src != nil {
+		cands = append(cands, src.AttachedTo)
+	}
+	cands = append(cands, resolvingTriggerEventPerm(gs))
+	for _, p := range cands {
+		if p == nil || !p.IsAttacking() {
+			continue
+		}
+		if seat, ok := AttackerDefender(p); ok && seat >= 0 && seat < len(gs.Seats) {
+			return seat, true
+		}
+	}
+	return -1, false
+}
+
+func pickPlayerTargetFrom(gs *GameState, f gameast.Filter, srcSeat int, src *Permanent) []Target {
 	switch f.Base {
 	case "you", "controller":
 		return []Target{{Kind: TargetKindSeat, Seat: srcSeat}}
@@ -328,6 +353,16 @@ func pickPlayerTarget(gs *GameState, f gameast.Filter, srcSeat int) []Target {
 			}
 		}
 		return []Target{{Kind: TargetKindSeat, Seat: best}}
+	case "defending", "defending_player", "defending player":
+		// "It deals 1 damage to defending player" (Falkenrath Perforator,
+		// Tormentor's Helm), "defending player gets a poison counter"
+		// (Crypt Cobra): the player the attacking creature is attacking.
+		// This base wasn't a player filter, so the damage fell back to
+		// the first opponent whoever was attacked (lane 28, #1847).
+		if seat, ok := defendingPlayerOf(gs, src); ok {
+			return []Target{{Kind: TargetKindSeat, Seat: seat}}
+		}
+		return nil
 	case "that_player":
 		// "That player" in a trigger context refers to a player named by
 		// the trigger condition — typically the player damaged, milled,
