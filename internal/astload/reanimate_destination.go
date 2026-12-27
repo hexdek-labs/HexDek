@@ -58,6 +58,18 @@ func postProcessReanimateDestination(card *gameast.CardAST) {
 }
 
 func fixReanimateDestination(eff gameast.Effect, raw string) gameast.Effect {
+	// "You may put a land card from your hand onto the battlefield
+	// tapped" (Lessons from Life, Composer of Spring): the Reanimate sits
+	// inside the "you may".
+	if opt, ok := eff.(*gameast.Optional_); ok && opt != nil {
+		if r, ok := opt.Body.(*gameast.Reanimate); ok && r != nil {
+			low := strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), ".")
+			if r.Destination == "battlefield" && strings.HasSuffix(low, "onto the battlefield tapped") {
+				r.Destination = "battlefield_tapped"
+			}
+		}
+		return eff
+	}
 	r, ok := eff.(*gameast.Reanimate)
 	if !ok || r == nil {
 		return eff
@@ -81,7 +93,7 @@ func fixReanimateDestination(eff gameast.Effect, raw string) gameast.Effect {
 			},
 		}}
 	}
-	if r.Destination == "battlefield" && strings.Contains(low, "to the battlefield tapped") &&
+	if r.Destination == "battlefield" && (strings.Contains(low, "to the battlefield tapped") || strings.HasSuffix(low, "onto the battlefield tapped")) &&
 		!strings.Contains(low, "to your hand") && !strings.Contains(low, "into your hand") {
 		r.Destination = "battlefield_tapped"
 	}

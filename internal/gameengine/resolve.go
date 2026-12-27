@@ -4263,12 +4263,28 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 			}
 		}
 	}
+	// "You may put a land/creature card from your hand onto the
+	// battlefield" (Growth Spiral, Through the Breach, Elvish Piper,
+	// Quicksilver Amulet, Burgeoning, Uro …): the exporter writes a
+	// Reanimate whose filter says "from_hand". The graveyard scan above
+	// put a GRAVEYARD card onto the battlefield instead.
+	fromHand := filterHasExtra(e.Query, "from_hand")
+	if fromHand {
+		picks = putFromHandPicks(gs.Seats[seat].Hand, e.Query, limit)
+	}
 	if len(picks) == 0 {
 		reportEffectOutcome(gs, false)
 		return
 	}
 	returned := false
 	for _, c := range picks {
+		if fromHand {
+			if reanimateFromZone(gs, src, seat, seat, c, e.Destination == "battlefield_tapped", "hand") {
+				reanimateGrantModifications(gs, seat, c, e)
+				returned = true
+			}
+			continue
+		}
 		if reanimateOne(gs, src, seat, c, e) {
 			returned = true
 		}
@@ -4302,6 +4318,30 @@ func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.R
 	if !reanimateFrom(gs, src, seat, seat, c, e.Destination == "battlefield_tapped") {
 		return false
 	}
+	reanimateGrantModifications(gs, seat, c, e)
+	return true
+}
+
+// putFromHandPicks chooses the hand cards a "put a <type> card from your
+// hand onto the battlefield" effect puts: the highest mana value matches
+// first (the biggest creature a Sneak Attack effect can cheat in).
+func putFromHandPicks(hand []*Card, q gameast.Filter, limit int) []*Card {
+	var cands []*Card
+	for _, c := range hand {
+		if cardMatchesFilter(c, q) {
+			cands = append(cands, c)
+		}
+	}
+	sort.SliceStable(cands, func(i, j int) bool { return cands[i].CMC > cands[j].CMC })
+	if limit >= 0 && len(cands) > limit {
+		cands = cands[:limit]
+	}
+	return cands
+}
+
+// reanimateGrantModifications applies a Reanimate's riders to the card
+// that just arrived.
+func reanimateGrantModifications(gs *GameState, seat int, c *Card, e *gameast.Reanimate) {
 	// "They gain haste until end of turn" (Wake the Past; folded in by
 	// astload haste_rider.go). GrantedAbilities are cleared at cleanup.
 	for _, m := range e.WithModifications {
@@ -4315,7 +4355,6 @@ func reanimateOne(gs *GameState, src *Permanent, seat int, c *Card, e *gameast.R
 			}
 		}
 	}
-	return true
 }
 
 // ReanimateCardUnderControl puts card from fromSeat's graveyard onto the
@@ -4331,7 +4370,13 @@ func ReanimateCardUnderControl(gs *GameState, card *Card, fromSeat, controller i
 }
 
 func reanimateFrom(gs *GameState, src *Permanent, fromSeat, seat int, c *Card, tapped bool) bool {
-	removeCardFromZone(gs, fromSeat, c, "graveyard")
+	return reanimateFromZone(gs, src, fromSeat, seat, c, tapped, "graveyard")
+}
+
+// reanimateFromZone puts card from fromSeat's zone onto the battlefield
+// under seat's control.
+func reanimateFromZone(gs *GameState, src *Permanent, fromSeat, seat int, c *Card, tapped bool, zone string) bool {
+	removeCardFromZone(gs, fromSeat, c, zone)
 	EnsureBattlefieldFrontFace(c)
 	// CR 304.4 / 307.1: instants and sorceries cannot enter the
 	// battlefield. The reanimate query may be unconstrained (e.g.
@@ -4339,7 +4384,7 @@ func reanimateFrom(gs *GameState, src *Permanent, fromSeat, seat int, c *Card, t
 	// Abrupt Decay; refuse the placement and leave the card in its
 	// graveyard so the §205 SBA never sees it as a permanent.
 	if !CardCanEnterBattlefield(c) {
-		gs.moveToZone(fromSeat, c, "graveyard")
+		gs.moveToZone(fromSeat, c, zone)
 		gs.LogEvent(Event{
 			Kind:   "reanimate_refused",
 			Seat:   seat,
