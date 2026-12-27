@@ -3212,6 +3212,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// "this creature has <kw> as long as you control a/an/another <X>" —
 	// conditional self keyword grant; see mod_tail_conditional_keyword.go.
 	registerConditionalKeywordTails(gs, p)
+	// "As long as <condition>, this creature gets +X/+Y [and has ...]"
+	// (conditional_static_self_buff.go).
+	registerConditionalStaticSelfBuffs(gs, p)
 }
 
 // -----------------------------------------------------------------------------
