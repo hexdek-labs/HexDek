@@ -23,6 +23,10 @@ import (
 // cannot evaluate, so it reports ok=false and the caller logs a gap
 // instead of applying the effect to everyone.
 
+// eachPlayerOwnLifeLostRE: "loses life equal to the life that player lost
+// this turn" — the amount is each affected player's own loss this turn.
+var eachPlayerOwnLifeLostRE = regexp.MustCompile(`equal to the (?:amount of )?life (?:that player|they) (?:has |have )?lost this turn`)
+
 var reEachPlayerSubject = regexp.MustCompile(`^each (opponent|other player|player)\b\s*(\S*)`)
 
 // eachPlayerQualifiers are words that turn "each player" into a filtered

@@ -2151,8 +2151,19 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			case "discard":
 				discardN(gs, i, n, "")
 			case "lose":
-				if n > 0 {
-					LoseLife(gs, i, n, sourceName(src))
+				amt := n
+				// "each opponent loses life equal to the life that player
+				// lost this turn" (Archfiend of Despair, Wound Reflection,
+				// Warlock Class): each player's own loss, read before it
+				// loses more.
+				if eachPlayerOwnLifeLostRE.MatchString(raw) {
+					amt = 0
+					if gs.Seats[i] != nil {
+						amt = gs.Seats[i].Turn.LifeLost
+					}
+				}
+				if amt > 0 {
+					LoseLife(gs, i, amt, sourceName(src))
 				}
 			case "gain":
 				if n > 0 {
