@@ -47,8 +47,11 @@ func TestAesiEra1_ETBGrantsExtraLandDrop(t *testing.T) {
 
 	aesiETB(gs, aesi)
 
-	if gs.Seats[0].Flags["extra_land_drops"] != 1 {
-		t.Fatalf("expected extra_land_drops=1, got %d", gs.Seats[0].Flags["extra_land_drops"])
+	// The extra land play is Aesi's static ability, read from the
+	// battlefield (gameengine.StaticExtraLandDrops); the ETB must not
+	// stamp a counter that outlives Aesi (tape r19 g1803).
+	if n := gs.Seats[0].Flags["extra_land_drops"]; n != 0 {
+		t.Fatalf("Aesi's ETB stamped extra_land_drops=%d", n)
 	}
 }
 

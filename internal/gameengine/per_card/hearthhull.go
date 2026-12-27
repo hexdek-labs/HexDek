@@ -72,7 +72,9 @@ func hearthhullActivate(gs *gameengine.GameState, src *gameengine.Permanent, abi
 	if seat.Flags == nil {
 		seat.Flags = map[string]int{}
 	}
-	seat.Flags["extra_land_drops"]++
+	// "You may play an additional land this turn": a one-shot grant, not
+	// a permanent one.
+	seat.Flags["extra_land_drops_oneshot"]++
 	gs.LogEvent(gameengine.Event{
 		Kind:   "extra_land_drop",
 		Seat:   src.Controller,

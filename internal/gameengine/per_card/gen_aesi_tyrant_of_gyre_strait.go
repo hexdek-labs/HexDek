@@ -36,7 +36,9 @@ func aesiETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	if seat.Flags == nil {
 		seat.Flags = map[string]int{}
 	}
-	seat.Flags["extra_land_drops"]++
+	// The additional land play is its static ability, read from the
+	// battlefield (gameengine.StaticExtraLandDrops): a counter stamped
+	// here outlived the permanent (tape r19 g1803, Aesi).
 	gs.LogEvent(gameengine.Event{
 		Kind:   "extra_land_drop",
 		Seat:   perm.Controller,

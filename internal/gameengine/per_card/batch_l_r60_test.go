@@ -191,9 +191,10 @@ func TestDryadIlysianGrove_StampsExtraLandDropAndLandTypes(t *testing.T) {
 	dryad := addPerm(gs, 0, "Dryad of the Ilysian Grove", "creature", "enchantment")
 	gameengine.InvokeETBHook(gs, dryad)
 
-	if gs.Seats[0].Flags["extra_land_drops"] < 1 {
-		t.Errorf("expected extra_land_drops bumped on Dryad ETB, got %d",
-			gs.Seats[0].Flags["extra_land_drops"])
+	// Dryad's additional land play is its static ability
+	// (gameengine.StaticExtraLandDrops), not an ETB-stamped counter.
+	if n := gs.Seats[0].Flags["extra_land_drops"]; n != 0 {
+		t.Errorf("Dryad's ETB stamped extra_land_drops=%d", n)
 	}
 	if land1.Flags["dryad_grove_all_types"] != 1 {
 		t.Errorf("Forest should have all-types flag")

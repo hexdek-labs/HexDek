@@ -2349,6 +2349,9 @@ func landDropAllowance(gs *gameengine.GameState, seatIdx int) int {
 			allow += s.Flags["extra_land_drops"]
 			allow += s.Flags["extra_land_drops_oneshot"]
 		}
+		// "You may play an additional land on each of your turns" while
+		// the permanent is on the battlefield (extra_land_drops.go).
+		allow += gameengine.StaticExtraLandDrops(gs, seatIdx)
 	}
 	return allow
 }

@@ -64,7 +64,9 @@ func dryadOfTheIlysianGroveETB(gs *gameengine.GameState, perm *gameengine.Perman
 	if s.Flags == nil {
 		s.Flags = map[string]int{}
 	}
-	s.Flags["extra_land_drops"]++
+	// The additional land play is its static ability, read from the
+	// battlefield (gameengine.StaticExtraLandDrops): a counter stamped
+	// here outlived the permanent (tape r19 g1803, Aesi).
 
 	stamped := 0
 	for _, p := range s.Battlefield {
@@ -81,7 +83,7 @@ func dryadOfTheIlysianGroveETB(gs *gameengine.GameState, perm *gameengine.Perman
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":          seat,
 		"lands_stamped": stamped,
-		"extra_drops":   s.Flags["extra_land_drops"],
+		"extra_drops":   gameengine.StaticExtraLandDrops(gs, seat),
 	})
 	emitPartial(gs, slug, perm.Card.DisplayName(),
 		"layer_4_type_grant_modeled_as_per_perm_flag_not_continuous_effect")
