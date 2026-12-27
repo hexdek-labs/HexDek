@@ -301,7 +301,7 @@ func fireClassifiedAttackTriggers(gs *GameState, activeSeat int, declared []*Per
 		}
 		bearers := append([]*Permanent{}, seat.Battlefield...)
 		for _, perm := range bearers {
-			if perm == nil || perm.Card == nil {
+			if perm == nil || perm.Card == nil || !presentAtAttackDeclaration(gs, perm) {
 				continue
 			}
 			if _, self := declaredSet[perm]; self {

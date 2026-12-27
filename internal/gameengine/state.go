@@ -332,6 +332,15 @@ type GameState struct {
 	// resolution (roll_table.go, #1428). 0 means no roll is pending.
 	lastDieRoll int
 
+	// attackDeclEpoch identifies the attack declaration whose triggers
+	// fireAttackTriggers is dispatching (0 outside the dispatch).
+	// Permanents on the battlefield at the declaration carry the same
+	// stamp; one that entered during the dispatch (a per_card attack
+	// handler made it) did not see the declaration
+	// (attack_decl_snapshot.go). A stamp on the permanent, not a map on
+	// the GameState, so nothing here keeps a dead permanent reachable.
+	attackDeclEpoch, attackDeclSeq int
+
 	// CommanderFormat gates §704.6c / §704.6d SBAs. When false, those
 	// helpers short-circuit for zero runtime cost.
 	CommanderFormat bool
@@ -2130,6 +2139,10 @@ type Permanent struct {
 	// property, and this is the cache whose corruption is silent.
 	charChars *Characteristics
 	charEpoch uint64
+	// attackDeclStamp: the GameState.attackDeclEpoch of the attack
+	// declaration this permanent was on the battlefield for
+	// (attack_decl_snapshot.go).
+	attackDeclStamp int
 	charGS    uint64
 
 	// Owner is the seat that owns this permanent per CR §108.3 —

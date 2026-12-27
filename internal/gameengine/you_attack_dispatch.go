@@ -129,7 +129,8 @@ func fireYouAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent)
 	}
 	bearers := append([]*Permanent(nil), gs.Seats[activeSeat].Battlefield...)
 	for _, perm := range bearers {
-		if perm == nil || perm.Card == nil || perm.Controller != activeSeat {
+		if perm == nil || perm.Card == nil || perm.Controller != activeSeat ||
+			!presentAtAttackDeclaration(gs, perm) {
 			continue
 		}
 		if HasTriggerHook != nil && HasTriggerHook(perm.Card.DisplayName(), "creature_attacks") {

@@ -1136,6 +1136,7 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 	if len(declared) == 0 {
 		return
 	}
+	defer snapshotAttackDeclaration(gs)()
 	// (1) Self-attack triggers.
 	for _, atk := range declared {
 		// Judge r63 double-fire gate: per_card owns this card's attack

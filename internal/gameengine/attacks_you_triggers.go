@@ -80,7 +80,8 @@ func fireAttacksYouTriggers(gs *GameState, declared []*Permanent) {
 		}
 		bearers := append([]*Permanent(nil), gs.Seats[def].Battlefield...)
 		for _, p := range bearers {
-			if p == nil || p.Card == nil || p.Card.AST == nil || p.PhasedOut || p == atk {
+			if p == nil || p.Card == nil || p.Card.AST == nil || p.PhasedOut || p == atk ||
+				!presentAtAttackDeclaration(gs, p) {
 				continue
 			}
 			for _, t := range iterAttackTriggers(p.Card) {
