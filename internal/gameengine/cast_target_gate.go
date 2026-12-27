@@ -145,6 +145,14 @@ func effectTargetsExist(gs *GameState, seatIdx int, card *Card, eff gameast.Effe
 			!graveyardReturnTargetExists(gs, seatIdx, x.Target) {
 			return false
 		}
+		// "Create a token that's a copy of target creature you control"
+		// (Cackling Counterpart, Quasiduplicate, Heat Shimmer, Spitting
+		// Image ...): the copied creature is the spell's target. Cast by
+		// flashback with no creature (tape r19 g1801 #1258).
+		if ct, ok := e.(*gameast.CreateToken); ok && ct.IsCopyOf != nil &&
+			isRequiredSingleTargetFilter(*ct.IsCopyOf) && !hasLegalCastTarget(gs, seatIdx, card, *ct.IsCopyOf) {
+			return false
+		}
 		if f, ok := announceTargetFilter(&StackItem{Effect: e, Card: card, Controller: seatIdx}); ok &&
 			!hasLegalCastTarget(gs, seatIdx, card, f) {
 			return false
