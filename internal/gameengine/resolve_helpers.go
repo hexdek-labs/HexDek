@@ -1948,7 +1948,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		"activation_restriction", "face_down_copy_effect",
 		"self_calculated_pt", "aura_buff", "this_spell_colored_cost_reduce",
 		"replacement_static", "aura_buff_grant", "for_each_rider",
-		"typed_you_control_have", "mana_restriction", "equip_buff_grant",
+		"mana_restriction", "equip_buff_grant",
 		"copy_retarget", "aura_grant",
 		"type_add_still", "etb_tapped_unless", "colored_cost_reduce",
 		"cast_without_paying_static",
@@ -1969,6 +1969,18 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			Seat:   controllerSeat(src),
 			Source: sourceName(src),
 		})
+
+	case "typed_you_control_have":
+		// A static on a permanent is registered by the layer system; on a
+		// resolving spell, "until end of turn, creatures you control gain
+		// trample and get +X/+X" is a one-shot (spell_typed_have_eot.go).
+		if !resolveSpellTypedHaveUntilEOT(gs, src, e) {
+			gs.LogEvent(Event{
+				Kind:   e.ModKind,
+				Seat:   controllerSeat(src),
+				Source: sourceName(src),
+			})
+		}
 
 	case "other_yours_anthem":
 		// "Other creatures you control get +1/+1." Apply a permanent buff

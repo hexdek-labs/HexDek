@@ -1796,6 +1796,9 @@ var bareStaticSpellBodies = map[string]bool{
 	"parsed_tail": true,
 	// "Your opponents can't cast spells this turn." (Silence; cast_ban.go)
 	"opp_cant_cast": true,
+	// "Until end of turn, creatures you control gain trample and get
+	// +X/+X ..." (Overwhelming Stampede; spell_typed_have_eot.go).
+	"typed_you_control_have": true,
 }
 
 // bareStaticSpellBodyEffect builds the spell body from allowlisted bare
