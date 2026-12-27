@@ -3906,6 +3906,11 @@ func resolveAddMana(gs *GameState, src *Permanent, e *gameast.AddMana) {
 	if src == nil {
 		return
 	}
+	// "One mana of any color that a land an opponent controls could
+	// produce" (Fellwar Stone, Quirion Explorer, Incubation Druid; tape r16).
+	if len(e.Pool) == 0 && e.AnyColorCount > 0 && couldProduceAddMana(gs, src, e.AnyColorCount) {
+		return
+	}
 	// Tape r14 (Noble Hierarch, Scorned Villager, Llanowar Elves): every
 	// symbol was added as one mana of ANY colour, so a dork that makes {G}
 	// paid for any pip. Each symbol now adds its own colour ({C} included;

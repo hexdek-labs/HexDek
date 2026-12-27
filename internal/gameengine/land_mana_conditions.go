@@ -80,6 +80,17 @@ func landProducedProfileOn(gs *GameState, land *Permanent) (uint8, bool) {
 	if land == nil {
 		return 0, false
 	}
+	if gs != nil {
+		// Tape r16: "any color that a land an opponent controls could
+		// produce" (Exotic Orchard, Reflecting Pool) is what those lands
+		// make now, not every colour.
+		if scope, ok := couldProduceScopeOf(land.Card); ok && !LandManaOverridden(gs, land) {
+			m, c := couldProduceMana(gs, land.Controller, scope, land)
+			_, printedC := landProducedProfile(land.Card)
+			gm, gc := landGrantedManaProfile(gs, land)
+			return m | gm | landEffectiveTypeColorBits(gs, land), c || printedC || gc
+		}
+	}
 	if m, c, ok := landLostAbilitiesMana(gs, land); ok {
 		gm, gc := landGrantedManaProfile(gs, land)
 		return m | gm, c || gc
@@ -105,7 +116,7 @@ func landCanProduceColorOn(gs *GameState, land *Permanent, color string) bool {
 	if land == nil {
 		return false
 	}
-	if LandCanProduceColor(land.Card, color) && !LandManaOverridden(gs, land) {
+	if _, scoped := couldProduceScopeOf(land.Card); !scoped && LandCanProduceColor(land.Card, color) && !LandManaOverridden(gs, land) {
 		return true
 	}
 	mask, colorless := landProducedProfileOn(gs, land)

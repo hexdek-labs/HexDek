@@ -273,8 +273,18 @@ func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) 
 	// Fellwar Stone: {T}: Add one mana of any color among lands your
 	// opponents control. MVP: add 1 any.
 	if name == "Fellwar Stone" {
+		// Tape r16 g1505: only a colour an opponent's land could produce.
+		scope, _ := couldProduceScopeOf(p.Card)
+		if p.Card.AST == nil {
+			scope = couldProduceScope{opponents: true}
+		}
+		mask, c := couldProduceMana(gs, seat.Idx, scope, p)
+		color := couldProduceColor(seat, mask, c)
+		if color == "" {
+			return 0, false
+		}
 		p.Tapped = true
-		AddMana(gs, seat, "any", 1, name)
+		AddMana(gs, seat, color, 1, name)
 		return 1, true
 	}
 	// Arcane Signet: {T}: Add one mana of any color in your

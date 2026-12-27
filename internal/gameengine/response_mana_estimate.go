@@ -71,6 +71,13 @@ func responseArtifactMana(gs *GameState, seat *Seat, permanent *Permanent) (int,
 		return 0, ""
 	case "Powerstone Token", "Jeweled Lotus":
 		return 0, ""
+	case "Fellwar Stone":
+		// Tape r16: a colour an opponent's land could produce, or nothing.
+		mask, c := couldProduceMana(gs, seat.Idx, couldProduceScope{opponents: true}, permanent)
+		if color := couldProduceColor(seat, mask, c); color != "" {
+			return 1, color
+		}
+		return 0, ""
 	}
 	if containsLower(card.TypeLine, "powerstone") {
 		return 0, ""

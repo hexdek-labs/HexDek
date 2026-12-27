@@ -168,10 +168,22 @@ func AvailableColoredManaEstimate(gs *GameState, seat *Seat) ColoredManaEstimate
 			if mask == 0 && !colorless && SpendRestrictedLand(p.Card) {
 				continue // its only mana is spend-restricted
 			}
+			if _, scoped := couldProduceScopeOf(p.Card); scoped && mask == 0 && !colorless {
+				continue // no qualifying land could produce anything
+			}
 			est.addSource(mask, colorless)
 			continue
 		}
 		if IsArtifactOnly(p) && !ArtifactHasDestructiveCost(p) {
+			if scope, ok := couldProduceScopeOf(p.Card); ok || p.Card.DisplayName() == "Fellwar Stone" {
+				if !ok {
+					scope = couldProduceScope{opponents: true}
+				}
+				if mask, c := couldProduceMana(gs, seat.Idx, scope, p); mask != 0 || c {
+					est.addSource(mask, c)
+				}
+				continue
+			}
 			potential := ArtifactManaPotential(p)
 			for i := 0; i < potential; i++ {
 				est.Any++
