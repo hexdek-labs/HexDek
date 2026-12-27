@@ -4168,6 +4168,18 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 			picks = append(picks, c)
 		}
 	}
+	// "Return the top creature card of your graveyard" (Shallow Grave,
+	// Corpse Dance): the most recently put there, not a choice.
+	if filterHasExtra(e.Query, "top_of_graveyard") {
+		picks = nil
+		gy := gs.Seats[seat].Graveyard
+		for i := len(gy) - 1; i >= 0; i-- {
+			if cardMatchesFilter(gy[i], e.Query) {
+				picks = []*Card{gy[i]}
+				break
+			}
+		}
+	}
 	if len(picks) == 0 {
 		reportEffectOutcome(gs, false)
 		return

@@ -130,6 +130,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessLongTailKeywords(card, row.OracleText)
 	postProcessNonSubtypeModal(card, row.OracleText, row.TypeLine)
 	postProcessPlaceholderFlicker(card, row.OracleText, row.TypeLine)
+	postProcessPlaceholderSentences(card, row.Name, row.OracleText, row.TypeLine)
 	postProcessGraveyardReturnRoll(card, row.OracleText, row.TypeLine)
 	postProcessDrawColorDamage(card)
 	if hasPlaceholderAbility(card) {
