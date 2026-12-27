@@ -38,7 +38,34 @@ import (
 // after each selection so duplicates only happen when the next
 // best score remains higher than another mode.
 func registerMysticConfluence(r *Registry) {
+	r.OnCast("Mystic Confluence", onCastChooseModes(mysticConfluenceCastModes))
 	r.OnResolve("Mystic Confluence", mysticConfluenceResolve)
+}
+
+// mysticConfluenceModeNames are Mystic Confluence's modes in printed
+// order; a mode may be chosen more than once.
+var mysticConfluenceModeNames = []string{"counter", "bounce", "draw"}
+
+// mysticConfluenceCastModes chooses the three modes as the spell is cast
+// (CR 700.2a): the counter mode once when an opposing spell can be
+// countered (and its controller can't pay {3}), the bounce mode once for
+// the best opposing creature, the rest draws.
+func mysticConfluenceCastModes(gs *gameengine.GameState, item *gameengine.StackItem) ([]int, *gameengine.StackItem) {
+	seat := item.Controller
+	var modes []int
+	var counter *gameengine.StackItem
+	if t := findCounterableSpell(gs, seat, nil); t != nil {
+		if opp := gs.Seats[t.Controller]; opp == nil || opp.ManaPool < 3 {
+			modes, counter = append(modes, 0), t
+		}
+	}
+	if pickMysticConfluenceBounceTarget(gs, seat) != nil {
+		modes = append(modes, 1)
+	}
+	for len(modes) < 3 {
+		modes = append(modes, 2)
+	}
+	return modes, counter
 }
 
 func mysticConfluenceResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
@@ -48,6 +75,46 @@ func mysticConfluenceResolve(gs *gameengine.GameState, item *gameengine.StackIte
 	}
 	seat := item.Controller
 	if seat < 0 || seat >= len(gs.Seats) {
+		return
+	}
+
+	// The modes chosen as it was cast (CR 700.2a; modal_cast_modes.go). A
+	// counter mode whose spell is gone does nothing (CR 608.2b).
+	if modes, ok := gameengine.CastModalModes(item); ok {
+		chosen := []string{}
+		for _, m := range modes {
+			if m < 0 || m >= len(mysticConfluenceModeNames) {
+				continue
+			}
+			switch mysticConfluenceModeNames[m] {
+			case "counter":
+				target := lockedCounterTarget(gs, item, slug)
+				if target == nil {
+					chosen = append(chosen, "counter_fizzled")
+					continue
+				}
+				if opp := gs.Seats[target.Controller]; opp != nil && opp.ManaPool >= 3 {
+					opp.ManaPool -= 3
+					gameengine.SyncManaAfterSpend(opp)
+					gs.LogEvent(gameengine.Event{Kind: "pay_mana", Seat: target.Controller, Source: "Mystic Confluence", Amount: 3,
+						Details: map[string]interface{}{"reason": "mystic_confluence_counter_tax"}})
+					chosen = append(chosen, "counter_paid")
+					continue
+				}
+				target.Countered = true
+				emitCounter(gs, slug, "Mystic Confluence", seat, target)
+				chosen = append(chosen, "counter")
+			case "bounce":
+				if best := pickMysticConfluenceBounceTarget(gs, seat); best != nil {
+					gameengine.BouncePermanent(gs, best, nil, "hand")
+					chosen = append(chosen, "bounce")
+				}
+			case "draw":
+				drawOne(gs, seat, "Mystic Confluence")
+				chosen = append(chosen, "draw")
+			}
+		}
+		emit(gs, slug, "Mystic Confluence", map[string]interface{}{"seat": seat, "modes": chosen})
 		return
 	}
 

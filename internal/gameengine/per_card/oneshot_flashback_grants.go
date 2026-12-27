@@ -33,6 +33,7 @@ func registerOneShotFlashbackGrants(r *Registry) {
 		return
 	}
 	r.OnResolve("Past in Flames", pastInFlamesResolve)
+	r.OnCast("Will of the Jeskai", onCastChooseModes(willOfTheJeskaiCastModes))
 	r.OnResolve("Will of the Jeskai", willOfTheJeskaiResolve)
 	r.OnResolve("Flashback", flashbackInstantResolve)
 	r.OnResolve("Recoup", recoupResolve)
@@ -95,13 +96,25 @@ func willOfTheJeskaiResolve(gs *gameengine.GameState, item *gameengine.StackItem
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	hasCommander := willOfTheJeskaiControllerHasCommander(gs, seat)
+	// The modes chosen as it was cast (CR 700.2a; modal_cast_modes.go):
+	// "if you control a commander as you cast this spell" is read then.
+	doWheel, doFlashback := willOfTheJeskaiControllerHasCommander(gs, seat), true
+	if modes, ok := gameengine.CastModalModes(item); ok {
+		doWheel, doFlashback = false, false
+		for _, m := range modes {
+			doWheel = doWheel || m == 0
+			doFlashback = doFlashback || m == 1
+		}
+	}
+	hasCommander := doWheel && doFlashback
 
-	// Mode 2: mass flashback grant (always chosen).
-	gameengine.RegisterEOTGraveyardFlashbackGrant(gs, seat, "Will of the Jeskai", gameengine.PrintedMassFlashbackCost)
+	// Mode 2: mass flashback grant.
+	if doFlashback {
+		gameengine.RegisterEOTGraveyardFlashbackGrant(gs, seat, "Will of the Jeskai", gameengine.PrintedMassFlashbackCost)
+	}
 
-	// Mode 1: discard hand, draw 5 — only if we chose both.
-	if hasCommander {
+	// Mode 1: discard hand, draw 5.
+	if doWheel {
 		willOfTheJeskaiDiscardDrawFive(gs, seat)
 	}
 
@@ -110,6 +123,16 @@ func willOfTheJeskaiResolve(gs *gameengine.GameState, item *gameengine.StackItem
 		"both_modes":    hasCommander,
 		"graveyard_len": len(gs.Seats[seat].Graveyard),
 	})
+}
+
+// willOfTheJeskaiCastModes chooses the modes as the spell is cast (CR
+// 700.2a): both when its controller controls a commander then, else the
+// flashback mode (1).
+func willOfTheJeskaiCastModes(gs *gameengine.GameState, item *gameengine.StackItem) ([]int, *gameengine.StackItem) {
+	if willOfTheJeskaiControllerHasCommander(gs, item.Controller) {
+		return []int{0, 1}, nil
+	}
+	return []int{1}, nil
 }
 
 // willOfTheJeskaiControllerHasCommander checks whether `seat` controls

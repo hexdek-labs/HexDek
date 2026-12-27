@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -39,8 +40,73 @@ func CastModalModes(item *StackItem) ([]int, bool) {
 	if item == nil || item.CostMeta == nil {
 		return nil, false
 	}
-	modes, ok := item.CostMeta[costMetaModalModes].([]int)
+	if modes, ok := item.CostMeta[costMetaModalModes].([]int); ok && len(modes) > 0 {
+		return modes, true
+	}
+	modes, ok := item.CostMeta[costMetaChoiceModes].([]int)
 	return modes, ok && len(modes) > 0
+}
+
+// CastModalCounterTarget returns the spell a counter mode of the modal
+// spell on item was aimed at when it was cast, or nil.
+func CastModalCounterTarget(item *StackItem) *StackItem {
+	if item == nil || item.CostMeta == nil {
+		return nil
+	}
+	if t, ok := item.CostMeta[costMetaModalCounter].(*StackItem); ok && t != nil {
+		return t
+	}
+	t, _ := item.CostMeta[costMetaChoiceCounter].(*StackItem)
+	return t
+}
+
+// CastModalTargetLegal reports whether the spell a counter mode was aimed
+// at can still be countered: it is on the stack and not already countered
+// (CR 608.2b).
+func CastModalTargetLegal(gs *GameState, target *StackItem) bool {
+	return gs != nil && target != nil && !target.Countered && stackHoldsItem(gs, target)
+}
+
+// SetCastModalModes records modes (0-based, printed order; a mode may
+// repeat when the card allows it) and the spell a counter mode is aimed
+// at as the choice made while the modal spell on item was cast (CR
+// 601.2b, 700.2a). A per_card modal handler calls it from its OnCast
+// handler, which runs while the spell is being cast, so its own policy
+// makes the choice and its OnResolve handler carries it out via
+// CastModalModes instead of choosing again at resolution.
+func SetCastModalModes(gs *GameState, item *StackItem, modes []int, counter *StackItem) {
+	if item == nil || len(modes) == 0 {
+		return
+	}
+	chosen := append([]int(nil), modes...)
+	sort.Ints(chosen)
+	if item.CostMeta == nil {
+		item.CostMeta = map[string]interface{}{}
+	}
+	item.CostMeta[costMetaModalModes] = chosen
+	delete(item.CostMeta, costMetaModalCounter)
+	if counter != nil {
+		item.CostMeta[costMetaModalCounter] = counter
+	}
+	if _, ok := item.CostMeta[costMetaChoiceModes]; ok {
+		item.CostMeta[costMetaChoiceModes] = chosen
+		delete(item.CostMeta, costMetaChoiceCounter)
+		if counter != nil {
+			item.CostMeta[costMetaChoiceCounter] = counter
+		}
+	}
+	if gs != nil && item.Card != nil {
+		gs.LogEvent(Event{
+			Kind:   "modal_modes_chosen",
+			Seat:   item.Controller,
+			Source: item.Card.DisplayName(),
+			Details: map[string]interface{}{
+				"modes": chosen,
+				"by":    "per_card",
+				"rule":  "700.2a",
+			},
+		})
+	}
 }
 
 // parseModalText reads a "choose N —" modal text: its modes, how many to

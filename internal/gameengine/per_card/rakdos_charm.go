@@ -31,7 +31,41 @@ func registerRakdosCharm(r *Registry) {
 	if r == nil {
 		return
 	}
+	r.OnCast("Rakdos Charm", onCastChooseModes(rakdosCharmCastModes))
 	r.OnResolve("Rakdos Charm", rakdosCharmResolve)
+}
+
+// rakdosCharmCastModes chooses the mode as the spell is cast (CR 700.2a):
+// 0 exile a graveyard, 1 destroy an artifact, 2 each creature deals 1
+// damage to its controller. An announced target decides it; otherwise an
+// opposing artifact is destroyed, else a graveyard exiled.
+func rakdosCharmCastModes(gs *gameengine.GameState, item *gameengine.StackItem) ([]int, *gameengine.StackItem) {
+	if _, ok := announcedPermanentTarget(gs, item); ok {
+		return []int{1}, nil
+	}
+	if _, ok := announcedSeatTarget(item); ok {
+		return []int{0}, nil
+	}
+	if bestOpponentArtifact(gs, item.Controller) != nil {
+		return []int{1}, nil
+	}
+	return []int{0}, nil
+}
+
+// rakdosCharmLargestGraveyard is the opponent with the most cards in
+// graveyard, or -1.
+func rakdosCharmLargestGraveyard(gs *gameengine.GameState, seat int) int {
+	target := -1
+	for _, opp := range gs.Opponents(seat) {
+		s := gs.Seats[opp]
+		if s == nil || s.Lost || len(s.Graveyard) == 0 {
+			continue
+		}
+		if target < 0 || len(s.Graveyard) > len(gs.Seats[target].Graveyard) {
+			target = opp
+		}
+	}
+	return target
 }
 
 func rakdosCharmResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
@@ -63,6 +97,32 @@ func rakdosCharmResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 
 	// Mode 2: destroy best opponent artifact (reuses Abrade's picker).
+	// The mode chosen as it was cast (CR 700.2a; modal_cast_modes.go).
+	if modes, ok := gameengine.CastModalModes(item); ok {
+		switch modes[0] {
+		case 0:
+			if target := rakdosCharmLargestGraveyard(gs, seat); target >= 0 {
+				rakdosCharmExileGraveyard(gs, seat, target)
+				return
+			}
+			emitFail(gs, slug, "Rakdos Charm", "no_graveyard_to_exile", nil)
+		case 1:
+			if art := bestOpponentArtifact(gs, seat); art != nil {
+				name := art.Card.DisplayName()
+				gameengine.DestroyPermanent(gs, art, nil)
+				emit(gs, slug, "Rakdos Charm", map[string]interface{}{
+					"seat": seat, "mode": "destroy_artifact", "target": name,
+				})
+				_ = gs.CheckEnd()
+				return
+			}
+			emitFail(gs, slug, "Rakdos Charm", "artifact_target_gone", nil)
+		case 2:
+			rakdosCharmCreaturesPing(gs, seat)
+		}
+		return
+	}
+
 	if art := bestOpponentArtifact(gs, seat); art != nil {
 		name := art.Card.DisplayName()
 		gameengine.DestroyPermanent(gs, art, nil)
@@ -115,4 +175,28 @@ func rakdosCharmExileGraveyard(gs *gameengine.GameState, seat, target int) {
 	emit(gs, slug, "Rakdos Charm", map[string]interface{}{
 		"seat": seat, "mode": "exile_graveyard", "target": target, "exiled": exiled,
 	})
+}
+
+// rakdosCharmCreaturesPing resolves "each creature deals 1 damage to its
+// controller".
+func rakdosCharmCreaturesPing(gs *gameengine.GameState, seat int) {
+	const slug = "rakdos_charm"
+	var creatures []*gameengine.Permanent
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, p := range s.Battlefield {
+			if p != nil && p.IsCreature() {
+				creatures = append(creatures, p)
+			}
+		}
+	}
+	for _, p := range creatures {
+		gameengine.DealDamage(gs, p.Controller, 1, p.Card.DisplayName())
+	}
+	emit(gs, slug, "Rakdos Charm", map[string]interface{}{
+		"seat": seat, "mode": "each_creature_pings_controller", "creatures": len(creatures),
+	})
+	_ = gs.CheckEnd()
 }

@@ -33,8 +33,34 @@ import (
 // Red Elemental Blast has identical pre-MH3 effect and the same
 // resolution shape; we wire both names to the same handler.
 func registerPyroblast(r *Registry) {
+	r.OnCast("Pyroblast", onCastChooseModes(pyroblastCastModes))
+	r.OnCast("Red Elemental Blast", onCastChooseModes(pyroblastCastModes))
 	r.OnResolve("Pyroblast", pyroblastResolve)
 	r.OnResolve("Red Elemental Blast", pyroblastResolve)
+}
+
+// pyroblastBlueSpell is the opposing blue spell a counter mode aims at.
+func pyroblastBlueSpell(gs *gameengine.GameState, seat int) *gameengine.StackItem {
+	return findCounterableSpell(gs, seat, func(si *gameengine.StackItem) bool {
+		return si != nil && si.Card != nil && cardHasColor(si.Card, "U")
+	})
+}
+
+// pyroblastCastModes chooses the mode as the spell is cast (CR 700.2a):
+// counter (mode 0) when a blue opposing spell is on the stack, else
+// destroy (mode 1).
+func pyroblastCastModes(gs *gameengine.GameState, item *gameengine.StackItem) ([]int, *gameengine.StackItem) {
+	// An announced target already decided the mode.
+	if announcedAnyTarget(item) {
+		if si, ok := announcedStackTarget(gs, item); ok {
+			return []int{0}, si
+		}
+		return []int{1}, nil
+	}
+	if t := pyroblastBlueSpell(gs, item.Controller); t != nil {
+		return []int{0}, t
+	}
+	return []int{1}, nil
 }
 
 func pyroblastResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
@@ -73,12 +99,28 @@ func pyroblastResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	}
 
 	// Mode 1: counter a blue spell on the stack.
-	target := findCounterableSpell(gs, item.Controller, func(si *gameengine.StackItem) bool {
-		if si == nil || si.Card == nil {
-			return false
+	// The mode chosen as it was cast (CR 700.2a; modal_cast_modes.go). A
+	// counter mode whose spell is gone (or no longer blue) does nothing
+	// (CR 608.2b) rather than turning into a destroy.
+	if modes, ok := gameengine.CastModalModes(item); ok {
+		if modes[0] == 0 {
+			t := lockedCounterTarget(gs, item, slug)
+			if t == nil {
+				return
+			}
+			if t.Card == nil || !cardHasColor(t.Card, "U") {
+				emitFail(gs, slug, item.Card.DisplayName(), "counter_target_not_blue", nil)
+				return
+			}
+			t.Countered = true
+			emitCounter(gs, slug, "Pyroblast", item.Controller, t)
+			return
 		}
-		return cardHasColor(si.Card, "U")
-	})
+		pyroblastDestroyBlue(gs, item)
+		return
+	}
+
+	target := pyroblastBlueSpell(gs, item.Controller)
 	if target != nil {
 		target.Countered = true
 		emitCounter(gs, slug, "Pyroblast", item.Controller, target)
@@ -88,6 +130,13 @@ func pyroblastResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	// Mode 2: destroy a blue permanent. Prefer opponents' blue
 	// permanents over own (Pyroblast is targeted removal — typical
 	// use is hosing opponent's blue threats).
+	pyroblastDestroyBlue(gs, item)
+}
+
+// pyroblastDestroyBlue resolves the destroy mode: the first blue permanent
+// an opponent controls, else one of its controller's.
+func pyroblastDestroyBlue(gs *gameengine.GameState, item *gameengine.StackItem) {
+	const slug = "pyroblast"
 	var dest *gameengine.Permanent
 	for i, s := range gs.Seats {
 		if s == nil || s.Lost || i == item.Controller {

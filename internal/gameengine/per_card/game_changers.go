@@ -713,7 +713,25 @@ func gambleResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // ---------------------------------------------------------------------------
 
 func registerJeskasWill(r *Registry) {
+	r.OnCast("Jeska's Will", onCastChooseModes(jeskasWillCastModes))
 	r.OnResolve("Jeska's Will", jeskasWillResolve)
+}
+
+// jeskasWillCastModes chooses Jeska's Will's modes as it is cast (CR
+// 700.2a): both when its controller controls a commander as it is cast
+// (the card's own condition), else the mana mode when an opponent holds
+// cards, else the exile mode. Mode 0 adds {R}s, mode 1 exiles three.
+func jeskasWillCastModes(gs *gameengine.GameState, item *gameengine.StackItem) ([]int, *gameengine.StackItem) {
+	seat := item.Controller
+	if willOfTheJeskaiControllerHasCommander(gs, seat) {
+		return []int{0, 1}, nil
+	}
+	for _, opp := range gs.Opponents(seat) {
+		if len(gs.Seats[opp].Hand) > 0 {
+			return []int{0}, nil
+		}
+	}
+	return []int{1}, nil
 }
 
 func jeskasWillResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
@@ -744,6 +762,20 @@ func jeskasWillResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		}
 	}
 
+	// The modes chosen as it was cast (CR 700.2a; modal_cast_modes.go):
+	// "if you control a commander as you cast this spell" is read then,
+	// not as it resolves.
+	doMana, doExile := true, hasCommander
+	modes, locked := gameengine.CastModalModes(item)
+	if locked {
+		doMana, doExile = false, false
+		for _, m := range modes {
+			doMana = doMana || m == 0
+			doExile = doExile || m == 1
+		}
+		hasCommander = doMana && doExile
+	}
+
 	manaAdded := 0
 	exiled := 0
 
@@ -758,7 +790,7 @@ func jeskasWillResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			bestOpp = opp
 		}
 	}
-	if bestOpp >= 0 && bestHandSize > 0 {
+	if doMana && bestOpp >= 0 && bestHandSize > 0 {
 		manaAdded = bestHandSize
 		gameengine.CreditTypedMana(s, "R", manaAdded)
 		// Credit the in-window mana ADD to any in-flight legality window for
@@ -787,7 +819,11 @@ func jeskasWillResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	// Mode 2 (only if commander in play, or always in MVP since both modes
 	// are generally chosen): exile top 3 of library, may play this turn.
 	var exiledCards []*gameengine.Card
-	if hasCommander || bestOpp < 0 {
+	exileNow := hasCommander || bestOpp < 0
+	if locked {
+		exileNow = doExile
+	}
+	if exileNow {
 		for i := 0; i < 3 && len(s.Library) > 0; i++ {
 			card := s.Library[0]
 			gameengine.MoveCard(gs, card, seat, "library", "exile", "jeskas_will_exile")

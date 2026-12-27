@@ -31,10 +31,50 @@ import (
 //   - tap:     2 * count of untapped opp creatures
 //   - draw:    5 (steady value)
 //
-// Pick top 2 scored modes WITHOUT replacement. Modes that fizzle at
-// resolve fall back to draw so the spell always lands 2 effects.
+// Pick top 2 scored modes WITHOUT replacement, as the spell is cast
+// (modal_cast_modes.go); at resolution the chosen modes are carried out
+// and a counter mode whose spell is gone does nothing.
 func registerCrypticCommand(r *Registry) {
+	r.OnCast("Cryptic Command", onCastChooseModes(crypticCommandCastModes))
 	r.OnResolve("Cryptic Command", crypticCommandResolve)
+}
+
+// crypticCommandModeNames are Cryptic Command's modes in printed order.
+var crypticCommandModeNames = []string{"counter", "bounce", "tap", "draw"}
+
+// crypticCommandPolicy scores the modes against the board now and returns
+// the two to choose.
+func crypticCommandPolicy(gs *gameengine.GameState, seat int) []string {
+	scores := map[string]int{}
+	if target := findCounterableSpell(gs, seat, nil); target != nil {
+		scores["counter"] = 30
+	}
+	if best := pickCrypticCommandBounceTarget(gs, seat); best != nil {
+		scores["bounce"] = 10 + best.Power()
+	}
+	if untapped := countUntappedOppCreatures(gs, seat); untapped > 0 {
+		scores["tap"] = 2 * untapped
+	}
+	scores["draw"] = 5
+	return pickTop2Modes(scores)
+}
+
+// crypticCommandCastModes chooses Cryptic Command's modes as it is cast
+// (CR 700.2a), and the spell its counter mode is aimed at.
+func crypticCommandCastModes(gs *gameengine.GameState, item *gameengine.StackItem) ([]int, *gameengine.StackItem) {
+	var modes []int
+	var counter *gameengine.StackItem
+	for _, name := range crypticCommandPolicy(gs, item.Controller) {
+		for i, n := range crypticCommandModeNames {
+			if n == name {
+				modes = append(modes, i)
+			}
+		}
+		if name == "counter" {
+			counter = findCounterableSpell(gs, item.Controller, nil)
+		}
+	}
+	return modes, counter
 }
 
 func crypticCommandResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
@@ -47,28 +87,33 @@ func crypticCommandResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 		return
 	}
 
-	// Score all 4 modes.
-	scores := map[string]int{}
-	if target := findCounterableSpell(gs, seat, nil); target != nil {
-		scores["counter"] = 30
+	// The modes chosen as Cryptic Command was cast (CR 700.2a). Without
+	// a recorded choice (a path that skipped the cast hook), choose now.
+	var picked []string
+	locked := false
+	if modes, ok := gameengine.CastModalModes(item); ok {
+		locked = true
+		for _, i := range modes {
+			if i >= 0 && i < len(crypticCommandModeNames) {
+				picked = append(picked, crypticCommandModeNames[i])
+			}
+		}
+	} else {
+		picked = crypticCommandPolicy(gs, seat)
 	}
-	if best := pickCrypticCommandBounceTarget(gs, seat); best != nil {
-		scores["bounce"] = 10 + best.Power()
-	}
-	untapped := countUntappedOppCreatures(gs, seat)
-	if untapped > 0 {
-		scores["tap"] = 2 * untapped
-	}
-	scores["draw"] = 5
-
-	// Pick top 2 distinct modes by score.
-	picked := pickTop2Modes(scores)
 	chosen := []string{}
 	for _, mode := range picked {
 		switch mode {
 		case "counter":
-			target := findCounterableSpell(gs, seat, nil)
-			if target == nil {
+			var target *gameengine.StackItem
+			if locked {
+				// A counter mode whose spell is gone does nothing
+				// (CR 608.2b).
+				if target = lockedCounterTarget(gs, item, slug); target == nil {
+					chosen = append(chosen, "counter_fizzled")
+					continue
+				}
+			} else if target = findCounterableSpell(gs, seat, nil); target == nil {
 				drawOne(gs, seat, "Cryptic Command")
 				chosen = append(chosen, "draw_fallback")
 				continue
@@ -79,8 +124,10 @@ func crypticCommandResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 		case "bounce":
 			best := pickCrypticCommandBounceTarget(gs, seat)
 			if best == nil {
-				drawOne(gs, seat, "Cryptic Command")
-				chosen = append(chosen, "draw_fallback")
+				if !locked {
+					drawOne(gs, seat, "Cryptic Command")
+					chosen = append(chosen, "draw_fallback")
+				}
 				continue
 			}
 			gameengine.BouncePermanent(gs, best, nil, "hand")
