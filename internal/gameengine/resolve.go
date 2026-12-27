@@ -33,9 +33,7 @@ func ResolveEffect(gs *GameState, src *Permanent, effect gameast.Effect) {
 	case *gameast.Choice:
 		resolveChoice(gs, src, e)
 	case *gameast.Optional_:
-		if e.Body != nil {
-			ResolveEffect(gs, src, e.Body)
-		}
+		resolveOptional(gs, src, e) // optional_outcome.go
 	case *gameast.Conditional:
 		resolveConditional(gs, src, e)
 

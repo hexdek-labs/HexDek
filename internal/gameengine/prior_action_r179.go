@@ -143,7 +143,24 @@ func priorActionReportingKind(item gameast.Effect) bool {
 		// action with no else branch: a false gate reports Failed
 		// (resolveConditional), a true one reports through the body.
 		return e != nil && e.ElseBody == nil && e.Body != nil && priorActionReportingKind(e.Body)
+	case *gameast.Optional_:
+		// "You may <action>. If you do, ..." — the Optional_ reports what
+		// its body reports (optional_outcome.go). A fixed "pay N life"
+		// body is decided and reported by resolveOptional itself.
+		if e == nil || e.Body == nil {
+			return false
+		}
+		if ll, ok := e.Body.(*gameast.LoseLife); ok {
+			_, fixed := optionalLifePayment(ll)
+			return fixed
+		}
+		return priorActionReportingKind(e.Body)
 	case *gameast.ModificationEffect:
+		// "you may pay {N}" (pay_mana_typed) reports paid / not paid as
+		// its last statement (reflexive_follow.go).
+		if e.ModKind == "pay_mana_typed" {
+			return true
+		}
 		// Two Modification kinds whose entire arm is a delegation to a
 		// wired resolver, so they inherit the channel exactly:
 		//   exile_effect  -> ResolveEffect(&gameast.Exile{})

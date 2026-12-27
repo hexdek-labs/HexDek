@@ -447,40 +447,27 @@ func TestR179_SacrificeSelfOnBattlefield_ReportsSuccess(t *testing.T) {
 	}
 }
 
-// (11) The NAMED-KIND ALLOWLIST. An *Optional_ wrapper is a pure
-// passthrough in ResolveEffect — it resolves its Body directly — so
-// without the allowlist in resolveSequence the inner Draw's SUCCESS
-// would be read as the wrapper's own verdict. It must not be: this
-// engine's Optional_ always resolves its body, so it cannot represent a
-// DECLINED option, and "you may draw a card. If you do, ..." is exactly
-// the shape where that distinction is the whole question.
-//
-// This is the general guard against an incidental report reaching the
-// gate from a kind the census has not cleared. Probed separately:
-// resolveResidualByText did not reach a wired resolver for the five raw
-// texts tried ("draw a card", "you may pay {4}", "sacrifice a creature",
-// "destroy target creature", "discard a card") — all left the slot at
-// Unknown — so for untyped_effect specifically the hazard is latent
-// rather than demonstrated, and this allowlist is defense in depth.
-func TestR179_OptionalWrapperPredecessor_ReportsUnknown(t *testing.T) {
+// (11) An *Optional_ predecessor reports what its body reported
+// (optional_outcome.go). The engine's greedy policy accepts every "you
+// may", so the question "if you do" asks is whether the accepted action
+// actually happened: a draw that drew opens the gate, a draw from an
+// empty library does not. (This test used to pin the opposite: the
+// Optional_ was kept off the allowlist, so "you may draw a card. If you
+// do, discard a card" never discarded — Lamplighter of Selhoff.)
+func TestR179_OptionalWrapperPredecessor_ReportsBody(t *testing.T) {
 	gs, src := r179GS(t)
 	gs.Seats[0].Library = []*Card{{Name: "A", Owner: 0}, {Name: "B", Owner: 0}}
-
-	before := ConditionUnrecognizedCounts()["did_prior_action"]
-	fired := r179Run(t, gs, src, &gameast.Optional_{
+	if !r179Run(t, gs, src, &gameast.Optional_{
 		Body: &gameast.Draw{Count: *gameast.NumInt(1)},
-	})
-	after := ConditionUnrecognizedCounts()["did_prior_action"]
+	}) {
+		t.Fatalf("the optional draw drew (hand %d) but the gate did not fire", len(gs.Seats[0].Hand))
+	}
 
-	if len(gs.Seats[0].Hand) == 0 {
-		t.Fatalf("precondition lost: the wrapped Draw did not happen, so this test is not " +
-			"exercising the passthrough path")
-	}
-	if fired {
-		t.Fatalf("gate fired on an *Optional_ predecessor — an unnamed kind's incidental " +
-			"report reached the gate; the allowlist in resolveSequence is not holding")
-	}
-	if after != before+1 {
-		t.Fatalf("unnamed-kind unknown did not hit the census: %d -> %d (want +1)", before, after)
+	gs, src = r179GS(t)
+	gs.Seats[0].Library = nil
+	if r179Run(t, gs, src, &gameast.Optional_{
+		Body: &gameast.Draw{Count: *gameast.NumInt(1)},
+	}) {
+		t.Fatalf("the optional draw found an empty library, yet the gate fired")
 	}
 }
