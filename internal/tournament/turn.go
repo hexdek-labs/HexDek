@@ -1424,6 +1424,18 @@ func landHasFreeColor(c *gameengine.Card) bool {
 	return false
 }
 
+// splitHalfHasTarget runs the castable list's target gates on the split
+// card half currently on c.
+func splitHalfHasTarget(gs *gameengine.GameState, seatIdx int, c *gameengine.Card) bool {
+	if gameengine.CardHasCounterSpell(c) && !hasCounterableTarget(gs, seatIdx) {
+		return false
+	}
+	if needsTargetCreature(c) && !hasTargetCreature(gs, seatIdx) {
+		return false
+	}
+	return !(spellNeedsStackTarget(c) && len(gs.Stack) == 0)
+}
+
 // buildCastableList returns the subset of seat's hand that's affordable
 // at current mana AND has legal targets (if the spell requires them).
 // Filters to non-land cards only. Uses CalculateTotalCost to account for
@@ -1510,7 +1522,19 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 			continue
 		}
 		// CR 709.3: a split card costs only the half it would be cast as.
+		gameengine.RestoreSplitHalfCost(c)
 		gameengine.ApplySplitHalfCost(gs, seatIdx, c)
+		if gameengine.IsSplitCard(c) && !splitHalfHasTarget(gs, seatIdx, c) {
+			// The affordable half has nothing to target: cast the other
+			// half if the seat can pay for it.
+			other := 0
+			if c.SplitHalf == 1 {
+				other = 1
+			}
+			if c.SplitHalf != gameengine.SplitHalfFused && gameengine.SplitHalfAffordable(gs, seatIdx, c, other) {
+				gameengine.UseSplitHalf(c, other)
+			}
+		}
 		// Rule of Law family (#1189): CastSpell would refuse it.
 		if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
 			continue

@@ -207,7 +207,8 @@ func (m *MetaDB) SupplementWithOracleJSON(path string) error {
 			cm.BackFaceTypes = parseTypes(bf.TypeLine)
 		}
 		// #1305 — both faces of a transforming or modal double-faced card.
-		if (e.Layout == "transform" || e.Layout == "flip" || e.Layout == "modal_dfc") && len(e.CardFaces) == 2 && len(cm.FaceMetas) == 0 {
+		// Split cards (CR 709): each half is cast on its own.
+		if (e.Layout == "transform" || e.Layout == "flip" || e.Layout == "modal_dfc" || e.Layout == "split") && len(e.CardFaces) == 2 && len(cm.FaceMetas) == 0 {
 			cm.Layout = e.Layout
 			for _, f := range e.CardFaces {
 				fm := FaceMeta{Name: f.Name, TypeLine: f.TypeLine, OracleText: f.OracleText,
@@ -1692,6 +1693,15 @@ func AttachTransformFaces(c *gameengine.Card, md *CardMeta) {
 		}
 	}
 	faces[0].AST, faces[1].AST = front, back
+	if md.Layout == "split" {
+		// CR 709.4: in a hand, library or graveyard a split card has both
+		// halves' characteristics, so it keeps its merged AST, cost and
+		// type line; gameengine puts the half being cast on it as it is
+		// cast (split_half_cost.go) and takes it off as it leaves the stack.
+		c.Faces = faces
+		c.FaceLayout = md.Layout
+		return
+	}
 	if md.Layout == "modal_dfc" {
 		// #1305 — a modal DFC keeps its merged AST and combined type line
 		// while it is in a hand, library or graveyard: the land-play and

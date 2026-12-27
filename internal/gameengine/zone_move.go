@@ -57,6 +57,10 @@ type MoveResult struct {
 // reason is a free-form log string (e.g. "mill", "discard", "surveil",
 // "cascade-exile") — recorded in the fired events for debug traceability.
 func MoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, toZone, reason string) MoveResult {
+	if fromZone == "stack" && toZone != "stack" {
+		// CR 709.4: a split card leaving the stack has both halves again.
+		RestoreSplitHalfCost(card)
+	}
 	return moveCard(gs, card, ownerSeat, fromZone, toZone, reason, false, nil)
 }
 

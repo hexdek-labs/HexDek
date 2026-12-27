@@ -94,6 +94,10 @@ func CastWithAftermath(gs *GameState, seatIdx int, card *Card, manaCost int) (*C
 		return nil, &CastError{Reason: "sorcery_speed_only"}
 	}
 
+	// CR 709.3: only the aftermath half is cast from the graveyard.
+	if h := SplitAftermathHalf(card); h >= 0 {
+		UseSplitHalf(card, h)
+	}
 	// Resolve cost: pass -1 to mean "use the printed mana cost."
 	if manaCost < 0 {
 		manaCost = manaCostOf(card)

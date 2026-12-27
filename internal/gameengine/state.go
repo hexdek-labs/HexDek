@@ -1780,6 +1780,9 @@ type Card struct {
 	SplitHalf     int
 	SplitFullCost string
 	SplitFullCMC  int
+	// splitSaved: a split card's combined characteristics while one half
+	// is on it (split_half_cost.go).
+	splitSaved *splitSave
 
 	// CastingFlashback is a transient marker, same shape as
 	// CastingBackFace: the cast-candidate enumerator sets it when it
