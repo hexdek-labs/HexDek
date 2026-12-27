@@ -3808,6 +3808,15 @@ func resolveBuff(gs *GameState, src *Permanent, e *gameast.Buff) {
 }
 
 func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility) {
+	// "Goad target creature" / "goad it" exported as a granted "goad"
+	// keyword (Vengeful Ancestor, Maeve, Laser Screwdriver, Jeering
+	// Homunculus, Karazikar + 14): goad is a keyword ACTION (CR 701.15),
+	// not an ability the creature has, so appending "goad" to its granted
+	// abilities goaded nothing.
+	if strings.EqualFold(strings.TrimSpace(e.AbilityName), "goad") {
+		resolveGrantGoad(gs, src, e)
+		return
+	}
 	targets := PickTarget(gs, src, e.Target)
 	// As in resolveBuff: a targeted creature grant with no legal creature
 	// does nothing rather than land on a noncreature source.
@@ -3849,6 +3858,30 @@ func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility)
 				"target_card": t.Permanent.Card.DisplayName(),
 				"ability":     e.AbilityName,
 				"duration":    e.Duration,
+			},
+		})
+	}
+}
+
+// resolveGrantGoad goads the creature(s) the grant names. A targeted
+// "goad target creature" picks among opponents' creatures (goading your
+// own is legal but never wanted); "goad it" keeps its referent.
+func resolveGrantGoad(gs *GameState, src *Permanent, e *gameast.GrantAbility) {
+	f := e.Target
+	if f.Targeted && !f.YouControl {
+		f.OpponentControls = true
+	}
+	for _, t := range PickTargetHarmful(gs, src, f) {
+		if t.Kind != TargetKindPermanent || t.Permanent == nil || t.Permanent == src {
+			continue
+		}
+		GoadCreature(gs, controllerSeat(src), t.Permanent)
+		gs.LogEvent(Event{
+			Kind:   "goad",
+			Seat:   controllerSeat(src),
+			Source: sourceName(src),
+			Details: map[string]interface{}{
+				"target_card": t.Permanent.Card.DisplayName(),
 			},
 		})
 	}
