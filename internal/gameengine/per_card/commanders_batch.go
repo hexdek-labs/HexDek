@@ -1084,7 +1084,35 @@ func ulrichBackFight(gs *gameengine.GameState, perm *gameengine.Permanent) {
 // ---------------------------------------------------------------------------
 
 func registerVarina(r *Registry) {
-	r.OnTrigger("Varina, Lich Queen", "creature_attacks", varinaTrigger)
+	// "You attack with one or more Zombies" is the trigger condition: an
+	// attack with no Zombie does not trigger it (tape r16 g1504 #502: S1
+	// attacked with Tireless Provisioner alone).
+	r.OnTriggerIf("Varina, Lich Queen", "creature_attacks", varinaTrigger, varinaTriggers)
+}
+
+func varinaTriggers(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if gs == nil || perm == nil || ctx == nil {
+		return false
+	}
+	atk, _ := ctx["attacker_perm"].(*gameengine.Permanent)
+	if atk == nil || atk.Controller != perm.Controller {
+		return false
+	}
+	return varinaAttackingZombies(gs, perm.Controller) > 0
+}
+
+// varinaAttackingZombies counts the attacking Zombies seat controls.
+func varinaAttackingZombies(gs *gameengine.GameState, seat int) int {
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return 0
+	}
+	n := 0
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p != nil && p.Card != nil && p.IsCreature() && p.IsAttacking() && gameengine.CardIsCreatureType(p.Card, "zombie") {
+			n++
+		}
+	}
+	return n
 }
 
 func varinaTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -1110,18 +1138,7 @@ func varinaTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map
 	s.Flags["varina_triggered_this_combat"] = 1
 	// "draw that many cards" — the Zombies you attacked with, not every
 	// Zombie you control (#1399: two attacking out of four drew four).
-	zombieCount := 0
-	for _, p := range s.Battlefield {
-		if p == nil || p.Card == nil || !p.IsCreature() || !p.IsAttacking() {
-			continue
-		}
-		for _, t := range p.Card.Types {
-			if strings.EqualFold(t, "zombie") {
-				zombieCount++
-				break
-			}
-		}
-	}
+	zombieCount := varinaAttackingZombies(gs, seat)
 	if zombieCount == 0 {
 		return
 	}

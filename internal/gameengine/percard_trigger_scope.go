@@ -104,7 +104,17 @@ func perCardScopeEventClass(event string) (seatKey, family string) {
 // printed trigger conditions for the event all belong to the other side
 // of the table. Conservative: false whenever in doubt.
 func PerCardTriggerOutOfScope(gs *GameState, perm *Permanent, event string, ctx map[string]interface{}) bool {
-	if gs == nil || perm == nil || perm.Card == nil || perm.Card.AST == nil || ctx == nil {
+	if gs == nil || perm == nil || ctx == nil {
+		return false
+	}
+	// A Saga's chapter abilities trigger only on its own lore counters:
+	// another player's Saga getting a lore counter put S3's Urza's Saga
+	// chapter handler on the stack (tape r16 g1503 #163, #250).
+	if event == "lore_counter_added" {
+		p, ok := ctx["perm"].(*Permanent)
+		return ok && p != perm
+	}
+	if perm.Card == nil || perm.Card.AST == nil {
 		return false
 	}
 	seatKey, family := perCardScopeEventClass(event)

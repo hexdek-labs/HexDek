@@ -26,7 +26,21 @@ import (
 // subtype tags used elsewhere in the codebase (see Edgar Markov's
 // "vampire" check for the same pattern).
 func registerSramSeniorEdificer(r *Registry) {
-	r.OnTrigger("Sram, Senior Edificer", "spell_cast", sramOnCast)
+	// "You cast an Aura, Equipment, or Vehicle spell" is the trigger
+	// condition, checked at cast (tape r16 g1502: it went on the stack for
+	// Cyclonic Rift, Lyse Hext and four more spells and drew nothing).
+	r.OnTriggerIf("Sram, Senior Edificer", "spell_cast", sramOnCast, sramTriggers)
+}
+
+func sramTriggers(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if perm == nil || ctx == nil {
+		return false
+	}
+	if caster, ok := ctx["caster_seat"].(int); !ok || caster != perm.Controller {
+		return false
+	}
+	card, _ := ctx["card"].(*gameengine.Card)
+	return card != nil && (cardHasType(card, "aura") || cardHasType(card, "equipment") || cardHasType(card, "vehicle"))
 }
 
 func sramOnCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

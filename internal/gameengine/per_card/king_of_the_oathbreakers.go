@@ -34,7 +34,9 @@ func registerKingOfTheOathbreakers(r *Registry) {
 	// r14 g1302: it went on the stack for an opponent's Bracers, Queen
 	// Marchesa and Lyse Hext and resolved doing nothing).
 	r.OnTriggerIf(kingOathbreakersName, "permanent_targeted_by_spell", kingOathbreakersTargeted, kingOathbreakersTargetedTriggers)
-	r.OnTrigger(kingOathbreakersName, "permanent_phased_in", kingOathbreakersPhasedIn)
+	// Same for phasing in: another player's permanent phasing in does not
+	// trigger it (tape r16 g1502 #664: an opponent's Alesha).
+	r.OnTriggerIf(kingOathbreakersName, "permanent_phased_in", kingOathbreakersPhasedIn, kingOathbreakersPhasedInTriggers)
 }
 
 // kingOathbreakersWatches: the King itself, or another Spirit its
@@ -77,6 +79,14 @@ func kingOathbreakersTargeted(gs *gameengine.GameState, perm *gameengine.Permane
 	emit(gs, "king_oathbreakers_phase_out", kingOathbreakersName, map[string]interface{}{
 		"seat": perm.Controller, "phased_out": target.Card.DisplayName(),
 	})
+}
+
+func kingOathbreakersPhasedInTriggers(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) bool {
+	if ctx == nil {
+		return false
+	}
+	p, _ := ctx["perm"].(*gameengine.Permanent)
+	return kingOathbreakersWatches(perm, p)
 }
 
 func kingOathbreakersPhasedIn(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
