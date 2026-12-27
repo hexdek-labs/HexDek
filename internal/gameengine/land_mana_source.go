@@ -35,6 +35,9 @@ func TapLandForColor(gs *GameState, seat *Seat, land *Permanent, color string) b
 		land.Controller != seat.Idx || !land.IsLand() || !landCanProduceColorOn(gs, land, color) {
 		return false
 	}
+	if landTapIsPainfulOn(gs, land, color) && landTapPainIsLethal(seat, land) {
+		return false
+	}
 	land.Tapped = true
 	if addLandManaBundle(gs, seat, land, color) {
 		return true
@@ -91,6 +94,9 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 		}
 		score := max(0, want[slot]-floating[slot])
 		painful := landTapIsPainfulOn(gs, land, color)
+		if painful && landTapPainIsLethal(seat, land) {
+			continue // never tap a land into lethal pain (tape r20 g1903)
+		}
 		if score > best || (score == best && selectedPainful && !painful) {
 			selected, best, selectedPainful = color, score, painful
 		}
@@ -99,6 +105,9 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 	// spells only") is used when it covers more for a spell it may pay.
 	if tapLandForRestrictedMana(gs, seat, land, spell, best) {
 		return true
+	}
+	if selected == "" {
+		return false // every colour it makes would cost lethal pain
 	}
 	land.Tapped = true
 	if addLandManaBundle(gs, seat, land, selected) {
@@ -230,4 +239,18 @@ func settlePendingTapPain(gs *GameState, seat *Seat, p *Permanent, spent bool) {
 	if spent && (dmg > 0 || life > 0) {
 		applyLandTapPain(gs, seat, p, dmg, life)
 	}
+}
+
+// landTapPainIsLethal: the damage or life a painful tap of land costs would
+// leave its controller at 0 or less. The auto-payer tapped City of Brass at
+// 1 life while Glimmervoid and Arcane Signet sat unused, and its controller
+// died to the land (tape r20 g1903 #889-#910). A painful mode is never
+// chosen then; a land with no painless mode isn't tapped.
+func landTapPainIsLethal(seat *Seat, land *Permanent) bool {
+	if seat == nil || land == nil || land.Card == nil {
+		return false
+	}
+	prof := effectiveLandManaProfile(land.Card)
+	cost := prof.painDmg + prof.payLife
+	return cost > 0 && seat.Life <= cost
 }
