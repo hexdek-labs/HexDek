@@ -376,10 +376,7 @@ func ptRiderCond(clause string) func(*GameState, *Permanent) bool {
 		if !ok {
 			return nil
 		}
-		return func(gs *GameState, src *Permanent) bool {
-			s := riderSeat(gs, src)
-			return s != nil && s.Flags != nil && s.Flags["cards_drawn_this_turn"] >= n
-		}
+		return func(gs *GameState, src *Permanent) bool { return seatCardsDrawnThisTurn(gs, src) >= n }
 	}
 	if m := ptLibraryFewerRE.FindStringSubmatch(clause); m != nil {
 		n, ok := ptNumber(m[1])

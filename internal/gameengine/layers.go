@@ -2816,6 +2816,11 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 		if st.Modification.Layer == "" && st.Condition == nil && registerRiderAnthem(gs, p, st) {
 			continue
 		}
+		// "Creatures you control get +X/+X, where X is the number of cards
+		// you've drawn this turn" (Knowledge Is Power) — where_x_anthem.go.
+		if st.Modification.Layer == "" && registerWhereXAnthem(gs, p, st) {
+			continue
+		}
 		if st.Modification.Layer == "" && !staticAllowedLayerless(st) {
 			continue
 		}
