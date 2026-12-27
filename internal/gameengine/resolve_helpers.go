@@ -2364,6 +2364,14 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// -----------------------------------------------------------------
 	case "untyped_effect":
 		raw := modArgString(e.Args, 0)
+		// "Whenever one or more creatures you control deal combat damage
+		// to one or more players, <effect>": the exporter leaves the end of
+		// the trigger condition in front of the effect, and the event has
+		// already matched it (The Destined Thief's loot never ran, tape
+		// r17 g1601 #1099).
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(raw), "to one or more players, "); ok {
+			raw = rest
+		}
 		if !resolveResidualByText(gs, src, raw) {
 			gs.LogEvent(Event{
 				Kind:   "untyped_effect",
