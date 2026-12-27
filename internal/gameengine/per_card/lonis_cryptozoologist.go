@@ -18,37 +18,10 @@ import (
 // Implementation: ETB-trigger creates a clue token. The activated
 // {T}, sac X Clues ability is non-trivial — emitPartial.
 func registerLonisCryptozoologist(r *Registry) {
-	r.OnTrigger("Lonis, Cryptozoologist", "nonland_permanent_etb", lonisETB)
+	// The investigate trigger is registered once, in
+	// investigate_consumers_r60.go (it also fires investigate triggers).
+	// A second registration here made two Clues per creature.
 	r.OnActivated("Lonis, Cryptozoologist", lonisActivated)
-}
-
-func lonisETB(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "lonis_investigate"
-	if gs == nil || perm == nil || ctx == nil {
-		return
-	}
-	enteringSeat, _ := ctx["controller_seat"].(int)
-	if enteringSeat != perm.Controller {
-		return
-	}
-	enteringCard, _ := ctx["card"].(*gameengine.Card)
-	if enteringCard == nil {
-		return
-	}
-	if !cardHasType(enteringCard, "creature") {
-		return
-	}
-	if cardHasType(enteringCard, "token") {
-		return
-	}
-	if enteringCard == perm.Card {
-		return
-	}
-	gameengine.CreateClueToken(gs, perm.Controller)
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":     perm.Controller,
-		"creature": enteringCard.DisplayName(),
-	})
 }
 
 func lonisActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
