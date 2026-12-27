@@ -451,6 +451,10 @@ func fireObserverCastTriggers(gs *GameState, casterSeat int, card *Card) {
 						continue
 					}
 				}
+				// "a spell with mana value 4 or greater" (cast_mana_value_rider.go).
+				if !castManaValueRiderOK(gs, trig.Raw, card) {
+					continue
+				}
 
 				gs.LogEvent(Event{
 					Kind: "trigger_fires", Seat: observer.Controller,

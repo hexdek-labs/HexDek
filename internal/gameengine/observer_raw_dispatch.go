@@ -47,6 +47,12 @@ var observerOnlyEvents = map[string]bool{
 	"any_player_cast":        true,
 	"opp_cast":               true,
 	"cast_color_spell":       true,
+	// "whenever you cast a spell with mana value 4 or greater" (Ascendant
+	// Packleader) and "whenever you cast a colorless spell" (Kozilek's
+	// Sentinel): observer cast events the self-trigger default made inert
+	// (cast_mana_value_rider.go).
+	"cast_mana_value":     true,
+	"cast_color_filtered": true,
 	"another_typed_dies":     true,
 	"tribe_you_control_dies": true,
 	"creature_dies":          true,
@@ -395,6 +401,20 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 		rest = r[strings.Index(r, "whenever an opponent casts ")+len("whenever an opponent casts "):]
 	default:
 		return none, false
+	}
+	// "a spell with mana value 4 or greater," (Ascendant Packleader, Up
+	// the Beanstalk): the rider is checked by castManaValueRiderOK; drop
+	// it here so the spell phrase matches. A rider it can't read fails
+	// closed.
+	if i := strings.Index(rest, " with mana value "); i >= 0 {
+		rider, ok := castManaValueRiderSpan(rest, i)
+		if !ok {
+			return none, false
+		}
+		if _, _, ok := parseCastManaValueRider(rider); !ok {
+			return none, false
+		}
+		rest = rest[:i] + rest[i+len(rider):]
 	}
 	var filter string
 	// "your second spell each turn," (Cosmogrand Zenith), "your first
