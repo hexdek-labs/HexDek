@@ -4339,10 +4339,18 @@ func payPermanentWard(gs *GameState, item *StackItem, perm *Permanent) {
 	}
 	// Mana ward.
 	wardCost := 1
-	if perm.Flags != nil {
-		if v, ok := perm.Flags["ward_cost"]; ok && v > 0 {
-			wardCost = v
+	if v := perm.Flags["ward_cost"]; v > 0 {
+		wardCost = v
+	} else if printed, ok := printedWardCost(perm); ok {
+		// The cost printed on the keyword (ward_printed_cost.go).
+		if printed.Type != WardCostMana {
+			tmp := &Permanent{Card: perm.Card, Controller: perm.Controller}
+			SetWardCost(nil, tmp, printed)
+			tryPayAltWardCost(gs, item, tmp)
+			delete(wardCostFilters, tmp)
+			return
 		}
+		wardCost = printed.Amount
 	}
 	payManaWard(gs, item, perm, wardCost)
 }

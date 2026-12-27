@@ -288,7 +288,8 @@ func payWardByDiscard(gs *GameState, caster *Seat, source *Permanent, cost WardC
 	// Ward—Discard card in the corpus (Saruman of Many Colors) so
 	// fixtures that set Flags["ward_alt_kind"]=Discard directly without
 	// migrating to SetWardCost get the same behavior they had pre-r60.
-	allowAny := false
+	// "Discard a card" (ward_printed_cost.go): any card.
+	allowAny := filterLower == wardFilterAnyCard
 	wantInst := cost.Filter == "" || strings.Contains(filterLower, "instant")
 	wantSorc := cost.Filter == "" || strings.Contains(filterLower, "sorcery")
 	wantEnch := cost.Filter == "" || strings.Contains(filterLower, "enchantment")
