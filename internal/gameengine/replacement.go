@@ -1292,6 +1292,9 @@ func RegisterReplacementsForPermanent(gs *GameState, p *Permanent) {
 	if permStaticSays(p, ojerTaqText) {
 		RegisterOjerTaq(gs, p)
 	}
+	// "If a <source> would deal damage to you, prevent N of that damage"
+	// (prevent_damage_to_you.go).
+	registerPreventDamageToYou(gs, p)
 }
 
 // RegisterDauthiVoidwalker — "If a card would be put into an opponent's
