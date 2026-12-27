@@ -269,9 +269,9 @@ func ApplyCumulativeUpkeep(gs *GameState, perm *Permanent) {
 	}
 	totalCost := ageCounters * costPerCounter
 
-	if seat.ManaPool >= totalCost {
-		seat.ManaPool -= totalCost
-		SyncManaAfterSpend(seat)
+	// Untapped sources pay too: the pool is empty in the upkeep
+	// (fund_generic_cost.go).
+	if FundAndPayGenericCost(gs, seat, totalCost, "cumulative_upkeep", perm.Card.DisplayName()) {
 		gs.LogEvent(Event{
 			Kind:   "cumulative_upkeep_paid",
 			Seat:   seatIdx,

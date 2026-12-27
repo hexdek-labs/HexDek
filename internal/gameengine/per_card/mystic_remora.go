@@ -116,7 +116,9 @@ func mysticRemoraUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 	// Policy: sacrifice after 3 age counters, or if unaffordable.
 	// Paying a total of 6 generic (1+2+3) over three turns is the
 	// typical cEDH Remora threshold.
-	wantSac := age > 3 || seat.ManaPool < dueCost
+	// Untapped sources pay too: the pool is empty in the upkeep (tape r20
+	// g1901: sacrificed at age 1 with 8 untapped sources).
+	wantSac := age > 3 || !gameengine.FundAndPayGenericCost(gs, seat, dueCost, "cumulative_upkeep", perm.Card.DisplayName())
 	if wantSac {
 		// Sacrifice via SacrificePermanent for proper zone-change handling:
 		// replacement effects (Rest in Peace, etc.), dies/LTB triggers,
@@ -130,19 +132,6 @@ func mysticRemoraUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ct
 		})
 		return
 	}
-	// Pay: drain mana pool.
-	seat.ManaPool -= dueCost
-	gameengine.SyncManaAfterSpend(seat)
-	gs.LogEvent(gameengine.Event{
-		Kind:   "pay_mana",
-		Seat:   perm.Controller,
-		Source: perm.Card.DisplayName(),
-		Amount: dueCost,
-		Details: map[string]interface{}{
-			"reason": "cumulative_upkeep",
-			"age":    age,
-		},
-	})
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":          perm.Controller,
 		"age":           age,
