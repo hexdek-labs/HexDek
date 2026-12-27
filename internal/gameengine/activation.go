@@ -499,6 +499,13 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	if perm == nil || perm.Card == nil {
 		return &CastError{Reason: "nil permanent"}
 	}
+	// A phased-out permanent is treated as though it doesn't exist (CR
+	// 702.26b): its abilities can't be activated. Robe of Stars phased its
+	// bearer and itself out each upkeep and was then activated again,
+	// phased out, 2-5 times a turn (tape r20 g1902).
+	if perm.PhasedOut {
+		return &CastError{Reason: "phased_out"}
+	}
 
 	// Predefined NON-mana artifact tokens (Clue/Food/Blood/Map) carry no AST,
 	// so the AST dispatch below can't run their built-in sacrifice ability.

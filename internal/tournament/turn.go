@@ -2869,6 +2869,12 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 		if perm.Controller != seatIdx {
 			continue
 		}
+		// A phased-out permanent's abilities can't be activated
+		// (gameengine.ActivateAbility refuses them); offering one would
+		// end the activation loop on its refusal.
+		if perm.PhasedOut {
+			continue
+		}
 
 		for idx, ab := range perm.Card.AST.Abilities {
 			act, ok := ab.(*gameast.Activated)
