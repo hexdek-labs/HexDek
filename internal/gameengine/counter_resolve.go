@@ -160,6 +160,16 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 	// --- 4. Counter the spell ---
 	target.Countered = true
 	chainRecordCountered(gs, target.Controller)
+	// "If that spell is countered this way, exile it instead of putting
+	// it into its owner's graveyard" (Dissipate, Force of Negation,
+	// Syncopate …): the countered card leaves the stack to exile
+	// (postStackZoneForOffboard reads exile_on_resolve).
+	if cs.ExileIfCountered && target.Card != nil {
+		if target.CostMeta == nil {
+			target.CostMeta = map[string]interface{}{}
+		}
+		target.CostMeta["exile_on_resolve"] = true
+	}
 
 	// Log the counter event.
 	gs.LogEvent(Event{

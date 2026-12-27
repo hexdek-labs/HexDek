@@ -23,9 +23,26 @@ import (
 var counterUnlessCostRE = regexp.MustCompile(`\bcounter (?:target|that|it)[^.]*? unless its controller pays ((?:\{[0-9x]\})+)( for each|,? where x is)?`)
 var counterUnlessSymRE = regexp.MustCompile(`\{([0-9x])\}`)
 
+// "If that spell is countered this way, exile it instead of putting it
+// into its owner's graveyard." (Dissipate, Force of Negation, Syncopate,
+// No More Lies, Void Shatter, Deny Existence + ~12): the exporter files it
+// as a replacement_static nothing reads, so the countered spell went to
+// the graveyard (flashback / recursion stayed open). It binds to the
+// card's CounterSpell nodes.
+var counterExileRiderRE = regexp.MustCompile(`^if that spell is countered this way, exile it instead of putting it into its owner's graveyard\b`)
+
 func postProcessCounterUnless(card *gameast.CardAST) {
 	if card == nil {
 		return
+	}
+	for _, ab := range card.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || !counterExileRiderRE.MatchString(strings.ToLower(strings.TrimSpace(st.Raw))) {
+			continue
+		}
+		for _, other := range card.Abilities {
+			forEachCounterSpell(other, func(cs *gameast.CounterSpell) { cs.ExileIfCountered = true })
+		}
 	}
 	for _, ab := range card.Abilities {
 		switch a := ab.(type) {
@@ -86,5 +103,46 @@ func bindCounterUnless(eff gameast.Effect, raw string, depth int) {
 	case *gameast.Conditional:
 		bindCounterUnless(e.Body, raw, depth+1)
 		bindCounterUnless(e.ElseBody, raw, depth+1)
+	}
+}
+
+// forEachCounterSpell calls fn for every CounterSpell an ability makes.
+func forEachCounterSpell(ab gameast.Ability, fn func(*gameast.CounterSpell)) {
+	var walk func(e gameast.Effect, depth int)
+	walk = func(e gameast.Effect, depth int) {
+		if e == nil || depth > 8 {
+			return
+		}
+		switch x := e.(type) {
+		case *gameast.CounterSpell:
+			fn(x)
+		case *gameast.Sequence:
+			for _, it := range x.Items {
+				walk(it, depth+1)
+			}
+		case *gameast.Choice:
+			for _, it := range x.Options {
+				walk(it, depth+1)
+			}
+		case *gameast.Optional_:
+			walk(x.Body, depth+1)
+		case *gameast.Conditional:
+			walk(x.Body, depth+1)
+			walk(x.ElseBody, depth+1)
+		}
+	}
+	switch a := ab.(type) {
+	case *gameast.Triggered:
+		walk(a.Effect, 0)
+	case *gameast.Activated:
+		walk(a.Effect, 0)
+	case *gameast.Static:
+		if a.Modification != nil {
+			for _, arg := range a.Modification.Args {
+				if e, ok := arg.(gameast.Effect); ok {
+					walk(e, 0)
+				}
+			}
+		}
 	}
 }

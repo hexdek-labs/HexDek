@@ -210,6 +210,11 @@ type CounterSpell struct {
 	baseEffect
 	Target Filter `json:"target"`
 	Unless *Cost  `json:"unless,omitempty"`
+	// ExileIfCountered: "If that spell is countered this way, exile it
+	// instead of putting it into its owner's graveyard." (bound by astload
+	// counter_unless.go from the following sentence; not written by the
+	// exporter).
+	ExileIfCountered bool `json:"exile_if_countered,omitempty"`
 }
 
 func (CounterSpell) Kind() string { return "counter_spell" }
