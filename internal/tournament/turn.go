@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 	"sync/atomic"
 
@@ -1329,9 +1330,20 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		reserve = reservedCyclingLand(gs, seat)
 	}
 	// Pass 1: Tap lands. Filter lands wait for the last pass (#1280):
-	// their filter is paid from mana the other sources make.
+	// their filter is paid from mana the other sources make. Lands that
+	// make fewer colours tap first (tape r17), so a dual land chooses the
+	// colour the others leave uncovered.
 	var filters []*gameengine.Permanent
+	lands := make([]*gameengine.Permanent, 0, len(seat.Battlefield))
 	for _, p := range seat.Battlefield {
+		if p != nil && p.IsLand() && !p.Tapped {
+			lands = append(lands, p)
+		}
+	}
+	sort.SliceStable(lands, func(i, j int) bool {
+		return gameengine.LandColorFlexibility(gs, lands[i]) < gameengine.LandColorFlexibility(gs, lands[j])
+	})
+	for _, p := range lands {
 		if p == nil || !p.IsLand() || p.Tapped {
 			continue
 		}
@@ -2187,6 +2199,10 @@ func tryCastCommander(gs *gameengine.GameState, seatIdx int) {
 		cmdr.CastingBackFace = castBackFace
 		if err := gameengine.CastCommanderFromCommandZone(gs, seatIdx, name, baseCMC); err != nil {
 			cmdr.CastingBackFace = false
+			// The hat chose to cast it and the cast was refused: say why
+			// (tape r17: "CMDR-CAST decision=cast" repeated with no cast).
+			gs.LogEvent(gameengine.Event{Kind: "commander_cast_failed", Seat: seatIdx, Source: name,
+				Details: map[string]interface{}{"reason": err.Error(), "cost": totalCost, "pool": cmdrAvailMana}})
 			continue
 		}
 		// CastCommanderFromCommandZone PUSHES the commander spell and

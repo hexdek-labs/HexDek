@@ -12,6 +12,23 @@ func LandCanProduceColor(card *Card, color string) bool {
 	return color == "C" && colorless
 }
 
+// LandColorFlexibility is how many colours (W U B R G, and C) land can
+// make right now. The float pass taps the least flexible lands first so a
+// dual-coloured land picks the colour the single-coloured ones don't cover
+// (tape r17: a Forest under Urborg always made {B} and Vault of Champions
+// always made {W}, so Sin and Queen Marchesa were never cast).
+func LandColorFlexibility(gs *GameState, land *Permanent) int {
+	mask, colorless := landProducedProfileOn(gs, land)
+	n := 0
+	for b := mask; b != 0; b &= b - 1 {
+		n++
+	}
+	if colorless {
+		n++
+	}
+	return n
+}
+
 // TapLandForColor is used when the pilot has already committed to a specific pip.
 func TapLandForColor(gs *GameState, seat *Seat, land *Permanent, color string) bool {
 	if seat == nil || land == nil || land.Card == nil || land.Tapped || land.PhasedOut ||
