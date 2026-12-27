@@ -3942,8 +3942,19 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 		// ("each other Human you control" — Thalia's Lieutenant with no
 		// other Humans put the counter on itself, tape r5 g401).
 		if len(targets) == 0 && src != nil && permanentOnBattlefield(gs, src) &&
-			!counterFilterExcludesSelfFallback(targetFilter) {
+			!counterFilterExcludesSelfFallback(targetFilter) && !filterHasExtra(targetFilter, "move_from_self") {
 			targets = []Target{{Kind: TargetKindPermanent, Permanent: src, Seat: src.Controller}}
+		}
+		// "Remove a <kind> counter from target creature" (Woeleecher,
+		// Decimator Beetle): a target with no such counter makes the
+		// ability do nothing; pick one that has it (counter_move_remove.go).
+		if op == "remove" && targetFilter.Targeted {
+			targets = preferCounterHolder(gs, src, targetFilter, e.CounterKind, targets)
+		}
+		// "Move a counter from this artifact onto target creature": onto
+		// another permanent, the controller's own first.
+		if op == "move" && filterHasExtra(targetFilter, "move_from_self") {
+			targets = moveFromSelfTargets(gs, src, targetFilter, targets)
 		}
 	}
 	if op == "distribute" {
@@ -4040,7 +4051,16 @@ func resolveCounterMod(gs *GameState, src *Permanent, e *gameast.CounterMod) {
 				t.Permanent.AddCounter(e.CounterKind, t.Permanent.Counters[e.CounterKind])
 			}
 		case "move":
-			// MVP no-op — move-counters needs a second target slot.
+			// "Move a counter from this <permanent> onto target …"
+			// (astload counter_target_base.go tags it move_from_self):
+			// removed from the source, put onto the target (CR 122.5).
+			// Other move shapes still need a second object and stay a
+			// no-op.
+			if filterHasExtra(targetFilter, "move_from_self") && t.Permanent != src {
+				if moved := moveCounterFromSource(gs, src, t.Permanent, e.CounterKind, count); moved > 0 {
+					effectiveCount = moved
+				}
+			}
 		}
 		afterCount := 0
 		if t.Permanent.Counters != nil {
