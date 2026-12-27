@@ -256,6 +256,10 @@ func RerouteFloatFor(gs *GameState, seat *Seat, costString string) bool {
 			pool.C--
 		}
 		seat.ManaPool = pool.Total()
+		// The re-tap below adds the mana back (AddMana credits it to any
+		// open legality window); note the removal so the window's
+		// pool delta still reads only the spell's cost.
+		gs.Legality.NoteManaSpend(seat.Idx, 1)
 		clearSpeculativeTap(l)
 		settlePendingTapPain(gs, seat, l, false)
 		l.Tapped = false
