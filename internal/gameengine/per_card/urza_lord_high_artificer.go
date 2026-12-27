@@ -82,11 +82,14 @@ func urzaActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityId
 		return
 	}
 
-	switch abilityIdx {
+	// ActivateAbility passes the AST index; the ETB trigger comes first,
+	// so the {5} ability is AST index 2 and used to land on no case (tape
+	// r17 g1604 #268: six activations did nothing).
+	switch activatedOrdinal(src, abilityIdx) {
 	case 0:
 		urzaTapArtifactForU(gs, src, s, seat)
 	case 1:
-		urzaExileTopMayPlay(gs, src, s, seat)
+		urzaExileTopMayPlay(gs, src, s, seat, activationCostsPaid(ctx))
 	}
 }
 
@@ -158,19 +161,21 @@ func urzaTapArtifactForU(gs *gameengine.GameState, src *gameengine.Permanent, s 
 // urzaExileTopMayPlay implements "{5}: Shuffle your library, then exile the
 // top card. Until end of turn, you may play that card without paying its
 // mana cost."
-func urzaExileTopMayPlay(gs *gameengine.GameState, src *gameengine.Permanent, s *gameengine.Seat, seat int) {
+func urzaExileTopMayPlay(gs *gameengine.GameState, src *gameengine.Permanent, s *gameengine.Seat, seat int, costPaid bool) {
 	const slug = "urza_exile_top_may_play"
 
-	// Cost: {5} generic mana.
-	pool := gameengine.EnsureTypedPool(s)
-	if !pool.CanPayGeneric(5, "") {
-		emitFail(gs, slug, src.Card.DisplayName(), "cannot_pay_5_generic", map[string]interface{}{
-			"seat":      seat,
-			"mana_pool": s.ManaPool,
-		})
-		return
+	// Cost: {5} generic mana, unless ActivateAbility already paid it.
+	if !costPaid {
+		pool := gameengine.EnsureTypedPool(s)
+		if !pool.CanPayGeneric(5, "") {
+			emitFail(gs, slug, src.Card.DisplayName(), "cannot_pay_5_generic", map[string]interface{}{
+				"seat":      seat,
+				"mana_pool": s.ManaPool,
+			})
+			return
+		}
+		gameengine.SpendMana(s, 5)
 	}
-	gameengine.SpendMana(s, 5)
 
 	// Shuffle library.
 	if len(s.Library) > 1 {
