@@ -92,10 +92,18 @@ func staticAllowedLayerless(st *gameast.Static) bool {
 // shapes whose args are a raw string — extractPT yields (0,0) for those,
 // and we skip the no-op registration, leaving them for a future scaling
 // handler.
-func registerSelfBuffStatic(gs *GameState, p *Permanent, args []interface{}) {
+//
+// A rider in the raw text ("for each Aura attached to it", "as long as you
+// control a Swamp") is read by registerSelfBuffRider (self_buff_riders.go)
+// so the bonus scales or gates live; a rider it doesn't understand keeps
+// the flat bonus.
+func registerSelfBuffStatic(gs *GameState, p *Permanent, args []interface{}, raw string) {
 	pow, tough := extractPT(args, 0, 0)
 	if pow == 0 && tough == 0 {
 		return // "for each" scaling shape (string arg) — not handled here
+	}
+	if registerSelfBuffRider(gs, p, pow, tough, raw) {
+		return
 	}
 	src := p
 	registerAnthemPT(gs, p, pow, tough, "ast-self-buff", func(_ *GameState, t *Permanent) bool {

@@ -2832,7 +2832,7 @@ func registerASTStaticEffects(gs *GameState, p *Permanent) {
 		// self_buff — "this creature gets +X/+Y" (static, CR §613 7c).
 		// See mod_kind_static_buffs.go.
 		case "self_buff":
-			registerSelfBuffStatic(gs, p, mod.Args)
+			registerSelfBuffStatic(gs, p, mod.Args, st.Raw)
 
 		// self_calculated_pt — CDA "this creature's P/T = <count>"
 		// (Tarmogoyf-likes). See mod_kind_self_calc_pt.go.
