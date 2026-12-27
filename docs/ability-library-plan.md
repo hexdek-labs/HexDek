@@ -32,6 +32,11 @@ A catalogue of reusable ability parts ("the ability library"). Every card abilit
 - T1.2 Join with `edhrec_rank` (existing `cluster_priority.py`) and with tape-review flags (a small CSV of flagged card names per round, kept out of the main tree if it is noise).
 - T1.3 Publish the table as the library index (T0.2). It is regenerated, never edited by hand.
 
+### Phase 1.5: known-good baseline first, then work backwards (added after maintainer review)
+- T1.5.1 Mark which parts are known to work: a part is "known good" when it has a table-driven 4-seat test over several real cards and no tape flag in the last N rounds. Record it in the generated index.
+- T1.5.2 Parameterize, don't clone: a known-good part is generalized over source zone, target, target type, controller and duration, so a card in a different context reuses it instead of getting a new handler.
+- T1.5.3 Work backwards from the known-good set: take the unresolved ~18% and the truly unique abilities, and map each onto a known-good part plus parameters. Whatever cannot be mapped is the real list of unique abilities, kept as explicit per-card handlers.
+
 ### Phase 2: part ownership and tests (several small PRs, one per part family)
 - T2.1 For each of the top clusters, name the single resolver, move stray duplicates behind it, and add a table-driven test: many real prod AST rows through a 4-seat game, asserting effect, controller and target.
 - T2.2 Order (proposal, to be re-ranked by T1.2): unresolved residual statics and spells (about 1,900 cards), enter triggers with residual effects (410), mana abilities with a residual clause (276), activated abilities with an extra cost (239), phase and attack triggers with a residual effect, then combat-damage and death triggers.
