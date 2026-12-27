@@ -826,6 +826,12 @@ func zoneChangeToTriggerEvents(fromZone, toZone string) []string {
 	return events
 }
 
+// isUntypedModification: an effect the exporter left as untyped text.
+func isUntypedModification(e gameast.Effect) bool {
+	m, ok := e.(*gameast.ModificationEffect)
+	return ok && m != nil && m.ModKind == "untyped_effect"
+}
+
 // fireSelfZoneChangeTriggers fires triggers on the permanent itself (looking
 // back in time per CR §603.10). E.g. "When Kokusho dies, each opponent
 // loses 5 life and you gain life equal to the life lost this way."
@@ -881,6 +887,15 @@ func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string,
 		// too resolves the ability twice.
 		if EventEquals(trigEvent, "die") &&
 			PerCardOwnsTrigger(perm.Card.DisplayName(), "creature_dies", "dies") {
+			continue
+		}
+		// Same for a leaves-the-battlefield ability the exporter left as
+		// untyped text that a per_card permanent_ltb handler implements
+		// (Skyclave Apparition's Illusion, tape r16 g1503): the AST push
+		// would only resolve the text as an untyped_effect that does
+		// nothing.
+		if EventEquals(trigEvent, "ltb") && isUntypedModification(trig.Effect) &&
+			PerCardOwnsTrigger(perm.Card.DisplayName(), "permanent_ltb") {
 			continue
 		}
 
