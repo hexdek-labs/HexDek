@@ -83,10 +83,16 @@ func registerAttachmentBuffs(gs *GameState, p *Permanent) {
 			continue
 		}
 		mod := st.Modification
+		disc := itoaLayers(i)
+		// "Equipped creature gets +1/+1 for each ..." exported as a
+		// one-shot typed Buff or an empty pt_scale_by_counters
+		// (attachment_scaling_buff.go).
+		if registerAttachmentScalingBuff(gs, p, st, disc, attachedPred) {
+			continue
+		}
 		if !attachmentBuffKinds[mod.ModKind] {
 			continue
 		}
-		disc := itoaLayers(i)
 		// "gets +1/+1 for each enchantment you control and has first
 		// strike" (Ethereal Armor): the per-count bonus and the keyword
 		// tail are in the raw text only (attachment_buff_for_each.go).
