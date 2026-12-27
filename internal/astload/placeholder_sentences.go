@@ -2,6 +2,7 @@ package astload
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -84,6 +85,26 @@ var placeholderSentenceRules = []placeholderSentenceRule{
 				Target:   gameast.Filter{Base: "creature", Quantifier: "one", Targeted: true},
 				Duration: dur,
 			}}
+		},
+	},
+	// "Gain control of all creatures [with power N or greater/less] until
+	// end of turn." (Mob Rule's modes). The until-end-of-turn steal
+	// already untaps each creature and lets it attack this turn
+	// (resolveGainControl), so the "Untap those creatures. They gain haste
+	// until end of turn." that follows is folded into it (placeholderLine).
+	{
+		re: regexp.MustCompile(`^gain control of all creatures(?: with (power|toughness) (\d+) or (greater|less))? until end of turn$`),
+		build: func(m []string) []gameast.Effect {
+			f := gameast.Filter{Base: "creature", Quantifier: "all"}
+			if m[1] != "" {
+				n, _ := strconv.Atoi(m[2])
+				op := "<="
+				if m[3] == "greater" {
+					op = ">="
+				}
+				f.Extra = []string{StatExtra(m[1], op, n)}
+			}
+			return []gameast.Effect{&gameast.GainControl{Target: f, Duration: "until_end_of_turn"}}
 		},
 	},
 	// "Untap that creature." / "Untap those creatures."
@@ -182,6 +203,10 @@ func postProcessPlaceholderSentences(card *gameast.CardAST, name, oracle, typeLi
 	if n := strings.ToLower(strings.TrimSpace(name)); n != "" {
 		text = strings.ReplaceAll(text, n, "~")
 	}
+	if ab := placeholderModal(text); ab != nil {
+		card.Abilities = []gameast.Ability{ab}
+		return
+	}
 	var out []gameast.Ability
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(placeholderReminderRE.ReplaceAllString(line, ""))
@@ -271,6 +296,7 @@ func placeholderTemptingOffer(line string) gameast.Ability {
 // sentences is not understood.
 func placeholderLine(line string) ([]gameast.Ability, bool) {
 	var out []gameast.Ability
+	massSteal := false
 	for _, s := range strings.Split(strings.TrimSuffix(line, "."), ". ") {
 		s = strings.TrimSpace(s)
 		effs, ok := placeholderSentence(s)
@@ -278,6 +304,19 @@ func placeholderLine(line string) ([]gameast.Ability, bool) {
 			return nil, false
 		}
 		for _, e := range effs {
+			if gc, ok := e.(*gameast.GainControl); ok && gc.Target.Quantifier == "all" && gc.Duration == "until_end_of_turn" {
+				massSteal = true
+			}
+			if massSteal {
+				// Untapping the stolen creatures and their haste come
+				// with the until-end-of-turn steal itself.
+				if _, ok := e.(placeholderHaste); ok {
+					continue
+				}
+				if u, ok := e.(*gameast.UntapEffect); ok && u.Target.Base == "that_creature" {
+					continue
+				}
+			}
 			switch e.(type) {
 			case placeholderSkip:
 			case placeholderSorcery:
@@ -497,5 +536,56 @@ func placeholderFriendOrFoe(line string) gameast.Ability {
 			&gameast.Sequence{Items: []gameast.Effect{friend(), foe()}},
 		}},
 		Raw: line,
+	}
+}
+
+// placeholderModal rebuilds a "Choose one —" spell whose every mode is
+// built from understood sentences (Mob Rule): one Choice, one option per
+// bullet, each option the mode's effects in order. Any line it doesn't
+// understand leaves the spell as exported.
+func placeholderModal(text string) gameast.Ability {
+	var lines []string
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(placeholderReminderRE.ReplaceAllString(line, ""))
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) < 3 || lines[0] != "choose one —" {
+		return nil
+	}
+	ch := &gameast.Choice{Pick: *gameast.NumInt(1)}
+	raw := lines[0]
+	for _, line := range lines[1:] {
+		mode, ok := strings.CutPrefix(line, "• ")
+		if !ok {
+			return nil
+		}
+		abs, ok := placeholderLine(mode)
+		if !ok || len(abs) == 0 {
+			return nil
+		}
+		var items []gameast.Effect
+		for _, ab := range abs {
+			st, ok := ab.(*gameast.Static)
+			if !ok || st.Modification == nil || st.Modification.ModKind != "typed_spell_effect" || len(st.Modification.Args) != 1 {
+				return nil // delayed riders and timing markers are not modal parts
+			}
+			e, ok := st.Modification.Args[0].(gameast.Effect)
+			if !ok {
+				return nil
+			}
+			items = append(items, e)
+		}
+		if len(items) == 1 {
+			ch.Options = append(ch.Options, items[0])
+		} else {
+			ch.Options = append(ch.Options, &gameast.Sequence{Items: items})
+		}
+		raw += " • " + mode + " ;"
+	}
+	return &gameast.Static{
+		Modification: &gameast.Modification{ModKind: "typed_spell_effect", Args: []interface{}{ch}},
+		Raw:          strings.TrimSuffix(raw, " ;"),
 	}
 }

@@ -2773,7 +2773,11 @@ func resolveGainControl(gs *GameState, src *Permanent, e *gameast.GainControl) {
 			break
 		}
 	}
-	if !hasUsable && src != nil {
+	// "Gain control of all creatures with power 4 or greater" (Mob Rule)
+	// with no such creature steals nothing: the fallback is for a single
+	// target the parser mis-scoped, never for a mass steal.
+	massSteal := e.Target.Quantifier == "all" || e.Target.Quantifier == "each"
+	if !hasUsable && src != nil && !massSteal {
 		for _, opp := range gs.Opponents(newController) {
 			for _, p := range gs.Seats[opp].Battlefield {
 				if p != nil {
