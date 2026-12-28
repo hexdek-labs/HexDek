@@ -194,7 +194,25 @@ func Analyze(in Input) *Report {
 		}
 		spell := isSpellType(row.TypeLine)
 		var sawResidual, sawUntyped, sawCustom, sawStrict bool
+		// inRun: the previous abilities are a trigger or activation
+		// followed only by typed_spell_effect statics, so a
+		// typed_spell_effect static here is a later sentence of that
+		// ability (gameengine continuation_statics.go) and resolves.
+		inRun := false
 		for i, ab := range allAbilities(card) {
+			continuation := false
+			switch a := ab.(type) {
+			case *gameast.Triggered, *gameast.Activated:
+				inRun = true
+			case *gameast.Static:
+				if a.Modification != nil && a.Modification.ModKind == "typed_spell_effect" {
+					continuation = inRun
+				} else {
+					inRun = false
+				}
+			default:
+				inRun = false
+			}
 			sig := Signature(ab)
 			acc := clusters[sig]
 			if acc == nil {
@@ -223,7 +241,7 @@ func Analyze(in Input) *Report {
 					if c.Kind == "parsed_effect_residual" || c.Kind == "untyped_effect" {
 						sawStrict = true
 					}
-					if probeable(ab, spell) && probe(c.Text) {
+					if (probeable(ab, spell) || continuation) && probedKinds[c.Kind] && probe(c.Text) {
 						c.Claimed = true
 						cr.Status = worse(cr.Status, StatusTextMatched)
 					} else {
@@ -386,6 +404,15 @@ func abilityRaw(ab gameast.Ability) string {
 	return ""
 }
 
+// probedKinds are the fallback kinds the engine routes to
+// resolveResidualByText (resolveModificationEffect). cast_trigger_tail is
+// only logged, conditional_effect has its own matcher, and an
+// UnknownEffect is only logged, so a clause of those kinds is never
+// claimed.
+var probedKinds = map[string]bool{
+	"parsed_effect_residual": true, "parsed_tail": true, "untyped_effect": true, "if_intervening_tail": true,
+}
+
 // residualModKinds are the fallback kinds that carry clause text the
 // parser did not type. "custom" is handled separately as a placeholder.
 var residualModKinds = map[string]string{
@@ -419,7 +446,15 @@ func abilityClauses(ab gameast.Ability) []Clause {
 			return
 		}
 		if r, ok := residualModKinds[kind]; ok {
-			out = append(out, Clause{Reason: r, Kind: kind, Text: firstString(args)})
+			text := firstString(args)
+			// if_intervening_tail is (condition, body): the body is what
+			// the engine resolves from text.
+			if kind == "if_intervening_tail" && len(args) >= 2 {
+				if b, ok := args[1].(string); ok {
+					text = b
+				}
+			}
+			out = append(out, Clause{Reason: r, Kind: kind, Text: text})
 		}
 	})
 	return out

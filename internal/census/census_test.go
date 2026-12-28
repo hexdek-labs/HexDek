@@ -101,3 +101,34 @@ func TestNormalizePhrase(t *testing.T) {
 		}
 	}
 }
+
+// The probe follows the engine's routing: a cast_trigger_tail is only
+// logged (never claimed, even when its text would match), a
+// typed_spell_effect static right after a trigger is a later sentence of
+// it and is probed, and an if_intervening_tail is probed on its body.
+func TestAnalyzeProbesOnlyWhatTheEngineRoutes(t *testing.T) {
+	tse := func(text string) *gameast.Static {
+		return &gameast.Static{Modification: &gameast.Modification{ModKind: "typed_spell_effect", Args: []interface{}{
+			&gameast.Modification{ModKind: "parsed_effect_residual", Args: []interface{}{text}}}}}
+	}
+	cards := []*gameast.CardAST{
+		{Name: "Tail", Abilities: []gameast.Ability{&gameast.Triggered{Trigger: gameast.Trigger{Event: "cast_any"},
+			Effect: &gameast.ModificationEffect{ModKind: "cast_trigger_tail", Args: []interface{}{"draw a card"}}}}},
+		{Name: "Continuation", Abilities: []gameast.Ability{
+			&gameast.Triggered{Trigger: gameast.Trigger{Event: "etb"}, Effect: &gameast.Draw{}}, tse("draw a card")}},
+		{Name: "Lone Static", Abilities: []gameast.Ability{tse("draw a card")}},
+		{Name: "If Tail", Abilities: []gameast.Ability{&gameast.Triggered{Trigger: gameast.Trigger{Event: "etb"},
+			Effect: &gameast.ModificationEffect{ModKind: "if_intervening_tail", Args: []interface{}{"you control a forest", "draw a card"}}}}},
+	}
+	rows := map[string]Row{}
+	for _, c := range cards {
+		rows[c.Name] = Row{Name: c.Name, TypeLine: "Creature"}
+	}
+	rep := Analyze(Input{Cards: cards, Rows: rows, Probe: func(s string) bool { return s == "draw a card" }})
+	want := map[string]string{"Tail": StatusUnresolved, "Continuation": StatusTextMatched, "Lone Static": StatusUnresolved, "If Tail": StatusTextMatched}
+	for _, c := range rep.Cards {
+		if c.Status != want[c.Name] {
+			t.Errorf("%s: %s, want %s", c.Name, c.Status, want[c.Name])
+		}
+	}
+}
