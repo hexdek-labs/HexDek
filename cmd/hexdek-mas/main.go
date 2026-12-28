@@ -27,11 +27,18 @@ func main() {
 	mdOut := flag.String("md", "", "write the markdown table")
 	verbose := flag.Bool("v", false, "print notes for each board")
 	trace := flag.String("trace", "", "comma-separated board ids whose engine events are printed")
+	writeSample := flag.String("write-sample", "", "write the corpus/oracle rows the boards need into this directory and exit")
 	flag.Parse()
 
 	boards, err := masbench.LoadBoards(*boardsPath)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *writeSample != "" {
+		if err := masbench.WriteSample(masbench.SampleNames(boards), *astPath, *oraclePath, *writeSample); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	src, err := masbench.LoadCardSource(*astPath, *oraclePath)
 	if err != nil {

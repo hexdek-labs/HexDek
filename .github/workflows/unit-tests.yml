@@ -100,6 +100,21 @@ jobs:
       - name: Per-card handler tests
         run: go test ./internal/gameengine/per_card/ -count=1 -timeout 900s
 
+      # The mas-benchmark rules boards (third-party, CC BY 4.0, see
+      # data/mas-benchmark/NOTICE.md) played on the engine. A REPORT for
+      # now: the table goes to the job summary and the step never fails
+      # the job. TestMASRulesBoards also holds data/mas-benchmark/
+      # pass-list.txt (boards that are right must stay right); flip
+      # continue-on-error off to make that a ratchet.
+      - name: MAS rules boards (report, non-blocking)
+        continue-on-error: true
+        run: |
+          go run ./cmd/hexdek-mas --boards data/mas-benchmark/rules.json \
+            --ast data/mas-benchmark/ci-ast-sample.jsonl \
+            --oracle data/mas-benchmark/ci-oracle-sample.json \
+            --md "$GITHUB_STEP_SUMMARY" > /dev/null
+          go test ./internal/masbench/ -count=1 -v -timeout 600s
+
       # Separate step because this is the only gate that can catch a
       # concurrency bug, and internal/hexapi is the package that had one.
       - name: API tests (race detector)
