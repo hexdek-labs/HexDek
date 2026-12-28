@@ -11,8 +11,8 @@ import (
 // CR 608.3c: an Aura spell resolves attached to the object it targeted.
 // The resolver used to pick its own attachment (the caster's creatures
 // first), so a Mind Control aimed at an opponent's creature ended up on the
-// caster's own creature. Real rows, CastSpell with the announced target,
-// four seats.
+// caster's own creature. And "you control enchanted creature" had no reader
+// at all. Real rows, CastSpell with the announced target, four seats.
 func TestAuraSpell_AttachesToItsTarget(t *testing.T) {
 	corpus, err := astload.LoadReader(strings.NewReader(auraTargetRows))
 	if err != nil {
@@ -69,6 +69,23 @@ func TestAuraSpell_AttachesToItsTarget(t *testing.T) {
 				name = ap.AttachedTo.Card.DisplayName()
 			}
 			t.Errorf("%s targeted seat 2's Hill Giant but is attached to %s", tc.aura, name)
+		}
+		// "You control enchanted creature" (Mind Control) moves the Giant
+		// to the Aura's controller while it is attached (CR 613.1b), and
+		// back when the Aura leaves; Claustrophobia leaves control alone.
+		wantCtrl := 2
+		if tc.aura == "Mind Control" {
+			wantCtrl = 0
+		}
+		if giant.Controller != wantCtrl {
+			t.Errorf("%s on the Hill Giant: controlled by seat %d, want seat %d", tc.aura, giant.Controller, wantCtrl)
+		}
+		if tc.aura == "Mind Control" {
+			DestroyPermanent(gs, ap, nil)
+			StateBasedActions(gs)
+			if giant.Controller != 2 {
+				t.Errorf("Mind Control left the battlefield but the Hill Giant is still controlled by seat %d", giant.Controller)
+			}
 		}
 	}
 }

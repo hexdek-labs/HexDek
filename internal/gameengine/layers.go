@@ -3174,6 +3174,8 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	registerASTStaticEffects(gs, p)
 	// #1292: "enchanted/equipped creature can't be blocked [and has shroud]".
 	registerAttachmentRestrictionGrants(gs, p)
+	// "You control enchanted creature" (aura_control_swap.go).
+	applyAuraControlSwap(gs, p)
 	registerAttachedUnblockableTail(gs, p)
 	registerAttachedColorGates(gs, p)
 	// r63 scaffold-kind coverage: attachment-buff kinds (aura_buff /
