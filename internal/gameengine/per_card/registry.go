@@ -1352,9 +1352,6 @@ func registerDefaults() {
 	// Batch #8 — critical gap: sac outlets, board wipes, counterspells,
 	// cantrips. The cards that make Commander PLAY like Commander.
 	// Sac outlets:
-	registerAshnodsAltar(Global())
-	registerPhyrexianAltar(Global())
-	registerVisceraSeer(Global())
 	registerCarrionFeeder(Global())
 	registerAltarOfDementia(Global())
 	registerGoblinBombardment(Global())

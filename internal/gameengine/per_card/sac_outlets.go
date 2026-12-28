@@ -14,125 +14,11 @@ import (
 // Uses gameengine.SacrificePermanent() for proper §701.21a sacrifice handling.
 // ============================================================================
 
-// --- Ashnod's Altar ---
-//
-// Oracle text:
-//
-//	Sacrifice a creature: Add {C}{C}.
-//
-// Infinite mana engine. Sacrifice a creature to add 2 colorless mana.
-func registerAshnodsAltar(r *Registry) {
-	r.OnActivated("Ashnod's Altar", ashnodsAltarActivated)
-}
-
-func ashnodsAltarActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "ashnods_altar"
-	if gs == nil || src == nil {
-		return
-	}
-	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	victim := chooseSacVictim(gs, seat, src, ctx)
-	if victim == nil {
-		emitFail(gs, slug, "Ashnod's Altar", "no_creature_to_sacrifice", nil)
-		return
-	}
-
-	victimName := victim.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, victim, "ashnods_altar")
-
-	// Add {C}{C} = 2 colorless mana.
-	gameengine.CreditTypedMana(gs.Seats[seat], "C", 2)
-
-	emit(gs, slug, "Ashnod's Altar", map[string]interface{}{
-		"seat":       seat,
-		"sacrificed": victimName,
-		"mana_added": 2,
-	})
-}
-
-// --- Phyrexian Altar ---
-//
-// Oracle text:
-//
-//	Sacrifice a creature: Add one mana of any color.
-//
-// Sacrifice a creature to add 1 mana of any color.
-func registerPhyrexianAltar(r *Registry) {
-	r.OnActivated("Phyrexian Altar", phyrexianAltarActivated)
-}
-
-func phyrexianAltarActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "phyrexian_altar"
-	if gs == nil || src == nil {
-		return
-	}
-	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	victim := chooseSacVictim(gs, seat, src, ctx)
-	if victim == nil {
-		emitFail(gs, slug, "Phyrexian Altar", "no_creature_to_sacrifice", nil)
-		return
-	}
-
-	victimName := victim.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, victim, "phyrexian_altar")
-
-	// Add 1 mana of any color. MVP: generic mana pool.
-	gs.Seats[seat].ManaPool++
-	gameengine.SyncManaAfterAdd(gs.Seats[seat], 1)
-
-	emit(gs, slug, "Phyrexian Altar", map[string]interface{}{
-		"seat":       seat,
-		"sacrificed": victimName,
-		"mana_added": 1,
-	})
-}
-
-// --- Viscera Seer ---
-//
-// Oracle text:
-//
-//	Sacrifice a creature: Scry 1.
-//
-// Free sac outlet. 1/1 vampire for B.
-func registerVisceraSeer(r *Registry) {
-	r.OnActivated("Viscera Seer", visceraSeerActivated)
-}
-
-func visceraSeerActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "viscera_seer"
-	if gs == nil || src == nil {
-		return
-	}
-	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	victim := chooseSacVictim(gs, seat, src, ctx)
-	if victim == nil {
-		emitFail(gs, slug, "Viscera Seer", "no_creature_to_sacrifice", nil)
-		return
-	}
-
-	victimName := victim.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, victim, "viscera_seer")
-
-	// Scry 1.
-	gameengine.Scry(gs, seat, 1)
-
-	emit(gs, slug, "Viscera Seer", map[string]interface{}{
-		"seat":       seat,
-		"sacrificed": victimName,
-	})
-}
+// Ashnod's Altar, Phyrexian Altar and Viscera Seer have no handler: their
+// parsed ability (sacrifice a creature: add {C}{C} / one mana of any color /
+// scry 1) is the whole card, and the engine pays the sacrifice cost and
+// resolves it. The handlers used to sacrifice a second creature and repeat
+// the effect on top of that.
 
 // --- Carrion Feeder ---
 //
@@ -304,42 +190,13 @@ func goblinBombardmentActivated(gs *gameengine.GameState, src *gameengine.Perman
 //	of turn.
 //
 // Free sac outlet with indestructible payoff.
+//
+// The activated ability (sacrifice another creature: indestructible until
+// end of turn) is the parsed ability: the engine pays the cost and grants
+// the keyword. Only the dies trigger has a handler.
 func registerYahenni(r *Registry) {
-	r.OnActivated("Yahenni, Undying Partisan", yahenniActivated)
 	// Trigger: opponent's creature dies → +1/+1 counter.
 	r.OnTrigger("Yahenni, Undying Partisan", "creature_dies", yahenniTrigger)
-}
-
-func yahenniActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "yahenni_sac"
-	if gs == nil || src == nil {
-		return
-	}
-	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	victim := chooseSacVictimNotSelf(gs, seat, src, ctx)
-	if victim == nil {
-		emitFail(gs, slug, "Yahenni, Undying Partisan", "no_other_creature_to_sacrifice", nil)
-		return
-	}
-
-	victimName := victim.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, victim, "yahenni_indestructible")
-
-	// Yahenni gains indestructible until end of turn.
-	if src.Flags == nil {
-		src.Flags = map[string]int{}
-	}
-	src.Flags["indestructible"] = 1
-	src.GrantedAbilities = append(src.GrantedAbilities, "indestructible")
-
-	emit(gs, slug, "Yahenni, Undying Partisan", map[string]interface{}{
-		"seat":       seat,
-		"sacrificed": victimName,
-	})
 }
 
 func yahenniTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
@@ -371,8 +228,10 @@ func yahenniTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx ma
 //	Woe Strider escapes with two +1/+1 counters on it.
 //
 // Free sac outlet with scry 1. Has escape (partial — flag only).
+//
+// The activated ability (sacrifice another creature: scry 1) is the parsed
+// ability; only the enters trigger has a handler.
 func registerWoeStrider(r *Registry) {
-	r.OnActivated("Woe Strider", woeStriderActivated)
 	r.OnETB("Woe Strider", woeStriderETB)
 	r.OwnsETBTrigger("Woe Strider")
 }
@@ -401,34 +260,6 @@ func woeStriderETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	emit(gs, slug, "Woe Strider", map[string]interface{}{
 		"seat":  seat,
 		"token": "0/1 Goat",
-	})
-}
-
-func woeStriderActivated(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "woe_strider_sac"
-	if gs == nil || src == nil {
-		return
-	}
-	seat := src.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	victim := chooseSacVictimNotSelf(gs, seat, src, ctx)
-	if victim == nil {
-		emitFail(gs, slug, "Woe Strider", "no_other_creature_to_sacrifice", nil)
-		return
-	}
-
-	victimName := victim.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, victim, "woe_strider")
-
-	// Scry 1.
-	gameengine.Scry(gs, seat, 1)
-
-	emit(gs, slug, "Woe Strider", map[string]interface{}{
-		"seat":       seat,
-		"sacrificed": victimName,
 	})
 }
 

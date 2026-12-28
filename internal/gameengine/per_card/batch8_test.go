@@ -9,70 +9,11 @@ import (
 
 // ============================================================================
 // Sacrifice Outlets
+//
+// Ashnod's Altar, Phyrexian Altar, Viscera Seer and the activated abilities
+// of Yahenni and Woe Strider have no handler any more; their behaviour
+// through the engine is pinned in sac_outlets_one_activation_test.go.
 // ============================================================================
-
-func TestAshnodsAltar_SacCreatureAdd2Mana(t *testing.T) {
-	gs := newGame(t, 2)
-	altar := addPerm(gs, 0, "Ashnod's Altar", "artifact")
-	victim := addPerm(gs, 0, "Llanowar Elves", "creature")
-	startMana := gs.Seats[0].ManaPool
-
-	gameengine.InvokeActivatedHook(gs, altar, 0, map[string]interface{}{
-		"creature_perm": victim,
-	})
-
-	if gs.Seats[0].ManaPool != startMana+2 {
-		t.Errorf("expected mana pool %d, got %d", startMana+2, gs.Seats[0].ManaPool)
-	}
-	// Victim should be gone from battlefield.
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == victim {
-			t.Error("victim should have been sacrificed")
-		}
-	}
-}
-
-func TestPhyrexianAltar_SacCreatureAdd1Mana(t *testing.T) {
-	gs := newGame(t, 2)
-	altar := addPerm(gs, 0, "Phyrexian Altar", "artifact")
-	victim := addPerm(gs, 0, "Birds of Paradise", "creature")
-	startMana := gs.Seats[0].ManaPool
-
-	gameengine.InvokeActivatedHook(gs, altar, 0, map[string]interface{}{
-		"creature_perm": victim,
-	})
-
-	if gs.Seats[0].ManaPool != startMana+1 {
-		t.Errorf("expected mana pool %d, got %d", startMana+1, gs.Seats[0].ManaPool)
-	}
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == victim {
-			t.Error("victim should have been sacrificed")
-		}
-	}
-}
-
-func TestVisceraSeer_SacCreatureScry1(t *testing.T) {
-	gs := newGame(t, 2)
-	seer := addPerm(gs, 0, "Viscera Seer", "creature")
-	victim := addPerm(gs, 0, "Llanowar Elves", "creature")
-	addLibrary(gs, 0, "A", "B")
-
-	gameengine.InvokeActivatedHook(gs, seer, 0, map[string]interface{}{
-		"creature_perm": victim,
-	})
-
-	// Victim should be sacrificed.
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == victim {
-			t.Error("victim should have been sacrificed")
-		}
-	}
-	// Scry event should have fired.
-	if hasEvent(gs, "scry") < 1 {
-		t.Error("expected scry event from Viscera Seer")
-	}
-}
 
 func TestCarrionFeeder_SacCreatureAddCounter(t *testing.T) {
 	gs := newGame(t, 2)
@@ -136,40 +77,6 @@ func TestGoblinBombardment_SacCreatureDeal1Damage(t *testing.T) {
 	}
 }
 
-func TestYahenni_SacOtherCreatureGainIndestructible(t *testing.T) {
-	gs := newGame(t, 2)
-	yahenni := addPerm(gs, 0, "Yahenni, Undying Partisan", "creature")
-	victim := addPerm(gs, 0, "Llanowar Elves", "creature")
-
-	gameengine.InvokeActivatedHook(gs, yahenni, 0, map[string]interface{}{
-		"creature_perm": victim,
-	})
-
-	// Yahenni should have indestructible.
-	if yahenni.Flags["indestructible"] != 1 {
-		t.Error("expected Yahenni to have indestructible flag")
-	}
-	// Victim should be gone.
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == victim {
-			t.Error("victim should have been sacrificed")
-		}
-	}
-}
-
-func TestYahenni_CantSacSelf(t *testing.T) {
-	gs := newGame(t, 2)
-	yahenni := addPerm(gs, 0, "Yahenni, Undying Partisan", "creature")
-	// No other creatures on battlefield.
-
-	gameengine.InvokeActivatedHook(gs, yahenni, 0, nil)
-
-	// Should fail gracefully — no creature to sacrifice.
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Error("expected per_card_failed when no other creature to sacrifice")
-	}
-}
-
 func TestWoeStrider_ETBCreatesGoatToken(t *testing.T) {
 	gs := newGame(t, 2)
 	strider := addPerm(gs, 0, "Woe Strider", "creature")
@@ -186,38 +93,6 @@ func TestWoeStrider_ETBCreatesGoatToken(t *testing.T) {
 	}
 	if !found {
 		t.Error("expected Goat token on battlefield after Woe Strider ETB")
-	}
-}
-
-func TestWoeStrider_SacOtherCreatureScry1(t *testing.T) {
-	gs := newGame(t, 2)
-	strider := addPerm(gs, 0, "Woe Strider", "creature")
-	victim := addPerm(gs, 0, "Goblin Token", "creature")
-	addLibrary(gs, 0, "A", "B")
-
-	gameengine.InvokeActivatedHook(gs, strider, 0, map[string]interface{}{
-		"creature_perm": victim,
-	})
-
-	if hasEvent(gs, "scry") < 1 {
-		t.Error("expected scry event from Woe Strider")
-	}
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == victim {
-			t.Error("victim should have been sacrificed")
-		}
-	}
-}
-
-func TestSacOutlet_NoCreatureFailsGracefully(t *testing.T) {
-	gs := newGame(t, 2)
-	altar := addPerm(gs, 0, "Ashnod's Altar", "artifact")
-	// No creatures on battlefield.
-
-	gameengine.InvokeActivatedHook(gs, altar, 0, nil)
-
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Error("expected per_card_failed when no creature to sacrifice")
 	}
 }
 
@@ -763,12 +638,17 @@ func TestBrainstorm_EmptyLibraryStillWorks(t *testing.T) {
 
 func TestBatch8_AllCardsRegistered(t *testing.T) {
 	sacOutlets := []string{
-		"Ashnod's Altar", "Phyrexian Altar", "Viscera Seer",
 		"Carrion Feeder", "Altar of Dementia", "Goblin Bombardment",
 	}
 	for _, name := range sacOutlets {
 		if !HasActivated(name) {
 			t.Errorf("expected Activated handler for %s", name)
+		}
+	}
+	// Their parsed ability is the whole card: no handler re-does it.
+	for _, name := range []string{"Ashnod's Altar", "Phyrexian Altar", "Viscera Seer", "Woe Strider", "Yahenni, Undying Partisan"} {
+		if HasActivated(name) {
+			t.Errorf("%s has an Activated handler again; the engine already pays its sacrifice and resolves its ability", name)
 		}
 	}
 
@@ -811,10 +691,6 @@ func TestBatch8_AllCardsRegistered(t *testing.T) {
 		}
 	}
 
-	// Yahenni has both activated and trigger.
-	if !HasActivated("Yahenni, Undying Partisan") {
-		t.Error("expected Activated handler for Yahenni")
-	}
 }
 
 // ============================================================================
