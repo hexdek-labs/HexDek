@@ -2044,6 +2044,16 @@ PER_CARD_HANDLERS = {
     "Sabin, Master Monk": _h_sabin_master_monk,
 }
 
+# Every long-tail stub yields to the grammar: these cards were stubbed
+# because the grammar once left one clause unparsed, and the stub wipes
+# every ability (keywords, triggers, the lot). parser._parse_card_inner
+# runs the grammar first and, when it parses the whole card with no parse
+# error, exports the grammar's abilities with this stub appended as a
+# marker. astload (long_tail_yield.go) keeps the stub alone only for cards
+# a Go per_card handler implements, and drops it otherwise.
+for _h in PER_CARD_HANDLERS.values():
+    _h.yields_to_grammar = True
+
 # Other registries empty
 EFFECT_RULES: list = []
 STATIC_PATTERNS: list = []

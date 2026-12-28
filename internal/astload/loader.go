@@ -73,6 +73,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	if card.Name == "" {
 		card.Name = row.Name
 	}
+	postProcessLongTailYield(card)
 	postProcessFightOneSided(card)
 	postProcessLabelledCosts(card)
 	postProcessSpentUnlessSacrifice(card)
