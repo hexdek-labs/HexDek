@@ -3601,7 +3601,15 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 			attachAuraToPlayer(gs, perm, item.Targets[0].Seat)
 		}
 	} else if perm.IsAura() {
-		attachAuraOnETB(gs, perm)
+		// CR 608.3c: an Aura spell resolves attached to the object it was
+		// targeting (it targets per 303.4a; an illegal target already
+		// fizzled it at 608.3b). Only an Aura spell cast without an
+		// announced target falls back to choosing on entry.
+		if t := auraSpellTargetPermanent(gs, item); t != nil {
+			perm.AttachedTo = t
+		} else {
+			attachAuraOnETB(gs, perm)
+		}
 	}
 
 	// §702.136 — Riot: as this enters, choose +1/+1 counter or haste.
@@ -3857,6 +3865,20 @@ func auraBaseName(c *Card) string {
 		return n[:idx]
 	}
 	return n
+}
+
+// auraSpellTargetPermanent returns the permanent an Aura spell targeted, if
+// it announced one and that permanent is still on the battlefield.
+func auraSpellTargetPermanent(gs *GameState, item *StackItem) *Permanent {
+	if item == nil {
+		return nil
+	}
+	for _, t := range item.Targets {
+		if t.Kind == TargetKindPermanent && t.Permanent != nil && onSomeBattlefield(gs, t.Permanent) {
+			return t.Permanent
+		}
+	}
+	return nil
 }
 
 func attachAuraOnETB(gs *GameState, perm *Permanent) {
