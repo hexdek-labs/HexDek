@@ -1003,10 +1003,17 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		baseCost += extra
 	}
 
-	// §107.3: if the mana cost contains X, the Hat announces X.
+	// §107.3: if the mana cost contains X, the Hat announces X. Every {X}
+	// in the cost has that value (CR 107.3i), so {X}{X} with X=2 costs
+	// four, and X can be at most the spare mana divided by the X count.
+	xSymbols := 1
 	if ManaCostContainsX(card) {
+		xSymbols = manaCostStringXCount(card.ManaCostString)
 		xPool := EnsureTypedPool(seat)
 		availableForX := xPool.Total() - baseCost
+		if availableForX >= 0 {
+			availableForX /= xSymbols
+		}
 		if availableForX < 0 {
 			seat.Hand = append(seat.Hand, card)
 			return &CastError{Reason: "insufficient_mana"}
@@ -1025,7 +1032,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
-	cost := baseCost + chosenX
+	cost := baseCost + chosenX*xSymbols
 	// #1260: which colours pay for this spell ("if {R} was spent").
 	spendBefore := snapshotPool(seat)
 	// Check total available mana. Use EnsureTypedPool to bridge any
@@ -1049,13 +1056,13 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	if xColors := xSpendColors(card); chosenX > 0 && len(xColors) > 0 && len(altCostMeta) == 0 &&
 		card.ManaCostString != "" && !card.CastingBackFace {
 		// #1291: "Spend only black mana on X" (Drain Life).
-		paidX, ok := payPrintedSpellManaRestrictedX(seat, card, baseCost, chosenX, xColors)
+		paidX, ok := payPrintedSpellManaRestrictedX(seat, card, baseCost, chosenX*xSymbols, xColors)
 		if !ok {
 			seat.Hand = append(seat.Hand, card)
 			return &CastError{Reason: "insufficient_colored_mana"}
 		}
-		chosenX = paidX
-		cost = baseCost + chosenX
+		chosenX = paidX / xSymbols
+		cost = baseCost + paidX
 	} else if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace {
 		if !payPrintedSpellMana(gs, seat, card, cost) {
 			seat.Hand = append(seat.Hand, card)
@@ -1561,6 +1568,16 @@ func CollectSpellEffectOf(card *Card) gameast.Effect { return collectSpellEffect
 // CounterSpell effect anywhere in the spell-side body. Mirrors Python
 // `_card_has_counterspell`.
 func CardHasCounterSpell(card *Card) bool { return counterSpellEffect(card) != nil }
+
+// manaCostStringXCount counts the {X} symbols of a mana cost string (at
+// least 1, for a cost known to contain X).
+func manaCostStringXCount(cost string) int {
+	n := strings.Count(strings.ToUpper(cost), "{X}")
+	if n < 1 {
+		return 1
+	}
+	return n
+}
 
 // ManaCostContainsX returns true if the card's mana cost includes at least
 // one X symbol (CR §107.3). Checks both the AST ManaCost and the Card.Types
