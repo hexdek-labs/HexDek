@@ -202,11 +202,12 @@ func (r *runner) setupGame() error {
 	gs.Phase, gs.Step = "main", "precombat_main"
 	for _, pp := range perms {
 		name := pp.perm.Card.DisplayName()
-		if gameengine.HasETBHook == nil || !gameengine.HasETBHook(name) {
+		if gameengine.HasETBHandlerHook == nil || !gameengine.HasETBHandlerHook(name) {
 			continue
 		}
 		if r.hookIsQuiet(pp.perm) {
 			gameengine.InvokeETBHook(gs, pp.perm)
+			r.notef("setup: ran the enters hook of %s", name)
 		} else {
 			r.notef("setup: skipped the enters hook of %s (it changes the board)", name)
 		}

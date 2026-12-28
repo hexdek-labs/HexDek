@@ -64,7 +64,6 @@ type runner struct {
 	attack    *Move
 	blocks    []*Move
 
-	attackRefused []string
 	moveErrors    []string
 
 	rel int // turns taken since the board's turn
@@ -86,7 +85,9 @@ type runner struct {
 	seenTokens map[*gameengine.Card]bool
 	tokenInit  bool
 
-	blockMade map[*Move]bool
+	blockMade     map[*Move]bool
+	attackMade    map[*Move]map[string]bool
+	attackChecked map[*Move]bool
 }
 
 func (r *runner) notef(format string, args ...interface{}) {
@@ -531,6 +532,16 @@ func (r *runner) combat() {
 		case "begin_of_combat":
 			r.runMoves("combat_begin")
 		case "declare_attackers":
+			if m := r.attack; m != nil {
+				if r.attackMade[m] == nil {
+					r.attackMade[m] = map[string]bool{}
+				}
+				for _, a := range m.Attackers {
+					if p := r.permFor(a.ID); p != nil && p.IsAttacking() {
+						r.attackMade[m][a.ID] = true
+					}
+				}
+			}
 			r.runMoves("attackers")
 		case "declare_blockers":
 			for _, b := range r.blocks {
@@ -581,14 +592,23 @@ func (r *runner) combat() {
 		run()
 		gs.CurrentCombatRestriction = ""
 	}
-	for _, id := range r.attackRefused {
-		if r.attack != nil && r.attack.Refused {
+	for _, sm := range attacks {
+		m := sm.move
+		if !sm.done || r.attackChecked[m] {
 			continue
 		}
-		r.moveErrors = append(r.moveErrors, "attacker not allowed: "+id)
-	}
-	if r.attack != nil && r.attack.Refused && len(r.attackRefused) == 0 {
-		r.moveErrors = append(r.moveErrors, "ALLOWED "+moveString(r.attack))
+		r.attackChecked[m] = true
+		made := 0
+		for _, a := range m.Attackers {
+			if r.attackMade[m][a.ID] {
+				made++
+			} else if !m.Refused {
+				r.moveErrors = append(r.moveErrors, "attacker did not attack: "+a.ID)
+			}
+		}
+		if m.Refused && made > 0 {
+			r.moveErrors = append(r.moveErrors, "ALLOWED "+moveString(m))
+		}
 	}
 	for _, b := range r.blocks {
 		if b.Refused {
@@ -714,6 +734,11 @@ func (r *runner) findCard(seat *gameengine.Seat, m *Move) (*gameengine.Card, str
 			cards = seat.Graveyard
 		case "exile":
 			cards = seat.Exile
+			for _, s := range r.game().Seats {
+				if s != seat {
+					cards = append(cards, s.Exile...)
+				}
+			}
 		case "library":
 			cards = seat.Library
 		}
@@ -924,6 +949,11 @@ func (r *runner) cast(m *Move) error {
 				c = findIn(s.Graveyard, name)
 			case "exile":
 				c = findIn(s.Exile, name)
+				for _, o := range g.Seats {
+					if c == nil {
+						c = findIn(o.Exile, name)
+					}
+				}
 			default:
 				c = findIn(s.Library, name)
 			}
@@ -947,7 +977,7 @@ func (r *runner) cast(m *Move) error {
 			if c == nil {
 				return fmt.Errorf("%s not in hand", name)
 			}
-			err := gameengine.CastSpell(g, m.Seat, c, nil)
+			err := gameengine.CastSpell(g, m.Seat, c, r.scriptTargets(g, m))
 			if err == nil && findPtr(g.Seats[m.Seat].Hand, c) {
 				return fmt.Errorf("cast did not leave the hand")
 			}
@@ -1353,7 +1383,7 @@ func names(cards []*gameengine.Card) []string {
 func newRunner(b *Board, src *CardSource) *runner {
 	return &runner{board: b, src: src, ids: map[string]*gameengine.Permanent{},
 		tokens: map[int]map[string]int{}, seenTokens: map[*gameengine.Card]bool{},
-		blockMade: map[*Move]bool{}, stopAt: -1, funded: map[int]int{}}
+		blockMade: map[*Move]bool{}, attackMade: map[*Move]map[string]bool{}, attackChecked: map[*Move]bool{}, stopAt: -1, funded: map[int]int{}}
 }
 
 type stopHere struct{}
@@ -1391,4 +1421,54 @@ func (r *runner) replayTo(idx int) (pr *runner) {
 		return nil
 	}
 	return pr
+}
+
+// scriptTargets turns a move's targets into engine targets, or nil (the
+// engine then asks the hat) when one of them can't be found.
+func (r *runner) scriptTargets(g *gameengine.GameState, m *Move) []gameengine.Target {
+	if len(m.Targets) == 0 {
+		return nil
+	}
+	var out []gameengine.Target
+	for _, spec := range m.Targets {
+		t, ok := r.targetFor(g, spec)
+		if !ok {
+			return nil
+		}
+		out = append(out, t)
+	}
+	r.curTarget = len(m.Targets)
+	return out
+}
+
+func (r *runner) targetFor(g *gameengine.GameState, spec string) (gameengine.Target, bool) {
+	switch {
+	case strings.HasPrefix(spec, "seat:"):
+		n, err := strconv.Atoi(strings.TrimPrefix(spec, "seat:"))
+		return gameengine.Target{Kind: gameengine.TargetKindSeat, Seat: n}, err == nil
+	case strings.HasPrefix(spec, "spell:"):
+		for i := len(g.Stack) - 1; i >= 0; i-- {
+			if it := g.Stack[i]; it != nil && strings.EqualFold(stackItemName(it), strings.TrimPrefix(spec, "spell:")) {
+				return gameengine.Target{Kind: gameengine.TargetKindStackItem, Stack: it, Seat: -1}, true
+			}
+		}
+		return gameengine.Target{}, false
+	case strings.HasPrefix(spec, "graveyard:"):
+		parts := strings.SplitN(spec, ":", 3)
+		if len(parts) != 3 {
+			return gameengine.Target{}, false
+		}
+		n, _ := strconv.Atoi(parts[1])
+		if n < 0 || n >= len(g.Seats) {
+			return gameengine.Target{}, false
+		}
+		if c := findIn(g.Seats[n].Graveyard, parts[2]); c != nil {
+			return gameengine.Target{Kind: gameengine.TargetKindCard, Card: c, Zone: "graveyard", Seat: n}, true
+		}
+		return gameengine.Target{}, false
+	}
+	if p := r.permFor(spec); p != nil {
+		return gameengine.Target{Kind: gameengine.TargetKindPermanent, Permanent: p, Seat: p.Controller}, true
+	}
+	return gameengine.Target{}, false
 }

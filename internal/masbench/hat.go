@@ -64,7 +64,6 @@ func (h *scriptHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, legal
 			}
 		}
 		if !ok {
-			h.r.attackRefused = append(h.r.attackRefused, a.ID)
 			continue
 		}
 		out = append(out, p)
@@ -87,7 +86,6 @@ func (h *scriptHat) ChooseAttackTarget(gs *gameengine.GameState, seatIdx int, at
 					}
 				}
 				h.note("defender %s not legal for %s (legal %v)", a.Defender, attacker.Card.DisplayName(), legal)
-				h.r.attackRefused = append(h.r.attackRefused, a.ID)
 			} else {
 				h.r.gap("attack at %s (only players can be named as defenders)", a.Defender)
 			}
