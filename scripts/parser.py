@@ -3099,6 +3099,69 @@ def _has_high_impact_node(node) -> bool:
     return False
 
 
+# Modification kinds that hold clause text the grammar could not type.
+_FALLBACK_KINDS = frozenset({
+    "parsed_effect_residual", "parsed_tail", "untyped_effect", "if_intervening_tail",
+    "custom", "cast_trigger_tail", "conditional_effect",
+})
+
+
+def _has_fallback_node(node) -> bool:
+    if isinstance(node, UnknownEffect):
+        return True
+    if isinstance(node, Modification) and node.kind in _FALLBACK_KINDS:
+        return True
+    if dataclasses.is_dataclass(node) and not isinstance(node, type):
+        return any(_has_fallback_node(getattr(node, f.name)) for f in dataclasses.fields(node))
+    if isinstance(node, (list, tuple)):
+        return any(_has_fallback_node(x) for x in node)
+    return False
+
+
+def _yield_policy(handler, card):
+    """(policy, stub) when a per-card handler may yield to the grammar,
+    else None. policy is "clean" (any clean parse wins) or "typed" (a
+    clean parse with no fallback node wins)."""
+    try:
+        stub = handler(card)
+    except Exception:
+        return None
+    if stub is None:
+        return None
+    if getattr(handler, "yields_to_grammar", False):
+        return ("clean", stub)
+    for a in stub.abilities:
+        if isinstance(a, Keyword):
+            continue
+        if not (getattr(a, "raw", "") or "").startswith("<per-card:"):
+            return None
+    return ("typed", stub)
+
+
+_MODAL_ORACLE = re.compile(r"(?im)^\s*•|\bchoose (?:one|two|three|four|up to|one or more|any number)\b|\{p\}|\bspree\b")
+
+
+def _has_choice_node(node) -> bool:
+    if type(node).__name__ == "Choice":
+        return True
+    if dataclasses.is_dataclass(node) and not isinstance(node, type):
+        return any(_has_choice_node(getattr(node, f.name)) for f in dataclasses.fields(node))
+    if isinstance(node, (list, tuple)):
+        return any(_has_choice_node(x) for x in node)
+    return False
+
+
+def _typed_yield_ok(card, grammar) -> bool:
+    """A per_card.py snowflake yields only to a fully typed parse, and a
+    modal card only when the parse kept its modes as a Choice (the Seasons'
+    {P} modes came back as one flat list that would run every mode)."""
+    if _has_fallback_node(grammar.abilities):
+        return False
+    if _MODAL_ORACLE.search(card.get("oracle_text") or "") and not _has_choice_node(grammar.abilities):
+        return False
+    return True
+
+
 def _parse_card_inner(card: dict) -> CardAST:
     name = card.get("name", "?")
     # Per-card hand-written handlers win over the grammar. Cards registered
@@ -3106,23 +3169,25 @@ def _parse_card_inner(card: dict) -> CardAST:
     # the handler emits a hand-crafted AST so downstream runtime can use a
     # card-specific resolver.
     handler = None if name in _GRAMMAR_ONLY else PER_CARD_HANDLERS.get(name)
-    # A stub handler that yields to the grammar (long_tail_handlers.py)
-    # only wins when the grammar still cannot parse the card cleanly.
-    # Otherwise the grammar's abilities are exported with the stub's
-    # placeholders appended as "<yield:...>" markers; astload
-    # (long_tail_yield.go) keeps either the markers or the grammar.
-    if handler is not None and getattr(handler, "yields_to_grammar", False):
+    # A stub handler yields to the grammar when the grammar can now parse
+    # the card: a long-tail stub (long_tail_handlers.py, marked
+    # yields_to_grammar) to any clean parse, a per_card.py handler whose
+    # output is only "<per-card:...>" placeholders to a clean parse with
+    # no fallback node in it (those are the Doomsday-class cards: a
+    # half-typed parse is not trusted). A yielded card is exported as the
+    # grammar's abilities with the stub's placeholders appended as
+    # "<yield:...>" markers; astload (long_tail_yield.go) keeps either
+    # the markers or the grammar.
+    policy = _yield_policy(handler, card) if handler is not None else None
+    if policy is not None:
+        stub = policy[1]
         _GRAMMAR_ONLY.add(name)
         try:
             grammar = _parse_card_inner(card)
         finally:
             _GRAMMAR_ONLY.discard(name)
-        if grammar.abilities and not grammar.parse_errors and not _has_high_impact_node(grammar.abilities):
-            try:
-                stub = handler(card)
-            except Exception as e:
-                print(f"  ⚠ per-card handler for {name!r} raised: {e}", file=sys.stderr)
-                stub = None
+        if grammar.abilities and not grammar.parse_errors and not _has_high_impact_node(grammar.abilities) and (
+                policy[0] == "clean" or _typed_yield_ok(card, grammar)):
             markers = tuple(
                 dataclasses.replace(a, raw="<yield:" + a.raw[1:])
                 for a in (stub.abilities if stub is not None else ())

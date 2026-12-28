@@ -82,6 +82,58 @@ for name, oracle, type_line in (
     check(stubs(ast) and not markers(ast) and len(ast.abilities) == len(stubs(ast)),
           f"{name}: want the stub alone (high-impact parse refused), got {ast.abilities}")
 
+# per_card.py placeholder-only stubs yield only to a FULLY typed parse.
+def per_card(ast, prefix):
+    return [a for a in ast.abilities if (getattr(a, "raw", "") or "").startswith(prefix)]
+
+
+bulk = P.parse_card({
+    "name": "Bulk Up",
+    "oracle_text": "Double target creature's power until end of turn.\nFlashback {4}{R}{R} (You may cast "
+                   "this card from your graveyard for its flashback cost. Then exile it.)",
+    "type_line": "Instant", "mana_cost": "{1}{R}", "layout": "normal",
+})
+check("Bulk Up" in P.PER_CARD_HANDLERS, "Bulk Up is no longer a per_card.py card; pick another fixture")
+check(per_card(bulk, "<yield:per-card:") and not per_card(bulk, "<per-card:")
+      and len(bulk.abilities) > len(per_card(bulk, "<yield:per-card:")),
+      f"Bulk Up: want the typed grammar plus <yield:per-card:> markers, got {bulk.abilities}")
+
+# Mages' Contest: the grammar parses it without error but only into
+# residual text, so the snowflake stub stays.
+contest = P.parse_card({
+    "name": "Mages' Contest",
+    "oracle_text": "You and target spell's controller bid life. You start the bidding with a bid of 1. In "
+                   "turn order, each player may top the high bid. The bidding ends if the high bid stands. "
+                   "The high bidder loses life equal to the high bid. If you win the bidding, counter that spell.",
+    "type_line": "Instant", "mana_cost": "{1}{R}{R}", "layout": "normal",
+})
+check(per_card(contest, "<per-card:") and len(per_card(contest, "<per-card:")) == len(contest.abilities),
+      f"Mages' Contest: want the stub alone, got {contest.abilities}")
+
+# Season of the Bold: a typed parse that flattens its {P} modes into one
+# list (no Choice) would run every mode; the stub stays.
+season = P.parse_card({
+    "name": "Season of the Bold",
+    "oracle_text": "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n"
+                   "{P} — Create a tapped Treasure token.\n{P}{P} — Exile the top two cards of your library. "
+                   "Until the end of your next turn, you may play them.\n{P}{P}{P} — Until the end of your "
+                   "next turn, whenever you cast a spell, Season of the Bold deals 2 damage to up to one "
+                   "target creature.",
+    "type_line": "Sorcery", "mana_cost": "{3}{R}{R}", "layout": "normal",
+})
+check(per_card(season, "<per-card:") and len(per_card(season, "<per-card:")) == len(season.abilities),
+      f"Season of the Bold: want the stub alone (modes not kept as a Choice), got {season.abilities}")
+
+# Deep Analysis: its handler mixes a typed part with a stub; never yielded.
+deep = P.parse_card({
+    "name": "Deep Analysis",
+    "oracle_text": "Target player draws two cards.\nFlashback—{1}{U}, Pay 3 life. (You may cast this card "
+                   "from your graveyard for its flashback cost. Then exile it.)",
+    "type_line": "Sorcery", "mana_cost": "{3}{U}", "layout": "normal",
+})
+check(per_card(deep, "<per-card:") and not per_card(deep, "<yield:"),
+      f"Deep Analysis: want the handler's AST unchanged, got {deep.abilities}")
+
 # A card without a long-tail handler is untouched by the yield path.
 bolt = P.parse_card({
     "name": "Lightning Bolt", "oracle_text": "Lightning Bolt deals 3 damage to any target.",

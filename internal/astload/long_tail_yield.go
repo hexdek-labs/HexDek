@@ -12,7 +12,9 @@ import (
 // with one `<long-tail:slug>` custom static, because the grammar once
 // left one clause of the card unparsed. The grammar has since learned
 // most of those clauses, but the stub still won, so a card such as
-// Control Magic did nothing at all.
+// Control Magic did nothing at all. The per_card.py snowflake stubs
+// ("<per-card:slug>") yield the same way when their handler emits only
+// placeholders and the grammar's parse is fully typed (no fallback node).
 //
 // The exporter now runs the grammar first. When it parses the card with
 // no parse error, the row carries the grammar's abilities with the stub's
