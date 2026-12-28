@@ -24,15 +24,20 @@ func main() {
 	oraclePath := flag.String("oracle", "data/rules/oracle-cards.json", "Scryfall oracle-cards.json (power/toughness, faces)")
 	only := flag.String("only", "", "comma-separated board ids")
 	jsonOut := flag.String("json", "", "write results as JSON")
-	mdOut := flag.String("md", "", "write the markdown table")
+	mdOut := flag.String("md", "", "append the markdown table to this file")
+	title := flag.String("title", "", "heading for the markdown table")
 	verbose := flag.Bool("v", false, "print notes for each board")
 	trace := flag.String("trace", "", "comma-separated board ids whose engine events are printed")
 	writeSample := flag.String("write-sample", "", "write the corpus/oracle rows the boards need into this directory and exit")
 	flag.Parse()
 
-	boards, err := masbench.LoadBoards(*boardsPath)
-	if err != nil {
-		log.Fatal(err)
+	var boards []*masbench.Board
+	for _, p := range strings.Split(*boardsPath, ",") {
+		bs, err := masbench.LoadBoards(strings.TrimSpace(p))
+		if err != nil {
+			log.Fatal(err)
+		}
+		boards = append(boards, bs...)
 	}
 	if *writeSample != "" {
 		if err := masbench.WriteSample(masbench.SampleNames(boards), *astPath, *oraclePath, *writeSample); err != nil {
@@ -86,9 +91,12 @@ func main() {
 		}
 	}
 	if *mdOut != "" {
-		f, err := os.Create(*mdOut)
+		f, err := os.OpenFile(*mdOut, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 		if err != nil {
 			log.Fatal(err)
+		}
+		if *title != "" {
+			fmt.Fprintf(f, "## %s\n\n", *title)
 		}
 		masbench.WriteMarkdown(f, results)
 		f.Close()

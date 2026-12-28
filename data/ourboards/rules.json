@@ -1,0 +1,6803 @@
+[
+ {
+  "id": "ho-celebrant-wipe",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Same-time deaths",
+  "about": "A death watcher dies in the middle of a board wipe and still sees every death.",
+  "why": "All four creatures are destroyed at once. Cruel Celebrant looks back and triggers for each of the three its controller had, wherever it sat.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Damnation"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Grizzly Bears"
+     },
+     {
+      "name": "Cruel Celebrant"
+     },
+     {
+      "name": "Elite Vanguard"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Damnation"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 0,
+    "is": 43
+   },
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 37
+   },
+   {
+    "fact": "life",
+    "seat": 2,
+    "is": 37
+   },
+   {
+    "fact": "life",
+    "seat": 3,
+    "is": 37
+   },
+   {
+    "fact": "creature_count",
+    "seat": 0,
+    "is": 0
+   },
+   {
+    "fact": "creature_count",
+    "seat": 1,
+    "is": 0
+   }
+  ],
+  "rules": [
+   "603.10a"
+  ],
+  "tests": [
+   "Cruel Celebrant",
+   "Damnation"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-noble-one-check",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Same-time deaths",
+  "about": "Damage kills four creatures in one check of state-based actions.",
+  "why": "The creatures die together in one state-based-action event, so Falkenrath Noble triggers for itself and each of the three others.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Fiery Cannonade"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Grizzly Bears"
+     },
+     {
+      "name": "Falkenrath Noble"
+     },
+     {
+      "name": "Savannah Lions"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Elite Vanguard"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Fiery Cannonade",
+    "choices": [
+     "target seat 1 each time"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 0,
+    "is": 44
+   },
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 36
+   },
+   {
+    "fact": "creature_count",
+    "seat": 0,
+    "is": 0
+   },
+   {
+    "fact": "creature_count",
+    "seat": 1,
+    "is": 0
+   }
+  ],
+  "rules": [
+   "603.10a",
+   "704.3",
+   "704.5g"
+  ],
+  "tests": [
+   "Falkenrath Noble",
+   "Fiery Cannonade"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-harvester-wipe",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Same-time deaths",
+  "about": "A dying watcher sees a creature that dies with it.",
+  "why": "Harvester of Souls and Hunted Witness are destroyed together; Harvester looks back and sees the nontoken Witness die. The Witness leaves a Soldier.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Day of Judgment"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Harvester of Souls"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Hunted Witness"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Day of Judgment",
+    "choices": [
+     "draw a card: yes"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "hand_size",
+    "seat": 0,
+    "is": 1
+   },
+   {
+    "fact": "battlefield_count",
+    "seat": 1,
+    "card": "Soldier",
+    "is": 1
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Harvester of Souls",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "603.10a"
+  ],
+  "tests": [
+   "Harvester of Souls",
+   "Hunted Witness",
+   "Day of Judgment"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-edict-artist",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Removal",
+  "about": "An opponent sacrifices a creature and a death watcher sees it.",
+  "why": "Liliana's Triumph makes seat 1 sacrifice its only creature. Blood Artist triggers once.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Liliana's Triumph"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Blood Artist"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Grizzly Bears"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Liliana's Triumph",
+    "choices": [
+     "target seat 1"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 0,
+    "is": 41
+   },
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 39
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 1,
+    "card": "Grizzly Bears",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "701.21a"
+  ],
+  "tests": [
+   "Blood Artist",
+   "Liliana's Triumph"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-magus-yavimaya",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Lands",
+  "about": "Magus of the Moon turns Yavimaya into a plain Mountain.",
+  "why": "Yavimaya becomes a Mountain and loses its ability, so no land is a Forest. Red is available, green is not.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Giant Growth",
+     "Shock"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Magus of the Moon"
+     },
+     {
+      "name": "Yavimaya, Cradle of Growth"
+     },
+     {
+      "name": "Plains"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "can_cast",
+    "seat": 0,
+    "card": "Giant Growth",
+    "is": false
+   },
+   {
+    "fact": "can_cast",
+    "seat": 0,
+    "card": "Shock",
+    "is": true
+   }
+  ],
+  "rules": [
+   "305.7",
+   "613.1d"
+  ],
+  "tests": [
+   "Magus of the Moon",
+   "Yavimaya, Cradle of Growth"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-yavimaya-forest",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Lands",
+  "about": "Yavimaya makes every land a Forest.",
+  "why": "The Plains is also a Forest and taps for green. Nothing makes red.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Giant Growth",
+     "Shock"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Grizzly Bears"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Yavimaya, Cradle of Growth",
+      "tapped": true
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "can_cast",
+    "seat": 0,
+    "card": "Giant Growth",
+    "is": true
+   },
+   {
+    "fact": "can_cast",
+    "seat": 0,
+    "card": "Shock",
+    "is": false
+   }
+  ],
+  "rules": [
+   "305.6",
+   "613.1d"
+  ],
+  "tests": [
+   "Yavimaya, Cradle of Growth"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-taunt-goad",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Four players",
+  "about": "A goaded creature attacks someone other than the player who goaded it.",
+  "why": "On seat 1's turn the Hill Giant must attack, and only seat 2 or seat 3 can be attacked.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Taunt from the Rampart"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Taunt from the Rampart"
+   }
+  ],
+  "check_at": "end_of_seat:1",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 0,
+    "is": 40
+   },
+   {
+    "fact": "total_life_lost",
+    "seats": [
+     2,
+     3
+    ],
+    "is": 3
+   }
+  ],
+  "rules": [
+   "701.15a",
+   "701.15b"
+  ],
+  "tests": [
+   "Taunt from the Rampart"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-vigor-tokens",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Replacement effects",
+  "about": "Primal Vigor doubles tokens.",
+  "why": "Dragon Fodder would make two Goblins; Primal Vigor makes it four.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Dragon Fodder"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Primal Vigor"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Dragon Fodder"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Goblin",
+    "is": 4
+   },
+   {
+    "fact": "tokens_made",
+    "seat": 0,
+    "card": "Goblin",
+    "is": 4
+   }
+  ],
+  "rules": [
+   "614.1a"
+  ],
+  "tests": [
+   "Primal Vigor",
+   "Dragon Fodder"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-two-doublers",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Replacement effects",
+  "about": "Two token doublers both apply.",
+  "why": "Each replacement applies once to the event: two becomes four, then eight.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Dragon Fodder"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Primal Vigor"
+     },
+     {
+      "name": "Mondrak, Glory Dominus"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Dragon Fodder"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Goblin",
+    "is": 8
+   }
+  ],
+  "rules": [
+   "614.1a",
+   "616.1"
+  ],
+  "tests": [
+   "Primal Vigor",
+   "Mondrak, Glory Dominus",
+   "Dragon Fodder"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-vigor-opponent",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Replacement effects",
+  "about": "Primal Vigor doubles every player's tokens.",
+  "why": "Primal Vigor is on seat 1's battlefield, but it has no \"under your control\": seat 0 gets four Humans.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Gather the Townsfolk"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Primal Vigor"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Gather the Townsfolk"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Human",
+    "is": 4
+   }
+  ],
+  "rules": [
+   "614.1a"
+  ],
+  "tests": [
+   "Primal Vigor",
+   "Gather the Townsfolk"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-corpsejack",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Replacement effects",
+  "about": "Corpsejack Menace doubles +1/+1 counters.",
+  "why": "One counter becomes two, so the Bears are 4/4.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Battlegrowth"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Corpsejack Menace"
+     },
+     {
+      "id": "b",
+      "name": "Grizzly Bears"
+     },
+     {
+      "name": "Forest"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Battlegrowth",
+    "targets": [
+     "b"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "counters",
+    "seat": 0,
+    "card": "Grizzly Bears",
+    "kind": "+1/+1",
+    "is": 2
+   },
+   {
+    "fact": "power_toughness",
+    "seat": 0,
+    "card": "Grizzly Bears",
+    "is": [
+     4,
+     4
+    ]
+   }
+  ],
+  "rules": [
+   "614.1a"
+  ],
+  "tests": [
+   "Corpsejack Menace",
+   "Battlegrowth"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-counterpart-counters",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Copies",
+  "about": "A token copy does not copy counters.",
+  "why": "Counters are not copiable values; the copy is a plain 2/2.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Cackling Counterpart"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "b",
+      "name": "Grizzly Bears",
+      "counters": {
+       "+1/+1": 2
+      }
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Cackling Counterpart",
+    "targets": [
+     "b"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Grizzly Bears",
+    "is": 2
+   },
+   {
+    "fact": "total_power",
+    "seat": 0,
+    "is": 6
+   }
+  ],
+  "rules": [
+   "707.2"
+  ],
+  "tests": [
+   "Cackling Counterpart"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-counterpart-legend",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Copies",
+  "about": "A token copy of a legend runs into the legend rule.",
+  "why": "The copy is legendary with the same name, so one of the two goes.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Cackling Counterpart"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "t",
+      "name": "Gaddock Teeg"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Cackling Counterpart",
+    "targets": [
+     "t"
+    ],
+    "choices": [
+     "keep the original Gaddock Teeg"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Gaddock Teeg",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "707.2",
+   "704.5j"
+  ],
+  "tests": [
+   "Cackling Counterpart",
+   "Gaddock Teeg"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-mirror-image",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Copies",
+  "about": "Mirror Image enters as a copy.",
+  "why": "It enters as a copy of Hill Giant, so there are two Hill Giants.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Mirror Image"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Hill Giant"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Mirror Image",
+    "choices": [
+     "copy Hill Giant"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Hill Giant",
+    "is": 2
+   },
+   {
+    "fact": "creature_count",
+    "seat": 0,
+    "is": 2
+   }
+  ],
+  "rules": [
+   "707.2",
+   "614.1c"
+  ],
+  "tests": [
+   "Mirror Image"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-soul-summons",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Face-down cards",
+  "about": "A manifested card is a nameless 2/2.",
+  "why": "Soul Summons puts the top card onto the battlefield face down: a 2/2 with no name.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Soul Summons"
+    ],
+    "library": [
+     "Hill Giant",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Soul Summons"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "creature_count",
+    "seat": 0,
+    "is": 1
+   },
+   {
+    "fact": "total_power",
+    "seat": 0,
+    "is": 2
+   },
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Hill Giant",
+    "is": 0
+   },
+   {
+    "fact": "library_size",
+    "seat": 0,
+    "is": 19
+   }
+  ],
+  "rules": [
+   "701.40a",
+   "708.2"
+  ],
+  "tests": [
+   "Soul Summons"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-manifest-turn-up",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Face-down cards",
+  "about": "A manifested creature card turns face up for its mana cost.",
+  "why": "Turning it up is a special action that costs Hill Giant's mana cost; it is a 3/3 Hill Giant again.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Soul Summons"
+    ],
+    "library": [
+     "Hill Giant",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     },
+     {
+      "name": "Mountain"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Soul Summons"
+   },
+   {
+    "do": "turn_up",
+    "seat": 0,
+    "card": "Hill Giant"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Hill Giant",
+    "is": 1
+   },
+   {
+    "fact": "power_toughness",
+    "seat": 0,
+    "card": "Hill Giant",
+    "is": [
+     3,
+     3
+    ]
+   },
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Mountain",
+    "is": 4
+   }
+  ],
+  "rules": [
+   "701.40b"
+  ],
+  "tests": [
+   "Soul Summons"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-kalitas",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Replacement effects",
+  "about": "Kalitas exiles a dying opposing creature and makes a Zombie.",
+  "why": "The creature would die, so it is exiled instead and Kalitas's controller gets a Zombie.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Doom Blade"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Kalitas, Traitor of Ghet"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "b",
+      "name": "Grizzly Bears"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Doom Blade",
+    "targets": [
+     "b"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "exile_count",
+    "seat": 1,
+    "card": "Grizzly Bears",
+    "is": 1
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 1,
+    "card": "Grizzly Bears",
+    "is": 0
+   },
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Zombie",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "614.1a"
+  ],
+  "tests": [
+   "Kalitas, Traitor of Ghet",
+   "Doom Blade"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-furnace-shock",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Replacement effects",
+  "about": "Furnace of Rath doubles any source's damage.",
+  "why": "Furnace is seat 1's, but it doubles damage from every source.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Shock"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Mountain"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Furnace of Rath"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Shock",
+    "targets": [
+     "seat:2"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 2,
+    "is": 36
+   }
+  ],
+  "rules": [
+   "614.1a"
+  ],
+  "tests": [
+   "Furnace of Rath",
+   "Shock"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-holy-day",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Mid-combat",
+  "about": "A combat-damage fog cast after attackers are declared.",
+  "why": "All combat damage this turn is prevented.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "g",
+      "name": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [
+     "Holy Day"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Plains"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "attack",
+    "seat": 0,
+    "attackers": [
+     {
+      "id": "g",
+      "defender": "seat:1"
+     }
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 1,
+    "card": "Holy Day",
+    "turn": 0,
+    "step": "attackers"
+   }
+  ],
+  "check_at": "end_of_turn",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 40
+   },
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Hill Giant",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "615.1"
+  ],
+  "tests": [
+   "Holy Day"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-growth-block",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Mid-combat",
+  "about": "A pump spell after blocks wins the fight.",
+  "why": "Giant Growth makes the Bears 5/5 before damage: the Giant dies, the Bears survive.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Giant Growth"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "b",
+      "name": "Grizzly Bears"
+     },
+     {
+      "name": "Forest"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "h",
+      "name": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "attack",
+    "seat": 0,
+    "attackers": [
+     {
+      "id": "b",
+      "defender": "seat:1"
+     }
+    ]
+   },
+   {
+    "do": "block",
+    "seat": 1,
+    "blocks": [
+     {
+      "blocker": "h",
+      "attacker": "b"
+     }
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Giant Growth",
+    "targets": [
+     "b"
+    ],
+    "turn": 0,
+    "step": "blockers"
+   }
+  ],
+  "check_at": "end_of_turn",
+  "expect": [
+   {
+    "fact": "graveyard_count",
+    "seat": 1,
+    "card": "Hill Giant",
+    "is": 1
+   },
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Grizzly Bears",
+    "is": 1
+   },
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 40
+   }
+  ],
+  "rules": [
+   "509.1",
+   "510.1c"
+  ],
+  "tests": [
+   "Giant Growth"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-trample",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Combat",
+  "about": "Trample assigns lethal damage to the blocker and the rest to the player.",
+  "why": "Two damage is lethal for the Bears; five go to the player.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "t",
+      "name": "Carnage Tyrant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "b",
+      "name": "Grizzly Bears"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "attack",
+    "seat": 0,
+    "attackers": [
+     {
+      "id": "t",
+      "defender": "seat:1"
+     }
+    ],
+    "choices": [
+     "assign 2 to the blocker and the rest to the player"
+    ]
+   },
+   {
+    "do": "block",
+    "seat": 1,
+    "blocks": [
+     {
+      "blocker": "b",
+      "attacker": "t"
+     }
+    ]
+   }
+  ],
+  "check_at": "end_of_turn",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 35
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 1,
+    "card": "Grizzly Bears",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "702.19b"
+  ],
+  "tests": [
+   "Carnage Tyrant"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-venom-block",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Mid-combat",
+  "about": "Deathtouch and a toughness boost after blocks.",
+  "why": "The Bears are 3/4 with deathtouch: the Giant dies and the Bears survive its three damage.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Coat with Venom"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "b",
+      "name": "Grizzly Bears"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "h",
+      "name": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "attack",
+    "seat": 0,
+    "attackers": [
+     {
+      "id": "b",
+      "defender": "seat:1"
+     }
+    ]
+   },
+   {
+    "do": "block",
+    "seat": 1,
+    "blocks": [
+     {
+      "blocker": "h",
+      "attacker": "b"
+     }
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Coat with Venom",
+    "targets": [
+     "b"
+    ],
+    "turn": 0,
+    "step": "blockers"
+   }
+  ],
+  "check_at": "end_of_turn",
+  "expect": [
+   {
+    "fact": "graveyard_count",
+    "seat": 1,
+    "card": "Hill Giant",
+    "is": 1
+   },
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Grizzly Bears",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "702.2b",
+   "510.1c"
+  ],
+  "tests": [
+   "Coat with Venom"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-unsummon-attacker",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Mid-combat",
+  "about": "An attacker bounced after attackers are declared deals no damage.",
+  "why": "The Hill Giant leaves combat when it leaves the battlefield.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "g",
+      "name": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [
+     "Unsummon"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Island"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "attack",
+    "seat": 0,
+    "attackers": [
+     {
+      "id": "g",
+      "defender": "seat:1"
+     }
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 1,
+    "card": "Unsummon",
+    "targets": [
+     "g"
+    ],
+    "turn": 0,
+    "step": "attackers"
+   }
+  ],
+  "check_at": "end_of_turn",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 40
+   },
+   {
+    "fact": "hand_count",
+    "seat": 0,
+    "card": "Hill Giant",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "506.4"
+  ],
+  "tests": [
+   "Unsummon"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-vines-fizzle",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Responses",
+  "about": "A spell whose only target became illegal does nothing.",
+  "why": "Vines of Vastwood makes the Bears an illegal target for seat 0's Doom Blade, which then does nothing.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Doom Blade"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [
+     "Vines of Vastwood"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "b",
+      "name": "Grizzly Bears"
+     },
+     {
+      "name": "Forest"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Doom Blade",
+    "targets": [
+     "b"
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 1,
+    "card": "Vines of Vastwood",
+    "targets": [
+     "b"
+    ],
+    "in_response_to": "Doom Blade"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 1,
+    "card": "Grizzly Bears",
+    "is": 1
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Doom Blade",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "608.2b"
+  ],
+  "tests": [
+   "Vines of Vastwood",
+   "Doom Blade"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-cancel",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Responses",
+  "about": "A countered spell does nothing.",
+  "why": "Cancel counters Sign in Blood: no cards, no life lost.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Sign in Blood"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [
+     "Cancel"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Sign in Blood",
+    "targets": [
+     "seat:0"
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 1,
+    "card": "Cancel",
+    "targets": [
+     "spell:Sign in Blood"
+    ],
+    "in_response_to": "Sign in Blood"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "hand_size",
+    "seat": 0,
+    "is": 0
+   },
+   {
+    "fact": "life",
+    "seat": 0,
+    "is": 40
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Sign in Blood",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "701.6a"
+  ],
+  "tests": [
+   "Cancel",
+   "Sign in Blood"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-mana-leak-paid",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Responses",
+  "about": "Paying for Mana Leak lets the spell resolve.",
+  "why": "Seat 0 pays three more, so Sign in Blood resolves: two cards, two life.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Sign in Blood"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [
+     "Mana Leak"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Sign in Blood",
+    "targets": [
+     "seat:0"
+    ],
+    "choices": [
+     "pay for Mana Leak: yes"
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 1,
+    "card": "Mana Leak",
+    "targets": [
+     "spell:Sign in Blood"
+    ],
+    "in_response_to": "Sign in Blood",
+    "choices": [
+     "pay for Mana Leak: yes"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "hand_size",
+    "seat": 0,
+    "is": 2
+   },
+   {
+    "fact": "life",
+    "seat": 0,
+    "is": 38
+   },
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Swamp",
+    "is": 5
+   }
+  ],
+  "rules": [
+   "118.12"
+  ],
+  "tests": [
+   "Mana Leak",
+   "Sign in Blood"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-gargoyle-blade",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Removal",
+  "about": "Indestructible survives destroy.",
+  "why": "Darksteel Gargoyle is colorless, so Doom Blade can target it, but it is not destroyed.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Doom Blade"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "g",
+      "name": "Darksteel Gargoyle"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Doom Blade",
+    "targets": [
+     "g"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 1,
+    "card": "Darksteel Gargoyle",
+    "is": 1
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Doom Blade",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "702.12b"
+  ],
+  "tests": [
+   "Darksteel Gargoyle",
+   "Doom Blade"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-gargoyle-grasp",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Removal",
+  "about": "Zero toughness puts an indestructible creature into the graveyard.",
+  "why": "Grasp of Darkness makes it -1/-1; that is not destruction, so indestructible does not help.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Grasp of Darkness"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Swamp"
+     },
+     {
+      "name": "Swamp"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "g",
+      "name": "Darksteel Gargoyle"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Grasp of Darkness",
+    "targets": [
+     "g"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "graveyard_count",
+    "seat": 1,
+    "card": "Darksteel Gargoyle",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "704.5f",
+   "702.12b"
+  ],
+  "tests": [
+   "Darksteel Gargoyle",
+   "Grasp of Darkness"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-journey-returns",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Removal",
+  "about": "Destroying Journey to Nowhere returns the exiled creature.",
+  "why": "The creature comes back under its owner's control when Journey leaves.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Journey to Nowhere"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [
+     "Naturalize"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "h",
+      "name": "Hill Giant"
+     },
+     {
+      "name": "Forest"
+     },
+     {
+      "name": "Forest"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Journey to Nowhere",
+    "choices": [
+     "exile Hill Giant"
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 1,
+    "card": "Naturalize",
+    "targets": [
+     "name:Journey to Nowhere"
+    ],
+    "turn": 1
+   }
+  ],
+  "check_at": "turn:1:main1",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 1,
+    "card": "Hill Giant",
+    "is": 1
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Journey to Nowhere",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "603.6c",
+   "607.2a"
+  ],
+  "tests": [
+   "Journey to Nowhere",
+   "Naturalize"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-second-land",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Lands",
+  "about": "Only one land per turn.",
+  "why": "The second land play is not allowed.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Swamp",
+     "Swamp"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "play_land",
+    "seat": 0,
+    "card": "Swamp"
+   },
+   {
+    "do": "play_land",
+    "seat": 0,
+    "card": "Swamp",
+    "refused": true
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Swamp",
+    "is": 1
+   },
+   {
+    "fact": "hand_count",
+    "seat": 0,
+    "card": "Swamp",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "305.2"
+  ],
+  "tests": [
+   "Swamp"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-gainland",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Lands",
+  "about": "A gain land enters tapped and gains 1 life.",
+  "why": "It enters tapped, and its enters trigger gains one life.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Scoured Barrens"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "play_land",
+    "seat": 0,
+    "card": "Scoured Barrens"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Scoured Barrens",
+    "is": 1
+   },
+   {
+    "fact": "life",
+    "seat": 0,
+    "is": 41
+   }
+  ],
+  "rules": [
+   "305.1"
+  ],
+  "tests": [
+   "Scoured Barrens"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-terramorphic",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Lands",
+  "about": "Terramorphic Expanse fetches a basic land tapped.",
+  "why": "The Expanse goes to the graveyard and the Swamp comes in tapped.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Swamp",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Terramorphic Expanse"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "activate",
+    "seat": 0,
+    "card": "Terramorphic Expanse",
+    "ability": "{T}, Sacrifice",
+    "choices": [
+     "find Swamp"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Swamp",
+    "is": 1
+   },
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Swamp",
+    "is": 1
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Terramorphic Expanse",
+    "is": 1
+   },
+   {
+    "fact": "library_size",
+    "seat": 0,
+    "is": 19
+   }
+  ],
+  "rules": [
+   "701.21a"
+  ],
+  "tests": [
+   "Terramorphic Expanse"
+  ],
+  "rulings": []
+ },
+ {
+  "id": "ho-teeg-tax",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Commander",
+  "about": "A commander cast twice before costs four more.",
+  "why": "Gaddock Teeg costs two; with four tax it takes all six lands.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Gaddock Teeg"
+    ],
+    "commanders": [
+     "Gaddock Teeg"
+    ],
+    "battlefield": [
+     {
+      "name": "Forest"
+     },
+     {
+      "name": "Forest"
+     },
+     {
+      "name": "Forest"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     },
+     {
+      "name": "Plains"
+     }
+    ],
+    "commander_casts": {
+     "Gaddock Teeg": 2
+    }
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Gaddock Teeg",
+    "from": "command"
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Gaddock Teeg",
+    "is": 1
+   },
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Forest",
+    "is": 3
+   },
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Plains",
+    "is": 3
+   }
+  ],
+  "rules": [
+   "903.8"
+  ],
+  "tests": [
+   "Gaddock Teeg"
+  ],
+  "rulings": []
+ }
+]

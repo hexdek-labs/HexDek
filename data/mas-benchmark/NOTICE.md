@@ -11,10 +11,11 @@ unchanged. It is data: nothing in it is run, and its text (`why`, `choices`, ...
 only read by the harness in `internal/masbench`.
 
 `ci-ast-sample.jsonl` and `ci-oracle-sample.json` are HexDek's own corpus rows (and the
-matching Scryfall oracle entries) for the cards these boards use, so CI can run the
+matching Scryfall oracle entries) for the cards these boards and the hold-out boards in
+`data/ourboards` use, so CI can run the
 boards without the full data files. Regenerate them with
 
-    go run ./cmd/hexdek-mas --boards data/mas-benchmark/rules.json \
+    go run ./cmd/hexdek-mas --boards data/mas-benchmark/rules.json,data/ourboards/rules.json \
         --ast data/rules/ast_dataset.jsonl --oracle data/rules/oracle-cards.json \
         --write-sample /tmp/mas-sample
 

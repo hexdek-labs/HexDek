@@ -1,0 +1,25 @@
+# Hold-out boards the engine gets right. A board may be added, never removed
+# (TestHoldoutBoards fails when one of these stops being right).
+ho-cancel
+ho-counterpart-counters
+ho-counterpart-legend
+ho-edict-artist
+ho-gainland
+ho-gargoyle-blade
+ho-gargoyle-grasp
+ho-growth-block
+ho-harvester-wipe
+ho-holy-day
+ho-kalitas
+ho-mana-leak-paid
+ho-second-land
+ho-taunt-goad
+ho-teeg-tax
+ho-terramorphic
+ho-trample
+ho-two-doublers
+ho-unsummon-attacker
+ho-venom-block
+ho-vigor-opponent
+ho-vigor-tokens
+ho-yavimaya-forest

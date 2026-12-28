@@ -85,3 +85,11 @@ func TestMASRulesBoards(t *testing.T) {
 	}
 	runSet(t, filepath.Join(dataDir, "rules.json"), filepath.Join(dataDir, "pass-list.txt"))
 }
+
+// TestHoldoutBoards runs HexDek's own hold-out boards (data/ourboards),
+// written from the rules with cards the benchmark doesn't use, and holds
+// data/ourboards/pass-list.txt. Reported apart from the public set: a
+// public score rising while this one stays flat is overfitting.
+func TestHoldoutBoards(t *testing.T) {
+	runSet(t, "../../data/ourboards/rules.json", "../../data/ourboards/pass-list.txt")
+}
