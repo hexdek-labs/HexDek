@@ -131,6 +131,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessSpellOrPermanent(card)
 	postProcessEntersOrDies(card)
 	postProcessTriggerTailFragment(card)
+	postProcessCastTriggerTail(card)
 	postProcessHasteRider(card)
 	postProcessTutorMVX(card)
 	postProcessTutorNamed(card)
