@@ -4877,32 +4877,19 @@ func resolveExtraCombat(gs *GameState, src *Permanent, e *gameast.ExtraCombat) {
 // Info / reveals (log-only MVP)
 // -----------------------------------------------------------------------------
 
+// resolveScry / resolveSurveil carry out the parsed keyword action (CR
+// 701.22a, 701.25a) through Scry / Surveil (scry.go), which ask the
+// player's hat and reorder the library. They used to only log the event,
+// so every scry and surveil resolved from a card's text did nothing.
+// Scry 0 is no scry event (CR 701.22b); Scry and Surveil do nothing for 0.
 func resolveScry(gs *GameState, src *Permanent, e *gameast.Scry) {
 	count, _ := evalNumber(gs, src, &e.Count)
-	seat := controllerSeat(src)
-	gs.LogEvent(Event{
-		Kind:   "scry",
-		Seat:   seat,
-		Source: sourceName(src),
-		Amount: count,
-	})
-
-	// Dispatch per-card trigger so cards like Elrond, Master of Healing
-	// can react to scry events.
-	FireCardTrigger(gs, "scry", map[string]interface{}{
-		"seat":   seat,
-		"amount": count,
-	})
+	Scry(gs, controllerSeat(src), count)
 }
 
 func resolveSurveil(gs *GameState, src *Permanent, e *gameast.Surveil) {
 	count, _ := evalNumber(gs, src, &e.Count)
-	gs.LogEvent(Event{
-		Kind:   "surveil",
-		Seat:   controllerSeat(src),
-		Source: sourceName(src),
-		Amount: count,
-	})
+	Surveil(gs, controllerSeat(src), count)
 }
 
 func resolveLookAt(gs *GameState, src *Permanent, e *gameast.LookAt) {

@@ -46,6 +46,10 @@ var activatedOwnershipSweep = []struct {
 	{"Survival of the Fittest", []int{0}},
 	{"Urza, Prince of Kroog", []int{1}},
 	{"Jhoira of the Ghitu", []int{0}},
+	// The parsed "scry 1" used to resolve as a log line only; now that it
+	// really scries, Thrasios's handler (scry, then reveal: land or draw)
+	// is the whole ability and the parsed scry would be a second one.
+	{"Thrasios, Triton Hero", []int{0}},
 }
 
 func init() {
