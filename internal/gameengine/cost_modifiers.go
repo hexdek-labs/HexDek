@@ -116,11 +116,13 @@ func CalculateTotalCostWithContext(gs *GameState, card *Card, seatIdx int, ctx C
 	mods := ScanCostModifiersWithContext(gs, card, seatIdx, ctx)
 
 	// §903.8 — Commander tax. Each prior cast from the command zone adds {2}
-	// to the cost. This applies when the game is in commander format and the
-	// card is one of the caster's commanders.
+	// to the cost — of a cast FROM THE COMMAND ZONE only ("A commander cast
+	// from the command zone costs an additional {2} ..."). A commander in
+	// its owner's hand (Command Beacon), graveyard or exile is cast for its
+	// mana cost.
 	if gs.CommanderFormat && seatIdx >= 0 && seatIdx < len(gs.Seats) {
 		seat := gs.Seats[seatIdx]
-		if seat != nil && seat.CommanderCastCounts != nil {
+		if seat != nil && seat.CommanderCastCounts != nil && zoneHolds(seat.CommandZone, card) {
 			for _, cmdName := range seat.CommanderNames {
 				if card.Name == cmdName {
 					priorCasts := seat.CommanderCastCounts[cmdName]
@@ -1535,4 +1537,14 @@ func colorAmongSelfReduction(gs *GameState, card *Card, seatIdx int) int {
 		return per * forEachDistinctColors(gs, seatIdx, false)
 	}
 	return 0
+}
+
+// zoneHolds reports whether c is one of the cards in zone.
+func zoneHolds(zone []*Card, c *Card) bool {
+	for _, z := range zone {
+		if z == c {
+			return true
+		}
+	}
+	return false
 }
