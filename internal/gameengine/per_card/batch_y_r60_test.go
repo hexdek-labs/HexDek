@@ -184,8 +184,13 @@ func TestSram_IgnoresUnrelatedSpells(t *testing.T) {
 
 func TestPiaNalaar_ThopterOnArtifactCreatureDies(t *testing.T) {
 	gs := newGame(t, 2)
-	addPerm(gs, 0, "Pia Nalaar, Consul of Revival", "creature", "legendary")
+	pia := addPerm(gs, 0, "Pia Nalaar, Consul of Revival", "creature", "legendary")
 	dying := addPerm(gs, 0, "Steel Overseer", "creature", "artifact")
+	// Real toughness: as 0/0s both died to state-based actions together,
+	// and Pia then correctly saw the Overseer die a second time (CR
+	// 603.10a look-back, #1937).
+	pia.Card.BasePower, pia.Card.BaseToughness = 2, 2
+	dying.Card.BasePower, dying.Card.BaseToughness = 1, 1
 
 	gameengine.FireCardTrigger(gs, "creature_dies", map[string]interface{}{
 		"perm":            dying,

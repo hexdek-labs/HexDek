@@ -54,6 +54,8 @@ func StateBasedActions(gs *GameState) bool {
 	for passes < maxPasses {
 		passes++
 		changed := false
+		// CR 704.3: one check's state-based actions are a single event.
+		endGroup := BeginLeaveGroup(gs)
 
 		// Theros God creature-toggle (CR 711.2): re-evaluate each god's
 		// devotion-gated creature-ness BEFORE the death/zone SBAs so a god
@@ -193,6 +195,7 @@ func StateBasedActions(gs *GameState) bool {
 			changed = true
 		}
 
+		endGroup()
 		if !changed {
 			break
 		}
@@ -745,9 +748,9 @@ func applyCreatureDeathRules(gs *GameState, rules creatureDeathRules) bool {
 		return false
 	}
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
-	observer := snapshotCreatureDeathObservers(gs)
+	defer BeginLeaveGroup(gs)()
 	for _, victim := range victims {
-		destroyPermSBAWithObserver(gs, victim.perm, victim.reason, victim.rule, observer)
+		destroyPermSBA(gs, victim.perm, victim.reason, victim.rule)
 	}
 	return true
 }
@@ -2383,10 +2386,6 @@ func permanentOnBattlefield(gs *GameState, p *Permanent) bool {
 // the card goes to exile instead. If the chain is Cancelled the creature
 // stays on the battlefield.
 func destroyPermSBA(gs *GameState, p *Permanent, reason, rule string) {
-	destroyPermSBAWithObserver(gs, p, reason, rule, nil)
-}
-
-func destroyPermSBAWithObserver(gs *GameState, p *Permanent, reason, rule string, observer CreatureDeathObserver) {
 	if p == nil {
 		return
 	}
@@ -2450,9 +2449,9 @@ func destroyPermSBAWithObserver(gs *GameState, p *Permanent, reason, rule string
 	if !p.IsToken() {
 		finalZone := FireZoneChange(gs, p, p.Card, p.Card.Owner, "battlefield", destZone)
 		// Fire dies/LTB triggers — §603.6 / §603.10.
-		fireZoneChangeTriggers(gs, p, p.Card, "battlefield", finalZone, nil, observer)
+		fireZoneChangeTriggers(gs, p, p.Card, "battlefield", finalZone, nil)
 	} else {
-		fireZoneChangeTriggers(gs, p, p.Card, "battlefield", destZone, nil, observer)
+		fireZoneChangeTriggers(gs, p, p.Card, "battlefield", destZone, nil)
 	}
 	// CR §702.140d (Mutate) / §712.3 (Meld): the merge dissolves when the
 	// permanent leaves the battlefield — every non-top constituent card

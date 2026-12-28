@@ -134,6 +134,11 @@ type GameState struct {
 	// reach the tap. Must not mutate gs.
 	EventTap func(gs *GameState, ev *Event)
 
+	// leaveGroupDepth / leaveGroupLeft track an open simultaneous
+	// leave-the-battlefield event (creature_death_instruction.go, CR 603.10a).
+	leaveGroupDepth int
+	leaveGroupLeft  []*Permanent
+
 	// Cards points at the loaded corpus. Resolver handlers reach in via
 	// Cards.Get(name) when they need to spawn token cards or reveal cards.
 	Cards *astload.Corpus
@@ -3184,6 +3189,7 @@ func (gs *GameState) removePermanent(p *Permanent) bool {
 		for i, q := range bf {
 			if q == p {
 				rememberEvolveDeparture(gs, p)
+				noteLeaveGroupDeparture(gs, p)
 				gs.Seats[p.Controller].Battlefield = append(bf[:i], bf[i+1:]...)
 				ceaseIfToken()
 				return true
@@ -3209,6 +3215,7 @@ func (gs *GameState) removePermanent(p *Permanent) bool {
 		for i, q := range s.Battlefield {
 			if q == p {
 				rememberEvolveDeparture(gs, p)
+				noteLeaveGroupDeparture(gs, p)
 				s.Battlefield = append(s.Battlefield[:i], s.Battlefield[i+1:]...)
 				ceaseIfToken()
 				return true

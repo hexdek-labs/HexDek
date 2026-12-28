@@ -58,9 +58,6 @@ var (
 	// prevention effects without applying them or changing game state.
 	PlayerDamagePreventionEffectsHook func(gs *GameState, src *Permanent, targetSeat int) []PlayerDamagePrevention
 
-	// SnapshotCreatureDeathObserversHook captures card handlers that need the
-	// pre-instruction battlefield for simultaneous creature deaths.
-	SnapshotCreatureDeathObserversHook func(gs *GameState) CreatureDeathObserver
 	// HasActivatedOwnerHook reports whether the card's per_card OnActivated
 	// handler declared that it fully implements the activated effects
 	// (Registry.OwnsActivatedEffect). The dispatcher then skips the AST

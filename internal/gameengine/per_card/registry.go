@@ -879,12 +879,26 @@ func fireTrigger(gs *gameengine.GameState, event string, ctx map[string]interfac
 	// on the battlefield (some LTB-shape callers detach AFTER firing)
 	// doesn't get double-handled.
 	if isLeavingPermEvent(event) {
-		if cp, ok := ctx["perm"].(*gameengine.Permanent); ok && cp != nil && !onAnySeatBattlefield(gs, cp) {
+		cp, _ := ctx["perm"].(*gameengine.Permanent)
+		if cp != nil && !onAnySeatBattlefield(gs, cp) {
 			seatIdx := cp.Controller
 			if seatIdx < 0 || seatIdx >= len(gs.Seats) {
 				seatIdx = 0
 			}
 			collect(seatIdx, cp)
+		}
+		// CR 603.10a: permanents that left the battlefield in the same
+		// simultaneous event (a board wipe, one check of state-based
+		// actions) still see this one leave.
+		for _, p := range gameengine.LeaveGroupDeparted(gs) {
+			if p == cp {
+				continue
+			}
+			seatIdx := p.Controller
+			if seatIdx < 0 || seatIdx >= len(gs.Seats) {
+				seatIdx = 0
+			}
+			collect(seatIdx, p)
 		}
 	}
 
