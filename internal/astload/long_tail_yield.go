@@ -1,6 +1,7 @@
 package astload
 
 import (
+	"reflect"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -48,7 +49,19 @@ func postProcessLongTailYield(card *gameast.CardAST) {
 	if markers == 0 {
 		return
 	}
+	// The stub also wins when the grammar's parse brings in a mass,
+	// extra-turn or game-result node (yieldRefusedNode): the exporter
+	// refuses those yields too; this guards a dataset exported before it
+	// did.
 	handled := PlaceholderHandled != nil && PlaceholderHandled(card.Name)
+	if !handled {
+		for _, ab := range card.Abilities {
+			if !strings.HasPrefix(abilityRawText(ab), yieldMarkerPrefix) && yieldRefusedNode(reflect.ValueOf(ab)) {
+				handled = true
+				break
+			}
+		}
+	}
 	kept := card.Abilities[:0]
 	for _, ab := range card.Abilities {
 		marker := strings.HasPrefix(abilityRawText(ab), yieldMarkerPrefix)
@@ -85,4 +98,49 @@ func setAbilityRawText(ab gameast.Ability, raw string) {
 	case *gameast.Activated:
 		a.Raw = raw
 	}
+}
+
+// yieldRefusedNode reports whether v holds a typed node a yielded stub
+// must not bring in: Destroy / Exile / Bounce / Sacrifice / GainControl /
+// Reanimate / Damage / CopyPermanent over all or each, or any ExtraTurn /
+// WinGame / LoseGame / SetLife. The grammar drops qualifiers on these
+// shapes often enough (Golden Argosy's "exile each creature that crewed
+// it" read as "exile each creature") that the inert stub is safer.
+// Mirrors scripts/parser.py _has_high_impact_node.
+func yieldRefusedNode(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Interface, reflect.Ptr:
+		if v.IsNil() {
+			return false
+		}
+		return yieldRefusedNode(v.Elem())
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < v.Len(); i++ {
+			if yieldRefusedNode(v.Index(i)) {
+				return true
+			}
+		}
+	case reflect.Struct:
+		switch v.Type() {
+		case reflect.TypeOf(gameast.ExtraTurn{}), reflect.TypeOf(gameast.WinGame{}),
+			reflect.TypeOf(gameast.LoseGame{}), reflect.TypeOf(gameast.SetLife{}):
+			return true
+		case reflect.TypeOf(gameast.Destroy{}), reflect.TypeOf(gameast.Exile{}), reflect.TypeOf(gameast.Bounce{}),
+			reflect.TypeOf(gameast.Sacrifice{}), reflect.TypeOf(gameast.GainControl{}), reflect.TypeOf(gameast.Reanimate{}),
+			reflect.TypeOf(gameast.Damage{}), reflect.TypeOf(gameast.CopyPermanent{}):
+			for _, f := range []string{"Target", "Query"} {
+				if fv := v.FieldByName(f); fv.IsValid() {
+					if q := fv.FieldByName("Quantifier"); q.IsValid() && (q.String() == "all" || q.String() == "each") {
+						return true
+					}
+				}
+			}
+		}
+		for i := 0; i < v.NumField(); i++ {
+			if v.Type().Field(i).IsExported() && yieldRefusedNode(v.Field(i)) {
+				return true
+			}
+		}
+	}
+	return false
 }
