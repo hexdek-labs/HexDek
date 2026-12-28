@@ -38,6 +38,7 @@ func ProbeResidualText(raw string) (claimed bool) {
 			p := &Permanent{
 				Card:       probeCard(seat, typ),
 				Controller: seat,
+				Owner:      seat,
 				Timestamp:  gs.NextTimestamp(),
 				Counters:   map[string]int{},
 				Flags:      map[string]int{},
