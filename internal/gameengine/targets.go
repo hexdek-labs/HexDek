@@ -573,15 +573,24 @@ func consumeAnnouncedTargets(gs *GameState, srcSeat int, src *Permanent, f gamea
 	if gs == nil || len(gs.announcedTargets) == 0 {
 		return nil
 	}
-	if !f.Targeted {
+	// "Any target" is always a target (CR 115.4), but the exporter writes
+	// 568 of them as Filter{base: target, quantifier: any, targeted: false}
+	// (Shock, Triskelion, Walking Ballista, Goblin Bombardment...). Without
+	// this, the damage ignored the announced target and the policy pick
+	// hit the first opponent instead.
+	anyT := isAnyTargetShape(f)
+	if !f.Targeted && !anyT {
 		return nil
 	}
 	switch f.Quantifier {
 	case "", "one":
+	case "any":
+		if !anyT {
+			return nil
+		}
 	default:
 		return nil
 	}
-	anyT := isAnyTargetShape(f)
 	playerF := isPlayerFilter(f)
 	var srcCard *Card
 	if src != nil {
