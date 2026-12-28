@@ -4884,12 +4884,12 @@ func resolveExtraCombat(gs *GameState, src *Permanent, e *gameast.ExtraCombat) {
 // Scry 0 is no scry event (CR 701.22b); Scry and Surveil do nothing for 0.
 func resolveScry(gs *GameState, src *Permanent, e *gameast.Scry) {
 	count, _ := evalNumber(gs, src, &e.Count)
-	Scry(gs, controllerSeat(src), count)
+	scryFrom(gs, controllerSeat(src), count, sourceName(src))
 }
 
 func resolveSurveil(gs *GameState, src *Permanent, e *gameast.Surveil) {
 	count, _ := evalNumber(gs, src, &e.Count)
-	Surveil(gs, controllerSeat(src), count)
+	surveilFrom(gs, controllerSeat(src), count, sourceName(src))
 }
 
 func resolveLookAt(gs *GameState, src *Permanent, e *gameast.LookAt) {

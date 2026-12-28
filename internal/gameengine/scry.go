@@ -20,11 +20,18 @@ package gameengine
 // Scry implements CR §701.22 — look at top N, Hat decides which go on
 // top (in order) and which go on bottom (in order).
 func Scry(gs *GameState, seatIdx int, count int) {
+	scryFrom(gs, seatIdx, count, "")
+}
+
+// scryFrom is Scry with the source named on the event. With an empty
+// library the player still scries (CR 701.22a; only scry 0 is no event,
+// 701.22b), so the event and the "whenever you scry" trigger still happen.
+func scryFrom(gs *GameState, seatIdx int, count int, source string) {
 	if gs == nil || count <= 0 || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return
 	}
 	seat := gs.Seats[seatIdx]
-	if seat == nil || len(seat.Library) == 0 {
+	if seat == nil {
 		return
 	}
 
@@ -70,6 +77,7 @@ func Scry(gs *GameState, seatIdx int, count int) {
 	gs.LogEvent(Event{
 		Kind:   "scry",
 		Seat:   seatIdx,
+		Source: source,
 		Amount: count,
 		Details: map[string]interface{}{
 			"looked":      n,
@@ -90,11 +98,16 @@ func Scry(gs *GameState, seatIdx int, count int) {
 // Surveil implements CR §701.25 — look at top N, Hat decides which go
 // to graveyard and which stay on top (in order).
 func Surveil(gs *GameState, seatIdx int, count int) {
+	surveilFrom(gs, seatIdx, count, "")
+}
+
+// surveilFrom is Surveil with the source named on the event.
+func surveilFrom(gs *GameState, seatIdx int, count int, source string) {
 	if gs == nil || count <= 0 || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return
 	}
 	seat := gs.Seats[seatIdx]
-	if seat == nil || len(seat.Library) == 0 {
+	if seat == nil {
 		return
 	}
 
@@ -142,6 +155,7 @@ func Surveil(gs *GameState, seatIdx int, count int) {
 	gs.LogEvent(Event{
 		Kind:   "surveil",
 		Seat:   seatIdx,
+		Source: source,
 		Amount: count,
 		Details: map[string]interface{}{
 			"looked":      n,
