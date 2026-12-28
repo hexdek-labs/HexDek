@@ -60,6 +60,28 @@ savor = P.parse_card({
 check(len(savor.abilities) == 1 and len(stubs(savor)) == 1,
       f"Savor the Moment: want the stub alone while the grammar fails, got {savor.abilities}")
 
+# A clean parse that brings in a high-impact node does not win: the grammar
+# reads Golden Argosy's "exile each creature that crewed it this turn" as
+# "exile each creature" and Zimone's Hypothesis as "return each creature",
+# far worse than the inert stub.
+for name, oracle, type_line in (
+    ("Golden Argosy",
+     "Whenever Golden Argosy attacks, exile each creature that crewed it this turn. Return them to the "
+     "battlefield tapped under their owner's control at the beginning of the next end step.\nCrew 1 "
+     "(Tap any number of creatures you control with total power 1 or more: This Vehicle becomes an "
+     "artifact creature until end of turn.)",
+     "Legendary Artifact — Vehicle"),
+    ("Zimone's Hypothesis",
+     "You may put a +1/+1 counter on a creature. Then choose odd or even. Return each creature with "
+     "power of the chosen quality to its owner's hand. (Zero is even.)",
+     "Instant"),
+):
+    ast = P.parse_card({"name": name, "oracle_text": oracle, "type_line": type_line,
+                        "mana_cost": "{4}", "layout": "normal"})
+    check(name in P.PER_CARD_HANDLERS, f"{name} is no longer a long-tail card; pick another fixture")
+    check(stubs(ast) and not markers(ast) and len(ast.abilities) == len(stubs(ast)),
+          f"{name}: want the stub alone (high-impact parse refused), got {ast.abilities}")
+
 # A card without a long-tail handler is untouched by the yield path.
 bolt = P.parse_card({
     "name": "Lightning Bolt", "oracle_text": "Lightning Bolt deals 3 damage to any target.",

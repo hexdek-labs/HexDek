@@ -3069,6 +3069,36 @@ def parse_card(card: dict) -> CardAST:
     )
 
 
+# Typed nodes a yielded stub must not bring in. A stub that yields turns a
+# card that did nothing into whatever the grammar read, and the grammar
+# drops qualifiers on these shapes often enough (Golden Argosy's "exile
+# each creature that crewed it" read as "exile each creature", Zimone's
+# Hypothesis bouncing every creature, a Season's "{P}{P}{P} - destroy all
+# permanents of the chosen type" mode run unconditionally) that a wrong
+# parse is far worse than the inert stub. Such cards keep the stub.
+_HIGH_IMPACT_MASS = frozenset({
+    "Destroy", "Exile", "Bounce", "Sacrifice", "GainControl", "Reanimate",
+    "Damage", "CopyPermanent",
+})
+_HIGH_IMPACT_ALWAYS = frozenset({"ExtraTurn", "WinGame", "LoseGame", "SetLife"})
+
+
+def _has_high_impact_node(node) -> bool:
+    if dataclasses.is_dataclass(node) and not isinstance(node, type):
+        kind = type(node).__name__
+        if kind in _HIGH_IMPACT_ALWAYS:
+            return True
+        if kind in _HIGH_IMPACT_MASS:
+            for f in ("target", "query"):
+                tgt = getattr(node, f, None)
+                if getattr(tgt, "quantifier", None) in ("all", "each"):
+                    return True
+        return any(_has_high_impact_node(getattr(node, f.name)) for f in dataclasses.fields(node))
+    if isinstance(node, (list, tuple)):
+        return any(_has_high_impact_node(x) for x in node)
+    return False
+
+
 def _parse_card_inner(card: dict) -> CardAST:
     name = card.get("name", "?")
     # Per-card hand-written handlers win over the grammar. Cards registered
@@ -3087,7 +3117,7 @@ def _parse_card_inner(card: dict) -> CardAST:
             grammar = _parse_card_inner(card)
         finally:
             _GRAMMAR_ONLY.discard(name)
-        if grammar.abilities and not grammar.parse_errors:
+        if grammar.abilities and not grammar.parse_errors and not _has_high_impact_node(grammar.abilities):
             try:
                 stub = handler(card)
             except Exception as e:
