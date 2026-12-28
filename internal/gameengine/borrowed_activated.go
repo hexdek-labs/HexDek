@@ -176,7 +176,7 @@ func appendBorrowedFrom(gs *GameState, p *Permanent, part borrowPart, out []game
 			}
 		}
 	case "exiled_with":
-		for _, c := range p.LinkedExile {
+		for _, c := range CardsExiledWith(gs, p) {
 			if c != nil && borrowCardMatches(c, "exile", f) {
 				out = appendDonorActivated(c.AST, part.except, out)
 			}

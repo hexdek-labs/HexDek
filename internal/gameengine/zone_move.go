@@ -169,6 +169,9 @@ func finishMoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, dest, re
 	if dest == "exile" && ownerSeat >= 0 && ownerSeat < len(gs.Seats) && gs.Seats[ownerSeat] != nil {
 		gs.Seats[ownerSeat].Turn.ExiledCards++
 	}
+	if dest == "exile" {
+		recordExiledWith(gs, card) // CR §607.2a (exiled_with.go)
+	}
 	fireZoneChangeTriggers(gs, nil, card, fromZone, dest, instruction)
 
 	if fromZone == "graveyard" {

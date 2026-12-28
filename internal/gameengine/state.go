@@ -2313,6 +2313,12 @@ type Permanent struct {
 	// ExiledByTimestamp set to this permanent's Timestamp.
 	LinkedExile []*Card
 
+	// ExiledWith holds every card an activated or triggered ability of
+	// this permanent put into exile (exiled_with.go), for "cards exiled
+	// with <this object>" (CR §607.2a). Read through CardsExiledWith,
+	// which drops cards that have since left exile.
+	ExiledWith []*Card
+
 	// HideawayCard is the card this permanent's hideaway trigger exiled
 	// (CR 702.75), for its "play the exiled card" ability (#1276).
 	HideawayCard *Card

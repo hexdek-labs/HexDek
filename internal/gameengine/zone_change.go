@@ -258,6 +258,9 @@ func exilePermanent(gs *GameState, perm *Permanent, source *Permanent, instructi
 	if !perm.IsToken() {
 		finalZone := FireZoneChange(gs, perm, perm.Card, perm.Card.Owner, "battlefield", destZone)
 		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", finalZone, instruction)
+		if finalZone == "exile" {
+			recordExiledWith(gs, perm.Card) // CR §607.2a (exiled_with.go)
+		}
 	} else {
 		fireZoneChangeTriggers(gs, perm, perm.Card, "battlefield", destZone, instruction)
 	}
