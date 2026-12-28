@@ -139,6 +139,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessSwallowedByLeviathan(card)
 	postProcessLookAtCount(card)
 	postProcessChooseTargetsGrant(card)
+	postProcessBorrowActivated(card)
 	postProcessOracleRecover(card, row.OracleText)
 	postProcessLongTailKeywords(card, row.OracleText)
 	postProcessNonSubtypeModal(card, row.OracleText, row.TypeLine)

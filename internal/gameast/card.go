@@ -35,6 +35,13 @@ type CardAST struct {
 	// conditions say (percard_trigger_scope.go; #1465: Coram, Sauron).
 	// Not serialized.
 	OracleText string `json:"-"`
+
+	// BorrowBase is set only on a per-permanent AST the engine builds for
+	// an object that "has all activated abilities of" other objects
+	// (gameengine/borrowed_activated.go): it is the object's own AST, and
+	// Abilities is that AST plus the borrowed activated abilities. Never
+	// set on a corpus AST. Not serialized.
+	BorrowBase *CardAST `json:"-"`
 }
 
 // Signature returns a stable structural fingerprint of the AST. Two cards

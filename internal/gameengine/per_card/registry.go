@@ -1240,7 +1240,6 @@ func registerDefaults() {
 	registerMysticRemora(Global())
 	registerCloudstoneCurio(Global())
 	registerHullbreakerHorror(Global())
-	registerNecroticOoze(Global())
 	registerHermitDruid(Global())
 	registerWalkingBallista(Global())
 	// Batch #2 (this session). 15 more handlers.

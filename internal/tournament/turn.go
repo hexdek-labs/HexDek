@@ -2860,6 +2860,10 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 		availableMana = seat.Mana.Total()
 	}
 
+	// Borrowed activated abilities ("has all activated abilities of")
+	// are current before they are offered.
+	gameengine.RefreshBorrowedActivated(gs, seatIdx)
+
 	var options []gameengine.Activation
 
 	for _, perm := range seat.Battlefield {

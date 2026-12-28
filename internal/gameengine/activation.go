@@ -506,6 +506,9 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	if perm.PhasedOut {
 		return &CastError{Reason: "phased_out"}
 	}
+	// "Has all activated abilities of ..." (borrowed_activated.go): the
+	// borrowed set is current before the index is read.
+	refreshBorrowedActivated(gs, perm)
 
 	// Predefined NON-mana artifact tokens (Clue/Food/Blood/Map) carry no AST,
 	// so the AST dispatch below can't run their built-in sacrifice ability.

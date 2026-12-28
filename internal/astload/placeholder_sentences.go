@@ -510,6 +510,11 @@ func postProcessPlaceholderActivated(card *gameast.CardAST, name, oracle string)
 		if placeholderKeywordLine(line, keywords) {
 			continue
 		}
+		// "<this> has all activated abilities of ..." (borrow_activated.go).
+		if b := borrowStatic(line); b != nil {
+			built = append(built, b)
+			continue
+		}
 		m := placeholderActivatedRE.FindStringSubmatch(line)
 		if m == nil || (m[1] == "" && m[2] == "") {
 			return

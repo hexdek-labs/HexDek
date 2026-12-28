@@ -555,28 +555,6 @@ func TestHullbreakerHorror_BouncesOpponentOnCast(t *testing.T) {
 }
 
 // -----------------------------------------------------------------------------
-// Necrotic Ooze
-// -----------------------------------------------------------------------------
-
-func TestNecroticOoze_CollectsActivatedAbilitiesFromGraveyards(t *testing.T) {
-	gs := newGame(t, 2)
-	// Put a creature card with an activated ability into a graveyard.
-	// Without a real AST, we check that the handler runs end-to-end and
-	// produces a granted_count of 0 (empty graveyards give 0 grants).
-	ooze := addPerm(gs, 0, "Necrotic Ooze", "creature")
-	gameengine.InvokeETBHook(gs, ooze)
-
-	if hasEvent(gs, "per_card_handler") < 1 {
-		t.Errorf("expected per_card_handler event")
-	}
-	// Without AST-bearing graveyard cards, grants should be 0.
-	if ooze.Flags["granted_activated_count"] != 0 {
-		t.Errorf("expected 0 grants with empty graveyards, got %d",
-			ooze.Flags["granted_activated_count"])
-	}
-}
-
-// -----------------------------------------------------------------------------
 // Hermit Druid
 // -----------------------------------------------------------------------------
 
@@ -701,7 +679,6 @@ func TestRegistry_AllFifteenCardsRegistered(t *testing.T) {
 		{"Food Chain", "activated"},
 		{"Doomsday", "resolve"},
 		{"Displacer Kitten", "etb"}, // registered as trigger but we check etb/trigger below
-		{"Necrotic Ooze", "etb"},
 		{"Walking Ballista", "etb"},
 	}
 	// Check ETB / resolve / activated directly.

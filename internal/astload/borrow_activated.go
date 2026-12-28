@@ -1,0 +1,150 @@
+package astload
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// borrow_activated.go — "<this object> has all activated abilities of
+// <a set of other objects>" (Trazyn the Infinite, Necrotic Ooze,
+// Thranduil, Mirran Safehouse, Robaran Mercenaries, Marvin, Experiment
+// Kraj, Sharkey, Drana and Linvala, Myr Welder, Dark Impostor, Patchwork
+// Crawler, Manascape Refractor). The grammar leaves the sentence as a
+// parsed_tail / conditional_static with the text in it (or, for a
+// long-tail placeholder such as Trazyn, only in the oracle text), so none
+// of these cards borrowed anything.
+//
+// One compiler rule turns the phrase family into one part,
+//
+//	Static{Modification{ModKind: "borrow_activated_abilities",
+//	       Args: [zone, Filter, except]}}
+//
+// with zone "graveyard" (Filter.YouControl = your graveyard only),
+// "battlefield" (YouControl / OpponentControls = whose permanents) or
+// "exiled_with" (the cards linked to this object, CR §607.2a); the
+// Filter's Base is the card type ("card" for any), CreatureTypes a
+// subtype, Extra "legendary" / "other" / "counter:+1/+1" /
+// "not_same_name"; except is "" or "mana" (Sharkey). The engine resolves
+// the part in gameengine/borrowed_activated.go.
+//
+// Not covered: grants to a group ("creatures you control have all
+// activated abilities of ...": Steward of the Harvest, Hazel's
+// Brewmaster), Mairsil's cage counters (a per_card handler owns it) and
+// Conspicuous Snoop / Skill Borrower's library top.
+
+const BorrowActivatedKind = "borrow_activated_abilities"
+
+var (
+	borrowSentenceRE = regexp.MustCompile(`^(?:[a-z' ]{1,40} [-—] )?(?:as long as [^,]+ is on the battlefield, )?([a-z~][a-z0-9' ,~-]*?) has all activated abilities of (.+?)\.?$`)
+
+	borrowGraveyardRE  = regexp.MustCompile(`^all (?:([a-z]+) )?cards in (all graveyards|your graveyard)$`)
+	borrowControlledRE = regexp.MustCompile(`^(?:all )?(legendary )?(creatures|lands|artifacts) (you control|your opponents control)( that don't have the same name as this creature)?( except mana abilities)?$`)
+	borrowExiledWithRE = regexp.MustCompile(`^all (?:(creature|artifact) )?cards exiled with (?:it|~|this creature|this artifact)$`)
+)
+
+var borrowSingular = map[string]string{"creatures": "creature", "lands": "land", "artifacts": "artifact"}
+
+var borrowCardTypes = map[string]bool{"artifact": true, "creature": true, "land": true, "enchantment": true, "planeswalker": true}
+
+// borrowStatic returns the borrow part for one sentence, or nil.
+func borrowStatic(sentence string) *gameast.Static {
+	s := strings.ToLower(strings.TrimSpace(sentence))
+	s = strings.ReplaceAll(s, "’", "'")
+	m := borrowSentenceRE.FindStringSubmatch(s)
+	if m == nil {
+		return nil
+	}
+	// A group subject ("creatures you control", "foods you control") is
+	// not this part.
+	subj := m[1]
+	if strings.Contains(subj, " you control") || strings.Contains(subj, ",") || strings.HasPrefix(subj, "each ") {
+		return nil
+	}
+	zone, f, except, ok := borrowSource(m[2])
+	if !ok {
+		return nil
+	}
+	return &gameast.Static{
+		Modification: &gameast.Modification{ModKind: BorrowActivatedKind, Args: []interface{}{zone, f, except}},
+		Raw:          s,
+	}
+}
+
+func borrowSource(src string) (zone string, f gameast.Filter, except string, ok bool) {
+	f = gameast.Filter{Base: "card", Quantifier: "all"}
+	if m := borrowGraveyardRE.FindStringSubmatch(src); m != nil {
+		switch t := m[1]; {
+		case t == "":
+		case borrowCardTypes[t]:
+			f.Base = t
+		default:
+			f.CreatureTypes = []string{t}
+		}
+		f.YouControl = m[2] == "your graveyard"
+		return "graveyard", f, "", true
+	}
+	if m := borrowControlledRE.FindStringSubmatch(src); m != nil {
+		f.Base = borrowSingular[m[2]]
+		if m[1] != "" {
+			f.Extra = append(f.Extra, "legendary")
+		}
+		if m[3] == "you control" {
+			f.YouControl = true
+		} else {
+			f.OpponentControls = true
+		}
+		if m[4] != "" {
+			f.Extra = append(f.Extra, "not_same_name")
+		}
+		if m[5] != "" {
+			except = "mana"
+		}
+		return "battlefield", f, except, true
+	}
+	switch src {
+	case "all lands on the battlefield":
+		f.Base = "land"
+		return "battlefield", f, "", true
+	case "each other creature with a +1/+1 counter on it":
+		f.Base = "creature"
+		f.Extra = []string{"other", "counter:+1/+1"}
+		return "battlefield", f, "", true
+	}
+	if m := borrowExiledWithRE.FindStringSubmatch(src); m != nil {
+		if m[1] != "" {
+			f.Base = m[1]
+		}
+		return "exiled_with", f, "", true
+	}
+	return "", f, "", false
+}
+
+// postProcessBorrowActivated rewrites a parsed_tail / conditional_static
+// that is the borrow sentence into the borrow part.
+func postProcessBorrowActivated(card *gameast.CardAST) {
+	if card == nil {
+		return
+	}
+	for i, ab := range card.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil {
+			continue
+		}
+		switch st.Modification.ModKind {
+		case "parsed_tail", "conditional_static", "has_all_activated_abilities_of":
+		default:
+			continue
+		}
+		text := st.Raw
+		if len(st.Modification.Args) > 0 {
+			if a, ok := st.Modification.Args[0].(string); ok && strings.Contains(a, " has all activated abilities of ") {
+				text = a
+			}
+		}
+		if b := borrowStatic(text); b != nil {
+			card.Abilities[i] = b
+		}
+	}
+}
