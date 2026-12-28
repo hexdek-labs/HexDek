@@ -1985,7 +1985,8 @@ func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 
 func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	// One instruction moves everything it names at once (CR 603.10a).
-	defer BeginLeaveGroup(gs)()
+	beginLeaveGroup(gs)
+	defer endLeaveGroup(gs)
 	// Check if this is targeting a spell on the stack (e.g. Ashiok's Erasure).
 	base := normalizeBase(e.Target.Base)
 	// "Exile All Suns' Dawn." — an instant or sorcery exiling itself as
@@ -2181,7 +2182,8 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 
 func resolveBounce(gs *GameState, src *Permanent, e *gameast.Bounce) {
 	// One instruction moves everything it names at once (CR 603.10a).
-	defer BeginLeaveGroup(gs)()
+	beginLeaveGroup(gs)
+	defer endLeaveGroup(gs)
 	// Check if this is targeting a spell on the stack (e.g. Unsubstantiate).
 	base := normalizeBase(e.Target.Base)
 	if base == "spell" || base == "instant_or_sorcery_spell" {
@@ -2857,7 +2859,8 @@ func resolveGainControl(gs *GameState, src *Permanent, e *gameast.GainControl) {
 
 func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 	// One instruction moves everything it names at once (CR 603.10a).
-	defer BeginLeaveGroup(gs)()
+	beginLeaveGroup(gs)
+	defer endLeaveGroup(gs)
 	// Self-reference shortcut: "sacrifice this creature/enchantment/permanent"
 	// — Query.Base reads as "self"/"it"/"this". The generic battlefield
 	// iteration below uses matchesPermanent, which has no special case for

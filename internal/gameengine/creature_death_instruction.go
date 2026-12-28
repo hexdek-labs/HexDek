@@ -24,11 +24,22 @@ func BeginLeaveGroup(gs *GameState) func() {
 	if gs == nil {
 		return func() {}
 	}
+	beginLeaveGroup(gs)
+	return func() { endLeaveGroup(gs) }
+}
+
+// beginLeaveGroup / endLeaveGroup are the allocation-free pair the hot
+// paths (every state-based action check) use.
+func beginLeaveGroup(gs *GameState) {
 	gs.leaveGroupDepth++
-	return func() {
-		gs.leaveGroupDepth--
-		if gs.leaveGroupDepth <= 0 {
-			gs.leaveGroupDepth = 0
+}
+
+func endLeaveGroup(gs *GameState) {
+	gs.leaveGroupDepth--
+	if gs.leaveGroupDepth <= 0 {
+		gs.leaveGroupDepth = 0
+		if len(gs.leaveGroupLeft) > 0 {
+			clear(gs.leaveGroupLeft)
 			gs.leaveGroupLeft = gs.leaveGroupLeft[:0]
 		}
 	}
@@ -98,7 +109,8 @@ func DestroyPermanents(gs *GameState, permanents []*Permanent, source *Permanent
 		return 0
 	}
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
-	defer BeginLeaveGroup(gs)()
+	beginLeaveGroup(gs)
+	defer endLeaveGroup(gs)
 	destroyed := 0
 	for _, perm := range permanents {
 		if destroyPermanentImpl(gs, perm, source, allowRegen) {

@@ -55,7 +55,7 @@ func StateBasedActions(gs *GameState) bool {
 		passes++
 		changed := false
 		// CR 704.3: one check's state-based actions are a single event.
-		endGroup := BeginLeaveGroup(gs)
+		beginLeaveGroup(gs)
 
 		// Theros God creature-toggle (CR 711.2): re-evaluate each god's
 		// devotion-gated creature-ness BEFORE the death/zone SBAs so a god
@@ -195,7 +195,7 @@ func StateBasedActions(gs *GameState) bool {
 			changed = true
 		}
 
-		endGroup()
+		endLeaveGroup(gs)
 		if !changed {
 			break
 		}
@@ -748,7 +748,8 @@ func applyCreatureDeathRules(gs *GameState, rules creatureDeathRules) bool {
 		return false
 	}
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
-	defer BeginLeaveGroup(gs)()
+	beginLeaveGroup(gs)
+	defer endLeaveGroup(gs)
 	for _, victim := range victims {
 		destroyPermSBA(gs, victim.perm, victim.reason, victim.rule)
 	}

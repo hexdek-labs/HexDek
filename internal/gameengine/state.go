@@ -134,11 +134,6 @@ type GameState struct {
 	// reach the tap. Must not mutate gs.
 	EventTap func(gs *GameState, ev *Event)
 
-	// leaveGroupDepth / leaveGroupLeft track an open simultaneous
-	// leave-the-battlefield event (creature_death_instruction.go, CR 603.10a).
-	leaveGroupDepth int
-	leaveGroupLeft  []*Permanent
-
 	// Cards points at the loaded corpus. Resolver handlers reach in via
 	// Cards.Get(name) when they need to spawn token cards or reveal cards.
 	Cards *astload.Corpus
@@ -466,6 +461,11 @@ type GameState struct {
 	// Token copies of permanents made this turn (runaway_budget.go).
 	copyTokenTurn int
 	copyTokens    int
+
+	// leaveGroupDepth / leaveGroupLeft track an open simultaneous
+	// leave-the-battlefield event (creature_death_instruction.go, CR 603.10a).
+	leaveGroupDepth int
+	leaveGroupLeft  []*Permanent
 	layerOrderEpoch   uint64
 	layerOrderCacheID uint64
 
