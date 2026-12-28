@@ -755,6 +755,11 @@ func cardIs(c *gameengine.Card, name string) bool {
 	if strings.EqualFold(c.DisplayName(), name) {
 		return true
 	}
+	// CR 111.4: an unnamed token is named for its subtypes plus "Token";
+	// the boards name it by its subtypes ("Clue", "Zombie").
+	if strings.EqualFold(strings.TrimSuffix(c.DisplayName(), " Token"), name) {
+		return true
+	}
 	n := strings.ToLower(c.DisplayName())
 	if strings.Contains(n, " // ") {
 		for _, f := range strings.Split(n, " // ") {
@@ -865,9 +870,6 @@ func (r *runner) fund(seatIdx int, cost string, total int, card *gameengine.Card
 		return
 	}
 	seat := r.gs.Seats[seatIdx]
-	if seat.ManaPool >= total {
-		return
-	}
 	if !gameengine.FundManaForCost(r.gs, seat, cost, total, card) {
 		r.notef("could not fund %d (%s) for %s", total, cost, card.DisplayName())
 	}
@@ -921,6 +923,16 @@ func (r *runner) cast(m *Move) error {
 			c := findIn(s.Graveyard, name)
 			if c == nil {
 				return fmt.Errorf("%s not in graveyard", name)
+			}
+			if !gameengine.HasEscape(c) {
+				// Escape granted by another card (Underworld Breach) is a
+				// permission to cast it from the graveyard.
+				grant := gameengine.GetZoneCastGrant(g, c)
+				if grant == nil {
+					return fmt.Errorf("%s has no escape and no permission", name)
+				}
+				_, err := gameengine.CastFromZone(g, m.Seat, c, gameengine.ZoneGraveyard, grant, nil)
+				return err
 			}
 			n := gameengine.EscapeExileCount(c)
 			var exile []*gameengine.Card
@@ -1064,6 +1076,9 @@ func (r *runner) activate(m *Move) error {
 		if tgt == nil {
 			return gapf("equip without a target")
 		}
+		if parts, ok := gameengine.ParseEquipCost(perm.Card); ok && parts.Mana > 0 {
+			r.fund(m.Seat, "", parts.Mana, perm.Card)
+		}
 		if !gameengine.ActivateEquip(gs, m.Seat, perm, tgt) {
 			return fmt.Errorf("equip refused")
 		}
@@ -1099,6 +1114,9 @@ func (r *runner) activate(m *Move) error {
 		return gapf("station without naming the creature")
 	}
 	idx := abilityIndex(perm.Card, m.Ability)
+	if idx < 0 && perm.IsToken() && !hasActivated(perm.Card) {
+		idx = 0 // a predefined token (Clue, Food, Treasure...): the engine knows its ability
+	}
 	if idx < 0 && gameengine.HasActivatedHook != nil && gameengine.HasActivatedHook(perm.Card.DisplayName()) && !hasActivated(perm.Card) {
 		idx = 0 // a per-card handler owns the card's activated ability
 	}
@@ -1118,7 +1136,7 @@ func (r *runner) activate(m *Move) error {
 		if pidx < 0 || pidx >= len(s.Battlefield) {
 			return fmt.Errorf("permanent gone")
 		}
-		err := gameengine.ActivateAbility(g, seatIdx, s.Battlefield[pidx], idx, nil)
+		err := gameengine.ActivateAbility(g, seatIdx, s.Battlefield[pidx], idx, r.scriptTargets(g, m))
 		if err == nil {
 			gameengine.StateBasedActions(g)
 			gameengine.DrainStack(g)
@@ -1129,7 +1147,7 @@ func (r *runner) activate(m *Move) error {
 		return do(gs)
 	}
 	var ab *gameast.Activated
-	if idx < len(perm.Card.AST.Abilities) {
+	if perm.Card.AST != nil && idx < len(perm.Card.AST.Abilities) {
 		ab, _ = perm.Card.AST.Abilities[idx].(*gameast.Activated)
 	}
 	if ab == nil {
@@ -1138,9 +1156,16 @@ func (r *runner) activate(m *Move) error {
 	costStr := ""
 	if ab.Cost.Mana != nil {
 		costStr = manaString(ab.Cost.Mana)
+	} else if perm.IsToken() && strings.HasPrefix(m.Ability, "{") {
+		// a predefined token's ability: the board names its cost
+		if i := strings.Index(m.Ability, ":"); i > 0 {
+			costStr = strings.TrimSpace(m.Ability[:i])
+		} else {
+			costStr = strings.TrimSpace(m.Ability)
+		}
 	}
 	if costStr != "" {
-		r.fundFor(seatIdx, costStr, &gameengine.Card{Name: name, ManaCostString: costStr}, ab.Cost.Mana.CMC(), do, func(ev *gameengine.Event) bool {
+		r.fundFor(seatIdx, costStr, &gameengine.Card{Name: name, ManaCostString: costStr}, gameengine.ManaCostOf(&gameengine.Card{ManaCostString: costStr}), do, func(ev *gameengine.Event) bool {
 			return (ev.Kind == "activate_ability" || ev.Kind == "activated" || ev.Kind == "activate_mana_ability") &&
 				ev.Seat == seatIdx && strings.EqualFold(ev.Source, name)
 		})
@@ -1184,8 +1209,41 @@ func (r *runner) playLand(m *Move) error {
 	return nil
 }
 
+// turnUp turns a face-down permanent up: a manifested creature card for
+// its mana cost (CR 701.40a), a disguised one for its disguise cost.
+// Morph has no engine implementation.
 func (r *runner) turnUp(m *Move) error {
-	return gapf("turning a face-down permanent up")
+	gs := r.gs
+	seat := gs.Seats[m.Seat]
+	var perm *gameengine.Permanent
+	for _, p := range seat.Battlefield {
+		if p != nil && p.Card != nil && gameengine.IsFaceDown(p) && cardIs(p.Card, m.Card) {
+			perm = p
+			break
+		}
+	}
+	if perm == nil {
+		return fmt.Errorf("no face-down %s on seat %d's battlefield", m.Card, m.Seat)
+	}
+	if gameengine.HasDisguise(perm.Card) {
+		cost := gameengine.DisguiseCost(perm.Card)
+		r.fund(m.Seat, "", cost, perm.Card)
+		if !gameengine.TurnFaceUpDisguise(gs, perm, cost) {
+			return fmt.Errorf("could not turn %s face up", m.Card)
+		}
+		return nil
+	}
+	if !gameengine.CardHasTypeExact(perm.Card, "creature") {
+		return gapf("turning up a face-down non-creature (morph has no engine support)")
+	}
+	cost := perm.Card.ManaCostString
+	if !gameengine.FundAndPayManaCost(gs, seat, cost, "turn_face_up", perm.Card.DisplayName()) {
+		return fmt.Errorf("could not pay %s to turn %s face up", cost, m.Card)
+	}
+	if !gameengine.TurnFaceUp(gs, perm, "manifest") {
+		return fmt.Errorf("could not turn %s face up", m.Card)
+	}
+	return nil
 }
 
 // -- ids and targets ----------------------------------------------------------
@@ -1324,8 +1382,7 @@ func (r *runner) activateFromHand(m *Move, card *gameengine.Card) error {
 		}
 		return err
 	case strings.Contains(lab, "cycling"):
-		f := strings.Fields(lab)
-		_, costStr := keywordCost(card, f[len(f)-1])
+		_, costStr := keywordCost(card, "cycling")
 		r.fundFor(m.Seat, costStr, &gameengine.Card{Name: card.DisplayName(), ManaCostString: costStr}, gameengine.ManaCostOf(&gameengine.Card{ManaCostString: costStr}), func(g *gameengine.GameState) error {
 			return gameengine.ActivateCycling(g, m.Seat, findIn(g.Seats[m.Seat].Hand, card.DisplayName()))
 		}, func(ev *gameengine.Event) bool { return strings.Contains(ev.Kind, "cycl") })
@@ -1358,7 +1415,7 @@ func keywordCost(c *gameengine.Card, kw string) (int, string) {
 	}
 	for _, ab := range c.AST.Abilities {
 		k, ok := ab.(*gameast.Keyword)
-		if !ok || !strings.EqualFold(k.Name, kw) {
+		if !ok || !(strings.EqualFold(k.Name, kw) || kw == "cycling" && strings.HasSuffix(strings.ToLower(k.Name), "cycling")) {
 			continue
 		}
 		for _, a := range k.Args {

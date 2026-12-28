@@ -59,9 +59,8 @@ func FundManaForCost(gs *GameState, seat *Seat, cost string, total int, spell *C
 		if p == nil || p.Tapped || p.PhasedOut || p.IsLand() {
 			continue
 		}
-		if pips, _ := responseArtifactMana(gs, seat, p); pips > 0 {
-			ApplyArtifactMana(gs, seat, p)
-			if enough() {
+		if pips, _ := responseArtifactMana(gs, seat, p); pips > 0 || IsArtifactOnly(p) {
+			if _, applied := ApplyArtifactMana(gs, seat, p); applied && enough() {
 				return true
 			}
 		}

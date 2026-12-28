@@ -136,14 +136,15 @@ func (r *runner) factValue(f Fact) (interface{}, error) {
 			if p == nil || p.Card == nil || p.PhasedOut {
 				continue
 			}
-			name := gameengine.GetEffectiveCharacteristics(gs, p).Name
+			ch := gameengine.GetEffectiveCharacteristics(gs, p)
+			name := ch.Name
 			if name == "" {
 				name = p.Card.DisplayName()
 			}
+			// The name the layers give it (a copy, a transformed face);
 			// CR 111.4: an unnamed token is named for its subtypes plus
-			// "Token"; the boards name it by its subtypes alone.
-			if strings.EqualFold(name, f.Card) || strings.EqualFold(strings.TrimSuffix(name, " Token"), f.Card) ||
-				cardIs(p.Card, f.Card) && !gameengine.IsFaceDown(p) {
+			// "Token", and the boards name it by its subtypes alone.
+			if nameMatches(name, f.Card) && !ch.FaceDown {
 				out = append(out, p)
 			}
 		}
@@ -276,4 +277,21 @@ func (r *runner) canCast(seatIdx int, name string) bool {
 		return nil
 	}, func(*gameengine.Event) bool { return false })
 	return ok
+}
+
+// nameMatches compares a permanent's current name with a board's name: the
+// whole name, a face of a "Front // Back" name, or a token's name without
+// " Token".
+func nameMatches(have, want string) bool {
+	if strings.EqualFold(have, want) || strings.EqualFold(strings.TrimSuffix(have, " Token"), want) {
+		return true
+	}
+	if strings.Contains(have, " // ") {
+		for _, f := range strings.Split(have, " // ") {
+			if strings.EqualFold(strings.TrimSpace(f), want) {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -65,6 +65,32 @@ func (r *runner) setupGame() error {
 		c.Owner = owner
 		return c
 	}
+	// Every nontoken card goes through SetupCommanderGame as part of its
+	// owner's deck, so it carries the owner's commander colour identity
+	// (Command Tower, Arcane Signet read it). The cards beyond the board's
+	// library are then handed out to hand, graveyard, exile and the
+	// battlefield in the order they were built.
+	extra := make([][]string, len(b.Players))
+	for i, p := range b.Players {
+		extra[i] = append(extra[i], p.Hand...)
+		extra[i] = append(extra[i], p.Graveyard...)
+		extra[i] = append(extra[i], p.Exile...)
+	}
+	for i, p := range b.Players {
+		for _, ps := range p.Battlefield {
+			if ps.Token != nil {
+				continue
+			}
+			owner := i
+			if ps.Owner != nil {
+				owner = *ps.Owner
+			}
+			if owner < 0 || owner >= len(b.Players) {
+				return gapf("owner %d out of range", owner)
+			}
+			extra[owner] = append(extra[owner], ps.Name)
+		}
+	}
 	decks := make([]*gameengine.CommanderDeck, len(b.Players))
 	for i, p := range b.Players {
 		cd := &gameengine.CommanderDeck{}
@@ -74,9 +100,29 @@ func (r *runner) setupGame() error {
 		for _, n := range p.Library {
 			cd.Library = append(cd.Library, build(n, i))
 		}
+		for _, n := range extra[i] {
+			cd.Library = append(cd.Library, build(n, i))
+		}
 		decks[i] = cd
 	}
 	gameengine.SetupCommanderGame(gs, decks)
+	pool := make([][]*gameengine.Card, len(b.Players))
+	for i, p := range b.Players {
+		seat := gs.Seats[i]
+		pool[i] = append([]*gameengine.Card(nil), seat.Library[len(p.Library):]...)
+		seat.Library = seat.Library[:len(p.Library)]
+	}
+	take := func(owner int, name string) *gameengine.Card {
+		if len(pool[owner]) == 0 {
+			return nil
+		}
+		c := pool[owner][0]
+		pool[owner] = pool[owner][1:]
+		if !cardIs(c, name) && c.DisplayName() != r.src.Build(name).DisplayName() {
+			panic("masbench: setup card order")
+		}
+		return c
+	}
 
 	for i, p := range b.Players {
 		seat := gs.Seats[i]
@@ -114,9 +160,7 @@ func (r *runner) setupGame() error {
 		zone := func(names []string) []*gameengine.Card {
 			var out []*gameengine.Card
 			for _, n := range names {
-				c := build(n, i)
-				gameengine.MintOGInstanceID(gs, c)
-				out = append(out, c)
+				out = append(out, take(i, n))
 			}
 			return out
 		}
@@ -146,8 +190,7 @@ func (r *runner) setupGame() error {
 				card = tokenCard(ps.Name, ps.Token, owner)
 				gameengine.MintTokenInstanceID(gs, card, "", "")
 			} else {
-				card = build(ps.Name, owner)
-				gameengine.MintOGInstanceID(gs, card)
+				card = take(owner, ps.Name)
 			}
 			perm := &gameengine.Permanent{
 				Card:          card,

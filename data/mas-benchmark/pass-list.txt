@@ -24,6 +24,7 @@ check-land
 check-land-tapped
 clone-legend
 closet
+clue
 commander-damage-21
 commander-damage-split
 commander-dies
@@ -50,6 +51,7 @@ drake-alone
 dryad-after-moon
 emblem
 end-the-turn
+escape
 esper-sentinel
 everyone-sacrifices
 evolve
@@ -83,6 +85,7 @@ late-double-strike
 living-death
 mana-creature
 mana-vault
+manifest-turns-up
 marauder
 mdfc-land
 metalcraft
@@ -135,6 +138,7 @@ shock-tapped
 shroud
 signet
 silence-the-table
+skullclamp
 sol-ring
 sphinx
 split-attack
@@ -154,6 +158,7 @@ thief-wheel
 threshold
 tithe-wheel
 top
+tower-identity
 trigger-doubler
 trinisphere-free
 triple
