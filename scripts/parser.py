@@ -3079,7 +3079,8 @@ def _parse_card_inner(card: dict) -> CardAST:
     # A stub handler that yields to the grammar (long_tail_handlers.py)
     # only wins when the grammar still cannot parse the card cleanly.
     # Otherwise the grammar's abilities are exported with the stub's
-    # placeholder appended as a marker for astload (long_tail_yield.go).
+    # placeholders appended as "<yield:...>" markers; astload
+    # (long_tail_yield.go) keeps either the markers or the grammar.
     if handler is not None and getattr(handler, "yields_to_grammar", False):
         _GRAMMAR_ONLY.add(name)
         try:
@@ -3092,9 +3093,12 @@ def _parse_card_inner(card: dict) -> CardAST:
             except Exception as e:
                 print(f"  ⚠ per-card handler for {name!r} raised: {e}", file=sys.stderr)
                 stub = None
-            if stub is not None:
-                return dataclasses.replace(grammar, abilities=grammar.abilities + stub.abilities)
-            return grammar
+            markers = tuple(
+                dataclasses.replace(a, raw="<yield:" + a.raw[1:])
+                for a in (stub.abilities if stub is not None else ())
+                if (getattr(a, "raw", "") or "").startswith("<")
+            )
+            return dataclasses.replace(grammar, abilities=grammar.abilities + markers)
     if handler is not None:
         try:
             ast = handler(card)
