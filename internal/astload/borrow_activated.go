@@ -37,11 +37,16 @@ import (
 const BorrowActivatedKind = "borrow_activated_abilities"
 
 var (
-	borrowSentenceRE = regexp.MustCompile(`^(?:[a-z' ]{1,40} [-—] )?(?:as long as [^,]+ is on the battlefield, )?([a-z~][a-z0-9' ,~-]*?) has all activated abilities of (.+?)\.?$`)
+	borrowSentenceRE = regexp.MustCompile(`^(?:[a-z' ]{1,40} [-—] )?(?:as long as [^,]+ is on the battlefield, )?([a-z~][a-z0-9' ,~/+-]*?) (?:has|have) all activated abilities of (.+?)\.?$`)
+	// "Creatures you control [with +1/+1 counters on them] have ..."
+	// (Steward of the Harvest, Agatha's Soul Cauldron), "Foods you
+	// control have ..." (Hazel's Brewmaster): the abilities go to each
+	// permanent of that group the source's controller controls.
+	borrowGroupSubjectRE = regexp.MustCompile(`^(creatures|foods|artifacts|lands|permanents) you control( with \+1/\+1 counters on them)?$`)
 
 	borrowGraveyardRE  = regexp.MustCompile(`^all (?:([a-z]+) )?cards in (all graveyards|your graveyard)$`)
 	borrowControlledRE = regexp.MustCompile(`^(?:all )?(legendary )?(creatures|lands|artifacts) (you control|your opponents control)( that don't have the same name as this creature)?( except mana abilities)?$`)
-	borrowExiledWithRE = regexp.MustCompile(`^all (?:(creature|artifact) )?cards exiled with (?:it|~|this creature|this artifact)$`)
+	borrowExiledWithRE = regexp.MustCompile(`^all (?:(creature|artifact|land) )?cards exiled with (?:it|~|this creature|this artifact)$`)
 )
 
 var borrowSingular = map[string]string{"creatures": "creature", "lands": "land", "artifacts": "artifact"}
@@ -56,18 +61,33 @@ func borrowStatic(sentence string) *gameast.Static {
 	if m == nil {
 		return nil
 	}
-	// A group subject ("creatures you control", "foods you control") is
-	// not this part.
+	// The subject is this object, or a group of permanents its
+	// controller controls (a 4th arg: the recipients' filter).
 	subj := m[1]
-	if strings.Contains(subj, " you control") || strings.Contains(subj, ",") || strings.HasPrefix(subj, "each ") {
+	var recipients *gameast.Filter
+	if g := borrowGroupSubjectRE.FindStringSubmatch(subj); g != nil {
+		r := gameast.Filter{Base: strings.TrimSuffix(g[1], "s"), Quantifier: "all", YouControl: true}
+		if r.Base == "food" {
+			r.Base, r.CreatureTypes = "artifact", []string{"food"}
+		}
+		if g[2] != "" {
+			r.Extra = []string{"counter:+1/+1"}
+		}
+		recipients = &r
+	} else if strings.Contains(subj, " you control") || strings.Contains(subj, ",") || strings.HasPrefix(subj, "each ") ||
+		strings.Contains(m[0], " have all activated") {
 		return nil
 	}
 	zone, f, except, ok := borrowSource(m[2])
 	if !ok {
 		return nil
 	}
+	args := []interface{}{zone, f, except}
+	if recipients != nil {
+		args = append(args, *recipients)
+	}
 	return &gameast.Static{
-		Modification: &gameast.Modification{ModKind: BorrowActivatedKind, Args: []interface{}{zone, f, except}},
+		Modification: &gameast.Modification{ModKind: BorrowActivatedKind, Args: args},
 		Raw:          s,
 	}
 }
@@ -133,7 +153,8 @@ func postProcessBorrowActivated(card *gameast.CardAST) {
 			continue
 		}
 		switch st.Modification.ModKind {
-		case "parsed_tail", "conditional_static", "has_all_activated_abilities_of":
+		case "parsed_tail", "conditional_static", "has_all_activated_abilities_of",
+			"permanents_have_keyword", "anthem_by_counter_presence_plural":
 		default:
 			continue
 		}
@@ -142,6 +163,12 @@ func postProcessBorrowActivated(card *gameast.CardAST) {
 			if a, ok := st.Modification.Args[0].(string); ok && strings.Contains(a, " has all activated abilities of ") {
 				text = a
 			}
+		}
+		if !strings.Contains(text, "all activated abilities of") {
+			continue
+		}
+		if n := strings.ToLower(card.Name); n != "" {
+			text = strings.ReplaceAll(strings.ToLower(text), n, "~")
 		}
 		if b := borrowStatic(text); b != nil {
 			card.Abilities[i] = b

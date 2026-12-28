@@ -41,6 +41,17 @@ type borrowPart struct {
 	zone   string
 	filter gameast.Filter
 	except string
+	// recipients is nil when the source itself gains the abilities, else
+	// the group of permanents that do ("creatures you control with +1/+1
+	// counters on them have ...": Agatha's Soul Cauldron).
+	recipients *gameast.Filter
+}
+
+// groupSource is a permanent on the battlefield whose borrow part grants
+// abilities to a group.
+type groupSource struct {
+	src  *Permanent
+	part borrowPart
 }
 
 // borrowPartsMemo: *gameast.CardAST (a printed AST) -> []borrowPart.
@@ -74,7 +85,16 @@ func borrowParts(ast *gameast.CardAST) []borrowPart {
 		if len(st.Modification.Args) > 2 {
 			except, _ = st.Modification.Args[2].(string)
 		}
-		parts = append(parts, borrowPart{zone: zone, filter: f, except: except})
+		part := borrowPart{zone: zone, filter: f, except: except}
+		if len(st.Modification.Args) > 3 {
+			switch v := st.Modification.Args[3].(type) {
+			case gameast.Filter:
+				part.recipients = &v
+			case *gameast.Filter:
+				part.recipients = v
+			}
+		}
+		parts = append(parts, part)
 	}
 	borrowPartsMemo.Store(ast, parts)
 	return parts
@@ -98,27 +118,67 @@ func RefreshBorrowedActivated(gs *GameState, seatIdx int) {
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
 		return
 	}
+	groups := groupBorrowSources(gs)
 	for _, p := range gs.Seats[seatIdx].Battlefield {
-		refreshBorrowedActivated(gs, p)
+		refreshBorrowedWith(gs, p, groups)
 	}
 }
 
 func refreshBorrowedActivated(gs *GameState, p *Permanent) {
+	refreshBorrowedWith(gs, p, groupBorrowSources(gs))
+}
+
+// groupBorrowSources lists the battlefield's group borrow parts. One memo
+// lookup per permanent.
+func groupBorrowSources(gs *GameState) []groupSource {
+	var out []groupSource
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, q := range s.Battlefield {
+			if q == nil || q.PhasedOut {
+				continue
+			}
+			for _, part := range borrowParts(printedAST(q)) {
+				if part.recipients != nil && !gs.HasLostAllAbilities(q) {
+					out = append(out, groupSource{src: q, part: part})
+				}
+			}
+		}
+	}
+	return out
+}
+
+func refreshBorrowedWith(gs *GameState, p *Permanent, groups []groupSource) {
 	base := printedAST(p)
 	if base == nil {
 		return
 	}
 	parts := borrowParts(base)
-	if len(parts) == 0 {
+	hasSelf := false
+	for _, part := range parts {
+		if part.recipients == nil {
+			hasSelf = true
+		}
+	}
+	if !hasSelf && len(groups) == 0 {
 		if p.Card.AST != base {
 			p.Card.AST = base
 		}
 		return
 	}
 	var borrowed []gameast.Ability
-	if !p.PhasedOut && !gs.HasLostAllAbilities(p) {
+	if !p.PhasedOut && (hasSelf || len(groups) > 0) && !gs.HasLostAllAbilities(p) {
 		for _, part := range parts {
-			borrowed = appendBorrowedFrom(gs, p, part, borrowed)
+			if part.recipients == nil {
+				borrowed = appendBorrowedFrom(gs, p, part, borrowed)
+			}
+		}
+		for _, g := range groups {
+			if borrowRecipientMatches(gs, g.src, p, *g.part.recipients) {
+				borrowed = appendBorrowedFrom(gs, g.src, g.part, borrowed)
+			}
 		}
 	}
 	cur := p.Card.AST
@@ -283,4 +343,29 @@ func borrowedCopy(donor *gameast.CardAST, idx int, a *gameast.Activated) *gameas
 	}
 	v, _ := borrowedCopyMemo.LoadOrStore(a, cp)
 	return v.(*gameast.Activated)
+}
+
+// borrowRecipientMatches reports whether p is in the group src's static
+// grants to: a permanent of the given type (or subtype) src's controller
+// controls, optionally with a counter on it.
+func borrowRecipientMatches(gs *GameState, src, p *Permanent, f gameast.Filter) bool {
+	if f.YouControl && p.Controller != src.Controller {
+		return false
+	}
+	if f.Base != "" && f.Base != "permanent" && !gs.HasTypeOf(p, f.Base) {
+		return false
+	}
+	// A noncreature subtype (Food) may not be partitioned into the
+	// layered subtypes; the printed type list still names it.
+	for _, sub := range f.CreatureTypes {
+		if !gs.HasSubtypeOf(p, sub) && !cardHasSubtype(p.Card, sub) {
+			return false
+		}
+	}
+	for _, x := range f.Extra {
+		if k, ok := strings.CutPrefix(x, "counter:"); ok && p.Counters[k] <= 0 {
+			return false
+		}
+	}
+	return true
 }
