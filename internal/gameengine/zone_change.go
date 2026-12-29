@@ -706,6 +706,13 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 		// return has already drained LinkedExile; a STILL-populated
 		// LTBReturn slice means the return was lost. Perform it directly so
 		// the card goes back to its owner instead of being stranded.
+		// A source whose exile the AST path linked (exile_until_leaves.go:
+		// "until this leaves the battlefield", or Journey to Nowhere's
+		// linked return) gives the cards back now (CR 610.3, 610.3c).
+		if perm.LinkageKind == LTBReturn && len(perm.LinkedExile) > 0 &&
+			perm.Flags != nil && perm.Flags[flagLinkedExileReturnOnLeave] > 0 {
+			ReturnLinkedExile(gs, perm, "battlefield")
+		}
 		if perm.LinkageKind == LTBReturn && len(perm.LinkedExile) > 0 {
 			ReturnLinkedExilesOnSourceLeave(gs, perm)
 		}

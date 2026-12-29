@@ -2086,6 +2086,15 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 	// dropped the return clause and exiled the permanent forever.
 	isDelayedFlicker, delayedYourControl, delayedPlusOne := exileDelayedFlickerSpec(src)
 
+	// CR 610.3: an exile "until this leaves the battlefield", or one whose
+	// card is returned by the source's linked leaves ability, is held by
+	// the source (exile_until_leaves.go). If the source has already left
+	// before the exile happens, nothing is exiled (610.3a, 610.3b).
+	linked := exileLinksToSource(src, e)
+	if linked && e.Until == "leaves_battlefield" && !permanentOnBattlefield(gs, src) {
+		reportEffectOutcome(gs, false)
+		return
+	}
 	targets := PickTargetHarmful(gs, src, e.Target)
 	// r179 — success channel for the battlefield / player-targeted arms.
 	anyExiled := false
@@ -2133,8 +2142,12 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			// Route through ExilePermanent which runs §614 replacement
 			// effects, commander redirect, and fires LTB triggers. Its
 			// bool return is the r179 success signal.
+			exiledCard, exiledToken := t.Permanent.Card, t.Permanent.IsToken()
 			if exilePermanent(gs, t.Permanent, src, &instruction) {
 				anyExiled = true
+				if linked && !exiledToken && permanentOnBattlefield(gs, src) && cardInExileOf(gs, exiledCard) {
+					linkExiledToSource(gs, src, exiledCard)
+				}
 			}
 		case TargetKindSeat:
 			// Player-targeted exile (e.g. Bojuka Bog): exile all cards in

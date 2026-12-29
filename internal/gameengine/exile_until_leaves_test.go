@@ -1,0 +1,79 @@
+package gameengine
+
+import (
+	"math/rand"
+	"strings"
+	"testing"
+
+	"github.com/hexdek/hexdek/internal/astload"
+)
+
+// An exile "until this leaves the battlefield" (Cast Out) and an exile
+// returned by the source's linked leaves ability (Journey to Nowhere) hold
+// the card only while the source stays: when it leaves, the card returns
+// to the battlefield under its owner's control (CR 610.3, 610.3c, 607.2a). The AST
+// path exiled the card forever. Real rows, CastSpell, four seats; the
+// source leaves by destroy, bounce and exile.
+func TestExileUntilLeaves_CardReturnsWhenSourceLeaves(t *testing.T) {
+	corpus, err := astload.LoadReader(strings.NewReader(exileUntilLeavesRows))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, spell := range []string{"Cast Out", "Journey to Nowhere"} {
+		for _, leave := range []string{"destroy", "bounce", "exile"} {
+			ast, _ := corpus.Get(spell)
+			giantAST, _ := corpus.Get("Hill Giant")
+			gs := NewGameState(4, rand.New(rand.NewSource(29)), nil)
+			gs.Active, gs.Turn, gs.Phase, gs.Step = 0, 5, "main", "precombat_main"
+			giant := &Permanent{Card: &Card{Name: "Hill Giant", AST: giantAST, Owner: 2, Types: []string{"creature", "giant"}, BasePower: 3, BaseToughness: 3},
+				Controller: 2, Owner: 2, Timestamp: gs.NextTimestamp(), Counters: map[string]int{}, Flags: map[string]int{}}
+			gs.Seats[2].Battlefield = append(gs.Seats[2].Battlefield, giant)
+			giantCard := giant.Card
+			c := &Card{Name: spell, AST: ast, Owner: 0, Types: []string{"enchantment"}}
+			gs.Seats[0].Hand = append(gs.Seats[0].Hand, c)
+			AddMana(gs, gs.Seats[0], "W", 4, "probe")
+			if err := CastSpell(gs, 0, c, nil); err != nil {
+				t.Fatalf("%s: %v", spell, err)
+			}
+			DrainStack(gs)
+			var src *Permanent
+			for _, p := range gs.Seats[0].Battlefield {
+				if p.Card == c {
+					src = p
+				}
+			}
+			if src == nil {
+				t.Fatalf("%s did not enter", spell)
+			}
+			if !cardInExileOf(gs, giantCard) {
+				t.Fatalf("%s: the Hill Giant was not exiled", spell)
+			}
+			switch leave {
+			case "destroy":
+				DestroyPermanent(gs, src, nil)
+			case "bounce":
+				BouncePermanent(gs, src, nil, "hand")
+			case "exile":
+				ExilePermanent(gs, src, nil)
+			}
+			DrainStack(gs)
+			StateBasedActions(gs)
+			back := 0
+			for _, p := range gs.Seats[2].Battlefield {
+				if p.Card == giantCard {
+					back++
+					if p.Controller != 2 {
+						t.Errorf("%s (%s): the Hill Giant returned under seat %d, want its owner seat 2", spell, leave, p.Controller)
+					}
+				}
+			}
+			if back != 1 || cardInExileOf(gs, giantCard) {
+				t.Errorf("%s left the battlefield (%s): Hill Giant on seat 2's battlefield %d times, still in exile %v; want back once", spell, leave, back, cardInExileOf(gs, giantCard))
+			}
+		}
+	}
+}
+
+const exileUntilLeavesRows = `{"name": "Journey to Nowhere", "oracle_text": "When this enchantment enters, exile target creature.\nWhen this enchantment leaves the battlefield, return the exiled card to the battlefield under its owner's control.", "type_line": "Enchantment", "mana_cost": "{1}{W}", "cmc": 2.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Journey to Nowhere", "abilities": [{"__ast_type__": "Triggered", "trigger": {"__ast_type__": "Trigger", "event": "etb", "actor": null, "target_filter": null, "phase": null, "controller": null, "condition": null}, "effect": {"__ast_type__": "Exile", "kind": "exile", "target": {"__ast_type__": "Filter", "base": "creature", "quantifier": "one", "count": null, "targeted": true, "you_control": false, "opponent_controls": false, "nontoken": false, "creature_types": [], "color_filter": [], "color_exclude": [], "mana_value_op": null, "mana_value": null, "extra": []}, "until": null, "face_down": false}, "intervening_if": null, "timing_restriction": null, "raw": "when this enchantment enters, exile target creature"}, {"__ast_type__": "Triggered", "trigger": {"__ast_type__": "Trigger", "event": "type_leaves_battlefield", "actor": null, "target_filter": null, "phase": null, "controller": null, "condition": null}, "effect": {"__ast_type__": "Reanimate", "kind": "reanimate", "query": {"__ast_type__": "Filter", "base": "exiled_card", "quantifier": "one", "count": null, "targeted": false, "you_control": false, "opponent_controls": false, "nontoken": false, "creature_types": [], "color_filter": [], "color_exclude": [], "mana_value_op": null, "mana_value": null, "extra": []}, "from_zone": "exile", "destination": "battlefield", "controller": "owner", "with_modifications": []}, "intervening_if": null, "timing_restriction": null, "raw": "when this enchantment leaves the battlefield, return the exiled card to the battlefield under its owner's control"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+{"name": "Hill Giant", "oracle_text": "", "type_line": "Creature — Giant", "mana_cost": "{3}{R}", "cmc": 4.0, "colors": ["R"], "ast": {"__ast_type__": "CardAST", "name": "Hill Giant", "abilities": [], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+{"name": "Cast Out", "oracle_text": "Flash\nWhen this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.\nCycling {W} ({W}, Discard this card: Draw a card.)", "type_line": "Enchantment", "mana_cost": "{3}{W}", "cmc": 4.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Cast Out", "abilities": [{"__ast_type__": "Keyword", "name": "flash", "args": [], "raw": "flash"}, {"__ast_type__": "Triggered", "trigger": {"__ast_type__": "Trigger", "event": "etb", "actor": null, "target_filter": null, "phase": null, "controller": null, "condition": null}, "effect": {"__ast_type__": "Exile", "kind": "exile", "target": {"__ast_type__": "Filter", "base": "permanent", "quantifier": "one", "count": null, "targeted": true, "you_control": false, "opponent_controls": true, "nontoken": false, "creature_types": [], "color_filter": [], "color_exclude": [], "mana_value_op": null, "mana_value": null, "extra": ["non-land"]}, "until": null, "face_down": false}, "intervening_if": null, "timing_restriction": null, "raw": "when this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield"}, {"__ast_type__": "Keyword", "name": "cycling", "args": ["{w}"], "raw": "cycling {w}"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}`
