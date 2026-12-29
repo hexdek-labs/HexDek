@@ -95,7 +95,7 @@ func ApplyControlChange(gs *GameState, p *Permanent, newController int) bool {
 	// the pairing link is keyed on.
 	UnpairOnLeave(gs, p)
 	p.Controller = newController
-	p.Timestamp = gs.NextTimestamp()
+	renewTimestamp(gs, p)
 	// CR §302.6 — the new controller has NOT had this permanent since
 	// their most recent turn began. Stamped unconditionally rather than
 	// only for creatures: every reader of the field gates on IsCreature

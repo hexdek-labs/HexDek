@@ -173,7 +173,7 @@ func TransformPermanent(gs *GameState, p *Permanent, reason string) bool {
 	}
 	p.Transformed = !p.Transformed
 	// §712.8 — new timestamp.
-	p.Timestamp = gs.NextTimestamp()
+	renewTimestamp(gs, p)
 	// The face's static abilities turn over with it: the old face's
 	// layer effects go away and the new face's register (tape r7 g603:
 	// Howlpack Alpha's Wolf/Werewolf anthem never applied after Mayor of
@@ -233,7 +233,7 @@ func TurnFaceUp(gs *GameState, p *Permanent, reason string) bool {
 	}
 	p.Card.FaceDown = false
 	// §712.8 equivalent — new timestamp on face change.
-	p.Timestamp = gs.NextTimestamp()
+	renewTimestamp(gs, p)
 	gs.InvalidateCharacteristicsCache()
 	gs.LogEvent(Event{
 		Kind:   "turn_face_up",

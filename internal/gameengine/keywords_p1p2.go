@@ -389,7 +389,7 @@ func ApplyDisturbETB(gs *GameState, perm *Permanent) {
 		if perm.BackFaceName != "" {
 			perm.Card.Name = perm.BackFaceName
 		}
-		perm.Timestamp = gs.NextTimestamp()
+		renewTimestamp(gs, perm)
 	}
 
 	// Mark as disturbed.

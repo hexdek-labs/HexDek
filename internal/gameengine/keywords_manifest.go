@@ -280,7 +280,7 @@ func ManifestedFaceUp(gs *GameState, perm *Permanent, cost int) error {
 	RegisterReplacementsForPermanent(gs, perm)
 
 	// §613 cache invalidation + new timestamp on the face change.
-	perm.Timestamp = gs.NextTimestamp()
+	renewTimestamp(gs, perm)
 	gs.InvalidateCharacteristicsCache()
 
 	gs.LogEvent(Event{

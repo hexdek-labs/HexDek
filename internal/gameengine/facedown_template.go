@@ -179,7 +179,7 @@ func TurnPermanentFaceDown(gs *GameState, perm *Permanent, templateKey string) b
 	makeFaceDown(gs, perm, templateKey, faceDownOpts{Markers: []string{"face_down"}})
 	// §712.8-equivalent — a new timestamp on the face change so layer
 	// ordering reflects the moment it turned face down.
-	perm.Timestamp = gs.NextTimestamp()
+	renewTimestamp(gs, perm)
 	gs.InvalidateCharacteristicsCache()
 	gs.LogEvent(Event{
 		Kind:   "turn_face_down",
