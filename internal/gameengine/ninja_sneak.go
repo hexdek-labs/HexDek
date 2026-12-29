@@ -298,11 +298,13 @@ func cardHasNinjutsuOrCommanderNinjutsu(c *Card, fromCommandZone bool) bool {
 	if c.AST != nil {
 		for _, ab := range c.AST.Abilities {
 			if kw, ok := ab.(*gameast.Keyword); ok {
-				name := strings.ToLower(strings.TrimSpace(kw.Name))
+				name := ninjutsuKeywordName(kw.Name)
 				if name == "ninjutsu" {
 					return true
 				}
-				if fromCommandZone && name == "commander_ninjutsu" {
+				// CR §702.49d: commander ninjutsu works from the hand and
+				// from the command zone.
+				if name == "commander_ninjutsu" {
 					return true
 				}
 			}
@@ -332,9 +334,15 @@ func ninjutsuCostFor(c *Card) int {
 	if c.AST != nil {
 		for _, ab := range c.AST.Abilities {
 			if kw, ok := ab.(*gameast.Keyword); ok {
-				name := strings.ToLower(strings.TrimSpace(kw.Name))
+				name := ninjutsuKeywordName(kw.Name)
 				if name == "ninjutsu" || name == "commander_ninjutsu" {
 					if len(kw.Args) > 0 {
+						// "{u}{b}": the printed cost.
+						if cost, ok := kw.Args[0].(string); ok && strings.HasPrefix(cost, "{") {
+							if n := cmcFromManaCostString(cost); n > 0 {
+								return n
+							}
+						}
 						if cost, ok := kw.Args[0].(float64); ok && cost > 0 {
 							return int(cost)
 						}
@@ -603,3 +611,9 @@ func removeCardFromSlice(slice []*Card, c *Card) []*Card {
 
 // AltCostKindSneak is the alternative cost kind for the sneak keyword.
 const AltCostKindSneak = "sneak"
+
+// ninjutsuKeywordName folds "commander ninjutsu" (the grammar's spelling)
+// and "commander_ninjutsu" (the per_card.py stubs') onto one name.
+func ninjutsuKeywordName(name string) string {
+	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), " ", "_")
+}
