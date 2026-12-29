@@ -116,7 +116,9 @@ func moveCardWithEntries(gs *GameState, card *Card, ownerSeat int, fromZone, toZ
 	if fromZone == "exile" {
 		UnlinkExiledCard(gs, card)
 	}
+	card.leavingGraveyard = fromZone == "graveyard"
 	dest := fireZoneChange(gs, nil, card, ownerSeat, fromZone, toZone, entries)
+	card.leavingGraveyard = false
 	if dest == "" {
 		// A §614 replacement cancelled the zone change entirely.
 		return MoveResult{}
@@ -137,6 +139,9 @@ func finishMoveCard(gs *GameState, card *Card, ownerSeat int, fromZone, dest, re
 	}
 	if fromZone == "library" && dest == "hand" && reason == "draw" {
 		card.drawnIntoHandTurn = gs.Turn + 1
+	}
+	if dest == "graveyard" && fromZone != "battlefield" {
+		card.graveyardNotFromPlayTurn = gs.Turn + 1
 	}
 	if groupedMill || reason == "mill" {
 		if fromZone == "library" && dest == "graveyard" {

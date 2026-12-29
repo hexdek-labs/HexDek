@@ -1769,6 +1769,11 @@ type Card struct {
 	drawnIntoHandTurn       int
 	milledIntoGraveyardTurn int
 	milledGraveyardStamp    int
+	// graveyardNotFromPlayTurn is Turn+1 when the card last reached a
+	// graveyard from anywhere but the battlefield (Banon).
+	graveyardNotFromPlayTurn int
+	// leavingGraveyard is set while MoveCard moves the card out of one.
+	leavingGraveyard bool
 	graveyardTargetVersion  uint64
 	AST                     *gameast.CardAST
 	Name                    string // cached for tokens / copies that may diverge from AST.Name
@@ -3456,6 +3461,9 @@ func (gs *GameState) moveToZoneWithEntries(seat int, c *Card, zone string, entri
 			Timestamp:     gs.NextTimestamp(),
 			Counters:      map[string]int{},
 			Flags:         map[string]int{},
+		}
+		if c.leavingGraveyard {
+			perm.Flags["entered_from_graveyard"] = 1
 		}
 		s.Battlefield = append(s.Battlefield, perm)
 		if entries != nil {

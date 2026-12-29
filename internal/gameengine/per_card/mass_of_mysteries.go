@@ -12,9 +12,7 @@ import (
 //	At the beginning of combat on your turn, another target Elemental
 //	you control gains myriad until end of turn.
 //
-// Implementation: myriad-token mechanic with attacking-targets is
-// non-trivial. We log target selection but emitPartial for the actual
-// myriad copies.
+// The copies themselves come from the engine's myriad keyword.
 func registerMassOfMysteries(r *Registry) {
 	r.OnTrigger("Mass of Mysteries", "combat_begin", massOfMysteriesCombatBegin)
 }
@@ -28,36 +26,18 @@ func massOfMysteriesCombatBegin(gs *gameengine.GameState, perm *gameengine.Perma
 	if activeSeat != perm.Controller {
 		return
 	}
-	seat := gs.Seats[perm.Controller]
-	if seat == nil {
-		return
-	}
-	var target *gameengine.Permanent
-	bestPower := -1
-	for _, p := range seat.Battlefield {
-		if p == nil || p == perm || !p.IsCreature() || p.Card == nil {
-			continue
-		}
-		if !cardHasType(p.Card, "elemental") {
-			continue
-		}
-		if p.Card.BasePower > bestPower {
-			bestPower = p.Card.BasePower
-			target = p
-		}
-	}
+	// The best attacker: a legendary one's copies would die to the legend rule.
+	target := bestCreatureOf(gs, perm.Controller, []int{perm.Controller}, func(p *gameengine.Permanent) bool {
+		return p != perm && hasCreatureType(gs, p, "elemental") && !p.IsLegendary() && !p.Tapped &&
+			(!p.SummoningSick || gs.HasKeywordOf(p, "haste"))
+	})
 	if target == nil {
 		emitFail(gs, slug, perm.Card.DisplayName(), "no_elemental_target", nil)
 		return
 	}
-	if target.Flags == nil {
-		target.Flags = map[string]int{}
-	}
-	gameengine.SetKeywordFlags(gs, target, "myriad_until_eot")
+	grantKeywordUntilEOT(gs, target, "myriad")
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":   perm.Controller,
 		"target": target.Card.DisplayName(),
 	})
-	emitPartial(gs, slug, perm.Card.DisplayName(),
-		"myriad_attack_token_copies_unimplemented")
 }

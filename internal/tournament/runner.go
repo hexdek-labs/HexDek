@@ -408,6 +408,9 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 	if !auditEnabled && !captureEvidence {
 		gs.EventPolicy = gameengine.EventLogNone
 	}
+	if WatchGame != nil {
+		gs.EventPolicy = gameengine.EventLogFull
+	}
 
 	// Rotate deck assignment: seat i gets decks[(i+rot) % nSeats].
 	rot := out.Rot
@@ -451,6 +454,8 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 		hatIdx := (i + rot) % nSeats
 		gs.Seats[i].Hat = hats[hatIdx]()
 	}
+
+	hat.InstallCombatPlans(gs)
 
 	// Opening hands + London mulligan.
 	for i := 0; i < nSeats; i++ {
@@ -497,6 +502,7 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 	}
 	gs.Flags["round"] = round
 	ended := false
+	turnsTaken, extraTurn := make([]int, nSeats), false
 	for turn := 1; turn <= maxTurns && !ended; turn++ {
 		gs.Turn = turn
 		gs.Flags["round"] = round
@@ -517,6 +523,15 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 			atomic.StoreInt64(&prog.boardMax, bm)
 		}
 		activeBeforeTurn := gs.Active
+		// "round" above moves on twice per lap of the table when seat 0
+		// didn't start; the table rules need the real one.
+		if !extraTurn {
+			turnsTaken[gs.Active]++
+			gs.Flags["table_round"] = max(gs.Flags["table_round"], turnsTaken[gs.Active])
+		}
+		if WatchGame != nil {
+			logPodTurn(gs)
+		}
 		takeTurnImpl(gs, nil)
 		gameengine.StateBasedActions(gs)
 		if captureEvidence {
@@ -534,6 +549,7 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 		// turn. The driver keeps owning gs.Turn (incremented next iteration,
 		// so an extra turn gets the next monotonic turn number) and round.
 		sameSeatExtra := gameengine.AdvanceActiveSeat(gs)
+		extraTurn = sameSeatExtra
 		// Round increments when we wrap past the starting seat — but NOT for
 		// an extra turn, which is the same player taking another turn.
 		if !sameSeatExtra && (gs.Active <= prev || gs.Active == startingSeat) {
@@ -569,6 +585,9 @@ func runOneGame(gameIdx int, decks []*deckparser.TournamentDeck, hats []HatFacto
 	}
 	if endReason != "" {
 		out.EndReason = endReason
+	}
+	if WatchGame != nil {
+		WatchGame(gameIdx, gs, winner)
 	}
 	// Fill the remaining elimination slots (winner + any turn-cap
 	// losers marked Lost after the final Mark), in seat order.

@@ -54,6 +54,7 @@ var attachmentGrantableKeywords = map[string]bool{
 	"hexproof": true, "shroud": true, "indestructible": true, "fear": true,
 	"intimidate": true, "skulk": true, "horsemanship": true, "infect": true,
 	"toxic": true, "flash": true,
+	"nonbasic landwalk": true, // LandwalkType (Trailblazer's Boots)
 	// Prowess is honored by the cast observer (cast_counts.go,
 	// keywordActive); Wizard's Staff's "Equipped creature has prowess"
 	// was dropped here (tape r7 g602).

@@ -162,7 +162,7 @@ func blasphemousActResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 		// Snapshot creatures to avoid mutation during iteration.
 		creatures := make([]*gameengine.Permanent, 0)
 		for _, p := range s.Battlefield {
-			if p != nil && gs.IsCreatureOf(p) {
+			if p != nil && !p.PhasedOut && gs.IsCreatureOf(p) {
 				creatures = append(creatures, p)
 			}
 		}

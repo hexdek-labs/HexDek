@@ -4,84 +4,27 @@ import (
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
-// registerSarumanTheWhiteHand wires Saruman the White Hand.
+// registerSarumanTheWhiteHand wires Saruman, the White Hand:
 //
-// Oracle text (Scryfall, verified 2026-05-01):
+//	Whenever you cast a noncreature spell, amass Orcs X, where X is that
+//	spell's mana value.
+//	Goblins and Orcs you control have ward {2}.
 //
-//	Ward {2}
-//	Whenever you cast an instant or sorcery spell from your graveyard,
-//	create two 1/1 white Human Soldier creature tokens.
-//	At the beginning of your upkeep, surveil 2.
+// The ward uses the engine's ward for a group of permanents.
 //
-// Implementation:
-//   - OnETB: stamp ward {2} into perm.Flags so the ward-on-target machinery
-//     finds it (tests/tokens without an AST keyword still need this flag).
-//   - "instant_or_sorcery_cast": gate on caster_seat == controller and
-//     ctx["cast_zone"] == graveyard, then mint two white Human Soldier
-//     tokens via the standard token pipeline (so Anointed Procession et al.
-//     can chain off token_created).
-//   - "upkeep_controller": surveil 2 on the active player's upkeep when
-//     it's Saruman's controller.
+// Not shared: 9 cards amass X, each counting something else.
 func registerSarumanTheWhiteHand(r *Registry) {
-	r.OnETB("Saruman the White Hand", sarumanWhiteHandETB)
-	r.OnTrigger("Saruman the White Hand", "instant_or_sorcery_cast", sarumanWhiteHandGraveCast)
-	r.OnTrigger("Saruman the White Hand", "upkeep_controller", sarumanWhiteHandUpkeep)
-}
-
-func sarumanWhiteHandETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if gs == nil || perm == nil {
-		return
-	}
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	gameengine.SetKeywordFlags(gs, perm, "ward")
-	perm.Flags["ward_cost"] = 2
-}
-
-func sarumanWhiteHandGraveCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "saruman_white_hand_graveyard_cast"
-	if gs == nil || perm == nil || ctx == nil {
-		return
-	}
-	casterSeat, _ := ctx["caster_seat"].(int)
-	if casterSeat != perm.Controller {
-		return
-	}
-	zone, _ := ctx["cast_zone"].(string)
-	if zone != gameengine.ZoneGraveyard {
-		return
-	}
-
-	for i := 0; i < 2; i++ {
-		gameengine.CreateCreatureToken(gs, perm.Controller, "Human Soldier",
-			[]string{"creature", "human", "soldier", "pip:W"}, 1, 1)
-	}
-
-	spellName := ""
-	if c, ok := ctx["card"].(*gameengine.Card); ok && c != nil {
-		spellName = c.DisplayName()
-	}
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":       perm.Controller,
-		"spell_name": spellName,
-		"tokens":     2,
-		"token_type": "Human Soldier",
+	r.OnTriggerIf("Saruman, the White Hand", "noncreature_spell_cast", func(gs *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
+		c, _ := ctx["card"].(*gameengine.Card)
+		if n := cardCMC(c); n > 0 {
+			gameengine.Amass(gs, p.Controller, n, "orc")
+		}
+	}, func(_ *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) bool {
+		return ctx["caster_seat"] == p.Controller
 	})
-}
-
-func sarumanWhiteHandUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "saruman_white_hand_upkeep_surveil"
-	if gs == nil || perm == nil || ctx == nil {
-		return
-	}
-	activeSeat, _ := ctx["active_seat"].(int)
-	if activeSeat != perm.Controller {
-		return
-	}
-	gameengine.Surveil(gs, perm.Controller, 2)
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":    perm.Controller,
-		"surveil": 2,
+	r.OnETB("Saruman, the White Hand", func(gs *gameengine.GameState, p *gameengine.Permanent) {
+		gameengine.AddSeatWardCost(gs, p, gameengine.WardCost{Type: gameengine.WardCostMana, Amount: 2}, func(q *gameengine.Permanent) bool {
+			return q != nil && q.Controller == p.Controller && (hasCreatureType(gs, q, "goblin") || hasCreatureType(gs, q, "orc"))
+		})
 	})
 }

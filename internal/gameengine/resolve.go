@@ -149,7 +149,9 @@ func ResolveEffect(gs *GameState, src *Permanent, effect gameast.Effect) {
 		// damage" to a specific source/target.
 		amt, _ := evalNumber(gs, src, &e.Amount)
 		isAll := (e.Amount.IsStr && e.Amount.Str == "all") || e.Duration == "until_end_of_turn"
-		if amt == 0 && isAll {
+		if amt == 0 && isAll && shieldControllerFromText(gs, src) {
+			// "... that would be dealt to you": only that player is protected.
+		} else if amt == 0 && isAll {
 			// Global fog: prevent ALL combat damage this turn. ~40 cards
 			// (Fog, Moment's Peace, Clinging Mists, etc.)
 			if gs.Flags == nil {
@@ -349,6 +351,12 @@ func resolveChoice(gs *GameState, src *Permanent, e *gameast.Choice) {
 	}
 	if pick > len(e.Options) {
 		pick = len(e.Options)
+	}
+	if e.OrMore {
+		for _, i := range chooseChoiceIndices(gs, controllerSeat(src), src, e) {
+			ResolveEffect(gs, src, e.Options[i])
+		}
+		return
 	}
 
 	// Delegate mode selection to Hat if available (§601.2c).
@@ -1386,7 +1394,7 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 		firePlayerDealtDamageTriggers(gs, src, t.Seat, modified, false)
 		fireNoncombatDealerTriggers(gs, src, modified, "player", t.Seat, nil)
 	case TargetKindPermanent:
-		if t.Permanent == nil {
+		if t.Permanent == nil || t.Permanent.PhasedOut {
 			return
 		}
 		modified, cancelled := FireDamageEvent(gs, src, t.Permanent.Controller, t.Permanent, amount)
@@ -4567,9 +4575,15 @@ func reanimateFromZone(gs *GameState, src *Permanent, fromSeat, seat int, c *Car
 		Counters:      map[string]int{},
 		Flags:         map[string]int{},
 	}
+	if zone == "graveyard" {
+		p.Flags["entered_from_graveyard"] = 1
+	}
 	gs.Seats[seat].Battlefield = append(gs.Seats[seat].Battlefield, p)
 	RegisterReplacementsForPermanent(gs, p)
 	FirePermanentETBTriggers(gs, p)
+	if zone == "graveyard" {
+		noteLeftGraveyard(gs, fromSeat, c, "battlefield", "reanimate")
+	}
 	chainRecordPerms(gs, []*Permanent{p}) // #1290: "that creature deals damage equal to its power"
 	gs.LogEvent(Event{
 		Kind:   "reanimate",

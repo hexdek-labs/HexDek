@@ -1,122 +1,34 @@
 package per_card
 
 import (
-	"strconv"
-
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
-// registerTeval wires Teval, the Balanced Scale.
+// registerTeval wires Teval, the Balanced Scale:
 //
-// Oracle text:
+//	Flying
+//	Whenever Teval attacks, mill three cards. Then you may return a land card
+//	from your graveyard to the battlefield tapped.
+//	Whenever one or more cards leave your graveyard, create a 2/2 black
+//	Zombie Druid creature token.
 //
-//	At the beginning of combat on your turn, if an opponent controls the
-//	most creatures, create a 3/3 green Beast creature token. If you
-//	control the most creatures, creatures you control get +1/+1 until
-//	end of turn.
+// The Zombie Druid comes from the engine (leave_graveyard_triggers.go). This
+// file used to describe and play another card.
 //
-// Implementation:
-//   - "combat_begin": gate on active_seat == controller. Count creatures
-//     per seat.
-//   - Token branch: fires when the highest opponent creature count
-//     strictly exceeds the controller's count.
-//   - Anthem branch: fires when the controller's count strictly exceeds
-//     every opponent's. Ties produce no effect (matches the strict
-//     "the most" reading).
-//   - De-dupe per turn so any extra-combat phase doesn't double-fire.
+// Not shared: the only card with this mill and return in one sentence.
 func registerTeval(r *Registry) {
-	r.OnTrigger("Teval, the Balanced Scale", "combat_begin", tevalCombatBegin)
-}
-
-func tevalCombatBegin(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "teval_combat_begin"
-	if gs == nil || perm == nil || ctx == nil {
-		return
-	}
-	activeSeat, _ := ctx["active_seat"].(int)
-	if activeSeat != perm.Controller {
-		return
-	}
-	if perm.Flags == nil {
-		perm.Flags = map[string]int{}
-	}
-	dedupe := "teval_combat_t" + strconv.Itoa(gs.Turn)
-	if perm.Flags[dedupe] > 0 {
-		return
-	}
-	perm.Flags[dedupe] = 1
-
-	youCount := tevalCreatureCount(gs, perm.Controller)
-	oppMax := -1
-	for _, oppIdx := range gs.Opponents(perm.Controller) {
-		c := tevalCreatureCount(gs, oppIdx)
-		if c > oppMax {
-			oppMax = c
-		}
-	}
-
-	switch {
-	case oppMax > youCount:
-		gameengine.CreateCreatureToken(gs, perm.Controller, "Beast Token",
-			[]string{"creature", "beast", "pip:G"}, 3, 3)
-		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-			"seat":      perm.Controller,
-			"branch":    "opponent_most",
-			"you_count": youCount,
-			"opp_max":   oppMax,
-			"token":     "3/3 Beast",
-		})
-	case youCount > oppMax:
-		ts := gs.NextTimestamp()
-		buffed := 0
-		seat := gs.Seats[perm.Controller]
-		if seat != nil {
-			for _, p := range seat.Battlefield {
-				if p == nil || !p.IsCreature() {
-					continue
-				}
-				p.Modifications = append(p.Modifications, gameengine.Modification{
-					Power:     1,
-					Toughness: 1,
-					Duration:  "until_end_of_turn",
-					Timestamp: ts,
-				})
-				buffed++
+	r.OnTriggerIf("Teval, the Balanced Scale", "creature_attacks", func(gs *gameengine.GameState, p *gameengine.Permanent, _ map[string]interface{}) {
+		gameengine.MillBatch(gs, []int{p.Controller}, 3, p)
+		var land *gameengine.Card
+		for _, c := range gs.Seats[p.Controller].Graveyard {
+			if cardHasType(c, "land") && (land == nil || cardIsBasic(land) && !cardIsBasic(c)) {
+				land = c
 			}
 		}
-		if buffed > 0 {
-			gs.InvalidateCharacteristicsCache()
+		if land != nil {
+			gameengine.MoveCard(gs, land, p.Controller, "graveyard", "battlefield_tapped", "teval")
 		}
-		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-			"seat":      perm.Controller,
-			"branch":    "you_most",
-			"you_count": youCount,
-			"opp_max":   oppMax,
-			"buffed":    buffed,
-		})
-	default:
-		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-			"seat":      perm.Controller,
-			"branch":    "tie_no_effect",
-			"you_count": youCount,
-			"opp_max":   oppMax,
-		})
-	}
-}
-
-func tevalCreatureCount(gs *gameengine.GameState, seatIdx int) int {
-	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
-		return 0
-	}
-	seat := gs.Seats[seatIdx]
-	if seat == nil {
-		return 0
-	}
-	n := 0
-	for _, p := range seat.Battlefield {
-		if p != nil && p.IsCreature() {
-			n++
-		}
-	}
-	return n
+	}, func(_ *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) bool {
+		return ctx["attacker_perm"] == p
+	})
 }

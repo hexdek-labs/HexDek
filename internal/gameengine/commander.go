@@ -621,6 +621,8 @@ func CastCommanderFromCommandZone(gs *GameState, seatIdx int, commanderName stri
 	// firing first let the trigger batch resolve while it sat in no zone.
 	fireCastTriggersFromZone(gs, seatIdx, cmdr, ZoneCommandZone)
 	FireCastTriggerObservers(gs, cmdr, seatIdx, false)
+	// The commander's own "when you cast this spell" (CR 603.2), as CastSpell does.
+	InvokeCastHook(gs, item)
 	return nil
 }
 

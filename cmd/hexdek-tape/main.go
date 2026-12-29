@@ -41,7 +41,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: hexdek-tape run --decks a,b,c,d [--seed N] [--out file]\n       hexdek-tape view <tape> [--turn N | --frame N] [--context K]\n       hexdek-tape repl <tape> [--turn N | --frame N]")
+	fmt.Fprintln(os.Stderr, "usage: hexdek-tape run --decks a,b,c,d [--seed N] [--out file] [--table-rules] [--deck-plans]\n       hexdek-tape view <tape> [--turn N | --frame N] [--context K]\n       hexdek-tape repl <tape> [--turn N | --frame N]")
 	os.Exit(2)
 }
 
@@ -56,6 +56,8 @@ func cmdRun(args []string) {
 	budget := fs.Int("hat-budget", 50, "yggdrasil budget (tournament default 50)")
 	noise := fs.Float64("hat-noise", 0.2, "yggdrasil targeting noise (tournament default 0.2)")
 	allEvents := fs.Bool("all-events", false, "also record engine bookkeeping events (priority passes, empty trigger checks, ...)")
+	tableRules := fs.Bool("table-rules", false, "play by the pod's table rules (no early knockouts, spread attacks, ...)")
+	deckPlans := fs.Bool("deck-plans", false, "use the hand-written plan of decks that have one")
 	fs.Parse(args)
 	paths := splitList(*decks)
 	if len(paths) < 2 {
@@ -83,7 +85,8 @@ func cmdRun(args []string) {
 		parsed = append(parsed, d)
 	}
 	tape, err := RecordGame(GameConfig{Decks: parsed, Paths: paths, Seed: *seed,
-		MaxTurns: *maxTurns, HatBudget: *budget, HatNoise: *noise, AllEvents: *allEvents})
+		MaxTurns: *maxTurns, HatBudget: *budget, HatNoise: *noise, AllEvents: *allEvents,
+		TableRules: *tableRules, DeckPlans: *deckPlans})
 	if err != nil {
 		log.Fatal(err)
 	}

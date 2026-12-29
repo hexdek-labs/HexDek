@@ -3237,6 +3237,11 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// "As long as <condition>, this creature gets +X/+Y [and has ...]"
 	// (conditional_static_self_buff.go).
 	registerConditionalStaticSelfBuffs(gs, p)
+	// "gets +N/+N for each ..." (for_each_self_buff.go).
+	registerForEachSelfBuffs(gs, p)
+	// "Equipped creature gets +N/+N and loses flying", "has base power
+	// and toughness N/N" (equipment_text_tails.go).
+	registerEquipmentTextTails(gs, p)
 }
 
 // -----------------------------------------------------------------------------

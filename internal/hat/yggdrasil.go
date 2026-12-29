@@ -27,6 +27,10 @@ var _ gameengine.Hat = (*YggdrasilHat)(nil)
 type YggdrasilHat struct {
 	mothmanLibraryReturns sylvanLibraryReturns
 
+	Table      *TableRules // house rules at the table; nil = default AI
+	Plan       DeckPlan    // how this deck is piloted; nil = default AI
+	attackPlan map[*gameengine.Permanent]int
+
 	Evaluator  *GameStateEvaluator
 	NeuralEval *NeuralEvaluator // optional neural position evaluator (Level 5)
 	MicroNet   *MicroNet        // optional per-deck micro neural net (Level 6)
@@ -4424,6 +4428,10 @@ func (h *YggdrasilHat) ChooseMulligan(gs *gameengine.GameState, seatIdx int, han
 		}
 	}
 
+	if h.Table != nil {
+		return landCount < h.Table.KeepLands
+	}
+
 	// Deterministic floor. Going below four cards loses more than any
 	// hand shape gains, so keep any four; at five, only a hand with no
 	// land at all is worth trading for four.
@@ -5015,6 +5023,13 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 
 	h.recordParentTier(h.classifyDecision(gs), gs.Turn)
 	h.explorationFactor(gs, seatIdx)
+
+	if h.Plan != nil {
+		castable = h.planCastable(gs, seatIdx, castable)
+		if c := h.Plan.FirstCard(gs, seatIdx, castable); c != nil {
+			return c
+		}
+	}
 
 	var fallout *gameengine.Card
 	pool := make([]*gameengine.Card, 0, len(castable))
@@ -5620,6 +5635,13 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 	}
 	h.recordParentTier(h.classifyDecision(gs), gs.Turn)
 
+	if h.Plan != nil {
+		options = slices.DeleteFunc(slices.Clone(options), func(a gameengine.Activation) bool { return h.Plan.HoldAbility(gs, seatIdx, a) })
+		if len(options) == 0 {
+			return nil
+		}
+	}
+
 	if option := mothmanComboActivation(gs, seatIdx, options); option != nil {
 		return option
 	}
@@ -6051,6 +6073,17 @@ func lethalAttackTarget(gs *gameengine.GameState, seatIdx int, legal []*gameengi
 // -- Interface: ChooseAttackers --
 
 func (h *YggdrasilHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, legal []*gameengine.Permanent) []*gameengine.Permanent {
+	attackers := h.chooseAttackers(gs, seatIdx, legal)
+	if h.Plan != nil {
+		attackers = h.planAttackers(gs, seatIdx, legal, attackers)
+	}
+	if h.Table != nil {
+		attackers = h.tableTargets(gs, seatIdx, attackers)
+	}
+	return attackers
+}
+
+func (h *YggdrasilHat) chooseAttackers(gs *gameengine.GameState, seatIdx int, legal []*gameengine.Permanent) []*gameengine.Permanent {
 	h.explorationFactor(gs, seatIdx)
 
 	if len(legal) == 0 {
@@ -6252,6 +6285,9 @@ func (h *YggdrasilHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, le
 	// old over-optimistic "all evasive power connects" / over-pessimistic
 	// "subtract every blocker's toughness" approximations (r61 item #6).
 	lethalTarget := lethalAttackTarget(gs, seatIdx, legal)
+	if lethalTarget >= 0 && !h.mayKnockOut(gs, seatIdx) && !winsNow(gs, seatIdx, legal) {
+		lethalTarget = -1
+	}
 	if lethalTarget >= 0 {
 		h.logf("%s LETHAL DETECTED on seat %d — sending everything",
 			roundTag(gs, seatIdx), lethalTarget)
@@ -6623,7 +6659,10 @@ func (h *YggdrasilHat) ChooseAttackTarget(gs *gameengine.GameState, seatIdx int,
 	if len(legalDefenders) == 1 {
 		return legalDefenders[0]
 	}
-	return h.bestTarget(gs, seatIdx, attacker, legalDefenders)
+	if h.Table != nil {
+		return h.tableTarget(gs, seatIdx, attacker, legalDefenders)
+	}
+	return h.bestTarget(gs, seatIdx, attacker, h.planDefenders(gs, seatIdx, attacker, legalDefenders))
 }
 
 // simulateBlockerTrade resolves a single attacker-vs-blocker trade
@@ -6703,6 +6742,9 @@ func (h *YggdrasilHat) AssignBlockers(gs *gameengine.GameState, seatIdx int, att
 	}
 	if seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return out
+	}
+	if h.Plan != nil {
+		attackers = slices.DeleteFunc(slices.Clone(attackers), func(a *gameengine.Permanent) bool { return h.Plan.Unblocked(gs, a) })
 	}
 	seat := gs.Seats[seatIdx]
 
@@ -7365,6 +7407,14 @@ func (h *YggdrasilHat) AssignBlockers(gs *gameengine.GameState, seatIdx int, att
 // -- Interface: ChooseResponse --
 
 func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top *gameengine.StackItem) *gameengine.StackItem {
+	resp := h.chooseResponse(gs, seatIdx, top)
+	if resp != nil && resp.Card != nil && h.Plan != nil && h.Plan.HoldCard(gs, seatIdx, resp.Card) {
+		return nil // the plan casts it itself, in CombatStep
+	}
+	return resp
+}
+
+func (h *YggdrasilHat) chooseResponse(gs *gameengine.GameState, seatIdx int, top *gameengine.StackItem) *gameengine.StackItem {
 	if top == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return nil
 	}
@@ -7444,6 +7494,9 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 	// engine wouldn't poll for a response at all.
 	if defResp := h.maybeCastDefensiveAnswer(gs, seatIdx); defResp != nil {
 		return defResp
+	}
+	if save := saveBoardResponse(gs, seatIdx, top); save != nil {
+		return save
 	}
 
 	// Fast-path: scan for an affordable counterspell BEFORE running the
@@ -9877,6 +9930,11 @@ func (h *YggdrasilHat) ChooseDiscard(gs *gameengine.GameState, seatIdx int, hand
 		// cards from that same hand while iterating the result.
 		return slices.Clone(hand)
 	}
+	if h.Plan != nil {
+		if rest := h.planCastable(gs, seatIdx, hand); len(rest) < len(hand) && len(rest) >= n {
+			return h.ChooseDiscard(gs, seatIdx, rest, n)
+		}
+	}
 	type ranked struct {
 		card  *gameengine.Card
 		value float64
@@ -10166,6 +10224,9 @@ func (h *YggdrasilHat) ChooseOptionalCost(gs *gameengine.GameState, seatIdx int,
 		}
 		return 0
 	case "prototype", "evoke":
+		if kind == "evoke" && evokeSacrificePays(gs, seatIdx, card, cost) {
+			return max
+		}
 		// CR §718 — prototype trades a smaller body for a cheaper cost. Prefer
 		// the full printed version when affordable (bigger is better); take the
 		// prototype only when mana-constrained (can't afford full, can afford
@@ -10295,8 +10356,11 @@ func (h *YggdrasilHat) ChooseBottomCards(gs *gameengine.GameState, seatIdx int, 
 	// keeping at least 2 lands materially changes the keep value;
 	// when the original hand already has <2 lands the floor is moot
 	// (we don't have the supply to honor it).
-	if landsInHand >= 2 {
-		const landFloor = 2
+	landFloor := 2
+	if h.Table != nil {
+		landFloor = h.Table.KeepLands
+	}
+	if landsInHand >= landFloor {
 		// Iteratively pull lands out of the bottom slice until either
 		// (a) bottoming the chosen `count` leaves landFloor lands in
 		// hand, or (b) there's no more non-land in the keep pile to

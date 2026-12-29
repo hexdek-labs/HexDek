@@ -141,7 +141,8 @@ func terraHeraldOfHopeCombatDamage(gs *gameengine.GameState, perm *gameengine.Pe
 		return
 	}
 
-	if seat.ManaPool < terraHeraldOfHopePaymentCost {
+	// Combat empties the pool, so the cost has to come from untapped sources.
+	if !gameengine.FundAndPayManaCost(gs, seat, "{2}", "terra_herald_of_hope", perm.Card.DisplayName()) {
 		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 			"seat":   perm.Controller,
 			"paid":   false,
@@ -150,10 +151,8 @@ func terraHeraldOfHopeCombatDamage(gs *gameengine.GameState, perm *gameengine.Pe
 		})
 		return
 	}
-	seat.ManaPool -= terraHeraldOfHopePaymentCost
-	gameengine.SyncManaAfterSpend(seat)
 
-	gameengine.MoveCard(gs, best, perm.Controller, "graveyard", "battlefield", "terra_herald_reanimate")
+	gameengine.MoveCard(gs, best, perm.Controller, "graveyard", "battlefield_tapped", "terra_herald_reanimate")
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":       perm.Controller,

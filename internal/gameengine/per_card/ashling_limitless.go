@@ -4,82 +4,38 @@ import (
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
-// registerAshlingTheLimitless wires Ashling the Limitless.
+// registerAshlingTheLimitless wires Ashling, the Limitless:
 //
-// Oracle text:
+//	Elemental permanent spells you cast from your hand gain evoke {4} as you
+//	cast them.
+//	Whenever you sacrifice a nontoken Elemental, create a token that's a copy
+//	of it. The token gains haste until end of turn. At the beginning of your
+//	next end step, sacrifice it unless you pay {W}{U}{B}{R}{G}.
 //
-//	Whenever Ashling the Limitless deals damage to a player, exile that
-//	many cards from the top of your library. Until end of turn, you may
-//	play cards exiled this way.
-//
-// Implementation:
-//   - Listens on "combat_damage_player". The printed trigger is "deals
-//     damage to a player" (any damage), but the engine only fires the
-//     combat damage event from per-card hook surface; non-combat damage
-//     paths are not observed here. Since Ashling is a 4/4 elemental with
-//     no built-in non-combat damage, this covers the realistic paths.
-//   - On trigger: exile N cards from the top of the controller's library
-//     where N = damage dealt, then register a ZoneCastPermission per
-//     card so the AI/Hat treats them as castable from exile at normal
-//     mana cost. Mirrors ob_nixilis_captive.go's impulse pattern.
-//   - The "until end of turn" bound IS time-tracked via the grant's
-//     Duration="until_end_of_turn" + GrantTurn fields, which
-//     ExpireZoneCastGrants reaps during end-of-turn cleanup
-//     (zone_cast.go:790 shouldExpireGrant). R60 batch 4 dropped the
-//     stale "play_window... not time bounded" emitPartial — the grant
-//     lifecycle has handled this since the r60 ZoneCastGrantExpiry
-//     hygiene pass.
+// Not shared: the only card that copies sacrificed creatures.
 func registerAshlingTheLimitless(r *Registry) {
-	r.OnTrigger("Ashling the Limitless", "combat_damage_player", ashlingTheLimitlessTrigger)
+	r.OnTriggerIf("Ashling, the Limitless", "permanent_sacrificed", ashlingCopy, func(gs *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) bool {
+		s, _ := ctx["perm"].(*gameengine.Permanent)
+		return s != nil && s != p && s.Controller == p.Controller && !s.IsToken() && hasCreatureType(gs, s, "elemental")
+	})
+
 }
 
-func ashlingTheLimitlessTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "ashling_the_limitless_exile_play"
-	if gs == nil || perm == nil || ctx == nil {
+func ashlingCopy(gs *gameengine.GameState, p *gameengine.Permanent, ctx map[string]interface{}) {
+	s, _ := ctx["perm"].(*gameengine.Permanent)
+	t := mintCardCopy(gs, s.Card, p.Controller)
+	if t == nil {
 		return
 	}
-	sourceSeat, _ := ctx["source_seat"].(int)
-	sourceName, _ := ctx["source_card"].(string)
-	amount, _ := ctx["amount"].(int)
-	if sourceSeat != perm.Controller || amount <= 0 {
-		return
-	}
-	if sourceName != "" && sourceName != perm.Card.DisplayName() {
-		return
-	}
-	seat := gs.Seats[perm.Controller]
-	if seat == nil {
-		return
-	}
-
-	if gs.ZoneCastGrants == nil {
-		gs.ZoneCastGrants = map[*gameengine.Card]*gameengine.ZoneCastPermission{}
-	}
-
-	exiled := []string{}
-	for i := 0; i < amount && len(seat.Library) > 0; i++ {
-		top := seat.Library[0]
-		if top == nil {
-			seat.Library = seat.Library[1:]
-			continue
-		}
-		gameengine.MoveCard(gs, top, perm.Controller, "library", "exile", "ashling_limitless_exile")
-		gs.ZoneCastGrants[top] = &gameengine.ZoneCastPermission{
-			Zone:              "exile",
-			Keyword:           "ashling_the_limitless_play",
-			ManaCost:          -1,
-			RequireController: perm.Controller,
-			SourceName:        perm.Card.DisplayName(),
-			Duration:          "until_end_of_turn",
-			GrantTurn:         gs.Turn,
-		}
-		exiled = append(exiled, top.DisplayName())
-	}
-
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"seat":         perm.Controller,
-		"damage":       amount,
-		"exiled_count": len(exiled),
-		"exiled":       exiled,
+	grantKeywordUntilEOT(gs, t, "haste")
+	seat := p.Controller
+	gs.RegisterDelayedTrigger(&gameengine.DelayedTrigger{
+		TriggerAt: "your_next_end_step", ControllerSeat: seat, SourceCardName: "Ashling, the Limitless", OneShot: true,
+		EffectFn: func(gs *gameengine.GameState) {
+			if gameengine.IsEffectivelyOnBattlefield(gs, t) &&
+				!gameengine.FundAndPayManaCost(gs, gs.Seats[seat], "{W}{U}{B}{R}{G}", "ashling", "Ashling, the Limitless") {
+				gameengine.SacrificePermanent(gs, t, "ashling")
+			}
+		},
 	})
 }

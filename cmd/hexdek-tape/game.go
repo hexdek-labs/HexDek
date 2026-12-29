@@ -26,6 +26,9 @@ type GameConfig struct {
 	HatBudget int
 	HatNoise  float64
 	AllEvents bool
+	// Opt-in, as in hexdek-tournament; both off is the default AI.
+	TableRules bool
+	DeckPlans  bool
 }
 
 // RecordGame plays one game with the same turn driver the tournament
@@ -63,6 +66,9 @@ func RecordGame(cfg GameConfig) (*Tape, error) {
 	rec.AllEvents = cfg.AllEvents
 	header := []string{fmt.Sprintf("seed: %d   seats: %d   hat: yggdrasil budget=%d noise=%.2f",
 		cfg.Seed, n, cfg.HatBudget, cfg.HatNoise)}
+	if cfg.TableRules {
+		header = append(header, "table rules: on")
+	}
 	if !cfg.AllEvents {
 		header = append(header, "hidden bookkeeping events (record with --all-events): "+
 			"priority_pass phase_step state untap_done conviction_diagnostic sba_cycle_complete pool_drain "+
@@ -79,6 +85,12 @@ func RecordGame(cfg GameConfig) (*Tape, error) {
 		prof := hat.LoadStrategyFromFreya(path)
 		yh := hat.NewYggdrasilHatWithNoise(prof, cfg.HatBudget, cfg.HatNoise)
 		buf := []string{}
+		if cfg.TableRules {
+			yh.Table = hat.PodTableRules()
+		}
+		if cfg.DeckPlans {
+			yh.Plan = hat.PlanFor(cfg.Decks[i].CommanderName)
+		}
 		yh.DecisionLog = &buf
 		rec.DecisionLogs[i] = &buf
 		gs.Seats[i].Hat = yh
@@ -86,9 +98,13 @@ func RecordGame(cfg GameConfig) (*Tape, error) {
 		if prof != nil {
 			arch = "archetype " + prof.Archetype
 		}
+		if yh.Plan != nil {
+			arch += ", deck plan"
+		}
 		header = append(header, fmt.Sprintf("seat S%d: %s  commander: %s  (%s)",
 			i, filepath.Base(path), cfg.Decks[i].CommanderName, arch))
 	}
+	hat.InstallCombatPlans(gs)
 	gs.EventTap = rec.Tap
 
 	gs.Turn = 0
@@ -105,9 +121,14 @@ func RecordGame(cfg GameConfig) (*Tape, error) {
 	// Same driver shape as tournament.runOneGame (round bookkeeping included).
 	startingSeat, round := gs.Active, 1
 	ended := false
+	turnsTaken, extraTurn := make([]int, n), false
 	for turn := 1; turn <= cfg.MaxTurns && !ended; turn++ {
 		gs.Turn = turn
 		gs.Flags["round"] = round
+		if !extraTurn {
+			turnsTaken[gs.Active]++
+			gs.Flags["table_round"] = max(gs.Flags["table_round"], turnsTaken[gs.Active])
+		}
 		tournament.TakeTurn(gs)
 		gameengine.StateBasedActions(gs)
 		if gs.CheckEnd() {
@@ -115,7 +136,8 @@ func RecordGame(cfg GameConfig) (*Tape, error) {
 			break
 		}
 		prev := gs.Active
-		if !gameengine.AdvanceActiveSeat(gs) && (gs.Active <= prev || gs.Active == startingSeat) {
+		extraTurn = gameengine.AdvanceActiveSeat(gs)
+		if !extraTurn && (gs.Active <= prev || gs.Active == startingSeat) {
 			round++
 		}
 	}

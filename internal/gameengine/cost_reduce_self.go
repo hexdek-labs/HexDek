@@ -109,6 +109,20 @@ func costReduceForEachCount(gs *GameState, seatIdx int, clause string) (int, boo
 	if strings.Contains(clause, "party") {
 		return CountParty(gs, seatIdx), true
 	}
+	if clause == "for each attacking creature" {
+		n := 0
+		for _, s := range gs.Seats {
+			if s == nil {
+				continue
+			}
+			for _, p := range s.Battlefield {
+				if p != nil && p.IsCreature() && p.IsAttacking() {
+					n++
+				}
+			}
+		}
+		return n, true
+	}
 	// "this turn" trackers and combat-state counts are not reliably available
 	// here → skip to stay conservative.
 	if strings.Contains(clause, "this turn") || strings.Contains(clause, "attack") {

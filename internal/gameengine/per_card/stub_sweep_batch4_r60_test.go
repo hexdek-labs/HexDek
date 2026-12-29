@@ -49,37 +49,6 @@ func TestBloodchiefAscension_NoPartialOnDrainBranch(t *testing.T) {
 	}
 }
 
-// TestAshlingTheLimitless_NoPartialAfterCleanup pins the R60 batch 4
-// stale-callout drop: the grant lifecycle handles the time-bound via
-// Duration=until_end_of_turn + ExpireZoneCastGrants. No partial emit.
-func TestAshlingTheLimitless_NoPartialAfterCleanup(t *testing.T) {
-	gs := newGame(t, 2)
-	ashling := addPerm(gs, 0, "Ashling the Limitless", "creature", "elemental")
-	exiled1 := addCard(gs, 0, "Top Card 1")
-	exiled2 := addCard(gs, 0, "Top Card 2")
-	gs.Seats[0].Library = append(gs.Seats[0].Library, exiled1, exiled2)
-
-	gameengine.FireCardTrigger(gs, "combat_damage_player", map[string]interface{}{
-		"source_seat": 0,
-		"source_card": ashling.Card.DisplayName(),
-		"source_perm": ashling,
-		"target_seat": 1,
-		"amount":      2,
-	})
-
-	// Grant registered with Duration=until_end_of_turn.
-	if g, ok := gs.ZoneCastGrants[exiled1]; !ok {
-		t.Errorf("expected grant for exiled1")
-	} else if g.Duration != "until_end_of_turn" {
-		t.Errorf("expected Duration=until_end_of_turn, got %q", g.Duration)
-	}
-	for _, ev := range gs.EventLog {
-		if ev.Kind == "per_card_partial" && ev.Source == "Ashling the Limitless" {
-			t.Errorf("expected no per_card_partial after batch 4 cleanup; got %+v", ev)
-		}
-	}
-}
-
 // TestBrudiclad_CreatureTokensGetHasteOnETB pins the anthem: when
 // Brudiclad enters, every creature token his controller owns gets
 // Flags["kw:haste"].

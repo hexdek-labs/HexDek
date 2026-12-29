@@ -887,12 +887,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// exiling a card of a colour from hand (evoke_cast.go). Offered when
 	// payable; the Hat decides.
 	if len(altCostMeta) == 0 {
-		if em, color, ok := evokeCost(card); ok {
+		if em, color, ok := evokeCostFor(gs, seatIdx, card); ok {
 			switch {
 			case em != "":
 				rawEC := cmcFromManaCostString(em)
 				ec := EffectiveAlternativeCost(gs, card, seatIdx, rawEC, CastContext{})
-				if rawEC > 0 && EnsureTypedPool(seat).Total() >= ec && altCostKeywordColourOK(seat, card, "evoke") &&
+				if rawEC > 0 && EnsureTypedPool(seat).Total() >= ec && altCostColourOK(seat, em) &&
 					seat.Hat != nil && seat.Hat.ChooseOptionalCost(gs, seatIdx, card, "evoke", ec, 1) > 0 {
 					baseCost = ec
 					altCostMeta["evoke"] = true
@@ -3920,6 +3920,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 			"card":            card,
 			// #1318: cast zone of this resolving permanent spell.
 			"cast_from_zone": enteringCastZone(gs, perm),
+			"from_graveyard": EnteredFromGraveyard(perm) || enteringCastZone(gs, perm) == ZoneGraveyard,
 		})
 
 		// Constellation triggers fire on an enchantment entering. The

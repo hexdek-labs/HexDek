@@ -258,6 +258,14 @@ func pickOraclePT(e *oracleCard) (int, int) {
 			}
 		}
 	}
+	// "*/5": keep the printed half, or the creature dies on arrival.
+	for _, pt := range append([]oracleFace{{Power: e.Power, Toughness: e.Toughness}}, e.CardFaces...) {
+		pw, okP := atoiStrict(pt.Power)
+		tg, okT := atoiStrict(pt.Toughness)
+		if okP || okT {
+			return pw, tg
+		}
+	}
 	// Planeswalker loyalty or battle defense as a toughness surrogate.
 	if loy, ok := atoiStrict(e.Loyalty); ok {
 		return 0, loy

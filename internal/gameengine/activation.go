@@ -1575,6 +1575,8 @@ func matchesSacrificeFilter(p *Permanent, filter *gameast.Filter) bool {
 		return p.IsEnchantment()
 	case base == "permanent", base == "a permanent":
 		return true
+	case base == "swamp", base == "island", base == "forest", base == "mountain", base == "plains":
+		return cardHasType(p.Card, base)
 	default:
 		return true
 	}

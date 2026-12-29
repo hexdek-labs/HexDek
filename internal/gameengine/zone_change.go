@@ -62,6 +62,11 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 	if gs == nil || perm == nil {
 		return false
 	}
+	// CR 702.26b: a phased-out permanent is treated as though it does not
+	// exist. Many per_card wipes walk the battlefield without checking.
+	if perm.PhasedOut {
+		return false
+	}
 
 	// §122.1c: Shield counter — "If this permanent would be destroyed or
 	// dealt damage, remove a shield counter from it instead."
@@ -213,6 +218,9 @@ func ExilePermanent(gs *GameState, perm *Permanent, source *Permanent) bool {
 
 func exilePermanent(gs *GameState, perm *Permanent, source *Permanent, instruction *exileInstruction) bool {
 	if gs == nil || perm == nil {
+		return false
+	}
+	if perm.PhasedOut { // CR 702.26b
 		return false
 	}
 
@@ -450,6 +458,9 @@ func sacrificePermanentImpl(gs *GameState, perm *Permanent, source *Permanent, r
 // Replacement effects and commander redirect apply.
 func BouncePermanent(gs *GameState, perm *Permanent, source *Permanent, dest string) bool {
 	if gs == nil || perm == nil {
+		return false
+	}
+	if perm.PhasedOut { // CR 702.26b
 		return false
 	}
 	if dest == "" {

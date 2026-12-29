@@ -421,6 +421,7 @@ func CombatPhase(gs *GameState) {
 	StateBasedActions(gs)
 	runStepHook(gs)
 	PriorityRound(gs)
+	DrainStack(gs) // a flash creature cast in response still has its trigger waiting
 	if gs.CheckEnd() {
 		return
 	}
@@ -793,9 +794,8 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 		// Propaganda / Ghostly Prison: pay {2} per attacker or skip.
 		tax := propagandaTaxFor(gs, def)
 		if tax > 0 {
-			if seat.ManaPool >= tax {
-				seat.ManaPool -= tax
-				SyncManaAfterSpend(seat)
+			// The pool is empty in combat: untapped sources pay.
+			if FundAndPayGenericCost(gs, seat, tax, "attack_tax", "Propaganda") {
 				gs.LogEvent(Event{
 					Kind:   "pay_mana",
 					Seat:   attackerSeat,
@@ -1582,6 +1582,9 @@ func newAttackerBlockProfile(gs *GameState, attacker *Permanent) attackerBlockPr
 		return attackerBlockProfile{}
 	}
 	self := selfCombatRestrictionsOf(gs, attacker)
+	if gs != nil {
+		addEquipmentBlockRestrictions(gs, attacker, &self)
+	}
 	prof := attackerBlockProfile{
 		flying:      keywordActive(gs, attacker, "flying"),
 		unblockable: keywordActive(gs, attacker, "unblockable") || self.cantBeBlocked || restrictedFromBeingBlocked(attacker),
@@ -1615,6 +1618,9 @@ func canBlockProfiled(gs *GameState, prof attackerBlockProfile, attacker, blocke
 	// it, so this gate fires every block-declaration check independent
 	// of the until-EOT cleanup pass.
 	if IsSuspected(blocker) {
+		return false
+	}
+	if attacker != nil && blocker.Flags[CantBlockSeatFlag(attacker.Controller)] > 0 {
 		return false
 	}
 	// r179 (#1089 / #1119) — "can't block" restrictions. These flags were
@@ -2647,7 +2653,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 		amount = ctx.Amount
 	}
 	// §615: apply prevention shields before dealing combat damage.
-	amount = PreventDamageToPlayer(gs, seatIdx, amount, src)
+	amount = preventDamageToPlayer(gs, seatIdx, amount, src, true)
 	if amount <= 0 {
 		return CombatPlayerHit{}
 	}

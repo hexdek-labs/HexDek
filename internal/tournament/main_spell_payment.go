@@ -10,6 +10,10 @@ import (
 // completely. Preserve the existing funding path for other casting modes and
 // mana sources which have their own activation requirements.
 func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) bool {
+	// The land planner can hold back one land only.
+	if len(manaForCombat(gs, seat)) > 0 {
+		return false
+	}
 	if gs.CommanderFormat && len(seat.CommandZone) != 0 {
 		return false
 	}
@@ -20,8 +24,9 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 	}
 	// A card castable from exile under a grant goes through CastFromZone
 	// (exileGrantCandidates, #1325), which the land planner doesn't fund.
+	gameengine.RefreshStaticCastOffers(gs, seat.Idx)
 	for card, grant := range gs.ZoneCastGrants {
-		if card != nil && grant != nil && (strings.EqualFold(grant.Zone, gameengine.ZoneExile) || strings.EqualFold(grant.Zone, gameengine.ZoneGraveyard)) &&
+		if card != nil && grant != nil && (strings.EqualFold(grant.Zone, gameengine.ZoneExile) || strings.EqualFold(grant.Zone, gameengine.ZoneGraveyard) || strings.EqualFold(grant.Zone, gameengine.ZoneLibrary)) &&
 			(grant.RequireController < 0 || grant.RequireController == seat.Idx) {
 			return false
 		}
@@ -33,6 +38,9 @@ func canPlanMainPhaseLandCasts(gs *gameengine.GameState, seat *gameengine.Seat) 
 	for _, card := range seat.Hand {
 		if card == nil || isLand(card) {
 			continue
+		}
+		if _, ok := gameengine.EvokeManaCost(gs, seat.Idx, card); ok {
+			return false // the planner only knows the printed cost
 		}
 		if card.IsMDFC() || (!hasNoManaCost(card) && !gameengine.FixedLandSpellCost(card)) {
 			return false

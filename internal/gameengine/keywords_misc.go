@@ -422,14 +422,10 @@ func ActivateEncore(gs *GameState, seatIdx int, card *Card, encoreCost int) []*P
 
 	var tokens []*Permanent
 	for _, oppIdx := range opponents {
-		token := &Card{
-			Name:          card.DisplayName() + " (Encore)",
-			Owner:         seatIdx,
-			BasePower:     card.BasePower,
-			BaseToughness: card.BaseToughness,
-			Types:         append([]string{"token", "creature"}, card.Types...),
-			Colors:        card.Colors,
-			CMC:           0,
+		// A copy of the card, abilities included (CR 702.141a).
+		token := MintTokenAsCopyOf(gs, card, seatIdx, currentMintEnablerID(gs))
+		if token == nil {
+			continue
 		}
 		perm := &Permanent{
 			Card:       token,
@@ -512,8 +508,10 @@ func PayDelve(gs *GameState, seatIdx int, card *Card, maxToExile int) int {
 	seat := gs.Seats[seatIdx]
 	exiled := 0
 	for exiled < maxToExile && len(seat.Graveyard) > 0 {
-		// Exile from the end (most recently added).
-		c := seat.Graveyard[len(seat.Graveyard)-1]
+		c := worstGraveyardCard(seat)
+		if c == nil {
+			break
+		}
 		MoveCard(gs, c, seatIdx, "graveyard", "exile", "exile-from-graveyard")
 		exiled++
 	}

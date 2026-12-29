@@ -229,3 +229,35 @@ func TestRecordGame_ProducesScrubbableTape(t *testing.T) {
 		t.Fatalf("cannot jump to turn 4 (got %d)", i)
 	}
 }
+
+// Table rules and deck plans change the game only when asked for, and the
+// header says so.
+func TestRecordGame_PodOptionsAreOptIn(t *testing.T) {
+	record := func(rules, plans bool) string {
+		nelly := vanillaDeck(1)
+		nelly.CommanderName = "Nelly Borca, Impulsive Accuser"
+		tape, err := RecordGame(GameConfig{Decks: []*deckparser.TournamentDeck{vanillaDeck(0), nelly, vanillaDeck(2)},
+			Seed: 3, MaxTurns: 45, TableRules: rules, DeckPlans: plans})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if err := WriteTape(&buf, tape); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	// Without a mulligan the tape starts at turn 1.
+	frames := func(s string) string { return s[strings.Index(s, "== TURN "):] }
+
+	def, rules, plans := record(false, false), record(true, false), record(false, true)
+	if strings.Contains(def, "table rules") || strings.Contains(def, "deck plan") {
+		t.Fatal("default tape claims pod options")
+	}
+	if !strings.Contains(rules, "table rules: on") || frames(rules) == frames(def) {
+		t.Fatal("table rules missing from the header or without effect on the game")
+	}
+	if n := strings.Count(plans, "deck plan"); n != 1 {
+		t.Fatalf("want exactly one planned seat, got %d", n)
+	}
+}

@@ -74,6 +74,20 @@ type PreventionShield struct {
 	// sweep can tell a shield created THIS turn from one that has already
 	// survived a boundary.
 	CreatedTurn int
+	// CombatOnly limits the shield to combat damage.
+	CombatOnly bool
+	// OthersSourcesOnly limits the shield to sources its player doesn't
+	// control (Comeuppance).
+	OthersSourcesOnly bool
+	// OnlySource limits the shield to one source (Deflecting Palm's "a
+	// source of your choice"). Nil means any source.
+	OnlySource *Permanent
+	// NextInstance uses the shield up the first time it prevents damage,
+	// however much that was.
+	NextInstance bool
+	// AfterPrevent runs once the damage has been prevented ("if damage is
+	// prevented this way, ..."; CR 615.5). src can be nil.
+	AfterPrevent func(gs *GameState, src *Permanent, amount int)
 }
 
 // PlayerDamagePrevention describes a static effect that can prevent all the
@@ -87,6 +101,10 @@ type PlayerDamagePrevention struct {
 // player through the replacement dispatcher. After each application only
 // effects that can still prevent damage remain applicable.
 func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Permanent) int {
+	return preventDamageToPlayer(gs, targetSeat, amount, src, false)
+}
+
+func preventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Permanent, combat bool) int {
 	if gs == nil || amount <= 0 || targetSeat < 0 || targetSeat >= len(gs.Seats) {
 		return amount
 	}
@@ -96,6 +114,7 @@ func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Perma
 	}
 
 	const eventType = "would_prevent_player_damage"
+	var after []func()
 	var effects []*ReplacementEffect
 	add := func(id string, source *Permanent, apply func(*GameState, *ReplEvent)) {
 		effect := &ReplacementEffect{
@@ -134,6 +153,9 @@ func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Perma
 		if shield.Consumed || shield.TargetSeat != targetSeat || shield.TargetPerm != nil {
 			continue
 		}
+		if !shield.appliesToSource(src, combat) {
+			continue
+		}
 		if shield.SourceFilter != "" && shield.SourceFilter != "all" && !sourceMatchesFilter(src, shield.SourceFilter) {
 			continue
 		}
@@ -149,6 +171,12 @@ func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Perma
 				shield.Amount -= prevented
 				shield.Consumed = shield.Amount == 0 && shield.OneShot
 				details["shield_remaining"] = shield.Amount
+			}
+			if shield.NextInstance {
+				shield.Consumed = true
+			}
+			if f := shield.AfterPrevent; f != nil && prevented > 0 {
+				after = append(after, func() { f(gs, src, prevented) })
 			}
 			event.SetCount(event.Count() - prevented)
 			gs.LogEvent(Event{
@@ -190,6 +218,10 @@ func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Perma
 	if afterDamage != nil {
 		afterDamage(gs, prevented)
 	}
+	for _, f := range after {
+		f()
+	}
+	fireDamageToYouPrevented(gs, targetSeat, amount-event.Count())
 	return event.Count()
 }
 

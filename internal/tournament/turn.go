@@ -979,6 +979,10 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		}
 	}
 
+	if precombat && runFirstActivation(gs, seatIdx) && (gs.CheckEnd() || !seatCanAct(seat)) {
+		return
+	}
+
 	if precombat && tryCastOpeningSpell(gs, seat) && (gs.CheckEnd() || !seatCanAct(seat)) {
 		return
 	}
@@ -1063,9 +1067,13 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 				zone := gameengine.ZoneExile
 				if strings.EqualFold(grant.Zone, gameengine.ZoneGraveyard) {
 					zone = gameengine.ZoneGraveyard
+				} else if strings.EqualFold(grant.Zone, gameengine.ZoneLibrary) {
+					zone = gameengine.ZoneLibrary
 				}
 				_, err = gameengine.CastFromZone(gs, seatIdx, chosen, zone, grant, nil)
-				if zone == gameengine.ZoneGraveyard {
+				if zone == gameengine.ZoneLibrary {
+					moved = err == nil
+				} else if zone == gameengine.ZoneGraveyard {
 					moved = err == nil && !cardInAnyGraveyard(gs, chosen)
 				} else {
 					moved = err == nil && !cardInAnyExile(gs, chosen)
@@ -1213,9 +1221,17 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		tapAllManaSources(gs, seat)
 	}
 
+	runGraveyardAbilities(gs, seatIdx, precombat)
+	if gs.CheckEnd() || !seatCanAct(seat) {
+		return
+	}
+
 	// --- Equipment equip loop ---
 	// Attach unequipped equipment to the best creature on the battlefield.
 	tryEquipAll(gs, seatIdx)
+	if precombat {
+		crewVehicles(gs, seatIdx)
+	}
 }
 
 // tryEquipAll scans the seat's battlefield for unattached equipment and
@@ -1329,6 +1345,7 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 	if gs.Active == seat.Idx && gs.Phase == "main" {
 		reserve = reservedCyclingLand(gs, seat)
 	}
+	held := manaForCombat(gs, seat)
 	// Pass 1: Tap lands. Filter lands wait for the last pass (#1280):
 	// their filter is paid from mana the other sources make. Lands that
 	// make fewer colours tap first (tape r17), so a dual land chooses the
@@ -1347,7 +1364,7 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		if p == nil || !p.IsLand() || p.Tapped {
 			continue
 		}
-		if p == reserve {
+		if p == reserve || held[p] {
 			continue
 		}
 		if gameengine.IsFilterLand(p.Card) && !gameengine.LandManaOverridden(gs, p) {
@@ -1386,7 +1403,7 @@ func tapAllManaSources(gs *gameengine.GameState, seat *gameengine.Seat) {
 		if !gameengine.IsArtifactOnly(p) {
 			continue
 		}
-		if gameengine.ArtifactHasDestructiveCost(p) {
+		if held[p] || gameengine.ArtifactHasDestructiveCost(p) {
 			continue
 		}
 		gameengine.SpeculativeManaTap(gs, seat, p, func() bool {
@@ -1513,6 +1530,7 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 	// r127 — an empty hand is NOT an empty set of castable spells. The
 	// graveyard can offer flashback (CR §702.34a), and this early return
 	// was one of the two reasons CastFlashback had no production caller.
+	gameengine.RefreshStaticCastOffers(gs, seatIdx)
 	if len(seat.Hand) == 0 && len(seat.Graveyard) == 0 && len(gs.ZoneCastGrants) == 0 {
 		return nil
 	}
@@ -1530,7 +1548,11 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 		if c == nil {
 			continue
 		}
-		if isLand(c) {
+		if isLand(c) || !gameengine.CastIsUseful(gs, seatIdx, c) {
+			continue
+		}
+		if canPlan == nil && onlyEvokeAffordable(gs, seatIdx, c, availableMana) {
+			out = append(out, c)
 			continue
 		}
 		// CR 709.3: a split card costs only the half it would be cast as.
@@ -1676,6 +1698,12 @@ func exileGrantCandidates(gs *gameengine.GameState, seatIdx, availableMana int) 
 			name  string
 			cards []*gameengine.Card
 		}{{gameengine.ZoneExile, s.Exile}, {gameengine.ZoneGraveyard, s.Graveyard}}
+		if s == seat && len(s.Library) > 0 {
+			zones = append(zones, struct {
+				name  string
+				cards []*gameengine.Card
+			}{gameengine.ZoneLibrary, s.Library[:1]})
+		}
 		for _, z := range zones {
 			for _, c := range z.cards {
 				if c == nil {
@@ -1686,7 +1714,7 @@ func exileGrantCandidates(gs *gameengine.GameState, seatIdx, availableMana int) 
 				}
 				c.CastingZoneGrant = false
 				grant := gameengine.GetZoneCastGrant(gs, c)
-				if grant == nil || !strings.EqualFold(grant.Zone, z.name) || isLand(c) || hasNoManaCost(c) && grant.ManaCost < 0 {
+				if grant == nil || !strings.EqualFold(grant.Zone, z.name) || isLand(c) || hasNoManaCost(c) && grant.ManaCost < 0 || !gameengine.CastIsUseful(gs, seatIdx, c) {
 					continue
 				}
 				if blocked, _ := gameengine.SpellCapBlocksCast(gs, seatIdx, c); blocked {
@@ -1979,7 +2007,7 @@ func tryPlayLand(gs *gameengine.GameState, seatIdx int) bool {
 		}
 	}
 	if len(lands) == 0 {
-		return false
+		return tryPlayGraveyardLand(gs, seatIdx)
 	}
 	var chosen *gameengine.Card
 	if seat.Hat != nil {
@@ -2564,7 +2592,10 @@ func runInstantPriority(gs *gameengine.GameState, seatIdx int) bool {
 
 		// Instant-speed spells (instants + flash creatures/permanents).
 		if !acted {
-			castable := buildInstantCastableList(gs, seatIdx)
+			castable := slices.DeleteFunc(buildInstantCastableList(gs, seatIdx), func(c *gameengine.Card) bool {
+				// In one's own upkeep the main phase is about to come.
+				return !gameengine.CastIsUseful(gs, seatIdx, c) || gs.Active == seatIdx && gs.Phase == "beginning" && len(gs.Stack) == 0
+			})
 			if len(castable) > 0 {
 				chosen := seat.Hat.ChooseCastFromHand(gs, seatIdx, castable)
 				if chosen != nil {
@@ -2940,7 +2971,7 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 
 			// A hideaway "play the exiled card" ability that would do
 			// nothing now: no hidden card left, or its condition fails.
-			if !gameengine.HideawayPlayUseful(gs, perm, idx) {
+			if !gameengine.HideawayPlayUseful(gs, perm, idx) || !hat.ActivationIsUseful(gs, perm, idx) {
 				continue
 			}
 

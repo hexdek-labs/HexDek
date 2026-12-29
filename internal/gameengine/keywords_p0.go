@@ -376,6 +376,8 @@ func CrewVehicle(gs *GameState, seatIdx int, vehicle *Permanent, crewCreatures [
 			vehicle.Flags = map[string]int{}
 		}
 		vehicle.Flags["crewed_until_eot"] = 1
+		// Without this the attack check still read the uncrewed types.
+		gs.InvalidateCharacteristicsCache()
 	}
 
 	gs.LogEvent(Event{
@@ -430,6 +432,7 @@ func UncrewVehiclesAtEOT(gs *GameState) {
 			}
 			if p.Flags["crewed_until_eot"] > 0 {
 				delete(p.Flags, "crewed_until_eot")
+				gs.InvalidateCharacteristicsCache()
 				// Remove the creature type grant.
 				if p.Card != nil {
 					filtered := p.Card.Types[:0]
@@ -759,6 +762,7 @@ var landwalkKeywords = []landwalkEntry{
 	{"forestwalk", "forest"},
 	{"mountainwalk", "mountain"},
 	{"plainswalk", "plains"},
+	{"nonbasic landwalk", "nonbasic"},
 }
 
 // DefenderControlsLandType returns true if the defending seat controls
@@ -770,6 +774,12 @@ func DefenderControlsLandType(gs *GameState, defenderSeat int, landType string) 
 	want := strings.ToLower(landType)
 	for _, p := range gs.Seats[defenderSeat].Battlefield {
 		if p == nil || !p.IsLand() {
+			continue
+		}
+		if want == "nonbasic" {
+			if p.Card != nil && !cardHasType(p.Card, "basic") {
+				return true
+			}
 			continue
 		}
 		if p.Card != nil {

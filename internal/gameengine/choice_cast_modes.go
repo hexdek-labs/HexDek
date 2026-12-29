@@ -72,6 +72,12 @@ func chooseChoiceIndices(gs *GameState, seatIdx int, src *Permanent, e *gameast.
 	if pick > len(legal) {
 		pick = len(legal)
 	}
+	// "Choose one or more": every mode that hits an opponent.
+	if e.OrMore {
+		if all := worthwhileOptions(gs, src, e, legal); len(all) > 0 {
+			return all
+		}
+	}
 	var chosen []int
 	if seatIdx >= 0 && seatIdx < len(gs.Seats) && gs.Seats[seatIdx] != nil && gs.Seats[seatIdx].Hat != nil {
 		hat := gs.Seats[seatIdx].Hat
@@ -175,4 +181,23 @@ func resolveLockedChoice(gs *GameState, src *Permanent, e *gameast.Choice, chose
 		}
 		ResolveEffect(gs, src, e.Options[i])
 	}
+}
+
+// worthwhileOptions keeps the legal options of a "choose one or more" spell
+// that are not a removal mode with only the caster's own permanents to hit.
+func worthwhileOptions(gs *GameState, src *Permanent, e *gameast.Choice, legal []int) []int {
+	var out []int
+	for _, i := range legal {
+		if d, ok := e.Options[i].(*gameast.Destroy); ok {
+			hits := false
+			for _, t := range PickTargetHarmful(gs, src, d.Target) {
+				hits = hits || t.Permanent != nil && src != nil && t.Permanent.Controller != src.Controller
+			}
+			if !hits {
+				continue
+			}
+		}
+		out = append(out, i)
+	}
+	return out
 }

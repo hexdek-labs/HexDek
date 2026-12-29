@@ -219,7 +219,7 @@ func reanimateOnDeath(gs *GameState, perm *Permanent, counterKind, eventKind, ru
 		SummoningSick: true,
 		Timestamp:     gs.NextTimestamp(),
 		Counters:      map[string]int{},
-		Flags:         map[string]int{},
+		Flags:         map[string]int{"entered_from_graveyard": 1},
 	}
 	seat.Battlefield = append(seat.Battlefield, returned)
 	RegisterReplacementsForPermanent(gs, returned)
@@ -230,6 +230,7 @@ func reanimateOnDeath(gs *GameState, perm *Permanent, counterKind, eventKind, ru
 		returned.Counters[counterKind] = n
 	}
 	FirePermanentETBTriggers(gs, returned)
+	noteLeftGraveyard(gs, seatIdx, card, "battlefield", eventKind)
 	gs.InvalidateCharacteristicsCache()
 
 	gs.LogEvent(Event{

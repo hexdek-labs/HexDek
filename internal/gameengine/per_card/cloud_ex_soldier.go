@@ -79,7 +79,7 @@ func cloudExSoldierETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 
 	prior := bestEq.AttachedTo
-	bestEq.AttachedTo = perm
+	attachEquipment(gs, bestEq, perm)
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":      perm.Controller,
 		"equipment": bestEq.Card.DisplayName(),
@@ -131,7 +131,7 @@ func cloudExSoldierAttacks(gs *gameengine.GameState, perm *gameengine.Permanent,
 	}
 
 	treasuresMinted := 0
-	if perm.Power() >= 7 {
+	if gs.PowerOf(perm) >= 7 {
 		gameengine.CreateTreasureToken(gs, perm.Controller)
 		gameengine.CreateTreasureToken(gs, perm.Controller)
 		treasuresMinted = 2
@@ -141,7 +141,7 @@ func cloudExSoldierAttacks(gs *gameengine.GameState, perm *gameengine.Permanent,
 		"seat":              perm.Controller,
 		"equipped_attackers": drawN,
 		"drawn":             drawn,
-		"cloud_power":       perm.Power(),
+		"cloud_power":       gs.PowerOf(perm),
 		"treasures":         treasuresMinted,
 	})
 }

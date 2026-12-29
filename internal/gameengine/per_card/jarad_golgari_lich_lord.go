@@ -23,13 +23,13 @@ import (
 //     the layers system, but the per-card path lets us refresh on every
 //     ETB. emitPartial flags that the buff isn't continuously updated as
 //     creatures die mid-turn (next ETB / next eval pass refreshes).
-//   - Activated drain: pick the best other creature on the battlefield
-//     to sacrifice (highest power), drain each opponent for that power.
-//   - Recursion-from-grave swamp+forest sac is land-cost activation —
-//     emitPartial; rarely worth simulating (you'd rather cast Jarad fresh).
+//   - Activated drain: each opponent loses life equal to the power of the
+//     creature sacrificed as the cost (the parsed effect takes 1).
+//   - The return from the graveyard is run by the tournament turn driver.
 func registerJaradGolgariLichLord(r *Registry) {
 	r.OnETB("Jarad, Golgari Lich Lord", jaradGolgariLichLordETB)
-	r.OnActivated("Jarad, Golgari Lich Lord", jaradGolgariLichLordActivate)
+	r.OnActivated("Jarad, Golgari Lich Lord", jaradGolgariLichLordDrain)
+	r.OwnsActivatedEffect("Jarad, Golgari Lich Lord", 1)
 }
 
 func jaradGolgariLichLordETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -61,51 +61,17 @@ func jaradGolgariLichLordETB(gs *gameengine.GameState, perm *gameengine.Permanen
 		"static_buff_not_continuously_layered_only_refreshed_on_etb")
 }
 
-func jaradGolgariLichLordActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "jarad_golgari_lich_lord_drain"
-	if gs == nil || src == nil {
+func jaradGolgariLichLordDrain(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
+	if gs == nil || src == nil || abilityIdx != 1 {
 		return
 	}
-	if abilityIdx == 1 {
-		emitPartial(gs, "jarad_recursion_from_grave", src.Card.DisplayName(),
-			"sac_swamp_and_forest_to_recur_from_graveyard_not_implemented")
+	power, _ := ctx["sacrificed_power"].(int)
+	if power <= 0 {
 		return
 	}
-	seat := gs.Seats[src.Controller]
-	if seat == nil {
-		return
+	for _, o := range gs.LivingOpponents(src.Controller) {
+		gameengine.LoseLife(gs, o, power, src.Card.DisplayName())
 	}
-	var fodder *gameengine.Permanent
-	bestPower := -1
-	for _, p := range seat.Battlefield {
-		if p == nil || p == src || p.Card == nil || !p.IsCreature() {
-			continue
-		}
-		pw := p.Power()
-		if pw > bestPower {
-			bestPower = pw
-			fodder = p
-		}
-	}
-	if fodder == nil {
-		emitFail(gs, slug, src.Card.DisplayName(), "no_creature_to_sacrifice", map[string]interface{}{
-			"seat": src.Controller,
-		})
-		return
-	}
-	power := fodder.Power()
-	fodderName := fodder.Card.DisplayName()
-	gameengine.SacrificePermanent(gs, fodder, "jarad_drain")
-	for i, opp := range gs.Seats {
-		if opp == nil || opp.Lost || i == src.Controller {
-			continue
-		}
-		gameengine.LoseLife(gs, i, power, src.Card.DisplayName())
-	}
-	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-		"seat":       src.Controller,
-		"sacrificed": fodderName,
-		"power":      power,
-	})
+	emit(gs, "jarad_golgari_lich_lord_drain", src.Card.DisplayName(), map[string]interface{}{"seat": src.Controller, "power": power})
 	_ = gs.CheckEnd()
 }

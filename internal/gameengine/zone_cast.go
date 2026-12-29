@@ -154,6 +154,10 @@ type ZoneCastPermission struct {
 	// turns, you may cast" idiom which restricts the casting permission
 	// itself, not the activated ability count.
 	OncePerTurnPerSource bool
+
+	// UseSlot splits that budget: one use a turn per slot (Muldrotha: one
+	// spell of each permanent type).
+	UseSlot string
 }
 
 // permanentFlagKey is the slot on Permanent.Flags used to track that the
@@ -516,6 +520,9 @@ func CastFromZone(
 	stampManaSpent(item, manaSpentSince(zoneSpendBefore, seat))
 	item.CostMeta["zone_cast_keyword"] = perm.Keyword
 	PushStackItem(gs, item)
+	if zone == ZoneGraveyard {
+		noteLeftGraveyard(gs, srcSeat.Idx, card, "stack", "cast")
+	}
 	// "Becomes the target of a spell" triggers (King of the Oathbreakers).
 	fireTargetedBySpell(gs, seatIdx, card, item.Targets)
 	// #1329 — cast triggers fire with the spell already on the stack.
@@ -1238,7 +1245,7 @@ func oncePerTurnConsumed(gs *GameState, p *ZoneCastPermission) bool {
 	if src.Flags == nil {
 		return false
 	}
-	return src.Flags[permanentOncePerTurnCastFlag] == gs.Turn
+	return src.Flags[permanentOncePerTurnCastFlag+p.UseSlot] == gs.Turn
 }
 
 // markOncePerTurnConsumed stamps the source permanent so subsequent
@@ -1254,5 +1261,5 @@ func markOncePerTurnConsumed(gs *GameState, p *ZoneCastPermission) {
 	if src.Flags == nil {
 		src.Flags = map[string]int{}
 	}
-	src.Flags[permanentOncePerTurnCastFlag] = gs.Turn
+	src.Flags[permanentOncePerTurnCastFlag+p.UseSlot] = gs.Turn
 }

@@ -35,40 +35,35 @@ func nellySuspect(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 		return
 	}
 	var best *gameengine.Permanent
+	var candidates []*gameengine.Permanent
 	for _, opp := range gs.Opponents(perm.Controller) {
 		s := gs.Seats[opp]
 		if s == nil || s.Lost {
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if p == nil || !p.IsCreature() {
+			if p == nil || !p.IsCreature() || !canBeTargetedBy(gs, p, perm.Controller) {
 				continue
 			}
+			candidates = append(candidates, p)
 			if best == nil || p.Power() > best.Power() {
 				best = p
 			}
 		}
 	}
+	best = gameengine.ChooseAbilityTarget(gs, perm.Controller, perm, candidates, best)
 	if best == nil {
 		emitFail(gs, slug, perm.Card.DisplayName(), "no_target_creature", nil)
 		return
 	}
-	if best.Flags == nil {
-		best.Flags = map[string]int{}
-	}
-	best.Flags["suspected"] = 1
-	gameengine.SetKeywordFlags(gs, best, "menace")
-	best.Flags["cant_block"] = 1
+	gameengine.SuspectCreature(gs, best)
 	for _, s := range gs.Seats {
 		if s == nil {
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if p == nil || p.Flags == nil {
-				continue
-			}
-			if p.Flags["suspected"] == 1 {
-				p.Flags["goaded"] = 1
+			if gameengine.IsSuspected(p) {
+				gameengine.GoadCreature(gs, perm.Controller, p)
 			}
 		}
 	}

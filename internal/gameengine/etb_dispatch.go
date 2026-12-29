@@ -277,6 +277,7 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 		// battlefield without being cast. "If you didn't cast it from your
 		// hand" (Chainer, Nightmare Adept) reads this.
 		"cast_from_zone": enteringCastZone(gs, perm),
+		"from_graveyard": EnteredFromGraveyard(perm) || enteringCastZone(gs, perm) == ZoneGraveyard,
 	})
 
 	// Eerie (an ability word, CR 207.2c) fires on enchantment ETBs for the entering

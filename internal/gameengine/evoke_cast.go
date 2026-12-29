@@ -46,3 +46,47 @@ func evokeCost(card *Card) (mana, exileColor string, ok bool) {
 	}
 	return "", "", false
 }
+
+// evokeCostFor is evokeCost plus a cheaper evoke cost another permanent grants:
+// "Elemental permanent spells you cast from your hand gain evoke {4}"
+// (Ashling, the Limitless; the exporter keeps it as a custom marker).
+func evokeCostFor(gs *GameState, seatIdx int, card *Card) (mana, exileColor string, ok bool) {
+	mana, exileColor, ok = evokeCost(card)
+	if card == nil || exileColor != "" || ok && cmcFromManaCostString(mana) <= 4 ||
+		!cardHasType(card, "elemental") || cardHasType(card, "instant") || cardHasType(card, "sorcery") {
+		return
+	}
+	for _, p := range gs.Seats[seatIdx].Battlefield {
+		if p == nil || p.Card == nil || p.Card.AST == nil || p.PhasedOut || gs.HasLostAllAbilities(p) {
+			continue
+		}
+		for _, ab := range p.Card.AST.Abilities {
+			if st, isSt := ab.(*gameast.Static); isSt && st.Modification != nil && st.Modification.ModKind == "custom" &&
+				modArgString(st.Modification.Args, 0) == "ashling_grant_evoke_4_to_elemental_spells" {
+				return "{4}", "", true
+			}
+		}
+	}
+	return
+}
+
+// EvokeManaCost is what seatIdx would pay to evoke card now. ok=false when it
+// has no evoke cost in mana.
+func EvokeManaCost(gs *GameState, seatIdx int, card *Card) (cost int, ok bool) {
+	mana, _, ok := evokeCostFor(gs, seatIdx, card)
+	if !ok || mana == "" {
+		return 0, false
+	}
+	return EffectiveAlternativeCost(gs, card, seatIdx, cmcFromManaCostString(mana), CastContext{}), true
+}
+
+// CanPayEvoke reports whether seatIdx's mana pool covers card's evoke cost.
+func CanPayEvoke(gs *GameState, seatIdx int, card *Card) bool {
+	cost, ok := EvokeManaCost(gs, seatIdx, card)
+	if !ok {
+		return false
+	}
+	mana, _, _ := evokeCostFor(gs, seatIdx, card)
+	seat := gs.Seats[seatIdx]
+	return EnsureTypedPool(seat).Total() >= cost && altCostColourOK(seat, mana)
+}

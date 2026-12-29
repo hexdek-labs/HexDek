@@ -910,6 +910,9 @@ func matchesPermanentBase(f gameast.Filter, p *Permanent) bool {
 
 	// Normalize the base — strips "target ", "a ", "an " prefixes.
 	base := normalizeBase(f.Base)
+	if base == "artifact_or_enchantment" {
+		base = "artifact or enchantment"
+	}
 
 	// Handle compound bases like "nonland permanent", "nonland creature" etc.
 	// Extract the "non___" prefix as an extra adjective and use the remainder as

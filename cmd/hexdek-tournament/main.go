@@ -70,6 +70,9 @@ func main() {
 		hatKind     = flag.String("hat", "yggdrasil", "hat policy: yggdrasil (default) | greedy | poker | octo (stress-test)")
 		hatBudget     = flag.Int("hat-budget", 50, "yggdrasil budget: 0=heuristic, 1-199=evaluator-guided, 200+=rollout")
 		hatTurnBudget = flag.Int("turn-budget", 0, "per-turn eval budget (0=legacy per-action, 100=recommended). Hat allocates evals across decisions within a turn.")
+		logGame   = flag.String("log-game", "", "write a readable log of the game to this file (with --games 1)")
+		podRules  = flag.Bool("table-rules", false, "yggdrasil: play by the pod's table rules (no early knockouts, spread attacks, ...)")
+		deckPlans = flag.Bool("deck-plans", false, "yggdrasil: use the hand-written plan of decks that have one")
 		hatNoise      = flag.Float64("hat-noise", 0.2, "gaussian σ on targeting scores (0=deterministic, 0.2=default human-scale fuzz)")
 		legacyWeights = flag.Bool("legacy-hat-weights", false, "force midrange eval weights for every archetype (pre-b0b6db4 baseline for A/B winrate comparisons)")
 		applyFeedback = flag.String("apply-feedback", "", "path to a Heimdall feedback JSON (or directory containing heimdall_feedback.json); loaded via hat.SetActiveFeedback before games begin. Closes the Heimdall → hat learning loop. See docs/heimdall-hat-self-tune-r60.md.")
@@ -377,10 +380,20 @@ func main() {
 				b = hat.BudgetForPower(b, prof.PowerPercentile)
 			}
 			tb := *hatTurnBudget
+			commander := ""
+			if i < len(decks) {
+				commander = decks[i].CommanderName
+			}
 			n := *hatNoise
 			hatFactories[i] = func() gameengine.Hat {
 				yh := hat.NewYggdrasilHatWithNoise(prof, b, n)
 				yh.TurnBudget = tb
+				if *podRules {
+					yh.Table = hat.PodTableRules()
+				}
+				if *deckPlans {
+					yh.Plan = hat.PlanFor(commander)
+				}
 				return yh
 			}
 		}
@@ -419,6 +432,18 @@ func main() {
 			fmt.Printf("\nReport written to %s\n", *reportPath)
 		}
 		os.Exit(0)
+	}
+
+	if *logGame != "" {
+		if *games != 1 {
+			log.Fatal("--log-game writes one game: use it with --games 1")
+		}
+		f, err := os.Create(*logGame)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer f.Close()
+		tournament.WatchGame = func(_ int, gs *gameengine.GameState, winner int) { tournament.WriteGameLog(f, gs, winner) }
 	}
 
 	cfg := tournament.TournamentConfig{
