@@ -73,7 +73,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	if card.Name == "" {
 		card.Name = row.Name
 	}
-	postProcessLongTailYield(card)
+	postProcessLongTailYield(card, row.OracleText, row.TypeLine)
 	postProcessFightOneSided(card)
 	postProcessLabelledCosts(card)
 	postProcessSpentUnlessSacrifice(card)

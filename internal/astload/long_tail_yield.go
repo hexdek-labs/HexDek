@@ -38,7 +38,7 @@ var PlaceholderHandled func(name string) bool
 
 const yieldMarkerPrefix = "<yield:"
 
-func postProcessLongTailYield(card *gameast.CardAST) {
+func postProcessLongTailYield(card *gameast.CardAST, oracle, typeLine string) {
 	if card == nil {
 		return
 	}
@@ -64,6 +64,20 @@ func postProcessLongTailYield(card *gameast.CardAST) {
 			}
 		}
 	}
+	// The stub also wins when the loader's own placeholder rebuild
+	// (placeholder_sentences.go and friends) turns the stub back into a
+	// whole card from the oracle text: those rebuilds were written for
+	// these cards and are typed where the grammar's parse is not (Corpse
+	// Dance's top-of-graveyard return read as residual text, Tempt with
+	// Bunnies' tempting offer as an ability-word line, Slave of Bolas'
+	// haste as a pronoun grant).
+	// A spell's rebuild reads every line itself (buyback included) and
+	// only runs on a lone placeholder, so its keywords go with the stub.
+	dropKeywords := false
+	if !handled && rebuildsFromOracle(card, oracle, typeLine) {
+		handled = true
+		dropKeywords = yieldSpellType(typeLine)
+	}
 	kept := card.Abilities[:0]
 	for _, ab := range card.Abilities {
 		marker := strings.HasPrefix(abilityRawText(ab), yieldMarkerPrefix)
@@ -72,7 +86,7 @@ func postProcessLongTailYield(card *gameast.CardAST) {
 		case handled && marker:
 			setAbilityRawText(ab, "<"+strings.TrimPrefix(abilityRawText(ab), yieldMarkerPrefix))
 			kept = append(kept, ab)
-		case handled && keyword, !handled && !marker:
+		case handled && keyword && !dropKeywords, !handled && !marker:
 			kept = append(kept, ab)
 		}
 	}
@@ -145,4 +159,53 @@ func yieldRefusedNode(v reflect.Value) bool {
 		}
 	}
 	return false
+}
+
+// rebuildsFromOracle reports whether the stub alone (with the card's
+// keywords) is rebuilt by the placeholder passes into a card with no
+// placeholder left. It runs the passes on a scratch copy.
+func rebuildsFromOracle(card *gameast.CardAST, oracle, typeLine string) bool {
+	if oracle == "" {
+		return false
+	}
+	trial := &gameast.CardAST{Name: card.Name, FullyParsed: card.FullyParsed, Faces: card.Faces}
+	for _, ab := range card.Abilities {
+		raw := abilityRawText(ab)
+		if strings.HasPrefix(raw, yieldMarkerPrefix) {
+			st, ok := ab.(*gameast.Static)
+			if !ok || st.Modification == nil {
+				return false // a marker the rebuild passes do not read
+			}
+			cp := *st
+			cp.Raw = "<" + strings.TrimPrefix(raw, yieldMarkerPrefix)
+			trial.Abilities = append(trial.Abilities, &cp)
+			continue
+		}
+		if _, kw := ab.(*gameast.Keyword); kw && !yieldSpellType(typeLine) {
+			trial.Abilities = append(trial.Abilities, ab)
+		}
+	}
+	postProcessOracleRecover(trial, oracle)
+	postProcessLongTailKeywords(trial, oracle)
+	postProcessNonSubtypeModal(trial, oracle, typeLine)
+	postProcessPlaceholderFlicker(trial, oracle, typeLine)
+	postProcessPlaceholderSentences(trial, card.Name, oracle, typeLine)
+	postProcessGraveyardReturnRoll(trial, oracle, typeLine)
+	for _, ab := range trial.Abilities {
+		if strings.HasPrefix(strings.TrimSpace(abilityRawText(ab)), "<") {
+			return false
+		}
+		if st, ok := ab.(*gameast.Static); ok && st.Modification != nil && st.Modification.ModKind == "custom" {
+			return false
+		}
+	}
+	return len(trial.Abilities) > 0
+}
+
+func yieldSpellType(typeLine string) bool {
+	tl := strings.ToLower(typeLine)
+	if i := strings.Index(tl, " // "); i >= 0 {
+		tl = tl[:i]
+	}
+	return strings.Contains(tl, "instant") || strings.Contains(tl, "sorcery")
 }
