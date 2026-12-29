@@ -211,6 +211,10 @@ func fireETBOnCopy(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		}
 		h(gs, perm)
 	}
+	// The copied card's printed "when this enters" triggers trigger too
+	// (CR 707.5): a Clone of Grave Titan makes two Zombies. Skipped by
+	// the engine when a per_card handler above owns that ETB.
+	gameengine.PushCopiedSelfETBTriggers(gs, perm)
 }
 
 func phantasmalImageOnTargeted(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {

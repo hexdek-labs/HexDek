@@ -1,7 +1,6 @@
 package gameengine
 
 import (
-
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
@@ -207,71 +206,8 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 		ApplyLivingWeapon(gs, perm)
 	}
 
-	if !faceDown && perm.Card.AST != nil {
-		for _, ab := range perm.Card.AST.Abilities {
-			trig, ok := ab.(*gameast.Triggered)
-			if !ok {
-				// r63 dead-dispatch sweep: ability-word self-ETB triggers
-				// (Raid, Revolt, Morbid, Imprint, Undergrowth, Addendum, …)
-				// parse to a Static{ability_word → Triggered} wrapper, which
-				// the top-level *Triggered scan skips — so the bearer's own
-				// "When this enters, [ability word condition], …" did nothing.
-				// Unwrap them here; the "etb" gate below keeps non-ETB
-				// ability-word triggers (attack/untap/phase) out of the
-				// self-ETB path, and AbilityWordWithDedicatedDispatch excludes
-				// landfall/constellation/eerie/magecraft/heroic (own handlers,
-				// no double-fire). The ability-word condition rides inside the
-				// effect (a Conditional node) or the InterveningIf and is
-				// evaluated at resolution.
-				trig = unwrapAbilityWordTriggered(ab)
-			}
-			if trig == nil || trig.Effect == nil {
-				continue
-			}
-			// Only the bearer's own entry triggers fire here: "when this
-			// creature enters", or an observer wording the bearer itself
-			// satisfies ("whenever a creature you control enters" on a
-			// creature). "Whenever ANOTHER creature enters", "whenever an
-			// artifact enters" on a non-artifact, and the dies-wordings
-			// that alias to etb stay silent (etb_subject_scope.go).
-			if !selfETBTriggerFires(perm, trig) {
-				continue
-			}
-			// "As this enters, choose a creature type / card name" is a
-			// replacement effect (CR 614.1c), made above as the permanent
-			// entered. It is not a trigger: pushing it put an empty
-			// ability on the stack (tape r8: Chronicle of Victory,
-			// Etchings of the Chosen).
-			if isAsEntersChoiceMadeOnEntry(trig) {
-				continue
-			}
-			// Judge r63 double-fire gate: per_card owns this card's
-			// self-ETB (OnETB handler, or an OnTrigger registration on
-			// the etb-family events) — skip the generic AST push or the
-			// printed ability resolves twice (PROGRESSION findings:
-			// Gyruda, Thraben Inspector, Omnath, 19 more).
-			if name := perm.Card.DisplayName(); (HasETBHook != nil && HasETBHook(name)) ||
-				PerCardOwnsTrigger(name, "permanent_etb", "etb", "nonland_permanent_etb", "creature_etb") {
-				continue
-			}
-			// CR §614 — consult the would_fire_etb_trigger replacement
-			// chain so Panharmonicon / Yarok / Cloud / Clara / Katara can
-			// add additional firings. The handler returns the modified
-			// count (1 by default, 2+ with doublers) and a cancel flag.
-			// Pre-r60 this site pushed once unconditionally, leaving the
-			// entire ETB-doubler family silently inert in real games even
-			// though the replacement framework's unit tests pass.
-			n, cancelled := FireETBTriggerEventFor(gs, perm, perm)
-			if cancelled {
-				continue
-			}
-			for i := 0; i < n; i++ {
-				withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, perm, trig) })
-				if gs.CheckEnd() {
-					return
-				}
-			}
-		}
+	if !faceDown && !pushSelfETBTriggers(gs, perm) {
+		return
 	}
 
 	if !faceDown {
@@ -462,4 +398,95 @@ func enteringCastZone(gs *GameState, perm *Permanent) string {
 		return ZoneCommandZone
 	}
 	return ZoneHand
+}
+
+// pushSelfETBTriggers pushes the entering permanent's own "when this
+// enters" AST triggers (through the ETB-doubler chain). Returns false when
+// the game ended mid-push. Shared by the ETB cascade and the
+// enters-as-a-copy path (PushCopiedSelfETBTriggers).
+func pushSelfETBTriggers(gs *GameState, perm *Permanent) bool {
+	if gs == nil || perm == nil || perm.Card == nil {
+		return true
+	}
+	if perm.Card.AST != nil {
+		for _, ab := range perm.Card.AST.Abilities {
+			trig, ok := ab.(*gameast.Triggered)
+			if !ok {
+				// r63 dead-dispatch sweep: ability-word self-ETB triggers
+				// (Raid, Revolt, Morbid, Imprint, Undergrowth, Addendum, …)
+				// parse to a Static{ability_word → Triggered} wrapper, which
+				// the top-level *Triggered scan skips — so the bearer's own
+				// "When this enters, [ability word condition], …" did nothing.
+				// Unwrap them here; the "etb" gate below keeps non-ETB
+				// ability-word triggers (attack/untap/phase) out of the
+				// self-ETB path, and AbilityWordWithDedicatedDispatch excludes
+				// landfall/constellation/eerie/magecraft/heroic (own handlers,
+				// no double-fire). The ability-word condition rides inside the
+				// effect (a Conditional node) or the InterveningIf and is
+				// evaluated at resolution.
+				trig = unwrapAbilityWordTriggered(ab)
+			}
+			if trig == nil || trig.Effect == nil {
+				continue
+			}
+			// Only the bearer's own entry triggers fire here: "when this
+			// creature enters", or an observer wording the bearer itself
+			// satisfies ("whenever a creature you control enters" on a
+			// creature). "Whenever ANOTHER creature enters", "whenever an
+			// artifact enters" on a non-artifact, and the dies-wordings
+			// that alias to etb stay silent (etb_subject_scope.go).
+			if !selfETBTriggerFires(perm, trig) {
+				continue
+			}
+			// "As this enters, choose a creature type / card name" is a
+			// replacement effect (CR 614.1c), made above as the permanent
+			// entered. It is not a trigger: pushing it put an empty
+			// ability on the stack (tape r8: Chronicle of Victory,
+			// Etchings of the Chosen).
+			if isAsEntersChoiceMadeOnEntry(trig) {
+				continue
+			}
+			// Judge r63 double-fire gate: per_card owns this card's
+			// self-ETB (OnETB handler, or an OnTrigger registration on
+			// the etb-family events) — skip the generic AST push or the
+			// printed ability resolves twice (PROGRESSION findings:
+			// Gyruda, Thraben Inspector, Omnath, 19 more).
+			if name := perm.Card.DisplayName(); (HasETBHook != nil && HasETBHook(name)) ||
+				PerCardOwnsTrigger(name, "permanent_etb", "etb", "nonland_permanent_etb", "creature_etb") {
+				continue
+			}
+			// CR §614 — consult the would_fire_etb_trigger replacement
+			// chain so Panharmonicon / Yarok / Cloud / Clara / Katara can
+			// add additional firings. The handler returns the modified
+			// count (1 by default, 2+ with doublers) and a cancel flag.
+			// Pre-r60 this site pushed once unconditionally, leaving the
+			// entire ETB-doubler family silently inert in real games even
+			// though the replacement framework's unit tests pass.
+			n, cancelled := FireETBTriggerEventFor(gs, perm, perm)
+			if cancelled {
+				continue
+			}
+			for i := 0; i < n; i++ {
+				withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, perm, trig) })
+				if gs.CheckEnd() {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+// PushCopiedSelfETBTriggers fires the "when this enters" triggers of the
+// card a permanent entered as a copy of (CR 707.5: a permanent that enters
+// as a copy enters with the copied card's abilities, so its enters
+// triggers trigger). The clone handlers make the copy after the clone
+// body's own ETB cascade, so only the copied card's self-ETB triggers run
+// here — observers already saw the permanent enter.
+func PushCopiedSelfETBTriggers(gs *GameState, perm *Permanent) {
+	if gs == nil || perm == nil || perm.Card == nil || (perm.Flags != nil && perm.Flags["face_down"] != 0) {
+		return
+	}
+	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
+	pushSelfETBTriggers(gs, perm)
 }
