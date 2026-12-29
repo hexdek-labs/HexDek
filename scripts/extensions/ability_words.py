@@ -294,6 +294,24 @@ def _build_ability_word(m: re.Match) -> Optional[Static]:
                     raw=m.group(0),
                 )
 
+    # 1b) "Instead" rider: the body names a replacement for the spell's
+    #     main effect, used when the ability word's condition holds
+    #     ("Morbid - That creature gets -13/-13 until end of turn instead if
+    #     a creature died this turn"). Emit the parsed replacement under
+    #     args (name, "instead", <Effect>) with a typed Condition keyed on
+    #     the ability word; a body that does not parse cleanly stays as
+    #     before (condition_only / raw), never half-parsed.
+    inst = _parse_instead_rider(name, body)
+    if inst is not None:
+        return Static(
+            condition=Condition(kind=_aw_condition_kind(name), args=()),
+            modification=Modification(
+                kind="ability_word",
+                args=(name, "instead", inst),
+            ),
+            raw=m.group(0),
+        )
+
     # 2/3/4) Static body.
     cond = _detect_condition(body)
     sub = _parse_body_effect(body)
@@ -334,6 +352,83 @@ def _build_ability_word(m: re.Match) -> Optional[Static]:
         ),
         raw=m.group(0),
     )
+
+
+# ---------------------------------------------------------------------------
+# "Instead" riders.
+# ---------------------------------------------------------------------------
+
+# The ability words whose condition the engine evaluates from the word
+# alone (a shared condition registry, not per card).
+_INSTEAD_WORDS = frozenset({
+    "morbid", "delirium", "threshold", "hellbent", "ferocious", "metalcraft",
+    "spell mastery", "revolt", "raid", "coven", "fateful hour", "landfall",
+})
+
+_INSTEAD_AFTER_IF = re.compile(r"^if\s+.+?,\s*(?:instead\s+)?(.+?)(?:\s+instead)?$", re.I)
+_INSTEAD_TAIL_IF = re.compile(r"^(.+?)\s+instead\s+if\s+.+$", re.I)
+_INSTEAD_TAIL = re.compile(r"^(.+?)\s+instead$", re.I)
+_INSTEAD_UNSAFE_TEXT = re.compile(
+    r"\b(?:and|or|if|unless|except|by|then(?! shuffle))\b|up to|can't|\.\s", re.I,
+)
+
+
+def _aw_condition_kind(name: str) -> str:
+    return name.strip().lower().replace(" ", "_")
+
+
+def _parse_instead_rider(name: str, body: str):
+    """The replacement Effect of an ability-word "instead" body, or None.
+
+    Refused (None) when the word is not one the engine's condition registry
+    knows, the body has no "instead", the effect text does not parse, the
+    parse holds a fallback node (half-parsed) or a Conditional (the
+    condition clause leaked into the effect), or it holds a sweeping /
+    extra-turn / game-result node (the #1948 safety gate)."""
+    if name.strip().lower() not in _INSTEAD_WORDS:
+        return None
+    b = body.strip().rstrip(".")
+    if not re.search(r"\binstead\b", b, re.I):
+        return None
+    eff_text = None
+    for pat in (_INSTEAD_AFTER_IF, _INSTEAD_TAIL_IF, _INSTEAD_TAIL):
+        mm = pat.match(b)
+        if mm:
+            eff_text = mm.group(1).strip()
+            break
+    if not eff_text or re.search(r"\binstead\b", eff_text, re.I):
+        return None
+    # A qualifier or second clause the effect grammar would drop ("destroy
+    # that creature if it has mana value 4 or less", "... and the damage
+    # can't be prevented", "a creature or land card", "up to three", "by
+    # creatures your opponents control") makes the parse incomplete: keep
+    # the body raw rather than export a partial reading.
+    if _INSTEAD_UNSAFE_TEXT.search(eff_text):
+        return None
+    try:
+        from parser import parse_effect, _has_high_impact_node, _has_fallback_node  # type: ignore
+    except Exception:
+        return None
+    try:
+        eff = parse_effect(eff_text)
+    except Exception:
+        return None
+    if eff is None or isinstance(eff, UnknownEffect):
+        return None
+    if _has_fallback_node(eff) or _has_high_impact_node(eff) or _contains_conditional(eff):
+        return None
+    return eff
+
+
+def _contains_conditional(node) -> bool:
+    import dataclasses
+    if isinstance(node, Conditional):
+        return True
+    if dataclasses.is_dataclass(node) and not isinstance(node, type):
+        return any(_contains_conditional(getattr(node, f.name)) for f in dataclasses.fields(node))
+    if isinstance(node, (list, tuple)):
+        return any(_contains_conditional(x) for x in node)
+    return False
 
 
 STATIC_PATTERNS: list[tuple[re.Pattern, object]] = [
