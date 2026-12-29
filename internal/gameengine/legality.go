@@ -741,7 +741,13 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 					expected = c
 				}
 			}
-			expected += obs.Item.ChosenX
+			// Every {X} in the cost is paid X (CR 107.3i): {X}{X} with
+			// X=2 spends four. Mirrors CastSpell's xSymbols.
+			xSymbols := 1
+			if ManaCostContainsX(obs.Card) {
+				xSymbols = manaCostStringXCount(obs.Card.ManaCostString)
+			}
+			expected += obs.Item.ChosenX * xSymbols
 			if cm != nil {
 				// Convoke reduction the caster paid with mana instead of
 				// tapping creatures (CastSpell pays floating mana first).
