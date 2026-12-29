@@ -3,6 +3,7 @@ package per_card
 import (
 	"testing"
 
+	"github.com/hexdek/hexdek/internal/gameast"
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
@@ -35,7 +36,16 @@ func TestUnwiredDoubler_PrimalVigorDoublesCounters(t *testing.T) {
 
 func TestUnwiredDoubler_BranchingEvolutionDoublesCounters(t *testing.T) {
 	gs := newGame(t, 2)
-	enterDoubler(t, gs, 0, "Branching Evolution")
+	// No handler: the card's own static registers the doubler
+	// (counter_replacement_double.go) when the permanent's replacements
+	// are registered on entry.
+	be := addPerm(gs, 0, "Branching Evolution", "enchantment")
+	be.Card.AST = &gameast.CardAST{Name: "Branching Evolution", Abilities: []gameast.Ability{
+		&gameast.Static{Modification: &gameast.Modification{ModKind: "counter_replacement_double",
+			Args: []interface{}{"+1/+1", "a creature you control", "+1/+1", "that creature"}}},
+	}}
+	gameengine.RegisterReplacementsForPermanent(gs, be)
+	gameengine.InvokeETBHook(gs, be)
 
 	target := addPerm(gs, 0, "Hangarback", "creature", "artifact")
 	target.Card.BasePower, target.Card.BaseToughness = 0, 0

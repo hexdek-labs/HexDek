@@ -50,42 +50,13 @@ func RegisterPrimalVigor(gs *GameState, p *Permanent) {
 		return
 	}
 	// Counter doubler — +1/+1 only, ANY creature.
-	counterHandler := handlerKey("Primal Vigor", "plus1_dbl", p)
-	gs.RegisterReplacement(&ReplacementEffect{
-		EventType:      "would_put_counter",
-		HandlerID:      counterHandler,
-		SourcePerm:     p,
-		ControllerSeat: p.Controller,
-		Timestamp:      p.Timestamp,
-		Category:       CategoryOther,
-		Applies: func(gs *GameState, ev *ReplEvent) bool {
-			if ev.TargetPerm == nil || !ev.TargetPerm.IsCreature() {
-				return false
-			}
-			if ev.String("counter_type") != "+1/+1" {
-				return false
-			}
-			return ev.Count() > 0
-		},
-		ApplyFn: func(gs *GameState, ev *ReplEvent) {
-			ev.SetCount(ev.Count() * 2)
-			gs.LogEvent(Event{
-				Kind: "replacement_applied", Seat: p.Controller,
-				Source:  "Primal Vigor",
-				Amount:  ev.Count(),
-				Details: map[string]interface{}{"rule": "122.1g", "effect": "plus1_doubler"},
-			})
-		},
-	})
-	addProvidesReplacements(p, ReplacementSpec{
-		Name:      "Primal Vigor",
-		EventType: "would_put_counter",
-		Category:  CategoryOther,
-		HandlerID: counterHandler,
-	})
+	registerPlusOneCounterDoubler(gs, p, "Primal Vigor", false)
 
 	// Token doubler — same shape as Doubling Season's token arm.
 	tokenHandler := handlerKey("Primal Vigor", "token_dbl", p)
+	if gs.hasReplacementHandler(tokenHandler) {
+		return
+	}
 	gs.RegisterReplacement(&ReplacementEffect{
 		EventType:      "would_create_token",
 		HandlerID:      tokenHandler,
@@ -119,10 +90,23 @@ func RegisterPrimalVigor(gs *GameState, p *Permanent) {
 // placed on it instead." Narrower than Primal Vigor (creatures-you-control
 // only) and Doubling Season (which covers all counter types).
 func RegisterBranchingEvolution(gs *GameState, p *Permanent) {
-	if p == nil {
+	registerPlusOneCounterDoubler(gs, p, "Branching Evolution", true)
+}
+
+// registerPlusOneCounterDoubler registers "if one or more +1/+1 counters
+// would be put on a creature [you control], twice that many are put on it
+// instead" for p (CR 614.1a, 122.1g). Idempotent per source: the HandlerID
+// is keyed on the card name and the source, so the AST registration
+// (counter_replacement_double.go) and a card's own Register* helper never
+// stack two copies of the same doubler.
+func registerPlusOneCounterDoubler(gs *GameState, p *Permanent, name string, youControl bool) {
+	if gs == nil || p == nil {
 		return
 	}
-	hid := handlerKey("Branching Evolution", "plus1_dbl", p)
+	hid := handlerKey(name, "plus1_dbl", p)
+	if gs.hasReplacementHandler(hid) {
+		return
+	}
 	gs.RegisterReplacement(&ReplacementEffect{
 		EventType:      "would_put_counter",
 		HandlerID:      hid,
@@ -134,10 +118,10 @@ func RegisterBranchingEvolution(gs *GameState, p *Permanent) {
 			if ev.TargetPerm == nil {
 				return false
 			}
-			if ev.TargetPerm.Controller != p.Controller {
+			if youControl && ev.TargetPerm.Controller != p.Controller {
 				return false
 			}
-			if !ev.TargetPerm.IsCreature() {
+			if !gs.IsCreatureOf(ev.TargetPerm) {
 				return false
 			}
 			if ev.String("counter_type") != "+1/+1" {
@@ -149,14 +133,14 @@ func RegisterBranchingEvolution(gs *GameState, p *Permanent) {
 			ev.SetCount(ev.Count() * 2)
 			gs.LogEvent(Event{
 				Kind: "replacement_applied", Seat: p.Controller,
-				Source:  "Branching Evolution",
+				Source:  name,
 				Amount:  ev.Count(),
 				Details: map[string]interface{}{"rule": "122.1g", "effect": "plus1_doubler"},
 			})
 		},
 	})
 	addProvidesReplacements(p, ReplacementSpec{
-		Name:      "Branching Evolution",
+		Name:      name,
 		EventType: "would_put_counter",
 		Category:  CategoryOther,
 		HandlerID: hid,

@@ -252,6 +252,20 @@ func (gs *GameState) RegisterReplacement(re *ReplacementEffect) {
 	gs.Replacements = append(gs.Replacements, re)
 }
 
+// hasReplacementHandler reports whether a replacement with this HandlerID
+// is registered.
+func (gs *GameState) hasReplacementHandler(id string) bool {
+	if gs == nil || id == "" {
+		return false
+	}
+	for _, re := range gs.Replacements {
+		if re != nil && re.HandlerID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // UnregisterReplacementsForPermanent removes every replacement whose
 // SourcePerm == p. Called on LTB (§603.10). Also called from
 // destroyPermSBA before the permanent leaves the battlefield so
@@ -1295,6 +1309,9 @@ func RegisterReplacementsForPermanent(gs *GameState, p *Permanent) {
 	// "If a <source> would deal damage to you, prevent N of that damage"
 	// (prevent_damage_to_you.go).
 	registerPreventDamageToYou(gs, p)
+	// "If one or more +1/+1 counters would be put on a creature [you
+	// control], twice that many ... instead" (counter_replacement_double.go).
+	registerCounterReplacementDouble(gs, p)
 }
 
 // RegisterDauthiVoidwalker — "If a card would be put into an opponent's

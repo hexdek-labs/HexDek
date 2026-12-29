@@ -36,7 +36,6 @@ func init() {
 
 func registerUnwiredDoublers(r *Registry) {
 	r.OnETB("Primal Vigor", primalVigorETB)
-	r.OnETB("Branching Evolution", branchingEvolutionETB)
 	r.OnETB("Vorinclex, Monstrous Raider", vorinclexMonstrousRaiderETB)
 	r.OnETB("Ozolith, the Shattered Spire", ozolithShatteredSpireETB)
 	r.OnETB("Conclave Mentor", conclaveMentorETB)
@@ -61,17 +60,13 @@ func doublerAlreadyWired(gs *gameengine.GameState, perm *gameengine.Permanent) b
 }
 
 func primalVigorETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if gs == nil || perm == nil || doublerAlreadyWired(gs, perm) {
+	// No doublerAlreadyWired gate: the AST registration may already have
+	// added the counter arm; RegisterPrimalVigor skips what is registered
+	// and adds the token arm.
+	if gs == nil || perm == nil {
 		return
 	}
 	gameengine.RegisterPrimalVigor(gs, perm)
-}
-
-func branchingEvolutionETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if gs == nil || perm == nil || doublerAlreadyWired(gs, perm) {
-		return
-	}
-	gameengine.RegisterBranchingEvolution(gs, perm)
 }
 
 func vorinclexMonstrousRaiderETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
