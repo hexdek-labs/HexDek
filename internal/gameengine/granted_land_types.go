@@ -54,8 +54,13 @@ func registerGrantedLandTypes(gs *GameState, p *Permanent) {
 			SourcePerm: source, SourceCardName: p.Card.DisplayName(),
 			ControllerSeat: source.Controller,
 			HandlerID:      layerHandlerKey("granted_land_types_"+string(rune('a'+i)), source),
-			Predicate: func(_ *GameState, t *Permanent) bool {
+			Predicate: func(gs *GameState, t *Permanent) bool {
 				if t == nil || t.Card == nil || !charsHaveType(t.Card.Types, "land") {
+					return false
+				}
+				// CR 613.8a: a moon removes a nonbasic land source's
+				// abilities first, and this effect with them.
+				if landAbilityStrippedByMoon(gs, source) {
 					return false
 				}
 				return !yours || t.Controller == source.Controller

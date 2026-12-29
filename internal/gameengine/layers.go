@@ -177,6 +177,12 @@ type ContinuousEffect struct {
 	// r178 the gate was dropped at registration and the effect ran
 	// permanently.
 	StaticCondition *gameast.Condition
+
+	// StripsNonbasicLandAbilities marks a moon effect (Blood Moon, Magus
+	// of the Moon): it turns nonbasic lands into Mountains, which removes
+	// their rules-text abilities (CR 305.7). A layer-4 effect sourced from
+	// such a land depends on it (CR 613.8a) — see landAbilityStrippedByMoon.
+	StripsNonbasicLandAbilities bool
 }
 
 // Layer order constants.
@@ -809,7 +815,10 @@ func effectDependsOn(a, b *ContinuousEffect, gs *GameState) bool {
 	// dependency fire that never has, which moves real game outcomes. It
 	// is filed rather than guessed at. Note also that the doc comment on
 	// DependencyOrder claims Blood Moon + Urborg is handled correctly --
-	// that claim is not backed by anything in this function.
+	// that claim is not backed by anything in this function. (The moon +
+	// land-grant pair specifically, Blood Moon / Magus of the Moon over
+	// Urborg / Yavimaya, is handled by the grant's own predicate: see
+	// moon_dependency.go.)
 	// Ability-granting/removing dependency: B removes abilities (layer 6)
 	// and A is sourced from a permanent whose ability could be removed.
 	// Classic case: Humility strips abilities from creatures. If
@@ -1890,7 +1899,10 @@ func registerMoonEffect(gs *GameState, p *Permanent, cardName string) {
 		HandlerID:      layerHandlerKey(strings.ToLower(cardName)+"_subtype", p),
 		Predicate:      isNonBasicLand,
 		ApplyFn:        makeMountain,
+
+		StripsNonbasicLandAbilities: true,
 	})
+	gs.moonSeen = true
 	gs.RegisterContinuousEffect(&ContinuousEffect{
 		Layer: LayerAbility, Timestamp: ts,
 		SourcePerm: p, SourceCardName: cardName,
@@ -1919,8 +1931,13 @@ func RegisterUrborg(gs *GameState, p *Permanent) {
 	}
 	ts := gs.NextTimestamp()
 	source := p
-	isLand := func(_ *GameState, t *Permanent) bool {
+	isLand := func(gs *GameState, t *Permanent) bool {
 		if t == nil || t.Card == nil {
+			return false
+		}
+		// CR 613.8a: under Blood Moon, Urborg is a Mountain with no
+		// abilities, so its "each land is a Swamp" does not exist.
+		if landAbilityStrippedByMoon(gs, source) {
 			return false
 		}
 		for _, ty := range t.Card.Types {

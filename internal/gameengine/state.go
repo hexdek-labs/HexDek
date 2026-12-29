@@ -462,6 +462,9 @@ type GameState struct {
 	// permanent's types are its printed types and the filter matcher
 	// skips the layer read (filter_layer_types.go).
 	typeLayerSeen bool
+	// moonSeen is set once a moon effect (Blood Moon, Magus of the Moon)
+	// has been registered (landAbilityStrippedByMoon).
+	moonSeen bool
 
 	charCacheEpoch uint64
 
