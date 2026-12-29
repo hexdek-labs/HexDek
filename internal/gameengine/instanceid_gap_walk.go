@@ -187,7 +187,8 @@ func EnforceBattlefieldUniqueInstanceID(gs *GameState, card *Card, controllerSea
 		}
 	}
 	if !differentPtrCollide {
-		return staleSamePtr > 0
+		reminted := remintTokenForItsOwner(gs, card, controllerSeat)
+		return staleSamePtr > 0 || reminted
 	}
 	// Re-mint as TK token. Capture the colliding ID for lineage; clear
 	// the rest of the per-instance metadata so the fresh mint stamps a
@@ -225,6 +226,63 @@ func EnforceBattlefieldUniqueInstanceID(gs *GameState, card *Card, controllerSea
 			"old_instance_id": srcID,
 			"new_instance_id": card.InstanceID,
 			"reason":          "duplicate_battlefield_instance_id",
+		},
+	})
+	return true
+}
+
+// remintTokenForItsOwner gives a token a fresh InstanceID when its
+// current one was minted for a different owner (#1968). CR 111.2: the
+// player who creates a token is its owner, and CR 108.3 ownership never
+// changes afterwards, so a token's ID records that owner. A builder that
+// mints the ID BEFORE the token is handed to its creator stamps the
+// wrong owner into it: per_card's mintTokens sets Card.Owner to the
+// creating seat after the builder ran, and Ratadrabik of Urborg's builder
+// minted its copy while the Card still carried the copied creature's
+// owner. A stolen Renata, Called to the Hunt copied that way sat on
+// seat 0's battlefield with Owner=0 and an ID minted for seat 1 (prod
+// OwnerImmutability). Card.Owner, set by the creator, is the authority;
+// the stale ID is retired (MarkInstanceIDCeased, so the census still
+// balances) and the lineage fields are kept.
+//
+// Only TK-provenance IDs are touched: a real card whose Card.Owner no
+// longer matches its mint is an ownership corruption the
+// OwnerImmutability invariant must keep reporting. Callers run this only
+// after ruling out a different-pointer collision, so no other card holds
+// the old ID.
+func remintTokenForItsOwner(gs *GameState, card *Card, controllerSeat int) bool {
+	if gs == nil || card == nil || gs.IIDMinter == nil {
+		return false
+	}
+	old := card.InstanceID
+	if len(old) < 4 || old[2:4] != "TK" {
+		return false
+	}
+	mintOwner, ok := gs.MintedInstanceIDOwners[old]
+	if !ok || mintOwner == card.Owner {
+		return false
+	}
+	if card.Owner < 0 || card.Owner >= gs.IIDMinter.SeatCount() {
+		return false
+	}
+	enabler, history := card.EnablerInstanceID, card.EnablerHistory
+	card.InstanceID = ""
+	MintTokenInstanceID(gs, card, card.SourceInstanceID, "")
+	if card.InstanceID == "" {
+		card.InstanceID = old
+		return false
+	}
+	card.EnablerInstanceID, card.EnablerHistory = enabler, history
+	MarkInstanceIDCeased(gs, old)
+	gs.LogEvent(Event{
+		Kind:   "iid_gap_walk_remint",
+		Seat:   controllerSeat,
+		Source: card.DisplayName(),
+		Details: map[string]interface{}{
+			"old_instance_id": old,
+			"new_instance_id": card.InstanceID,
+			"reason":          "token_minted_for_another_owner",
+			"rule":            "111.2",
 		},
 	})
 	return true
