@@ -481,6 +481,7 @@ func pushTriggeredAbilityOnce(gs *GameState, src *Permanent, effect gameast.Effe
 	}
 	if ctx := gs.pendingTriggerCtx; ctx != nil {
 		item.EventPerm = ctx.perm
+		item.EventSpell = ctx.spell
 		if !ctx.objectOnly {
 			item.HasEventCtx = true
 			item.EventSeat = ctx.seat

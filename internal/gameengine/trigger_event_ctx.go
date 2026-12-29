@@ -23,6 +23,7 @@ type triggerEventCtx struct {
 	seat   int
 	amount int
 	perm   *Permanent // the event's object when it is not the source (#1321)
+	spell  *StackItem // the cast spell of a cast trigger ("counter that spell")
 	// objectOnly: the dispatcher knows the event's object but no player
 	// or amount (a death observer), so HasEventCtx stays false.
 	objectOnly bool
@@ -66,6 +67,45 @@ func withTriggerEventCtx(gs *GameState, seat, amount int, push func()) {
 	gs.pendingTriggerCtx = &triggerEventCtx{seat: seat, amount: amount}
 	push()
 	gs.pendingTriggerCtx = prev
+}
+
+// withTriggerEventSpell is withTriggerEventCtx carrying the cast spell a
+// cast trigger triggered on.
+func withTriggerEventSpell(gs *GameState, seat int, spell *StackItem, push func()) {
+	if gs == nil {
+		push()
+		return
+	}
+	prev := gs.pendingTriggerCtx
+	gs.pendingTriggerCtx = &triggerEventCtx{seat: seat, spell: spell}
+	push()
+	gs.pendingTriggerCtx = prev
+}
+
+// castStackItem is the stack item of a spell being cast (the topmost
+// item holding card), or nil.
+func castStackItem(gs *GameState, card *Card) *StackItem {
+	if gs == nil || card == nil {
+		return nil
+	}
+	for i := len(gs.Stack) - 1; i >= 0; i-- {
+		if it := gs.Stack[i]; it != nil && it.Card == card && it.Kind != "triggered" && it.Kind != "activated" {
+			return it
+		}
+	}
+	return nil
+}
+
+// resolvingTriggerEventSpell returns the cast spell of the innermost
+// resolving item, if it is a cast trigger that recorded one.
+func resolvingTriggerEventSpell(gs *GameState) *StackItem {
+	if gs == nil || len(gs.resolvingItems) == 0 {
+		return nil
+	}
+	if it := gs.resolvingItems[len(gs.resolvingItems)-1]; it != nil {
+		return it.EventSpell
+	}
+	return nil
 }
 
 // withTriggerEventPerm is withTriggerEventCtx carrying the event's object

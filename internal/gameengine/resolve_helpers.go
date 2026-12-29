@@ -4168,6 +4168,32 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			gs.Flags = map[string]int{}
 		}
 		gs.Flags["last_ability_countered"] = 1
+		// "Counter that spell" on a cast trigger is the spell it
+		// triggered on, wherever it now sits; if it has left the stack
+		// there is nothing to counter (CR 608.2b).
+		if es := resolvingTriggerEventSpell(gs); es != nil {
+			onStack := false
+			for _, it := range gs.Stack {
+				if it == es {
+					onStack = true
+				}
+			}
+			if onStack && !es.Countered {
+				es.Countered = true
+				gs.LogEvent(Event{
+					Kind:   "counter_spell",
+					Source: sourceName(src),
+					Target: es.Controller,
+					Details: map[string]interface{}{
+						"target_id": es.ID,
+						"mode":      "that_spell",
+					},
+				})
+			} else {
+				gs.LogEvent(Event{Kind: "counter_spell_fizzle", Source: sourceName(src)})
+			}
+			break
+		}
 		if len(gs.Stack) > 0 {
 			top := gs.Stack[len(gs.Stack)-1]
 			top.Countered = true

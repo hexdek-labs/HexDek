@@ -411,7 +411,7 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 		if !ok {
 			return none, false
 		}
-		if _, _, ok := parseCastManaValueRider(rider); !ok {
+		if _, _, ok := parseCastManaValueRider(rider); !ok && !castManaValueEqualCountersRE.MatchString(rider) {
 			return none, false
 		}
 		rest = rest[:i] + rest[i+len(rider):]

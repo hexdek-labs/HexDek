@@ -3047,6 +3047,10 @@ type StackItem struct {
 	// equipped creature attacks, put a +1/+1 counter on it". Pronouns
 	// ("it", "that creature") in the effect resolve to it.
 	EventPerm *Permanent
+	// EventSpell is the spell a cast trigger triggered on: "whenever a
+	// player casts a spell ..., counter that spell" (Chalice of the Void,
+	// Grandmother Goby) means that spell, wherever it sits on the stack.
+	EventSpell *StackItem
 
 	// chain is the resolution-scoped record behind "equal to that
 	// permanent's mana value" / "the life lost this way" / "that much"

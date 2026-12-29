@@ -451,8 +451,10 @@ func fireObserverCastTriggers(gs *GameState, casterSeat int, card *Card) {
 						continue
 					}
 				}
-				// "a spell with mana value 4 or greater" (cast_mana_value_rider.go).
-				if !castManaValueRiderOK(gs, trig.Raw, card) {
+				// "a spell with mana value 4 or greater" (cast_mana_value_rider.go);
+				// "equal to the number of charge counters on this artifact"
+				// reads the observer.
+				if !castManaValueRiderOKFor(gs, trig.Raw, card, observer) {
 					continue
 				}
 
@@ -471,7 +473,7 @@ func fireObserverCastTriggers(gs *GameState, casterSeat int, card *Card) {
 				// player casts a spell, that player draws a card" (Glademuse,
 				// Forced Fruition, Spellshock) means the caster, not the
 				// first opponent.
-				withTriggerEventCtx(gs, casterSeat, 0, func() {
+				withTriggerEventSpell(gs, casterSeat, castStackItem(gs, card), func() {
 					PushTriggeredAbilityNode(gs, observer, trig)
 				})
 				if gs.CheckEnd() {

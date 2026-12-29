@@ -1,6 +1,7 @@
 package gameengine
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -61,7 +62,24 @@ func castManaValueRiderSpan(r string, i int) (string, bool) {
 // (if any) holds for card. A trigger with no rider, or one the reader
 // can't parse, is not gated here.
 func castManaValueRiderOK(gs *GameState, raw string, card *Card) bool {
+	return castManaValueRiderOKFor(gs, raw, card, nil)
+}
+
+// castManaValueEqualCountersRE reads "with mana value equal to the number
+// of charge counters on this artifact" (Chalice of the Void, Imminent
+// Doom): the mana value to match is the observer's counter count.
+var castManaValueEqualCountersRE = regexp.MustCompile(`with mana value equal to the number of ([a-z+/0-9-]+) counters on (?:this|~)\b`)
+
+// castManaValueRiderOKFor is castManaValueRiderOK with the trigger's
+// source in scope for riders that count its counters.
+func castManaValueRiderOKFor(gs *GameState, raw string, card *Card, observer *Permanent) bool {
 	r := strings.ToLower(raw)
+	if m := castManaValueEqualCountersRE.FindStringSubmatch(r); m != nil && strings.Contains(r, " cast") {
+		if observer == nil {
+			return true
+		}
+		return castSpellManaValue(gs, card) == observer.Counters[m[1]]
+	}
 	if !strings.Contains(r, " cast") {
 		return true
 	}
