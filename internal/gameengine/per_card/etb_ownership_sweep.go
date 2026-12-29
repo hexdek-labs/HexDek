@@ -32,7 +32,7 @@ var etbOwnershipSweep = []string{
 	"Troublemaker Ouphe", "Ravenloft Adventurer", "Ureni, the Song Unending", "Grave Venerations",
 	"Thassa's Oracle", "Elderscale Wurm", "Asmoranomardicadaistinaculdacar", "Rendmaw, Creaking Nest",
 	"Lord of Tresserhorn", "Snapcaster Mage", "Sun-Spider, Nimble Webber", "Plaguecrafter",
-	"Eternal Witness", "Gruff Triplets", "The Reaper, King No More",
+	"Gruff Triplets", "The Reaper, King No More",
 	"Master of Death", "Phylath, World Sculptor", "Rocco, Cabaretti Caterer", "Torgaar, Famine Incarnate",
 	"Mabel, Heir to Cragflame", "Fleshbag Marauder", "Deadbridge Chant", "Faceless Butcher",
 	"Cloud, Ex-SOLDIER", "Donatello, Rad Scientist", "Wan Shi Tong, All-Knowing", "Dockside Extortionist",

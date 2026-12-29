@@ -359,21 +359,9 @@ func TestTheOneRing_Upkeep_LosesLife(t *testing.T) {
 // Eternal Witness
 // ============================================================================
 
-func TestEternalWitness_ReturnsCardFromGraveyard(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Seats[0].Graveyard = []*gameengine.Card{
-		{Name: "Demonic Tutor", Owner: 0, Types: []string{"sorcery"}},
-	}
-	ew := addPerm(gs, 0, "Eternal Witness", "creature")
-	gameengine.InvokeETBHook(gs, ew)
-
-	if len(gs.Seats[0].Hand) != 1 || gs.Seats[0].Hand[0].DisplayName() != "Demonic Tutor" {
-		t.Error("Eternal Witness should have returned Demonic Tutor to hand")
-	}
-	if len(gs.Seats[0].Graveyard) != 0 {
-		t.Error("Graveyard should be empty after Eternal Witness ETB")
-	}
-}
+// Eternal Witness has no handler: its parsed "return target card" runs
+// through the shared Recurse path (return_choice_test.go pins it with the
+// player's choice).
 
 func TestEternalWitness_EmptyGraveyard_NoOp(t *testing.T) {
 	gs := newGame(t, 2)

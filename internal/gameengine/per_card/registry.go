@@ -1336,7 +1336,6 @@ func registerDefaults() {
 	registerFarseek(Global())
 	registerRagavan(Global())
 	registerTheOneRing(Global())
-	registerEternalWitness(Global())
 	registerSylvanLibrary(Global())
 	registerChromeMox(Global())
 	registerMoxDiamond(Global())

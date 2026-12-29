@@ -4593,16 +4593,27 @@ func resolveRecurse(gs *GameState, src *Permanent, e *gameast.Recurse) {
 	// "Return another target ... card" (Myr Retriever): the source card
 	// itself is not a legal choice (astload recurse_query.go).
 	another := filterHasExtra(e.Query, "another")
-	var picks []*Card
+	var cands []*Card
 	for _, c := range gs.Seats[seat].Graveyard {
-		if limit >= 0 && len(picks) >= limit {
-			break
-		}
 		if another && c == src.Card {
 			continue
 		}
 		if cardMatchesFilter(c, e.Query) {
-			picks = append(picks, c)
+			cands = append(cands, c)
+		}
+	}
+	picks := cands
+	if limit >= 0 && len(cands) > limit {
+		// The controller chooses which cards return (Eternal Witness:
+		// "return target card"); the Hat's card chooser picks, else the
+		// first in graveyard order.
+		picks = cands[:limit]
+		if h := gs.Seats[seat].Hat; h != nil {
+			if tc, ok := h.(TutorTargetChooser); ok {
+				if chosen := chooseCardsFrom(tc.ChooseTutorTargets(gs, seat, cands, limit, e.Query, "hand"), cands, limit); len(chosen) == limit {
+					picks = chosen
+				}
+			}
 		}
 	}
 	dest := e.Destination
@@ -5223,4 +5234,24 @@ func markResolvingSpellExiled(gs *GameState, src *Permanent) bool {
 	}
 	it.CostMeta["exile_on_resolve"] = true
 	return true
+}
+
+// chooseCardsFrom keeps the chosen cards that are in cands (no repeats),
+// up to n, in the chooser's order.
+func chooseCardsFrom(chosen, cands []*Card, n int) []*Card {
+	in := make(map[*Card]bool, len(cands))
+	for _, c := range cands {
+		in[c] = true
+	}
+	var out []*Card
+	for _, c := range chosen {
+		if len(out) >= n {
+			break
+		}
+		if in[c] {
+			out = append(out, c)
+			delete(in, c)
+		}
+	}
+	return out
 }
