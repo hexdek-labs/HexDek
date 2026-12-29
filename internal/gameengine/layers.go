@@ -282,6 +282,9 @@ func (gs *GameState) RegisterContinuousEffect(ce *ContinuousEffect) *ContinuousE
 		ce.StaticCondition = gs.pendingStaticCondition
 	}
 	gs.ContinuousEffects = append(gs.ContinuousEffects, ce)
+	if ce.Layer == LayerType {
+		gs.typeLayerSeen = true
+	}
 	gs.InvalidateCharacteristicsCache()
 	return ce
 }

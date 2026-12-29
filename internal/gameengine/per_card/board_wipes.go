@@ -111,7 +111,7 @@ func toxicDelugeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if p == nil || !p.IsCreature() {
+			if p == nil || !gs.IsCreatureOf(p) {
 				continue
 			}
 			p.Modifications = append(p.Modifications, gameengine.Modification{
@@ -162,7 +162,7 @@ func blasphemousActResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 		// Snapshot creatures to avoid mutation during iteration.
 		creatures := make([]*gameengine.Permanent, 0)
 		for _, p := range s.Battlefield {
-			if p != nil && p.IsCreature() {
+			if p != nil && gs.IsCreatureOf(p) {
 				creatures = append(creatures, p)
 			}
 		}
@@ -351,7 +351,7 @@ func destroyCreatureGroup(gs *gameengine.GameState, allowRegen bool) int {
 			continue
 		}
 		for _, perm := range seat.Battlefield {
-			if perm != nil && perm.IsCreature() {
+			if perm != nil && gs.IsCreatureOf(perm) {
 				creatures = append(creatures, perm)
 			}
 		}
@@ -372,7 +372,7 @@ func biggestCreatureToughness(gs *gameengine.GameState) int {
 			continue
 		}
 		for _, p := range s.Battlefield {
-			if p == nil || !p.IsCreature() {
+			if p == nil || !gs.IsCreatureOf(p) {
 				continue
 			}
 			t := p.Toughness()

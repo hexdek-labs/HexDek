@@ -457,6 +457,11 @@ type GameState struct {
 	// pendingStaticCondition; never serialized, never read outside
 	// registration.
 	pendingStaticOrdinal int
+	// typeLayerSeen is set once any layer-4 (type-changing) continuous
+	// effect has been registered in this game. Until then every
+	// permanent's types are its printed types and the filter matcher
+	// skips the layer read (filter_layer_types.go).
+	typeLayerSeen bool
 
 	charCacheEpoch uint64
 

@@ -25,7 +25,7 @@ func matchesPermanent(f gameast.Filter, p *Permanent) bool {
 // matchesPermanentIn is the universal permanent-side filter matcher with
 // the game in scope, so power/toughness riders are layer-correct.
 func matchesPermanentIn(gs *GameState, f gameast.Filter, p *Permanent) bool {
-	return matchesPermanentBase(f, p) && statQualifiersAllowed(gs, f, p)
+	return matchesPermanentBase(f, layerTypedPermanent(gs, p)) && statQualifiersAllowed(gs, f, p)
 }
 
 // parseStatExtra splits "power>=4" into ("power", ">=", 4).
