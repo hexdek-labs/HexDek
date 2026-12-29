@@ -1248,7 +1248,7 @@ func (*GreedyHat) ChooseOptionalCost(gs *gameengine.GameState, seatIdx int, card
 		// the greedy baseline declines (the alt-cost option is wired and
 		// available; a value-aware Hat can opt in).
 		return 0
-	case "prototype":
+	case "prototype", "evoke": // evoke (CR 702.74a): a cheap cast that sacrifices the creature — only when the full cost is out of reach
 		// CR §718 — cheaper cost, smaller body. Cast the full printed version
 		// when affordable; take the prototype only when mana-constrained.
 		full := 0

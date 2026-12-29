@@ -365,7 +365,7 @@ func (*OctoHat) ChooseOptionalCost(gs *gameengine.GameState, seatIdx int, card *
 	switch kind {
 	case "casualty", "bargain":
 		return 0
-	case "prototype":
+	case "prototype", "evoke":
 		// CR §718 — cheaper cost, smaller body. Cast the full printed version
 		// when affordable; take the prototype only when mana-constrained.
 		full := 0

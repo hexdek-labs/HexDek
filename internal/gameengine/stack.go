@@ -880,6 +880,37 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			altCostMeta["commander_free_cost"] = fc
 		}
 	}
+	// CR 702.74a — evoke: "you may cast this card by paying [cost] rather
+	// than paying its mana cost"; the permanent is sacrificed when it
+	// enters (CostMeta["evoke"], resolution below). The cost is mana or
+	// exiling a card of a colour from hand (evoke_cast.go). Offered when
+	// payable; the Hat decides.
+	if len(altCostMeta) == 0 {
+		if em, color, ok := evokeCost(card); ok {
+			switch {
+			case em != "":
+				rawEC := cmcFromManaCostString(em)
+				ec := EffectiveAlternativeCost(gs, card, seatIdx, rawEC, CastContext{})
+				if rawEC > 0 && EnsureTypedPool(seat).Total() >= ec && altCostKeywordColourOK(seat, card, "evoke") &&
+					seat.Hat != nil && seat.Hat.ChooseOptionalCost(gs, seatIdx, card, "evoke", ec, 1) > 0 {
+					baseCost = ec
+					altCostMeta["evoke"] = true
+					altCostMeta["evoke_cost"] = ec
+				}
+			case color != "":
+				alt := &AlternativeCost{Kind: AltCostKindPitch, ExileColor: color}
+				fc := applyCostModifiersFloored(0, ScanCostModifiersWithContext(gs, card, seatIdx, CastContext{}), 0)
+				if canPayPitchCost(gs, seat, card, alt) && EnsureTypedPool(seat).Total() >= fc &&
+					seat.Hat != nil && seat.Hat.ChooseOptionalCost(gs, seatIdx, card, "evoke", fc, 1) > 0 {
+					if payPitchCost(gs, seat, card, alt) != nil {
+						baseCost = fc
+						altCostMeta["evoke"] = true
+						altCostMeta["evoke_cost"] = fc
+					}
+				}
+			}
+		}
+	}
 	if len(altCostMeta) == 0 && HasOverload(card) {
 		rawOC := OverloadCost(card)
 		// CR §118.9 / §601.2f — cost modifiers (Thalia tax, medallions, …)
@@ -3238,18 +3269,18 @@ func ResolveStackTop(gs *GameState) {
 			}
 
 			// Wave 2: evoke — if the spell was cast with evoke, register
-			// a sacrifice trigger on ETB per CR §702.73.
+			// a sacrifice trigger on ETB per CR 702.74a.
 			if etbPerm != nil && item.CostMeta != nil {
 				if v, ok := item.CostMeta["evoke"]; ok {
 					if b, ok := v.(bool); ok && b {
-						// §702.73: "When this permanent enters the battlefield,
+						// CR 702.74a: "When this permanent enters the battlefield,
 						// sacrifice it." Register as an immediate ETB trigger.
 						gs.LogEvent(Event{
 							Kind:   "evoke_sacrifice_trigger",
 							Seat:   item.Controller,
 							Source: name,
 							Details: map[string]interface{}{
-								"rule": "702.73",
+								"rule": "702.74a",
 							},
 						})
 						// Sacrifice the permanent immediately (after ETB
