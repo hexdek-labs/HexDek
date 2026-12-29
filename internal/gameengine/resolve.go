@@ -2995,7 +2995,13 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 		// player chooses one of their OWN matching permanents (routed through
 		// that seat's hat). Build the candidate pool, then delegate the choice.
 		var candidates []*Permanent
+		// "a creature other than this creature" / "another creature":
+		// the source is not a candidate.
+		excludeSrc := filterHasExtra(e.Query, "another")
 		for _, p := range gs.Seats[seat].Battlefield {
+			if excludeSrc && p == src {
+				continue
+			}
 			if matchesPermanentIn(gs, e.Query, p) {
 				candidates = append(candidates, p)
 			}

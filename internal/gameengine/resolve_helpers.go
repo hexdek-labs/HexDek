@@ -3130,6 +3130,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// type_change (36) — type-changing effect. "becomes a [type]."
 	// Apply the type change to the source permanent.
 	// -----------------------------------------------------------------
+	case priorActionTailKind:
+		resolvePriorActionTail(gs, src, e)
+
 	case "type_change":
 		if src != nil && len(e.Args) > 0 {
 			if newType, ok := e.Args[0].(string); ok && newType != "" {
