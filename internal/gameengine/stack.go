@@ -911,6 +911,23 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			}
 		}
 	}
+	// Pitch alternative (Force of Will, Force of Negation; pitch_cost.go):
+	// taken when the printed cost can't be paid from the pool.
+	if len(altCostMeta) == 0 {
+		if alt := PitchAlternative(gs, seatIdx, card); alt != nil && canPayPitchCost(gs, seat, card, alt) {
+			pool := EnsureTypedPool(seat)
+			if pool.Total() < baseCost || (card.ManaCostString != "" && !CanSupplyColoredPips(pool, card)) {
+				fc := applyCostModifiersFloored(0, ScanCostModifiersWithContext(gs, card, seatIdx, CastContext{}), 0)
+				if pool.Total() >= fc && payPitchCost(gs, seat, card, alt) != nil {
+					if alt.LifeCost > 0 {
+						LoseLife(gs, seatIdx, alt.LifeCost, card.DisplayName())
+					}
+					baseCost = fc
+					altCostMeta["pitch_cost"] = fc
+				}
+			}
+		}
+	}
 	if len(altCostMeta) == 0 && HasOverload(card) {
 		rawOC := OverloadCost(card)
 		// CR §118.9 / §601.2f — cost modifiers (Thalia tax, medallions, …)
@@ -2274,6 +2291,23 @@ func PriorityRound(gs *GameState) {
 						resp.CostMeta = map[string]interface{}{}
 					}
 					resp.CostMeta["commander_free"] = true
+					resp.CostMeta["commander_free_cost"] = cost
+				}
+			}
+			// Pitch alternative (Force of Will: "you may pay 1 life and
+			// exile a blue card from your hand rather than pay this
+			// spell's mana cost", CR 118.9): taken when the responder
+			// can't pay the mana (pitch_cost.go).
+			var pitch *AlternativeCost
+			if isCounter && !commanderFree {
+				if alt := PitchAlternative(gs, seat, resp.Card); alt != nil && canPayPitchCost(gs, s, resp.Card, alt) &&
+					!CanPayCounterResponse(AvailableResponseManaEstimate(gs, s), resp.Card, cost, false) {
+					pitch = alt
+					cost = applyCostModifiersFloored(0, ScanCostModifiers(gs, resp.Card, seat), 0)
+					if resp.CostMeta == nil {
+						resp.CostMeta = map[string]interface{}{}
+					}
+					resp.CostMeta["pitch_cost"] = cost
 				}
 			}
 			// Tap the responder's own mana sources to fund the response if
@@ -2286,7 +2320,7 @@ func PriorityRound(gs *GameState) {
 				manaTrace.sources = responseManaSourceNames(gs, s)
 				manaTrace.estimate = AvailableResponseManaEstimate(gs, s)
 			}
-			canAfford := !isCounter || CanPayCounterResponse(manaTrace.estimate, resp.Card, cost, commanderFree)
+			canAfford := !isCounter || CanPayCounterResponse(manaTrace.estimate, resp.Card, cost, commanderFree || pitch != nil)
 			if !canAfford || !fundResponseMana(gs, s, cost, resp.Card, &manaTrace) {
 				details := map[string]interface{}{
 					"reason": "insufficient_mana", "required": cost, "pool": s.ManaPool,
@@ -2321,6 +2355,12 @@ func PriorityRound(gs *GameState) {
 			// legacy fallback already pulled it), so this is idempotent.
 			if resp.Card != nil {
 				removeFromHand(s, resp.Card)
+			}
+			if pitch != nil {
+				payPitchCost(gs, s, resp.Card, pitch)
+				if pitch.LifeCost > 0 {
+					LoseLife(gs, seat, pitch.LifeCost, resp.Card.DisplayName())
+				}
 			}
 			respSpendBefore := snapshotPool(s)
 			s.ManaPool -= cost

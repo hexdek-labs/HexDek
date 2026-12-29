@@ -746,6 +746,9 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 				if c, ok := cm["evoke_cost"].(int); ok {
 					expected = c
 				}
+				if c, ok := cm["pitch_cost"].(int); ok {
+					expected = c
+				}
 			}
 			// Every {X} in the cost is paid X (CR 107.3i): {X}{X} with
 			// X=2 spends four. Mirrors CastSpell's xSymbols.
