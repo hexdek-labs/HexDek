@@ -17,11 +17,23 @@ import (
 // line as one Static{parsed_tail} string instead, so the grant was lost:
 // Chromatic Lantern's lands stopped making any colour and Cryptolith Rite's
 // creatures stopped tapping for mana. The loader rewrites the plain shape
-// (exact cost {T}, unrestricted "one mana of any color" or fixed symbols)
+// (exact cost {T}, unrestricted "N mana of any (one) color" or fixed symbols;
+// parsed_tail, aura_inline_ability, equip_inline_ability and
+// group_quoted_ability_grant all carry it)
 // back into the node the grant reader takes. Restricted mana ("spend this
 // mana only ...") and other wordings stay as they are.
 
-var quotedManaGrantRE = regexp.MustCompile(`^(.+? (?:has|have)) "\{t\}: add (one mana of any color|(?:\{[wubrgc]\})+)\.?"\.?$`)
+var quotedManaGrantRE = regexp.MustCompile(`^(.+? (?:has|have)) "\{t\}: add ((one|two|three) mana of any (?:one )?color|(?:\{[wubrgc]\})+)\.?"\.?$`)
+
+// quotedGrantKinds are the Static shapes the re-export gives a quoted
+// grant line; the full line is the Static's Raw (parsed_tail also carries
+// it as its argument).
+var quotedGrantKinds = map[string]bool{
+	"parsed_tail": true, "aura_inline_ability": true, "equip_inline_ability": true,
+	"group_quoted_ability_grant": true,
+}
+
+var anyColorCounts = map[string]int{"one": 1, "two": 2, "three": 3}
 var manaSymbolRE = regexp.MustCompile(`\{([wubrgc])\}`)
 
 func postProcessQuotedManaGrant(card *gameast.CardAST) {
@@ -30,18 +42,23 @@ func postProcessQuotedManaGrant(card *gameast.CardAST) {
 	}
 	for i, ab := range card.Abilities {
 		st, ok := ab.(*gameast.Static)
-		if !ok || st.Modification == nil || st.Modification.ModKind != "parsed_tail" || len(st.Modification.Args) == 0 {
+		if !ok || st.Modification == nil || !quotedGrantKinds[st.Modification.ModKind] {
 			continue
 		}
-		text, _ := st.Modification.Args[0].(string)
+		text := st.Raw
+		if st.Modification.ModKind == "parsed_tail" && len(st.Modification.Args) > 0 {
+			if a, ok := st.Modification.Args[0].(string); ok {
+				text = a
+			}
+		}
 		text = strings.ToLower(strings.TrimSpace(text))
 		m := quotedManaGrantRE.FindStringSubmatch(text)
 		if m == nil {
 			continue
 		}
 		eff := &gameast.AddMana{}
-		if m[2] == "one mana of any color" {
-			eff.AnyColorCount = 1
+		if m[3] != "" {
+			eff.AnyColorCount = anyColorCounts[m[3]]
 		} else {
 			for _, s := range manaSymbolRE.FindAllStringSubmatch(m[2], -1) {
 				eff.Pool = append(eff.Pool, gameast.ManaSymbol{Raw: s[0], Color: []string{strings.ToUpper(s[1])}})
