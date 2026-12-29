@@ -3131,6 +3131,25 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// Apply the type change to the source permanent.
 	// -----------------------------------------------------------------
 	case "type_change":
+		// Every type_change the exporter writes carries a whole clause
+		// ("this creature becomes a Human Warrior with base power and
+		// toughness 3/3", "or becomes the target of a spell, create a
+		// Treasure token"), which used to be appended to the source's type
+		// list as one junk "type". A clause goes to the shared text
+		// resolver (type_change_text.go); only a bare type word is added.
+		if text := modArgString(e.Args, 0); strings.Contains(strings.TrimSpace(text), " ") {
+			resolved := resolveTypeChangeText(gs, src, text)
+			gs.LogEvent(Event{
+				Kind:   "type_change",
+				Seat:   controllerSeat(src),
+				Source: sourceName(src),
+				Details: map[string]interface{}{
+					"args":     e.Args,
+					"resolved": resolved,
+				},
+			})
+			return
+		}
 		if src != nil && len(e.Args) > 0 {
 			if newType, ok := e.Args[0].(string); ok && newType != "" {
 				// Check if the type already exists.
