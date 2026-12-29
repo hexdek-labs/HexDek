@@ -126,8 +126,8 @@ func TestExileUntilLeaves_ExilerLeavesTheGame(t *testing.T) {
 	}
 }
 
-// A control change gives the exiling permanent a new timestamp (CR
-// 613.7e). The card it holds must stay linked to it: ExileLinkageIntegrity
+// A control change gives the exiling permanent a new timestamp (this
+// engine does so on every control change). The card it holds must stay linked to it: ExileLinkageIntegrity
 // used to report the card as orphaned (deploy #45 watch, Lunar
 // Convocation), and when the new controller loses the exiler the card
 // still comes back to its owner. Real rows, CastSpell, four seats.

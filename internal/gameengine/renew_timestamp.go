@@ -3,8 +3,8 @@ package gameengine
 // renew_timestamp.go — a permanent that gets a new timestamp keeps the
 // cards it holds in exile.
 //
-// A control change (CR 613.7e), a transform (712.8) or turning face up
-// gives the permanent a new timestamp. Cards it exiled "until it leaves
+// A transform (CR 613.7g), turning face up (613.7f) or, in this engine,
+// a control change gives the permanent a new timestamp. Cards it exiled "until it leaves
 // the battlefield" (Banishing Light, Oblivion Ring, Journey to Nowhere,
 // Banisher Priest) and the exile-discovery keys of Knowledge Pool / River
 // Song's Diary are linked by the old one (Card.ExiledByTimestamp), so after
