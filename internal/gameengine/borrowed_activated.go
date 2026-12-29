@@ -241,6 +241,23 @@ func appendBorrowedFrom(gs *GameState, p *Permanent, part borrowPart, out []game
 				out = appendDonorActivated(c.AST, part.except, out)
 			}
 		}
+	case "exile_marked":
+		// Cards its controller owns in exile carrying a marker (Mairsil's
+		// cage counters).
+		if p.Controller >= 0 && p.Controller < len(gs.Seats) && gs.Seats[p.Controller] != nil {
+			for _, c := range gs.Seats[p.Controller].Exile {
+				if c != nil && c.Owner == p.Controller && borrowCardMatches(c, "exile", f) {
+					out = appendDonorActivatedLimited(c.AST, part.except, filterHasExtra(f, "once_per_turn"), out)
+				}
+			}
+		}
+	case "library_top":
+		// The top card of its controller's library (Skill Borrower).
+		if p.Controller >= 0 && p.Controller < len(gs.Seats) && gs.Seats[p.Controller] != nil {
+			if lib := gs.Seats[p.Controller].Library; len(lib) > 0 && lib[0] != nil && borrowCardMatches(lib[0], "library", f) {
+				out = appendDonorActivated(lib[0].AST, part.except, out)
+			}
+		}
 	case "battlefield":
 		for i, s := range gs.Seats {
 			if s == nil || (f.YouControl && i != p.Controller) || (f.OpponentControls && i == p.Controller) {
@@ -266,6 +283,22 @@ func borrowCardMatches(c *Card, zone string, f gameast.Filter) bool {
 	}
 	for _, sub := range f.CreatureTypes {
 		if !cardHasSubtype(c, sub) {
+			return false
+		}
+	}
+	for _, x := range f.Extra {
+		if alts, ok := strings.CutPrefix(x, "types:"); ok {
+			hit := false
+			for _, t := range strings.Split(alts, "|") {
+				if CardHasTypeExact(cardForZoneCharacteristics(c, zone), t) {
+					hit = true
+				}
+			}
+			if !hit {
+				return false
+			}
+		}
+		if m, ok := strings.CutPrefix(x, "marker:"); ok && !cardHasType(c, m) {
 			return false
 		}
 	}
@@ -309,6 +342,14 @@ var borrowedCopyMemo sync.Map
 // continuation_statics.go) is folded into the borrowed copy, since only
 // the ability itself is borrowed.
 func appendDonorActivated(donor *gameast.CardAST, except string, out []gameast.Ability) []gameast.Ability {
+	return appendDonorActivatedLimited(donor, except, false, out)
+}
+
+// appendDonorActivatedLimited is appendDonorActivated whose copies are
+// limited to once each turn when oncePerTurn (Mairsil: "You may activate
+// each of those abilities only once each turn", CR §602.5c: the limit
+// applies to each ability as acquired from that object).
+func appendDonorActivatedLimited(donor *gameast.CardAST, except string, oncePerTurn bool, out []gameast.Ability) []gameast.Ability {
 	if donor == nil {
 		return out
 	}
@@ -326,7 +367,11 @@ func appendDonorActivated(donor *gameast.CardAST, except string, out []gameast.A
 		if a.Effect == nil || (except == "mana" && effectProducesMana(a.Effect)) {
 			continue
 		}
-		out = append(out, borrowedCopy(donor, i, a))
+		cp := borrowedCopy(donor, i, a)
+		if oncePerTurn {
+			cp = borrowedOncePerTurn(cp)
+		}
+		out = append(out, cp)
 	}
 	return out
 }
@@ -368,4 +413,18 @@ func borrowRecipientMatches(gs *GameState, src, p *Permanent, f gameast.Filter) 
 		}
 	}
 	return true
+}
+
+// borrowedOncePerTurnMemo: borrowed copy -> the same copy limited to once
+// each turn. Bounded by the corpus.
+var borrowedOncePerTurnMemo sync.Map
+
+func borrowedOncePerTurn(a *gameast.Activated) *gameast.Activated {
+	if v, ok := borrowedOncePerTurnMemo.Load(a); ok {
+		return v.(*gameast.Activated)
+	}
+	c := *a
+	c.TimingRestriction = "once_per_turn"
+	v, _ := borrowedOncePerTurnMemo.LoadOrStore(a, &c)
+	return v.(*gameast.Activated)
 }

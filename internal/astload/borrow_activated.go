@@ -53,10 +53,41 @@ var borrowSingular = map[string]string{"creatures": "creature", "lands": "land",
 
 var borrowCardTypes = map[string]bool{"artifact": true, "creature": true, "land": true, "enchantment": true, "planeswalker": true}
 
+// "As long as the top card of your library is an artifact or creature
+// card, this creature has all activated abilities of that card" (Skill
+// Borrower; Conspicuous Snoop's "a Goblin card"): zone library_top, the
+// card's types as "types:a|b" in Extra, a creature type in CreatureTypes.
+var borrowLibraryTopRE = regexp.MustCompile(`^as long as the top card of your library is an? (.+?) card, (?:~|this creature|it) has all activated abilities of that card\.?$`)
+
 // borrowStatic returns the borrow part for one sentence, or nil.
 func borrowStatic(sentence string) *gameast.Static {
 	s := strings.ToLower(strings.TrimSpace(sentence))
 	s = strings.ReplaceAll(s, "’", "'")
+	if m := borrowLibraryTopRE.FindStringSubmatch(s); m != nil {
+		f := gameast.Filter{Base: "card", Quantifier: "one"}
+		var types []string
+		for _, w := range strings.Split(m[1], " or ") {
+			w = strings.TrimSpace(w)
+			switch {
+			case borrowCardTypes[w]:
+				types = append(types, w)
+			case !strings.Contains(w, " ") && w != "":
+				f.CreatureTypes = append(f.CreatureTypes, w)
+			default:
+				return nil
+			}
+		}
+		if len(types) > 0 && len(f.CreatureTypes) > 0 {
+			return nil // "an artifact or Goblin card": not a shape seen
+		}
+		if len(types) > 0 {
+			f.Extra = []string{"types:" + strings.Join(types, "|")}
+		}
+		return &gameast.Static{
+			Modification: &gameast.Modification{ModKind: BorrowActivatedKind, Args: []interface{}{"library_top", f, ""}},
+			Raw:          s,
+		}
+	}
 	m := borrowSentenceRE.FindStringSubmatch(s)
 	if m == nil {
 		return nil
@@ -123,6 +154,13 @@ func borrowSource(src string) (zone string, f gameast.Filter, except string, ok 
 		}
 		return "battlefield", f, except, true
 	}
+	// "all cards you own in exile with cage counters on them" (Mairsil):
+	// the cards its enter ability caged (marked "cage_counter").
+	if src == "all cards you own in exile with cage counters on them" {
+		f.YouControl = true
+		f.Extra = []string{"marker:cage_counter"}
+		return "exile_marked", f, "", true
+	}
 	switch src {
 	case "all lands on the battlefield":
 		f.Base = "land"
@@ -153,7 +191,7 @@ func postProcessBorrowActivated(card *gameast.CardAST) {
 			continue
 		}
 		switch st.Modification.ModKind {
-		case "parsed_tail", "conditional_static", "has_all_activated_abilities_of",
+		case "parsed_tail", "conditional_static", "has_all_activated_abilities_of", "top_card_borrow",
 			"permanents_have_keyword", "anthem_by_counter_presence_plural":
 		default:
 			continue
@@ -172,6 +210,19 @@ func postProcessBorrowActivated(card *gameast.CardAST) {
 		}
 		if b := borrowStatic(text); b != nil {
 			card.Abilities[i] = b
+			// "You may activate each of those abilities only once each
+			// turn" (Mairsil) right after it limits the borrowed copies.
+			if i+1 < len(card.Abilities) && borrowOncePerTurnLine(card.Abilities[i+1]) {
+				f := b.Modification.Args[1].(gameast.Filter)
+				f.Extra = append(append([]string{}, f.Extra...), "once_per_turn")
+				b.Modification.Args[1] = f
+				card.Abilities = append(card.Abilities[:i+1], card.Abilities[i+2:]...)
+			}
 		}
 	}
+}
+
+func borrowOncePerTurnLine(ab gameast.Ability) bool {
+	st, ok := ab.(*gameast.Static)
+	return ok && strings.Contains(strings.ToLower(st.Raw), "activate each of those abilities only once each turn")
 }
