@@ -380,6 +380,27 @@ func observerETBMatchesByRaw(trig *gameast.Triggered, observer, entering *Perman
 type castRawSpec struct {
 	who    string // "you" / "any" / "opp"
 	filter string // "any" / "noncreature" / "iss" / "creature" / "artifact" / "enchantment"
+	// turn / zone: a qualifier after the spell phrase ("a spell during an
+	// opponent's turn", "a spell from your graveyard"); "" = none.
+	turn string // "opp" / "yours"
+	zone string // "graveyard" / "exile" / "hand" / "nonhand"
+}
+
+// castQualifiers are the phrases after the spell phrase that gate a cast
+// trigger by whose turn it is or the zone the spell was cast from (Dream
+// Spoilers, Thalia's Geistcaller, Vega, Appa). They are cut from the
+// wording before the spell phrase is read.
+var castQualifiers = []struct{ phrase, turn, zone string }{
+	{" during an opponent's turn,", "opp", ""},
+	{" during an opponent’s turn,", "opp", ""},
+	{" during your turn,", "yours", ""},
+	{" from anywhere other than your hand,", "", "nonhand"},
+	{" from anywhere other than their hand,", "", "nonhand"},
+	{" from your graveyard,", "", "graveyard"},
+	{" from a graveyard,", "", "graveyard"},
+	{" from exile,", "", "exile"},
+	{" from your hand,", "", "hand"},
+	{" from their hand,", "", "hand"},
 }
 
 // castSpecFromRaw recovers who/filter from the oracle wording.
@@ -415,6 +436,18 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 			return none, false
 		}
 		rest = rest[:i] + rest[i+len(rider):]
+	}
+	var turn, zone string
+	for _, q := range castQualifiers {
+		if i := strings.Index(rest, q.phrase); i >= 0 && !strings.Contains(rest[:i], ",") {
+			rest = rest[:i] + "," + rest[i+len(q.phrase):]
+			if q.turn != "" {
+				turn = q.turn
+			}
+			if q.zone != "" {
+				zone = q.zone
+			}
+		}
 	}
 	var filter string
 	// "your second spell each turn," (Cosmogrand Zenith), "your first
@@ -493,7 +526,7 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 		}
 		filter = "words:" + strings.Join(alts, "|")
 	}
-	return castRawSpec{who: who, filter: filter}, true
+	return castRawSpec{who: who, filter: filter, turn: turn, zone: zone}, true
 }
 
 // castWordAlternatives splits "aura, equipment, or vehicle" / "aura or
@@ -526,6 +559,21 @@ func observerCastMatchesByRaw(gs *GameState, trig *gameast.Triggered, observer *
 		if casterSeat == observer.Controller {
 			return false
 		}
+	}
+	// "during an opponent's turn" / "during your turn" are the trigger
+	// controller's point of view.
+	switch spec.turn {
+	case "opp":
+		if gs.Active == observer.Controller {
+			return false
+		}
+	case "yours":
+		if gs.Active != observer.Controller {
+			return false
+		}
+	}
+	if spec.zone != "" && !castZoneMatches(castZoneOf(gs, card), spec.zone) {
+		return false
 	}
 	switch spec.filter {
 	case "noncreature":
@@ -718,4 +766,27 @@ func evalDiedObjectToughness(clause string, dying *Permanent) (ok, holds bool) {
 		return false, false
 	}
 	return true, dying.Toughness() < n
+}
+
+// castZoneOf is the zone the spell on the stack was cast from ("" when it
+// is not found or was cast from the hand).
+func castZoneOf(gs *GameState, card *Card) string {
+	for i := len(gs.Stack) - 1; i >= 0; i-- {
+		if it := gs.Stack[i]; it != nil && it.Card == card {
+			return it.CastZone
+		}
+	}
+	return ""
+}
+
+func castZoneMatches(castZone, want string) bool {
+	fromHand := castZone == "" || castZone == "hand"
+	switch want {
+	case "hand":
+		return fromHand
+	case "nonhand":
+		return !fromHand
+	default:
+		return castZone == want
+	}
 }

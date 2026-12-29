@@ -157,7 +157,9 @@ func spellWordKnown(w string) bool {
 	case "permanent", "historic", "multicolored", "monocolored", "colorless":
 		return true
 	}
-	return spellSubtypeWords[w]
+	// A creature type: "a Spirit or Arcane spell", "an instant, sorcery,
+	// or Wizard spell" (Relic Amulet), "a Beast or Bird creature spell".
+	return spellSubtypeWords[w] || isCreatureTypeWord(w)
 }
 
 // spellSubtypeWords are noncreature subtypes a cast trigger names: "whenever
@@ -196,6 +198,9 @@ func spellHasWord(spell *Card, w string) bool {
 	}
 	if spellSubtypeWords[w] {
 		return cardHasType(spell, w) || cardHasSubtype(spell, w)
+	}
+	if isCreatureTypeWord(w) {
+		return CardIsCreatureType(spell, w)
 	}
 	return false
 }
