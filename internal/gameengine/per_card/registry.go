@@ -1328,10 +1328,7 @@ func registerDefaults() {
 	// utility lands, removal, fast mana, card advantage.
 	registerFetchlands(Global())
 	registerDemonicTutor(Global())
-	registerVampiricTutor(Global())
 	registerMysticalTutor(Global())
-	registerEnlightenedTutor(Global())
-	registerWorldlyTutor(Global())
 	// R60 batch 10: green ramp staples (sorcery-speed land tutors).
 	registerRampantGrowth(Global())
 	registerCultivate(Global())

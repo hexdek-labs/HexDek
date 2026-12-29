@@ -168,42 +168,6 @@ func TestDemonicTutor_FindsAnyCard(t *testing.T) {
 	}
 }
 
-func TestVampiricTutor_PutsOnTop_Pays2Life(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Seats[0].Life = 20
-	target := &gameengine.Card{Name: "Thassa's Oracle", Owner: 0, Types: []string{"creature"}}
-	gs.Seats[0].Library = []*gameengine.Card{
-		{Name: "Island", Owner: 0, Types: []string{"land"}},
-		target,
-	}
-
-	item := &gameengine.StackItem{
-		Controller: 0,
-		Card:       &gameengine.Card{Name: "Vampiric Tutor", Owner: 0, Types: []string{"instant"}},
-	}
-	gameengine.InvokeResolveHook(gs, item)
-
-	// Life should be 18.
-	if gs.Seats[0].Life != 18 {
-		t.Errorf("expected life 18, got %d", gs.Seats[0].Life)
-	}
-	// Top of library should be the found card.
-	if len(gs.Seats[0].Library) == 0 {
-		t.Fatal("library should not be empty")
-	}
-	// The first card found goes to top.
-	// (The first card matching nil filter is "Island", but after shuffle+place-on-top
-	// it should be on top.)
-	top := gs.Seats[0].Library[0]
-	if top.DisplayName() != "Island" {
-		t.Errorf("expected Island on top of library, got %s", top.DisplayName())
-	}
-	// Hand should be empty (tutor to top, not to hand).
-	if len(gs.Seats[0].Hand) != 0 {
-		t.Errorf("expected empty hand after Vampiric Tutor, got %d cards", len(gs.Seats[0].Hand))
-	}
-}
-
 func TestMysticalTutor_FindsInstantOrSorcery(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Seats[0].Library = []*gameengine.Card{
@@ -225,44 +189,6 @@ func TestMysticalTutor_FindsInstantOrSorcery(t *testing.T) {
 	top := gs.Seats[0].Library[0]
 	if top.DisplayName() != "Counterspell" {
 		t.Errorf("expected Counterspell on top, got %s", top.DisplayName())
-	}
-}
-
-func TestEnlightenedTutor_FindsArtifactOrEnchantment(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Seats[0].Library = []*gameengine.Card{
-		{Name: "Island", Owner: 0, Types: []string{"land"}},
-		{Name: "Sol Ring", Owner: 0, Types: []string{"artifact"}},
-	}
-
-	item := &gameengine.StackItem{
-		Controller: 0,
-		Card:       &gameengine.Card{Name: "Enlightened Tutor", Owner: 0, Types: []string{"instant"}},
-	}
-	gameengine.InvokeResolveHook(gs, item)
-
-	top := gs.Seats[0].Library[0]
-	if top.DisplayName() != "Sol Ring" {
-		t.Errorf("expected Sol Ring on top, got %s", top.DisplayName())
-	}
-}
-
-func TestWorldlyTutor_FindsCreature(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Seats[0].Library = []*gameengine.Card{
-		{Name: "Island", Owner: 0, Types: []string{"land"}},
-		{Name: "Dockside Extortionist", Owner: 0, Types: []string{"creature"}},
-	}
-
-	item := &gameengine.StackItem{
-		Controller: 0,
-		Card:       &gameengine.Card{Name: "Worldly Tutor", Owner: 0, Types: []string{"instant"}},
-	}
-	gameengine.InvokeResolveHook(gs, item)
-
-	top := gs.Seats[0].Library[0]
-	if top.DisplayName() != "Dockside Extortionist" {
-		t.Errorf("expected Dockside Extortionist on top, got %s", top.DisplayName())
 	}
 }
 

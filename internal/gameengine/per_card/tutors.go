@@ -199,40 +199,6 @@ func demonicTutorResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 }
 
 // -----------------------------------------------------------------------------
-// Vampiric Tutor
-// -----------------------------------------------------------------------------
-//
-// Oracle text:
-//   Search your library for a card, then shuffle your library and put
-//   that card on top of it. You lose 2 life.
-//
-// B instant. Finds any card, puts on top, pay 2 life.
-
-func registerVampiricTutor(r *Registry) {
-	r.OnResolve("Vampiric Tutor", vampiricTutorResolve)
-}
-
-func vampiricTutorResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "vampiric_tutor"
-	if gs == nil || item == nil {
-		return
-	}
-	seat := item.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-	// Pay 2 life.
-	gameengine.LoseLife(gs, seat, 2, "Vampiric Tutor")
-
-	found := tutorToTop(gs, seat, nil, "Vampiric Tutor")
-	emit(gs, slug, "Vampiric Tutor", map[string]interface{}{
-		"seat":  seat,
-		"found": found,
-	})
-	_ = gs.CheckEnd()
-}
-
-// -----------------------------------------------------------------------------
 // Mystical Tutor
 // -----------------------------------------------------------------------------
 //
@@ -260,58 +226,8 @@ func mysticalTutorResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 	})
 }
 
-// -----------------------------------------------------------------------------
-// Enlightened Tutor
-// -----------------------------------------------------------------------------
-//
-// Oracle text:
-//   Search your library for an artifact or enchantment card, reveal it,
-//   then shuffle your library and put that card on top of it.
-//
-// W instant.
+// Vampiric, Enlightened and Worldly Tutor have no handler: their parsed
+// tutor (destination top_of_library, shuffle first) runs through the
+// shared tutor path, which asks the player which card to find
+// (TutorTargetChooser). The handlers took the first matching card.
 
-func registerEnlightenedTutor(r *Registry) {
-	r.OnResolve("Enlightened Tutor", enlightenedTutorResolve)
-}
-
-func enlightenedTutorResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "enlightened_tutor"
-	if gs == nil || item == nil {
-		return
-	}
-	seat := item.Controller
-	found := tutorToTop(gs, seat, isArtifactOrEnchantment, "Enlightened Tutor")
-	emit(gs, slug, "Enlightened Tutor", map[string]interface{}{
-		"seat":   seat,
-		"found":  found,
-		"filter": "artifact_or_enchantment",
-	})
-}
-
-// -----------------------------------------------------------------------------
-// Worldly Tutor
-// -----------------------------------------------------------------------------
-//
-// Oracle text:
-//   Search your library for a creature card, reveal it, then shuffle
-//   your library and put that card on top of it.
-//
-// G instant.
-
-func registerWorldlyTutor(r *Registry) {
-	r.OnResolve("Worldly Tutor", worldlyTutorResolve)
-}
-
-func worldlyTutorResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "worldly_tutor"
-	if gs == nil || item == nil {
-		return
-	}
-	seat := item.Controller
-	found := tutorToTop(gs, seat, isCreatureCard, "Worldly Tutor")
-	emit(gs, slug, "Worldly Tutor", map[string]interface{}{
-		"seat":   seat,
-		"found":  found,
-		"filter": "creature",
-	})
-}
