@@ -769,6 +769,10 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 				if bc, ok := cm["buyback_cost"].(int); ok {
 					expected += bc
 				}
+				// Spree: each chosen mode's additional cost (CR 702.172a).
+				if sc, ok := cm["spree_cost"].(int); ok {
+					expected += sc
+				}
 			}
 		}
 	default:

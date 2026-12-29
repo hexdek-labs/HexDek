@@ -530,7 +530,15 @@ func removalCount(spec BoardSpec, f gameast.Filter) (k int, tappedHit int, ok bo
 	want := 1
 	if f.Quantifier == "up_to_n" || f.Quantifier == "n" {
 		if f.Count != nil {
-			if v, vok := f.Count.IntVal(); vok && v > 0 {
+			v, vok := f.Count.IntVal()
+			if !vok {
+				// "Destroy up to X target artifacts" (Red Sun's Twilight,
+				// Serra's Liturgy): the count is the X chosen at cast,
+				// which the snapshot scenario does not fix. Out of scope,
+				// never guessed as 1.
+				return 0, 0, false
+			}
+			if v > 0 {
 				want = v
 			}
 		}

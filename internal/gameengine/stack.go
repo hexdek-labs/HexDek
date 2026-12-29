@@ -1057,14 +1057,14 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// (spree.go). No affordable mode with something to do: can't be cast.
 	var spreeChosen []int
 	var spreeTargets map[int]*Permanent
+	spreeExtra := 0
 	if modes := SpreeModes(card); len(modes) > 0 {
-		var extra int
-		spreeChosen, extra, spreeTargets = chooseSpreeModes(gs, seatIdx, card, modes, EnsureTypedPool(seat).Total()-baseCost)
+		spreeChosen, spreeExtra, spreeTargets = chooseSpreeModes(gs, seatIdx, card, modes, EnsureTypedPool(seat).Total()-baseCost)
 		if len(spreeChosen) == 0 {
 			seat.Hand = append(seat.Hand, card)
 			return &CastError{Reason: "spree_no_mode"}
 		}
-		baseCost += extra
+		baseCost += spreeExtra
 	}
 
 	// §107.3: if the mana cost contains X, the Hat announces X. Every {X}
@@ -1335,6 +1335,9 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 		item.CostMeta["spree_modes"] = spreeChosen
 		item.CostMeta["spree_targets"] = spreeTargets
+		// The chosen modes' additional costs (CR 702.172a), read by the
+		// legality cost check.
+		item.CostMeta["spree_cost"] = spreeExtra
 	}
 	// PR-5 cost-mechanic family — stamp the cast-time optional/alternative/
 	// additional-cost decisions chosen above onto the canonical CostMeta keys
