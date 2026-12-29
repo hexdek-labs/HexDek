@@ -254,15 +254,16 @@ func TestCR613_BloodMoonUrborgTimestampOrdering(t *testing.T) {
 		// Nonbasic target
 		mishras := addPerm(gs, 0, "Mishra's Factory", []string{"land"})
 		chars := GetEffectiveCharacteristics(gs, mishras)
-		// Expected: Mountain AND Swamp (Urborg's later timestamp
-		// adds Swamp on top of Blood Moon's Mountain — both layer
-		// 4 effects apply additively, later wins on ordering but
-		// Urborg ADDS rather than REPLACES like Blood Moon does).
+		// Expected: Mountain ONLY, whatever the timestamps. Blood Moon
+		// makes Urborg itself a Mountain with no abilities (CR 305.7),
+		// so Urborg's "each land is a Swamp" depends on Blood Moon and
+		// no longer exists when it would apply (CR 613.8a). This
+		// subtest used to expect a Swamp from timestamp order.
 		if !hasSubtype(chars.Subtypes, "mountain") {
 			t.Errorf("Mishra's Factory: expected 'mountain' from Blood Moon under BloodMoon→Urborg, got %v", chars.Subtypes)
 		}
-		if !hasSubtype(chars.Subtypes, "swamp") {
-			t.Errorf("Mishra's Factory: expected 'swamp' from Urborg under BloodMoon→Urborg, got %v", chars.Subtypes)
+		if hasSubtype(chars.Subtypes, "swamp") {
+			t.Errorf("Mishra's Factory: Urborg has no ability under Blood Moon, so no 'swamp' (CR 613.8a), got %v", chars.Subtypes)
 		}
 	})
 }

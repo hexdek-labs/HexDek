@@ -816,16 +816,15 @@ func TestLayerDependency_UrborgBloodMoon_ReversedTimestamp(t *testing.T) {
 		t.Errorf("Tropical Island should be a Mountain; subtypes=%v", tc.Subtypes)
 	}
 
-	// Basic Forest: Blood Moon skips basics. Urborg adds Swamp.
+	// Basic Forest: Blood Moon skips basics, but Urborg is a Mountain
+	// with no abilities under Blood Moon whatever the timestamps, so its
+	// "each land is a Swamp" no longer exists (CR 613.8a, 305.7). This
+	// used to expect a Swamp from timestamp order.
 	fc := GetEffectiveCharacteristics(gs, forest)
-	hasSwamp := false
 	for _, s := range fc.Subtypes {
 		if s == "swamp" {
-			hasSwamp = true
+			t.Errorf("Basic Forest should not be a Swamp: Urborg has no ability under Blood Moon; subtypes=%v", fc.Subtypes)
 		}
-	}
-	if !hasSwamp {
-		t.Errorf("Basic Forest should have Swamp (from Urborg, Blood Moon skips basics); subtypes=%v", fc.Subtypes)
 	}
 
 	t.Log("§613.8 Urborg (first) + Blood Moon (second): correct interaction")
