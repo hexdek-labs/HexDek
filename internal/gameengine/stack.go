@@ -865,7 +865,22 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// cast; the precedence order here (overload → surge → spectacle) is
 	// arbitrary — no printed card carries two of these keywords.
 	altCostMeta := map[string]interface{}{}
-	if HasOverload(card) {
+	// "If you control a commander, you may cast this spell without paying
+	// its mana cost" (Deadly Rollick, Fierce Guardianship, Flawless
+	// Maneuver, Deflecting Swat, Obscuring Haze): an alternative cost of
+	// {0} (CR 118.9), still subject to cost increases (601.2f). Taken
+	// whenever it is available — it never costs more than the mana cost.
+	if CommanderFreeAvailable(gs, seatIdx, card) {
+		// EffectiveAlternativeCost returns a {0} cost unmodified; taxes and
+		// minimums (Trinisphere: at least three) still apply to it.
+		fc := applyCostModifiersFloored(0, ScanCostModifiersWithContext(gs, card, seatIdx, CastContext{}), 0)
+		if fc <= baseCost && EnsureTypedPool(seat).Total() >= fc {
+			baseCost = fc
+			altCostMeta["commander_free"] = true
+			altCostMeta["commander_free_cost"] = fc
+		}
+	}
+	if len(altCostMeta) == 0 && HasOverload(card) {
 		rawOC := OverloadCost(card)
 		// CR §118.9 / §601.2f — cost modifiers (Thalia tax, medallions, …)
 		// apply to the alternative cost too. Effective cost drives both the
@@ -2032,7 +2047,7 @@ func SetResponseTelemetry(on bool) { responseTelemetryOn = on }
 // ResponseCounterCost returns the cost of the chosen response, including
 // taxes on the commander-free alternative for Fierce Guardianship.
 func ResponseCounterCost(gs *GameState, card *Card, seat int) (cost int, commanderFree bool) {
-	if card != nil && card.DisplayName() == "Fierce Guardianship" && ControlsCommander(gs, seat) {
+	if CommanderFreeAvailable(gs, seat, card) {
 		return ApplyCostModifiers(0, ScanCostModifiers(gs, card, seat)), true
 	}
 	return CalculateTotalCost(gs, card, seat), false

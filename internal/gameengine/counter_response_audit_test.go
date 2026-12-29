@@ -1,6 +1,10 @@
 package gameengine
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
 
 type auditCounterResponseHat struct {
 	GreedyHatStub
@@ -37,6 +41,8 @@ func TestCounterResponseAudit_HatProposalKeepsCounterEffect(t *testing.T) {
 func TestCounterResponseAudit_FierceGuardianshipCost(t *testing.T) {
 	gs := NewGameStateSeeded(2, 154101, nil)
 	counter := makeEmptyCostCounter("Fierce Guardianship", 3, 0)
+	// The free alternative is read from the card's text, not its name.
+	counter.AST.Abilities = append(counter.AST.Abilities, &gameast.Static{Raw: "If you control a commander, you may cast this spell without paying its mana cost"})
 	commander := &Card{Name: "The Wise Mothman", Types: []string{"creature"}}
 	if cost, free := ResponseCounterCost(gs, counter, 0); free || cost != 3 {
 		t.Fatalf("without commander: %d/%t, want 3/false", cost, free)

@@ -29,6 +29,8 @@ package gameengine
 
 import (
 	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // ---------------------------------------------------------------------------
@@ -437,6 +439,27 @@ func ControlsCommander(gs *GameState, seatIdx int) bool {
 		// Flawless Maneuver) would cast for free off a token copy while
 		// the real commander sat in the command zone.
 		if IsCommanderCard(gs, seatIdx, perm.Card) {
+			return true
+		}
+	}
+	return false
+}
+
+// commanderFreeText is the printed alternative cost of the "free if you
+// control a commander" family.
+const commanderFreeText = "if you control a commander, you may cast this spell without paying its mana cost"
+
+// CommanderFreeAvailable reports whether card carries "If you control a
+// commander, you may cast this spell without paying its mana cost" and
+// seatIdx controls a commander, read from the card's own text (it used
+// to be offered only to Fierce Guardianship, by name, and only as a
+// response).
+func CommanderFreeAvailable(gs *GameState, seatIdx int, card *Card) bool {
+	if card == nil || card.AST == nil || !ControlsCommander(gs, seatIdx) {
+		return false
+	}
+	for _, ab := range card.AST.Abilities {
+		if st, ok := ab.(*gameast.Static); ok && strings.Contains(strings.ToLower(st.Raw), commanderFreeText) {
 			return true
 		}
 	}
