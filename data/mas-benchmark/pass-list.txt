@@ -22,9 +22,12 @@ brainstorm
 breach-ends
 buried-alive
 cascade
+chalice-kicker
+chalice-x
 chaos-warp
 check-land
 check-land-tapped
+clone-counters
 clone-legend
 closet
 clue
@@ -36,6 +39,7 @@ commander-exiled
 commander-tax
 commander-tax-short
 connections
+convoke
 copter-crewed
 counter-order
 crop-rotation
@@ -58,6 +62,7 @@ end-the-turn
 escape
 esper-sentinel
 everyone-sacrifices
+evoke
 evolve
 exalted
 exile-until
@@ -74,6 +79,7 @@ flashback
 fog
 frantic-search
 free-mox
+free-with-commander
 free-without-commander
 goad
 goyf-bolt
@@ -122,8 +128,10 @@ passage-untaps
 path
 peaks-damage
 persist-once
+phyrexian-mana
 pierce
 pierce-paid
+pitch-counter
 player-leaves
 propaganda-unpaid
 purphoros
@@ -175,6 +183,7 @@ top
 tower-identity
 trigger-doubler
 trinisphere-free
+trinisphere-paid
 triple
 turn-order-triggers
 two-doublers
