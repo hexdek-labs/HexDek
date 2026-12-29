@@ -1,14 +1,17 @@
 # mas-benchmark rules boards the engine gets right. A board may be added, never removed
 # (TestMASRulesBoards fails when one of these stops being right).
 affinity
+all-die-together
 anger
 animate-dead-size
 annihilator
 arcane-denial
 arena
+beacon
 blink
 blink-token
 block-and-sacrifice
+blood-moon-urborg
 bog
 bog-basics
 both-modes
@@ -25,6 +28,7 @@ check-land-tapped
 clone-legend
 closet
 clue
+collar-ballista
 commander-damage-21
 commander-damage-split
 commander-dies
@@ -56,6 +60,7 @@ esper-sentinel
 everyone-sacrifices
 evolve
 exalted
+exile-until
 extra-turn
 face-down
 fact-or-fiction
@@ -72,6 +77,7 @@ free-mox
 free-without-commander
 goad
 goyf-bolt
+grave-pact
 greaves-haste
 hand-size
 hand-size-limit
@@ -79,15 +85,19 @@ hexproof
 homeward
 hostage
 howling-mine
+imprisoned
 infect-kills
 lantern
 late-double-strike
+leyline-token
+light-out
 living-death
 mana-creature
 mana-vault
 manifest-turns-up
 marauder
 mdfc-land
+meren
 metalcraft
 metalcraft-off
 mobilize
@@ -105,6 +115,7 @@ oracle-wins
 orchard-colors
 overload
 overload-artifacts
+ozolith
 painful-mana
 partner-tax
 passage-untaps
@@ -142,10 +153,12 @@ skullclamp
 sol-ring
 sphinx
 split-attack
+split-second
 steal-from-graveyard
 stolen-comes-back
 storm-count
 sun-titan
+surveil-land
 suspend
 suspend-creature
 swan-song
@@ -156,6 +169,7 @@ tax-draws
 thalia-tax
 thief-wheel
 threshold
+throne
 tithe-wheel
 top
 tower-identity
@@ -175,3 +189,4 @@ ward
 ward-paid
 wheel
 wrath-indestructible
+x-creature

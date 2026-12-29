@@ -1,17 +1,24 @@
 # Hold-out boards the engine gets right. A board may be added, never removed
 # (TestHoldoutBoards fails when one of these stops being right).
 ho-cancel
+ho-celebrant-wipe
+ho-corpsejack
 ho-counterpart-counters
 ho-counterpart-legend
 ho-edict-artist
+ho-furnace-shock
 ho-gainland
 ho-gargoyle-blade
 ho-gargoyle-grasp
 ho-growth-block
 ho-harvester-wipe
 ho-holy-day
+ho-journey-returns
 ho-kalitas
+ho-magus-yavimaya
 ho-mana-leak-paid
+ho-mirror-image
+ho-noble-one-check
 ho-second-land
 ho-taunt-goad
 ho-teeg-tax
