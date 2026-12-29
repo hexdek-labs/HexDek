@@ -827,6 +827,9 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 				return &CastError{Reason: "insufficient_counters"}
 			}
 			perm.Counters[kind] -= n
+			// The counters change its power/toughness (a +1/+1 cost leaves
+			// a Walking Ballista smaller, a 0/0 with none dies to 704.5f).
+			gs.InvalidateCharacteristicsCache()
 			gs.LogEvent(Event{
 				Kind:   "remove_counter",
 				Seat:   seatIdx,

@@ -608,59 +608,9 @@ func TestHermitDruid_NoBasicsMillsEverything(t *testing.T) {
 }
 
 // -----------------------------------------------------------------------------
-// Walking Ballista
+// Walking Ballista has no handler: its parsed abilities are the card
+// (counter_pinger_test.go pins them through the engine).
 // -----------------------------------------------------------------------------
-
-func TestWalkingBallista_ETBWithXCounters(t *testing.T) {
-	gs := newGame(t, 2)
-	// Flag X=4 for the ETB.
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["_ballista_x_0"] = 4
-
-	ballista := addPerm(gs, 0, "Walking Ballista", "creature", "artifact")
-	gameengine.InvokeETBHook(gs, ballista)
-
-	if ballista.Counters["+1/+1"] != 4 {
-		t.Errorf("expected 4 +1/+1 counters on Ballista, got %d", ballista.Counters["+1/+1"])
-	}
-}
-
-func TestWalkingBallista_RemoveCounterDealsDamage(t *testing.T) {
-	gs := newGame(t, 2)
-	ballista := addPerm(gs, 0, "Walking Ballista", "creature", "artifact")
-	ballista.AddCounter("+1/+1", 5)
-
-	// Activate ability 1 (remove counter → 1 dmg to seat 1).
-	gameengine.InvokeActivatedHook(gs, ballista, 1, map[string]interface{}{
-		"target_seat": 1,
-	})
-
-	if ballista.Counters["+1/+1"] != 4 {
-		t.Errorf("expected 4 counters after removal, got %d", ballista.Counters["+1/+1"])
-	}
-	if gs.Seats[1].Life != 19 {
-		t.Errorf("expected seat 1 life 19 after 1 dmg, got %d", gs.Seats[1].Life)
-	}
-}
-
-func TestWalkingBallista_CantShootWithNoCounters(t *testing.T) {
-	gs := newGame(t, 2)
-	ballista := addPerm(gs, 0, "Walking Ballista", "creature", "artifact")
-
-	gameengine.InvokeActivatedHook(gs, ballista, 1, map[string]interface{}{
-		"target_seat": 1,
-	})
-
-	// Should fail gracefully.
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Errorf("expected per_card_failed when no counters; events: %+v", gs.EventLog)
-	}
-	if gs.Seats[1].Life != 20 {
-		t.Errorf("seat 1 should not take damage with no counters")
-	}
-}
 
 // -----------------------------------------------------------------------------
 // Registry smoke test
@@ -679,7 +629,6 @@ func TestRegistry_AllFifteenCardsRegistered(t *testing.T) {
 		{"Food Chain", "activated"},
 		{"Doomsday", "resolve"},
 		{"Displacer Kitten", "etb"}, // registered as trigger but we check etb/trigger below
-		{"Walking Ballista", "etb"},
 	}
 	// Check ETB / resolve / activated directly.
 	for _, c := range cards {

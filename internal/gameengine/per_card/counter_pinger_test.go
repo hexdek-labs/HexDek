@@ -68,6 +68,20 @@ func TestCounterPinger_RemovesOneCounterHitsTheTarget(t *testing.T) {
 					}
 				}
 			}
+			// The last counter: a 0/0 with no counters dies (CR 704.5f).
+			if err := gameengine.ActivateAbility(gs, 0, src, ping, []gameengine.Target{{Kind: gameengine.TargetKindSeat, Seat: 2}}); err != nil {
+				t.Fatalf("%s third activation: %v", name, err)
+			}
+			gameengine.DrainStack(gs)
+			gameengine.StateBasedActions(gs)
+			if gs.Seats[2].Life != 37 {
+				t.Errorf("%s after three activations: seat 2 at %d life, want 37", name, gs.Seats[2].Life)
+			}
+			for _, p := range gs.Seats[0].Battlefield {
+				if p == src {
+					t.Errorf("%s with no counters left is still on the battlefield as a %d/%d", name, gs.PowerOf(p), gs.ToughnessOf(p))
+				}
+			}
 		})
 	}
 }
