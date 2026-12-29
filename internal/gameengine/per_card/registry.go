@@ -553,6 +553,14 @@ func fireETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		}
 	}
 	reg.mu.RUnlock()
+	if len(handlers) == 0 {
+		// "You may have this enter as a copy of <scope>" printed on a card
+		// with no named handler (clone_from_static.go).
+		if allow, rider := cloneFromStatic(gs, perm); allow != nil {
+			cloneVariantETB(gs, perm, "clone_from_static", allow, rider)
+		}
+		return
+	}
 	for _, h := range handlers {
 		if gs != nil && gs.Flags != nil && gs.Flags["ended"] == 1 {
 			break
