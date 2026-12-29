@@ -1497,7 +1497,6 @@ func registerDefaults() {
 	registerSmotheringTithe(Global())
 	registerWindfall(Global())
 	registerWheelOfFortune(Global())
-	registerEntomb(Global())
 	registerReanimate(Global())
 	registerAnimateDead(Global())
 	registerForceOfWill(Global())

@@ -337,72 +337,9 @@ func wheelOfFortuneResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 	})
 }
 
-// ---------------------------------------------------------------------------
-// Entomb
-//
-// Oracle text:
-//   Search your library for a card, put that card into your graveyard,
-//   then shuffle your library.
-//
-// B instant. Graveyard tutor — sets up Reanimate / Animate Dead / Breach.
-// ---------------------------------------------------------------------------
-
-func registerEntomb(r *Registry) {
-	r.OnResolve("Entomb", entombResolve)
-}
-
-func entombResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "entomb"
-	if gs == nil || item == nil {
-		return
-	}
-	seat := item.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-	s := gs.Seats[seat]
-	if len(s.Library) == 0 {
-		emitFail(gs, slug, "Entomb", "library_empty", nil)
-		return
-	}
-	// Policy: find the best creature to reanimate. Prefer highest CMC
-	// creature; fallback to any card.
-	bestIdx := -1
-	bestCMC := -1
-	for i, c := range s.Library {
-		if c == nil {
-			continue
-		}
-		if cardHasType(c, "creature") {
-			cmc := cardCMC(c)
-			if cmc > bestCMC {
-				bestCMC = cmc
-				bestIdx = i
-			}
-		}
-	}
-	if bestIdx < 0 {
-		// No creature found; just pick the first card.
-		bestIdx = 0
-	}
-	card := s.Library[bestIdx]
-	gameengine.MoveCard(gs, card, seat, "library", "graveyard", "entomb")
-	shuffleLibraryPerCard(gs, seat)
-	gs.LogEvent(gameengine.Event{
-		Kind:   "search_library",
-		Seat:   seat,
-		Source: "Entomb",
-		Details: map[string]interface{}{
-			"found_card":  card.DisplayName(),
-			"destination": "graveyard",
-			"reason":      "entomb",
-		},
-	})
-	emit(gs, slug, "Entomb", map[string]interface{}{
-		"seat":     seat,
-		"entombed": card.DisplayName(),
-	})
-}
+// Entomb has no handler: its "search your library for a card, put that
+// card into your graveyard, then shuffle" runs through the shared tutor
+// path (gameengine/residual_tutor_to_graveyard.go), which asks the player.
 
 // ---------------------------------------------------------------------------
 // Reanimate

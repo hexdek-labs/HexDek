@@ -5525,6 +5525,11 @@ var (
 func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// #1290: a trigger's "that many" is its event amount.
 	raw = substituteEventThatMany(gs, raw)
+	// "search your library for a card, put that card into your graveyard,
+	// then shuffle" (Entomb; residual_tutor_to_graveyard.go).
+	if resolveResidualTutorToGraveyard(gs, src, strings.ToLower(strings.TrimSpace(raw))) {
+		return true
+	}
 	if resolveDrawThenSelfCounter(gs, src, raw) {
 		return true
 	}
