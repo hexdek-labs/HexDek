@@ -2146,7 +2146,7 @@ func resolveExile(gs *GameState, src *Permanent, e *gameast.Exile) {
 			if exilePermanent(gs, t.Permanent, src, &instruction) {
 				anyExiled = true
 				if linked && !exiledToken && permanentOnBattlefield(gs, src) && cardInExileOf(gs, exiledCard) {
-					linkExiledToSource(gs, src, exiledCard)
+					linkExiledToSource(gs, src, exiledCard, e.Until == "leaves_battlefield")
 				}
 			}
 		case TargetKindSeat:

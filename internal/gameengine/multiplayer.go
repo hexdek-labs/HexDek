@@ -644,6 +644,7 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 	for _, ts := range leaving {
 		ExpireSourceGrants(gs, ts)
 	}
+	var untilReturns []*Card
 	for _, other := range gs.Seats {
 		if other == nil || len(other.Battlefield) == 0 {
 			continue
@@ -704,6 +705,10 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 				// to the battlefield (mid-sweep MoveCard would race);
 				// engine-correctness §406.7 return is a deferred-queue
 				// TODO in the helper docstring.
+				// "Until this leaves the battlefield" exiles end now
+				// (the source left, CR 800.4a / 610.3); their cards
+				// return after the sweep (exile_until_leaves.go).
+				untilReturns = append(untilReturns, untilDurationExiles(p)...)
 				ReleaseSourceLinkedExiles(gs, p)
 				// ClearLinkedExileTagsForSource handles the Knowledge
 				// Pool / Myr Prototype / River Song's Diary family
@@ -1276,6 +1281,8 @@ func HandleSeatElimination(gs *GameState, seatIdx int) {
 			}
 		}
 	}
+
+	returnUntilExilesAfterLeave(gs, untilReturns, "seat_elimination")
 
 	// r63 seat-outcome self-checker: prove the §800.4/§104 cleanup
 	// actually happened — no leaver objects survive, and no OTHER seat

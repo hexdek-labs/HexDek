@@ -60,7 +60,9 @@ func cardReturnsTheExiledCard(c *Card) bool {
 }
 
 // linkExiledToSource records that card (now in exile) is held by src.
-func linkExiledToSource(gs *GameState, src *Permanent, card *Card) {
+// duration is true for the "until this leaves the battlefield" shape (the
+// return is part of the effect, not a triggered ability of the source).
+func linkExiledToSource(gs *GameState, src *Permanent, card *Card, duration bool) {
 	if gs == nil || src == nil || card == nil {
 		return
 	}
@@ -75,7 +77,11 @@ func linkExiledToSource(gs *GameState, src *Permanent, card *Card) {
 	if src.Flags == nil {
 		src.Flags = map[string]int{}
 	}
-	src.Flags[flagLinkedExileReturnOnLeave] = 1
+	if duration {
+		src.Flags[flagLinkedExileReturnOnLeave] = linkedExileUntilDuration
+	} else if src.Flags[flagLinkedExileReturnOnLeave] == 0 {
+		src.Flags[flagLinkedExileReturnOnLeave] = linkedExileLinkedAbility
+	}
 	gs.LogEvent(Event{
 		Kind:   "exile_linked_created",
 		Seat:   card.Owner,
@@ -91,6 +97,53 @@ func linkExiledToSource(gs *GameState, src *Permanent, card *Card) {
 // flagLinkedExileReturnOnLeave marks a source whose linked exiles the
 // zone-change chokepoint returns when it leaves the battlefield.
 const flagLinkedExileReturnOnLeave = "linked_exile_return_on_leave"
+
+// Values of flagLinkedExileReturnOnLeave.
+const (
+	linkedExileLinkedAbility = 1 // Journey to Nowhere: the source's own leaves trigger returns it
+	linkedExileUntilDuration = 2 // Banishing Light: the exile lasts until the source leaves
+)
+
+// untilDurationExiles returns the cards src holds under an "until this
+// leaves the battlefield" duration (nil for any other source).
+func untilDurationExiles(src *Permanent) []*Card {
+	if src == nil || src.Flags == nil || src.Flags[flagLinkedExileReturnOnLeave] != linkedExileUntilDuration {
+		return nil
+	}
+	return append([]*Card(nil), src.LinkedExile...)
+}
+
+// returnUntilExilesAfterLeave returns cards whose "until this leaves the
+// battlefield" source left with its controller's departure from the game
+// (CR 800.4a: the source leaves, so the duration ends; CR 610.3, 610.3c:
+// the card returns under its owner's control). A card whose owner has
+// also left stays for that owner's own sweep. Runs after the elimination
+// sweep, never inside it.
+func returnUntilExilesAfterLeave(gs *GameState, cards []*Card, srcName string) {
+	for _, c := range cards {
+		if c == nil || c.Owner < 0 || c.Owner >= len(gs.Seats) {
+			continue
+		}
+		owner := gs.Seats[c.Owner]
+		if owner == nil || owner.LeftGame || owner.Lost || !cardInExileOf(gs, c) {
+			continue
+		}
+		c.ExiledByTimestamp = 0
+		MoveCard(gs, c, c.Owner, "exile", "battlefield", srcName+"_until_source_left_game")
+		gs.LogEvent(Event{
+			Kind:   "exile_linked_returned",
+			Seat:   c.Owner,
+			Source: srcName,
+			Amount: 1,
+			Details: map[string]interface{}{
+				"card":    c.DisplayName(),
+				"to_zone": "battlefield",
+				"rule":    "800.4a+610.3",
+				"reason":  "source_controller_left_game",
+			},
+		})
+	}
+}
 
 // cardInExileOf reports whether c is in its owner's exile.
 func cardInExileOf(gs *GameState, c *Card) bool {
