@@ -71,6 +71,19 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, &gameast.ModificationEffect{ModKind: "pronoun_stun"})
 				continue
 			}
+			// "If you can't, sacrifice this artifact" / "If the player
+			// doesn't, ..." / "If you do, ..." after the ability's action
+			// (prior_action_tail.go): decided by whether that action
+			// happened.
+			if st.Modification != nil && st.Modification.ModKind == "if_intervening_tail" && st.Condition == nil &&
+				len(st.Modification.Args) >= 2 {
+				if _, affirm, ok := prevActionResponseArg(st.Modification.Args[0]); ok {
+					if body, _ := st.Modification.Args[1].(string); body != "" {
+						out = append(out, &gameast.ModificationEffect{ModKind: priorActionTailKind, Args: []interface{}{affirm, body}})
+						continue
+					}
+				}
+			}
 			// "If it was a creature card, create a 1/1 ... token"
 			// (General's Enforcer; card_type_check_tail.go).
 			if st.Modification != nil && st.Modification.ModKind == "if_intervening_tail" && st.Condition == nil &&
@@ -173,10 +186,52 @@ func resolveContinuations(gs *GameState, src *Permanent, idx int) {
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	for _, eff := range continuationEffects(src.Card.AST, idx) {
+	conts := continuationEffects(src.Card.AST, idx)
+	if len(conts) == 0 {
+		return
+	}
+	// The did_prior_action channel (prior_action_r179.go) runs through
+	// the continuation sentences as through a Sequence: each one reads
+	// the verdict of the sentence before it, the first one the ability's
+	// own action. Only the named reporting kinds publish a verdict.
+	if gs.Flags == nil {
+		gs.Flags = map[string]int{}
+	}
+	savedPrior := gs.Flags[flagPriorActionOutcome]
+	defer func() { gs.Flags[flagPriorActionOutcome] = savedPrior }()
+	prev := abilityEffectAt(src.Card.AST, idx)
+	for _, eff := range conts {
 		if gs.CheckEnd() {
 			return
 		}
+		if priorActionReportingKind(prev) {
+			gs.Flags[flagPriorActionOutcome] = gs.Flags[flagEffectOutcome]
+		} else {
+			gs.Flags[flagPriorActionOutcome] = int(PriorActionUnknown)
+		}
+		gs.Flags[flagEffectOutcome] = int(PriorActionUnknown)
 		ResolveEffect(gs, src, eff)
+		prev = eff
 	}
+}
+
+// abilityEffectAt is the effect of the triggered or activated ability at
+// idx, or nil.
+func abilityEffectAt(ast *gameast.CardAST, idx int) gameast.Effect {
+	if ast == nil || idx < 0 || idx >= len(ast.Abilities) {
+		return nil
+	}
+	switch a := ast.Abilities[idx].(type) {
+	case *gameast.Triggered:
+		return a.Effect
+	case *gameast.Activated:
+		return a.Effect
+	case *gameast.Static:
+		if a.Modification != nil && a.Modification.ModKind == "ability_word" && len(a.Modification.Args) >= 3 {
+			if tr, ok := a.Modification.Args[2].(*gameast.Triggered); ok {
+				return tr.Effect
+			}
+		}
+	}
+	return nil
 }

@@ -3130,6 +3130,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// type_change (36) — type-changing effect. "becomes a [type]."
 	// Apply the type change to the source permanent.
 	// -----------------------------------------------------------------
+	case priorActionTailKind:
+		resolvePriorActionTail(gs, src, e)
+
 	case "type_change":
 		// Every type_change the exporter writes carries a whole clause
 		// ("this creature becomes a Human Warrior with base power and

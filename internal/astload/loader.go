@@ -95,6 +95,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessRoleToken(card)
 	postProcessMassNonSubtype(card)
 	postProcessOtherNoun(card)
+	postProcessOtherThanThis(card)
 	postProcessSelfThing(card)
 	postProcessTutorCountTapped(card)
 	postProcessGrantWithPump(card)
