@@ -771,7 +771,8 @@ func TestCardHasNinjutsuOrCommanderNinjutsu(t *testing.T) {
 		t.Fatal("should detect ninjutsu")
 	}
 
-	// Commander ninjutsu (from hand = false).
+	// Commander ninjutsu works from the hand too: "Reveal this card from
+	// your hand or from the command zone" (CR §702.49d).
 	c2 := &Card{
 		AST: &gameast.CardAST{
 			Abilities: []gameast.Ability{
@@ -779,8 +780,8 @@ func TestCardHasNinjutsuOrCommanderNinjutsu(t *testing.T) {
 			},
 		},
 	}
-	if cardHasNinjutsuOrCommanderNinjutsu(c2, false) {
-		t.Fatal("should NOT detect commander_ninjutsu when fromCommandZone=false")
+	if !cardHasNinjutsuOrCommanderNinjutsu(c2, false) {
+		t.Fatal("should detect commander_ninjutsu from the hand (CR 702.49d)")
 	}
 	if !cardHasNinjutsuOrCommanderNinjutsu(c2, true) {
 		t.Fatal("should detect commander_ninjutsu when fromCommandZone=true")

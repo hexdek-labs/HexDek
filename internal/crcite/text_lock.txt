@@ -719,6 +719,7 @@
 702.49	c8d316ba8b88	Ninjutsu
 702.49a	3210a80b3f42	Ninjutsu
 702.49b	441eab822cc1	Ninjutsu
+702.49d	668720c249fd	Ninjutsu
 702.50	08248209d3d0	Epic
 702.51	4954609a16ab	Convoke
 702.51a	427a3afdd957	Convoke
