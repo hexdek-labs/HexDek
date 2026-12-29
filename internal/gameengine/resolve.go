@@ -1153,7 +1153,7 @@ func resolveDamage(gs *GameState, src *Permanent, e *gameast.Damage) {
 	} else {
 		dealt := 0
 		for _, t := range targets {
-			dealt += applyDamage(gs, src, t, amount)
+			dealt += dealDamageWithKeywords(gs, src, t, amount)
 		}
 		// #1290 — "you gain life equal to the damage dealt this way" /
 		// "… and you gain that much life".
@@ -1177,7 +1177,7 @@ func distributeDamage(gs *GameState, src *Permanent, targets []Target, total int
 	// If total < number of targets, only assign to the first `total` targets.
 	if total < n {
 		for i := 0; i < total; i++ {
-			applyDamage(gs, src, targets[i], 1)
+			dealDamageWithKeywords(gs, src, targets[i], 1)
 		}
 		gs.LogEvent(Event{
 			Kind:   "damage_distributed",
@@ -1215,7 +1215,7 @@ func distributeDamage(gs *GameState, src *Permanent, targets []Target, total int
 					}
 					if valid && sum == total {
 						for i, t := range targets {
-							applyDamage(gs, src, t, amounts[i])
+							dealDamageWithKeywords(gs, src, t, amounts[i])
 						}
 						gs.LogEvent(Event{
 							Kind:   "damage_distributed",
@@ -1239,7 +1239,7 @@ func distributeDamage(gs *GameState, src *Permanent, targets []Target, total int
 		if i < remainder {
 			dmg++
 		}
-		applyDamage(gs, src, t, dmg)
+		dealDamageWithKeywords(gs, src, t, dmg)
 	}
 	gs.LogEvent(Event{
 		Kind:   "damage_distributed",

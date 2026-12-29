@@ -222,12 +222,22 @@ func normalizeDamageResidual(raw string) (string, bool) {
 // Damage delivery
 // ---------------------------------------------------------------------------
 
-// dealResidualDamage deals `n` damage from `src` to one target through the
-// canonical applyDamage path (§614 replacement → §615 prevention →
+// dealResidualDamage deals `n` damage from `src` to one target, with the
+// source's deathtouch and lifelink (dealDamageWithKeywords).
+func dealResidualDamage(gs *GameState, src *Permanent, t Target, n int) int {
+	return dealDamageWithKeywords(gs, src, t, n)
+}
+
+// dealDamageWithKeywords deals `n` damage from `src` to one target through
+// the canonical applyDamage path (§614 replacement → §615 prevention →
 // MarkedDamage / life → damage triggers) and applies the source's
 // deathtouch and lifelink to what ACTUALLY landed, mirroring
-// dealFightDamage. Returns the amount dealt.
-func dealResidualDamage(gs *GameState, src *Permanent, t Target, n int) int {
+// dealFightDamage. Deathtouch and lifelink apply to ANY damage the source
+// deals, not only combat damage (CR 702.2b, 702.15b): a Walking Ballista
+// wearing Basilisk Collar kills with one ping and gains its controller a
+// life. The generic Damage resolver used bare applyDamage and dropped
+// both. Returns the amount dealt.
+func dealDamageWithKeywords(gs *GameState, src *Permanent, t Target, n int) int {
 	if gs == nil || n <= 0 {
 		return 0
 	}
