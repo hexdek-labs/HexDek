@@ -184,6 +184,15 @@ var activationConditionLabels = map[string]func(gs *GameState, seat int) bool{
 	"formidable":    formidableActive,
 	"corrupted":     corruptedActive,
 	"morbid":        func(gs *GameState, _ int) bool { return gs.TurnDeaths > 0 },
+	// Fateful hour: you have 5 or less life. Landfall (as a condition): a
+	// land entered under your control this turn. Also read by the
+	// ability-word instead riders (instead_rider.go).
+	"fateful hour": func(gs *GameState, seat int) bool {
+		return gs != nil && seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil && gs.Seats[seat].Life <= 5
+	},
+	"landfall": func(gs *GameState, seat int) bool {
+		return gs != nil && seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat] != nil && gs.Seats[seat].Turn.LandsEntered > 0
+	},
 }
 
 // formidableActive: creatures you control have total power 8 or greater.

@@ -3231,7 +3231,14 @@ func ResolveStackTop(gs *GameState) {
 		if item.Trigger != nil {
 			frame = pushPronounFrame(gs)
 		}
-		ResolveEffect(gs, src, item.Effect)
+		resolveEff := item.Effect
+		if item.Source == nil && item.Trigger == nil && item.Card != nil {
+			// Ability-word "instead" riders (instead_rider.go): Morbid,
+			// Threshold, Delirium ... replace the spell body when their
+			// condition holds at resolution.
+			resolveEff = applyInsteadRiders(gs, item.Card, item.Controller, resolveEff)
+		}
+		ResolveEffect(gs, src, resolveEff)
 		if item.Trigger != nil {
 			// The reflexive verdict is the FIRST sentence's; read it before
 			// the continuation sentences can overwrite the outcome slot.
