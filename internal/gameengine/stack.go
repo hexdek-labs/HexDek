@@ -1052,6 +1052,18 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		seat.Hand = append(seat.Hand, card)
 		return &CastError{Reason: "insufficient_mana"}
 	}
+	// CR 702.51a: each convoked creature pays one generic mana or one mana
+	// of its colour. Tap them now and let the printed-cost payment below
+	// spend what they paid, so convoke covers coloured pips too (seven
+	// white Soldiers pay Hour of Reckoning's {4}{W}{W}{W}).
+	if convokeSaved > 0 && len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace {
+		if convokeAsMana(gs, seatIdx, card, convokeSaved) {
+			cost += convokeSaved
+			baseCost += convokeSaved
+			convokeSaved = 0
+			pool = EnsureTypedPool(seat)
+		}
+	}
 	// Tape r18: a float whose lands were tapped for the wrong colours is
 	// re-tapped for this spell's pips (float_reroute.go).
 	if len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace &&
