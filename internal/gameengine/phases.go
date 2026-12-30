@@ -628,6 +628,10 @@ func ScanExpiredDurations(gs *GameState, phase, step string) {
 					p.GrantedAbilities = p.GrantedAbilities[:0]
 					modsRemoved = true
 				}
+				if len(p.TempAbilities) > 0 {
+					expireTempAbilities(gs, p)
+					modsRemoved = true
+				}
 			}
 		}
 		// Invalidate the characteristics cache after removing modifications

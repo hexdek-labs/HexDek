@@ -2232,6 +2232,12 @@ type Permanent struct {
 	// GrantedAbilities: ability names granted "until end of turn".
 	GrantedAbilities []string
 
+	// TempAbilities: triggered and activated abilities an effect gave this
+	// permanent until end of turn (granted_abilities_eot.go). They ride on
+	// the permanent's own AST after its printed abilities, like borrowed
+	// ones, and go at cleanup or when the permanent leaves.
+	TempAbilities []gameast.Ability
+
 	// AnimatedAddedTypes records the card-type tokens added by an
 	// "becomes a creature until end of turn" animation (manlands like
 	// Mutavault, the Restless cycle). The until-EOT P/T lives in
