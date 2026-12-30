@@ -134,6 +134,13 @@ func pickTargetIntentRaw(gs *GameState, src *Permanent, f gameast.Filter, harmfu
 	if ts := consumeAnnouncedTargets(gs, srcSeat, src, f); len(ts) > 0 {
 		return ts
 	}
+	// The object announced for this target became illegal: this part of
+	// the effect does nothing rather than choosing a new one (CR 608.2b).
+	// Decimate with its creature sacrificed in response still destroys the
+	// other three, but no other creature.
+	if announcedTargetWentIllegal(gs, srcSeat, f) {
+		return nil
+	}
 
 	// "each opponent" / "each player" spelled in the BASE: several exporter
 	// rules emit Filter{base: each_opponent, quantifier: one} (Gruesome
@@ -1460,4 +1467,66 @@ func xTargetCount(gs *GameState, f gameast.Filter) (int, bool) {
 		return n, true
 	}
 	return 0, false
+}
+
+// illegalTargetsDropped returns the targets in all that are not in legal.
+func illegalTargetsDropped(all, legal []Target) []Target {
+	if len(all) == len(legal) {
+		return nil
+	}
+	var out []Target
+	for _, t := range all {
+		kept := false
+		for _, l := range legal {
+			if l == t {
+				kept = true
+				break
+			}
+		}
+		if !kept {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// announcedTargetWentIllegal reports whether a single-target filter's
+// announced object is among the resolving item's targets that became
+// illegal (gs.droppedTargets): a dropped permanent of the filter's kind, or
+// a dropped player for a player filter.
+func announcedTargetWentIllegal(gs *GameState, srcSeat int, f gameast.Filter) bool {
+	if gs == nil || len(gs.droppedTargets) == 0 || !f.Targeted {
+		return false
+	}
+	switch f.Quantifier {
+	case "", "one":
+	default:
+		return false
+	}
+	playerF := isPlayerFilter(f)
+	for _, t := range gs.droppedTargets {
+		switch t.Kind {
+		case TargetKindPermanent:
+			if !playerF && t.Permanent != nil && t.Permanent.Card != nil && matchesPrintedPermanentType(f, t.Permanent) {
+				return true
+			}
+		case TargetKindSeat:
+			if playerF {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// matchesPrintedPermanentType: the dropped object (no longer on the
+// battlefield) had the filter's permanent type when it was announced. Only
+// the bare type is compared, from the card's types.
+func matchesPrintedPermanentType(f gameast.Filter, p *Permanent) bool {
+	base := strings.ToLower(strings.TrimSpace(f.Base))
+	switch base {
+	case "permanent", "nonland_permanent", "nonland permanent":
+		return true
+	}
+	return cardHasType(p.Card, base)
 }

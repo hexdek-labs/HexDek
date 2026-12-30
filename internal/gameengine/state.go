@@ -821,6 +821,10 @@ type GameState struct {
 	// re-running the engine policy pick. Set/restored by ResolveStackTop
 	// around each resolution frame; transient, never serialized or cloned.
 	announcedTargets []Target
+	// droppedTargets are the resolving item's announced targets that were
+	// illegal at resolution (CR 608.2b); a targeted part of the effect
+	// whose object was among them does nothing instead of picking anew.
+	droppedTargets []Target
 
 	// speculativeTapDepth > 0 while SpeculativeManaTap runs a tap: a
 	// painful land tap defers its cost until the mana is spent (#1280).
