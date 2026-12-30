@@ -2,6 +2,8 @@ package gameengine
 
 import (
 	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -62,11 +64,26 @@ func spellInsteadRiders(card *Card) []insteadRider {
 			}
 			sub, _ := m.Args[1].(string)
 			word, _ := m.Args[0].(string)
-			repl, ok := m.Args[2].(gameast.Effect)
-			if sub != "instead" || word == "" || !ok || repl == nil {
+			if word == "" {
 				continue
 			}
-			out = append(out, insteadRider{word: strings.ToLower(strings.TrimSpace(word)), main: lastBody, repl: repl})
+			word = strings.ToLower(strings.TrimSpace(word))
+			if sub == "condition_only" {
+				// The current export keeps the rider as raw text. A rider
+				// that restates the body with other numbers ("~ deals 5
+				// damage instead", "that creature gets -13/-13 until end
+				// of turn instead") is the body with those numbers.
+				text, _ := m.Args[2].(string)
+				if main, repl := insteadNumericVariant(lastBody, text); repl != nil {
+					out = append(out, insteadRider{word: word, main: main, repl: repl})
+				}
+				continue
+			}
+			repl, ok := m.Args[2].(gameast.Effect)
+			if sub != "instead" || !ok || repl == nil {
+				continue
+			}
+			out = append(out, insteadRider{word: word, main: lastBody, repl: repl})
 		}
 	}
 	return out
@@ -189,4 +206,127 @@ func replaceEffectNode(tree, old, repl gameast.Effect) (gameast.Effect, bool) {
 		}
 	}
 	return tree, false
+}
+
+// Raw-text instead riders that restate the spell body with new numbers.
+var (
+	reInsteadDamage  = regexp.MustCompile(`^~ deals (\d+) damage(?: to (?:that|target|any) [a-z ]+)?$`)
+	reInsteadBuff    = regexp.MustCompile(`^(?:that creature|target creature|creatures you control) gets? ([+-]\d+)/([+-]\d+) until end of turn$`)
+	reInsteadTokens  = regexp.MustCompile(`^create (\w+) (?:of those tokens|[a-z0-9/ ]+ tokens?)$`)
+	reInsteadLife    = regexp.MustCompile(`^(?:you|that player) gains? (\d+) life$`)
+	reInsteadDraw    = regexp.MustCompile(`^draw (\w+) cards?$`)
+	reInsteadCounter = regexp.MustCompile(`^put (\w+) (\+1/\+1) counters? on that creature$`)
+)
+
+// insteadRiderClause strips the condition and the word "instead" from a raw
+// rider: "if <cond>, X instead" / "if <cond>, instead X" / "X instead if
+// <cond>" all give X. The condition is the ability word's own.
+func insteadRiderClause(text string) string {
+	s := strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(text)), "."))
+	if strings.HasPrefix(s, "if ") {
+		i := strings.Index(s, ", ")
+		if i < 0 {
+			return ""
+		}
+		s = s[i+2:]
+	} else if i := strings.Index(s, " instead if "); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimSpace(strings.TrimPrefix(s, "instead "))
+	return strings.TrimSpace(strings.TrimSuffix(s, " instead"))
+}
+
+func insteadCount(w string) (int, bool) {
+	if n, err := strconv.Atoi(w); err == nil {
+		return n, true
+	}
+	return wordToInt(w)
+}
+
+// insteadNumericVariant builds the replacement for a raw-text rider that is
+// the spell body with different numbers. main is the node replaced (the
+// body itself, or its one node of the matching kind inside a sequence);
+// repl is nil when the rider is anything else.
+func insteadNumericVariant(body gameast.Effect, text string) (main, repl gameast.Effect) {
+	clause := insteadRiderClause(text)
+	if body == nil || clause == "" {
+		return nil, nil
+	}
+	pick := func(match func(gameast.Effect) bool) gameast.Effect {
+		if match(body) {
+			return body
+		}
+		seq, ok := body.(*gameast.Sequence)
+		if !ok {
+			return nil
+		}
+		var found gameast.Effect
+		for _, it := range seq.Items {
+			if match(it) {
+				if found != nil {
+					return nil // ambiguous
+				}
+				found = it
+			}
+		}
+		return found
+	}
+	num := func(n int) gameast.NumberOrRef { return gameast.NumberOrRef{IsInt: true, Int: n} }
+	if m := reInsteadDamage.FindStringSubmatch(clause); m != nil {
+		if e, ok := pick(func(e gameast.Effect) bool { _, ok := e.(*gameast.Damage); return ok }).(*gameast.Damage); ok {
+			n, _ := strconv.Atoi(m[1])
+			cp := *e
+			cp.Amount = num(n)
+			return e, &cp
+		}
+	}
+	if m := reInsteadBuff.FindStringSubmatch(clause); m != nil {
+		if e, ok := pick(func(e gameast.Effect) bool { _, ok := e.(*gameast.Buff); return ok }).(*gameast.Buff); ok {
+			p, _ := strconv.Atoi(m[1])
+			t, _ := strconv.Atoi(m[2])
+			cp := *e
+			cp.Power, cp.Toughness = p, t
+			cp.X, cp.PowerX, cp.ToughnessX = nil, 0, 0
+			return e, &cp
+		}
+	}
+	if m := reInsteadTokens.FindStringSubmatch(clause); m != nil {
+		if e, ok := pick(func(e gameast.Effect) bool { _, ok := e.(*gameast.CreateToken); return ok }).(*gameast.CreateToken); ok {
+			if n, ok := insteadCount(m[1]); ok {
+				cp := *e
+				cp.Count = num(n)
+				return e, &cp
+			}
+		}
+	}
+	if m := reInsteadLife.FindStringSubmatch(clause); m != nil {
+		if e, ok := pick(func(e gameast.Effect) bool { _, ok := e.(*gameast.GainLife); return ok }).(*gameast.GainLife); ok {
+			n, _ := strconv.Atoi(m[1])
+			cp := *e
+			cp.Amount = num(n)
+			return e, &cp
+		}
+	}
+	if m := reInsteadDraw.FindStringSubmatch(clause); m != nil {
+		if e, ok := pick(func(e gameast.Effect) bool { _, ok := e.(*gameast.Draw); return ok }).(*gameast.Draw); ok {
+			if n, ok := insteadCount(m[1]); ok {
+				cp := *e
+				cp.Count = num(n)
+				return e, &cp
+			}
+		}
+	}
+	if m := reInsteadCounter.FindStringSubmatch(clause); m != nil {
+		if e, ok := pick(func(e gameast.Effect) bool {
+			c, ok := e.(*gameast.CounterMod)
+			return ok && c.CounterKind == m[2]
+		}).(*gameast.CounterMod); ok {
+			if n, ok := insteadCount(m[1]); ok {
+				cp := *e
+				cp.Count = num(n)
+				return e, &cp
+			}
+		}
+	}
+	return nil, nil
 }
