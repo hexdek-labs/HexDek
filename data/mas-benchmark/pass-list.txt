@@ -182,6 +182,7 @@ tithe-wheel
 top
 tower-identity
 trigger-doubler
+trigger-stopper
 trinisphere-free
 trinisphere-paid
 triple
