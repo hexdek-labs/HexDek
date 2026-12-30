@@ -29,6 +29,7 @@ check-land
 check-land-tapped
 clone-counters
 clone-legend
+clone-mutated
 closet
 clue
 collar-ballista
@@ -115,6 +116,7 @@ mobilize
 monarch-draw
 morbid
 multikicker
+mutation-math
 myriad
 narset-wheel
 necromancy

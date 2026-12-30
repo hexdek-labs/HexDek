@@ -2407,44 +2407,13 @@ func RegisterLignify(gs *GameState, p *Permanent) {
 // Scoped via perm.AttachedTo == source. CR §613.1d / §613.4b. Python
 // reference: per_card_runtime.py _ensoul_artifact_etb_layers.
 func RegisterEnsoulArtifact(gs *GameState, p *Permanent) {
-	if p == nil {
+	if p == nil || p.Card == nil {
 		return
 	}
-	ts := gs.NextTimestamp()
-	source := p
-	isAttachedTarget := func(_ *GameState, t *Permanent) bool {
-		if source.AttachedTo == nil {
-			return false
-		}
-		return t == source.AttachedTo
-	}
-	addCreatureType := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types, "creature") {
-			chars.Types = append(chars.Types, "creature")
-		}
-	}
-	setPT55 := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		chars.Power = 5
-		chars.Toughness = 5
-		chars.BasePower = 5
-		chars.BaseToughness = 5
-	}
-	gs.RegisterContinuousEffect(&ContinuousEffect{
-		Layer: LayerType, Timestamp: ts,
-		SourcePerm: source, SourceCardName: "Ensoul Artifact",
-		ControllerSeat: source.Controller,
-		HandlerID:      layerHandlerKey("ensoul_type", source),
-		Predicate:      isAttachedTarget,
-		ApplyFn:        addCreatureType,
-	})
-	gs.RegisterContinuousEffect(&ContinuousEffect{
-		Layer: LayerPT, Sublayer: "b", Timestamp: ts,
-		SourcePerm: source, SourceCardName: "Ensoul Artifact",
-		ControllerSeat: source.Controller,
-		HandlerID:      layerHandlerKey("ensoul_pt", source),
-		Predicate:      isAttachedTarget,
-		ApplyFn:        setPT55,
-	})
+	registerAuraBecomesSpec(gs, p, auraBecomesSpec{
+		keepTypes: true, types: []string{"creature"},
+		hasPT: true, power: 5, toughness: 5,
+	}, "ensoul")
 }
 
 // RegisterConspiracy wires Conspiracy's layer-4 "creatures you control
@@ -3170,8 +3139,6 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 		RegisterMycosynthLattice(gs, p)
 	case "Lignify":
 		RegisterLignify(gs, p)
-	case "Ensoul Artifact":
-		RegisterEnsoulArtifact(gs, p)
 	case "Conspiracy":
 		RegisterConspiracy(gs, p)
 	case "Splinter Twin":
@@ -3218,6 +3185,10 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// mod_kind_aura_loses.go. The §613 layer stack reverts automatically when
 	// the aura (incl. a Storm-minted token Aura) leaves the battlefield.
 	registerAuraLoses(gs, p)
+	// aura_becomes ("enchanted creature is an Insect artifact creature with
+	// base power and toughness 0/1 …", the Zendikons, Ensoul Artifact); see
+	// mod_kind_aura_becomes.go.
+	registerAuraBecomes(gs, p)
 	// "enchanted permanent is a colorless [Forest] land" (Song of the
 	// Dryads, Imprisoned in the Moon); see aura_becomes_land.go.
 	registerAuraBecomesLand(gs, p)
