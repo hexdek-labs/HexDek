@@ -390,6 +390,17 @@ func pickPlayerTargetFrom(gs *GameState, f gameast.Filter, srcSeat int, src *Per
 		return []Target{{Kind: TargetKindSeat, Seat: srcSeat}}
 	case "player", "target_player", "target player",
 		"player_or_planeswalker":
+		// "defending player <verb>s" exported as base player + extra
+		// "defending" (Abyssal Nightstalker, Shrieking Specter, Leeching
+		// Sliver + 17): the player the attacking creature is attacking,
+		// as the "defending" base above. It fell through to the generic
+		// pick below and hit the controller.
+		if !f.Targeted && filterHasExtra(f, "defending") {
+			if seat, ok := defendingPlayerOf(gs, src); ok {
+				return []Target{{Kind: TargetKindSeat, Seat: seat}}
+			}
+			return nil
+		}
 		// "that player" exported as base player + extra "that"
 		// (Gibbering Descent's "that player loses 1 life").
 		if !f.Targeted && filterHasExtra(f, "that") {

@@ -529,6 +529,9 @@ func fireBlockTriggers(gs *GameState, attackers []*Permanent, blockerMap map[*Pe
 			}
 		}
 	}
+
+	// (3) "Attacks and isn't blocked" triggers (CR 509.3g).
+	fireUnblockedAttackTriggers(gs, attackers, blockerMap)
 }
 
 // isBecomesBlockedEvent reports whether an AST trigger event name is one
