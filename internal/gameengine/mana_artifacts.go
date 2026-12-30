@@ -173,7 +173,45 @@ func ApplyArtifactMana(gs *GameState, seat *Seat, p *Permanent) (int, bool) {
 			FireTapEventASTTriggers(gs, p)
 		}
 	}
+	if !ok && gs != nil {
+		// Not one of the rocks named above: use the artifact's own
+		// "{T}: Add ..." ability from its card text (Everflowing Chalice's
+		// "add {C} for each charge counter", Mind Stone, Coldsteel Heart).
+		// ActivateAbility pays the tap and fires the tap triggers itself.
+		if n, tapped := tapArtifactOwnManaAbility(gs, seat, p); tapped {
+			FireCardTrigger(gs, "artifact_tapped_for_mana", map[string]interface{}{
+				"perm":            p,
+				"card":            p.Card,
+				"controller_seat": seat.Idx,
+				"pips":            n,
+				"artifact_name":   p.Card.DisplayName(),
+			})
+			return n, true
+		}
+	}
 	return pips, ok
+}
+
+// tapArtifactOwnManaAbility activates p's free-tap mana ability from its
+// AST and reports how much mana it added.
+func tapArtifactOwnManaAbility(gs *GameState, seat *Seat, p *Permanent) (int, bool) {
+	if seat == nil || p == nil || p.Card == nil || p.Tapped || p.PhasedOut || p.Controller != seat.Idx ||
+		ArtifactHasDestructiveCost(p) || (p.Flags != nil && p.Flags["face_down"] != 0) {
+		return 0, false
+	}
+	idx := FreeTapManaAbilityIndex(p)
+	if idx < 0 {
+		return 0, false
+	}
+	if supp := StaxCheck(gs, seat.Idx, p, idx); supp.Suppressed {
+		return 0, false
+	}
+	before := EnsureTypedPool(seat).Total()
+	if err := ActivateAbility(gs, seat.Idx, p, idx, nil); err != nil {
+		return 0, false
+	}
+	added := EnsureTypedPool(seat).Total() - before
+	return added, p.Tapped && added > 0
 }
 
 func applyArtifactManaImpl(gs *GameState, seat *Seat, p *Permanent) (int, bool) {

@@ -108,6 +108,7 @@ metalcraft
 metalcraft-off
 mobilize
 monarch-draw
+multikicker
 myriad
 narset-wheel
 necromancy
