@@ -57,82 +57,10 @@ func damnationResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	})
 }
 
-// --- Toxic Deluge ---
-//
-// Oracle text:
-//
-//	As an additional cost to cast this spell, pay X life.
-//	All creatures get -X/-X until end of turn.
-//
-// 2B sorcery. Bypasses indestructible via -X/-X (toughness reduction
-// makes SBAs kill creatures with 0 or less toughness). X is chosen by
-// the caster.
-func registerToxicDeluge(r *Registry) {
-	r.OnResolve("Toxic Deluge", toxicDelugeResolve)
-}
-
-func toxicDelugeResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "toxic_deluge"
-	if gs == nil || item == nil {
-		return
-	}
-	seat := item.Controller
-	if seat < 0 || seat >= len(gs.Seats) {
-		return
-	}
-
-	// X is the life paid. Use ChosenX from the stack item, or default
-	// to a heuristic based on the largest creature toughness.
-	x := item.ChosenX
-	if x <= 0 {
-		// Heuristic: pay enough to kill the biggest creature.
-		x = biggestCreatureToughness(gs)
-		if x <= 0 {
-			x = 1
-		}
-		// Don't pay more life than we have minus 1.
-		if seat >= 0 && seat < len(gs.Seats) && x >= gs.Seats[seat].Life {
-			x = gs.Seats[seat].Life - 1
-			if x < 1 {
-				x = 1
-			}
-		}
-	}
-
-	// Pay X life as additional cost.
-	gameengine.LoseLife(gs, seat, x, "Toxic Deluge")
-	_ = gs.CheckEnd()
-
-	// Apply -X/-X to ALL creatures until end of turn.
-	modified := 0
-	ts := gs.NextTimestamp()
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil || !gs.IsCreatureOf(p) {
-				continue
-			}
-			p.Modifications = append(p.Modifications, gameengine.Modification{
-				Power:     -x,
-				Toughness: -x,
-				Duration:  "until_end_of_turn",
-				Timestamp: ts,
-			})
-			modified++
-		}
-	}
-
-	// SBAs will handle creatures with 0 or less toughness.
-	gs.InvalidateCharacteristicsCache()
-
-	emit(gs, slug, "Toxic Deluge", map[string]interface{}{
-		"seat":     seat,
-		"x":        x,
-		"modified": modified,
-	})
-}
+// Toxic Deluge has no handler: its "pay X life" additional cost is announced
+// and paid while casting (mandatory_additional_cost.go) and "all creatures get
+// -X/-X until end of turn" resolves from the card text with that X
+// (residual_ptkeyword_r179.go).
 
 // --- Blasphemous Act ---
 //
@@ -357,29 +285,4 @@ func destroyCreatureGroup(gs *gameengine.GameState, allowRegen bool) int {
 		}
 	}
 	return gameengine.DestroyPermanents(gs, creatures, nil, allowRegen)
-}
-
-// biggestCreatureToughness returns the highest toughness among all
-// creatures on the battlefield. Used by Toxic Deluge as a heuristic
-// for choosing X.
-func biggestCreatureToughness(gs *gameengine.GameState) int {
-	if gs == nil {
-		return 0
-	}
-	max := 0
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		for _, p := range s.Battlefield {
-			if p == nil || !gs.IsCreatureOf(p) {
-				continue
-			}
-			t := p.Toughness()
-			if t > max {
-				max = t
-			}
-		}
-	}
-	return max
 }

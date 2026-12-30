@@ -447,7 +447,11 @@ func CastFromZone(
 		result.LifePaid += addResult.LifePaid
 	}
 
-	mandatoryMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
+	lifeX := chooseAdditionalCostLifeX(gs, seatIdx, card)
+	if lifeX > 0 {
+		chosenX = lifeX
+	}
+	mandatoryMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card, lifeX)
 
 	// Log cast.
 	gs.LogEvent(Event{

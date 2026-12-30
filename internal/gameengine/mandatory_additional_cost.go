@@ -42,6 +42,7 @@ var (
 	mandatorySacRE        = regexp.MustCompile(`^sacrifice (a|an|one|two|three) (.+)$`)
 	mandatoryDiscardRE    = regexp.MustCompile(`^discard (a|one|two|three) cards?( at random)?$`)
 	mandatoryLifeRE       = regexp.MustCompile(`^pay (\d+) life$`)
+	mandatoryLifeXRE      = regexp.MustCompile(`^pay x life$`)
 	mandatoryExileGYRE    = regexp.MustCompile(`^exile (a|an) (creature |artifact |land |instant or sorcery )?card from your graveyard$`)
 )
 
@@ -90,6 +91,11 @@ func parseMandatoryCostOption(s string) (mandatoryCostOption, bool) {
 	if m := mandatoryLifeRE.FindStringSubmatch(s); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		return mandatoryCostOption{kind: "pay_life", n: n}, n > 0
+	}
+	if mandatoryLifeXRE.MatchString(s) {
+		// The amount is the X announced while casting (CR 601.2b); see
+		// chooseAdditionalCostLifeX.
+		return mandatoryCostOption{kind: "pay_life_x"}, true
 	}
 	if m := mandatoryExileGYRE.FindStringSubmatch(s); m != nil {
 		return mandatoryCostOption{kind: "exile_graveyard", types: []string{strings.TrimSpace(m[2])}, n: 1}, true
@@ -264,6 +270,10 @@ func canPayOption(gs *GameState, seat *Seat, spell *Card, opt mandatoryCostOptio
 		// CR 119.4: a player can pay life only if their life total is
 		// greater than or equal to the payment.
 		return seat.Life >= opt.n && (seat.Flags == nil || seat.Flags["life_cant_change"] <= 0)
+	case "pay_life_x":
+		// X may be 0, and paying 0 life is always possible (CR 119.4,
+		// 107.1b); the X chosen is capped by the life total.
+		return true
 	case "exile_graveyard":
 		return len(exileGraveyardCandidates(seat, opt)) >= opt.n
 	}
@@ -321,7 +331,9 @@ func chooseSacrifice(gs *GameState, seat *Seat, candidates []*Permanent) *Perman
 // cost on card (CR 601.2h) and returns what was paid for CostMeta.
 // Returns false if a cost could not be paid; the caller checked
 // CanPayMandatoryAdditionalCosts first, so that means state changed.
-func payMandatoryAdditionalCosts(gs *GameState, seatIdx int, card *Card) (map[string]interface{}, bool) {
+//
+// lifeX is the X announced for a "pay X life" cost (chooseAdditionalCostLifeX).
+func payMandatoryAdditionalCosts(gs *GameState, seatIdx int, card *Card, lifeX int) (map[string]interface{}, bool) {
 	costs := mandatoryAdditionalCosts(card)
 	if len(costs) == 0 {
 		return nil, true
@@ -401,6 +413,12 @@ func payMandatoryAdditionalCosts(gs *GameState, seatIdx int, card *Card) (map[st
 		case "pay_life":
 			LoseLife(gs, seatIdx, opt.n, card.DisplayName())
 			meta["life_paid"] = opt.n
+		case "pay_life_x":
+			if lifeX > 0 {
+				LoseLife(gs, seatIdx, lifeX, card.DisplayName())
+			}
+			meta["life_paid"] = lifeX
+			opt = &mandatoryCostOption{kind: opt.kind, n: lifeX}
 		case "exile_graveyard":
 			cands := exileGraveyardCandidates(seat, *opt)
 			if len(cands) < opt.n {
@@ -423,4 +441,69 @@ func payMandatoryAdditionalCosts(gs *GameState, seatIdx int, card *Card) (map[st
 		})
 	}
 	return meta, true
+}
+
+// LifeXChooser is an optional Hat extension for "As an additional cost to
+// cast this spell, pay X life" (Toxic Deluge, Fire Covenant, Hatred, Bond of
+// Agony, Vicious Rivalry, Fix What's Broken, Necrologia). The mana cost has
+// no {X}, so Hat.ChooseX — which is offered spare mana — does not fit: a
+// greedy ChooseX would pay the whole life total. maxLife is the most the
+// player can pay (CR 119.4).
+type LifeXChooser interface {
+	ChooseLifeX(gs *GameState, seatIdx int, card *Card, maxLife int) int
+}
+
+// hasPayLifeXCost reports whether card's printed mandatory additional cost
+// is "pay X life".
+func hasPayLifeXCost(card *Card) bool {
+	for _, c := range mandatoryAdditionalCosts(card) {
+		for _, o := range c.options {
+			if o.kind == "pay_life_x" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// chooseAdditionalCostLifeX announces X for a "pay X life" additional cost
+// while the spell is cast (CR 601.2b), before costs are paid. It returns 0
+// for a spell without one, or whose mana cost already has {X} (then X is
+// the mana X).
+func chooseAdditionalCostLifeX(gs *GameState, seatIdx int, card *Card) int {
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || ManaCostContainsX(card) || !hasPayLifeXCost(card) {
+		return 0
+	}
+	seat := gs.Seats[seatIdx]
+	maxLife := seat.Life
+	if maxLife < 0 || (seat.Flags != nil && seat.Flags["life_cant_change"] > 0) {
+		maxLife = 0
+	}
+	var x int
+	if h, ok := seat.Hat.(LifeXChooser); ok {
+		x = h.ChooseLifeX(gs, seatIdx, card, maxLife)
+	} else {
+		x = defaultLifeX(gs, seatIdx, card, maxLife)
+	}
+	return max(0, min(x, maxLife))
+}
+
+// defaultLifeX is the X a Hat without ChooseLifeX pays: enough to beat the
+// toughest opposing creature for a -X/-X or X-damage spell (what the old
+// Toxic Deluge handler chose), otherwise a quarter of the life total; never
+// the whole life total.
+func defaultLifeX(gs *GameState, seatIdx int, card *Card, maxLife int) int {
+	text := OracleTextLower(card)
+	x := maxLife / 4
+	if strings.Contains(text, "-x/-x") || strings.Contains(text, "x damage") {
+		x = 0
+		for _, opp := range gs.Opponents(seatIdx) {
+			for _, p := range gs.Seats[opp].Battlefield {
+				if p != nil && gs.IsCreatureOf(p) {
+					x = max(x, gs.ToughnessOf(p))
+				}
+			}
+		}
+	}
+	return max(0, min(x, maxLife-1))
 }

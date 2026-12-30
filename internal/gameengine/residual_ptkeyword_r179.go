@@ -121,6 +121,9 @@ type ptkwPlan struct {
 	// XPow / XTough mark which side scales with X and with which sign.
 	XPhrase      string
 	XPow, XTough int
+	// XFromCast: X is the announced X of the resolving spell or ability
+	// (gs.Flags["x"], bound by ResolveStackTop / resolveActivatedAbility).
+	XFromCast bool
 	Keywords     []string
 	Dur          ptkwDuration
 	Condition    string // the raw text after "as long as"; "" when none
@@ -305,11 +308,19 @@ func parsePTKeywordClause(raw string) (ptkwPlan, bool) {
 	// An X-valued delta needs a count this engine can actually resolve; an
 	// unrecognized count phrase is refused, not read as zero.
 	if plan.XPow != 0 || plan.XTough != 0 {
-		if plan.XPhrase == "" {
+		switch {
+		case plan.XPhrase == "" && plan.Dur != ptkwDurStatic:
+			// A one-shot "-x/-x until end of turn" with no "where x is":
+			// X is the value announced for the resolving spell or ability
+			// (CR 107.3a/107.3m) — Toxic Deluge, Hatred. Checked at
+			// execution: nothing resolving with an X refuses.
+			plan.XFromCast = true
+		case plan.XPhrase == "":
 			return plan, false
-		}
-		if _, ok := parseSelfCalcCount(plan.XPhrase); !ok {
-			return plan, false
+		default:
+			if _, ok := parseSelfCalcCount(plan.XPhrase); !ok {
+				return plan, false
+			}
 		}
 	} else if plan.XPhrase != "" {
 		// "where x is ..." with no X in the delta: the X belongs to some
@@ -400,7 +411,9 @@ func ptkwResolveDelta(gs *GameState, src *Permanent, plan ptkwPlan) (int, int) {
 	pow, tough := plan.Pow, plan.Tough
 	if plan.XPow != 0 || plan.XTough != 0 {
 		n := 0
-		if fn, ok := parseSelfCalcCount(plan.XPhrase); ok {
+		if plan.XFromCast {
+			n = max(0, gs.Flags["x"])
+		} else if fn, ok := parseSelfCalcCount(plan.XPhrase); ok {
 			if n = fn(gs, src); n < 0 {
 				n = 0
 			}
@@ -543,6 +556,11 @@ func resolvePTKeywordResidual(gs *GameState, src *Permanent, raw string) bool {
 	plan, ok := parsePTKeywordClause(raw)
 	if !ok {
 		return false
+	}
+	if plan.XFromCast {
+		if _, bound := gs.Flags["x"]; !bound {
+			return false // no spell or ability with an X is resolving
+		}
 	}
 	switch plan.Dur {
 	case ptkwDurEOT:

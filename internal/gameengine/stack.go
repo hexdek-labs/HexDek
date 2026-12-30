@@ -1105,6 +1105,13 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	}
 
 	cost := baseCost + chosenX*xSymbols
+	// "As an additional cost to cast this spell, pay X life" (Toxic
+	// Deluge): X is announced now (CR 601.2b) and paid in life, not mana,
+	// so it joins the spell's X after the mana total is fixed.
+	lifeX := chooseAdditionalCostLifeX(gs, seatIdx, card)
+	if lifeX > 0 {
+		chosenX = lifeX
+	}
 	// #1260: which colours pay for this spell ("if {R} was spent").
 	spendBefore := snapshotPool(seat)
 	// Check total available mana. Use EnsureTypedPool to bridge any
@@ -1173,7 +1180,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	if convokeSaved > 0 && len(altCostMeta) == 0 {
 		PayConvoke(gs, seatIdx, card, convokeSaved)
 	}
-	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
+	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card, lifeX)
 
 	// CR §702.33 — cast-time optional additional cost (kicker / multikicker).
 	// AFTER the base + X cost is settled, the caster may choose to pay the

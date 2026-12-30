@@ -179,44 +179,6 @@ func TestWrathOfGod_IndestructibleSurvives(t *testing.T) {
 	}
 }
 
-func TestToxicDeluge_KillsThroughIndestructible(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Seats[0].Life = 40
-
-	god := addPerm(gs, 0, "Darksteel Colossus", "creature")
-	god.Flags["indestructible"] = 1
-	god.Card.BaseToughness = 5
-	elf := addPerm(gs, 1, "Llanowar Elves", "creature")
-	elf.Card.BaseToughness = 1
-
-	card := addCard(gs, 0, "Toxic Deluge", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card, ChosenX: 5}
-	gameengine.InvokeResolveHook(gs, item)
-
-	// Life should be reduced by 5.
-	if gs.Seats[0].Life != 35 {
-		t.Errorf("expected life 35 after paying 5, got %d", gs.Seats[0].Life)
-	}
-
-	// Both creatures should have -5/-5 modification.
-	for _, s := range gs.Seats {
-		for _, p := range s.Battlefield {
-			if p != nil && p.IsCreature() {
-				// Check that modifications were applied.
-				hasBuff := false
-				for _, m := range p.Modifications {
-					if m.Toughness == -5 {
-						hasBuff = true
-					}
-				}
-				if !hasBuff {
-					t.Errorf("creature %s should have -5/-5 modification", p.Card.DisplayName())
-				}
-			}
-		}
-	}
-}
-
 func TestBlasphemousAct_Deals13DamageToEachCreature(t *testing.T) {
 	gs := newGame(t, 2)
 	angel := addPerm(gs, 0, "Serra Angel", "creature")
@@ -653,7 +615,7 @@ func TestBatch8_AllCardsRegistered(t *testing.T) {
 	}
 
 	boardWipes := []string{
-		"Wrath of God", "Damnation", "Toxic Deluge",
+		"Wrath of God", "Damnation",
 		"Blasphemous Act", "Vanquish the Horde", "Farewell",
 		"Austere Command",
 	}
