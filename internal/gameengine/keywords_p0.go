@@ -168,19 +168,14 @@ func searchLibraryForType(gs *GameState, seatIdx int, cardType string) *Card {
 		return nil
 	}
 	seat := gs.Seats[seatIdx]
-	want := strings.ToLower(cardType)
+	// "Basic landcycling" searches for a basic land card: every word of
+	// the type must be on the card. Comparing the whole phrase "basic
+	// land" to single type words found nothing.
+	want := strings.Fields(strings.ToLower(cardType))
 	var found *Card
 	for _, c := range seat.Library {
-		if c == nil {
-			continue
-		}
-		for _, t := range c.Types {
-			if strings.ToLower(t) == want {
-				found = c
-				break
-			}
-		}
-		if found != nil {
+		if c != nil && len(want) > 0 && cardHasEveryTypeWord(c, want) {
+			found = c
 			break
 		}
 	}
@@ -1076,4 +1071,22 @@ func HasToxic(p *Permanent) (bool, int) {
 		}
 	}
 	return false, 0
+}
+
+// cardHasEveryTypeWord: each word is one of the card's types, supertypes
+// or subtypes (from Types or the type line), compared as whole words.
+func cardHasEveryTypeWord(c *Card, words []string) bool {
+	have := map[string]bool{}
+	for _, t := range c.Types {
+		have[strings.ToLower(t)] = true
+	}
+	for _, w := range strings.Fields(strings.ToLower(strings.ReplaceAll(c.TypeLine, "—", " "))) {
+		have[w] = true
+	}
+	for _, w := range words {
+		if !have[w] {
+			return false
+		}
+	}
+	return true
 }
