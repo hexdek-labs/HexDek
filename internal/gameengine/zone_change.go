@@ -562,6 +562,21 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 
 	// Determine which trigger events match this zone change.
 	events := zoneChangeToTriggerEvents(fromZone, toZone)
+	// "Creatures entering or dying don't cause abilities to trigger"
+	// (Hushbringer): a creature's death triggers nothing — its own "when
+	// this dies", observers, "one or more creatures die", undying/persist.
+	diesStopped := fromZone == "battlefield" && toZone == "graveyard" && creatureDyingTriggersStopped(gs, perm, card)
+	if diesStopped {
+		kept := events[:0]
+		for _, ev := range events {
+			if ev != "die" && ev != "dies" {
+				kept = append(kept, ev)
+			}
+		}
+		events = kept
+		gs.LogEvent(Event{Kind: "trigger_evaluated", Seat: -1, Target: -1, Source: card.DisplayName(),
+			Details: map[string]interface{}{"event": "creature_dies", "skipped": "dying_triggers_stopped"}})
+	}
 	if len(events) == 0 {
 		return
 	}
@@ -591,7 +606,7 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 	// 3. Fire the per-card hook trigger system for "creature_dies" / "permanent_ltb".
 	// CR §700.4: "dies" = "is put into a graveyard from the battlefield."
 	if fromZone == "battlefield" && toZone == "graveyard" {
-		if perm != nil && (perm.IsCreature() || (card != nil && cardHasType(card, "creature"))) {
+		if !diesStopped && perm != nil && (perm.IsCreature() || (card != nil && cardHasType(card, "creature"))) {
 			FireCardTrigger(gs, "creature_dies", map[string]interface{}{
 				"perm":            perm,
 				"card":            card,
