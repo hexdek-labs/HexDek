@@ -2915,6 +2915,11 @@ func oracleIndicatesETBTapped(c *gameengine.Card) bool {
 	if strings.Contains(sentence, "unless") || strings.Contains(sentence, "pay") {
 		return false
 	}
+	// "If you don't, this land enters tapped" after a reveal is decided as
+	// the land enters (gameengine.ApplyRevealOrEntersTapped).
+	if strings.Contains(sentence, "if you don't") || gameengine.HasRevealOrEntersTapped(c) {
+		return false
+	}
 	return true
 }
 
