@@ -325,32 +325,7 @@ func initSagaLoreCounters(gs *GameState, perm *Permanent) {
 	if perm.Card.AST == nil {
 		return
 	}
-	maxChapter := 0
-	for _, ab := range perm.Card.AST.Abilities {
-		st, ok := ab.(*gameast.Static)
-		if !ok || st.Modification == nil {
-			continue
-		}
-		if st.Modification.ModKind != "saga_chapter" && st.Modification.ModKind != "parsed_tail" {
-			continue
-		}
-		if st.Modification.ModKind == "saga_chapter" && len(st.Modification.Args) >= 1 {
-			switch v := st.Modification.Args[0].(type) {
-			case string:
-				if n, ok := romanToInt[v]; ok && n > maxChapter {
-					maxChapter = n
-				}
-			case []interface{}:
-				for _, item := range v {
-					if s, ok := item.(string); ok {
-						if n, ok := romanToInt[s]; ok && n > maxChapter {
-							maxChapter = n
-						}
-					}
-				}
-			}
-		}
-	}
+	maxChapter := sagaChapterNumberFromAST(perm.Card.AST)
 	if maxChapter == 0 {
 		maxChapter = 3
 	}
@@ -499,4 +474,39 @@ func PushCopiedSelfETBTriggers(gs *GameState, perm *Permanent) {
 	}
 	defer EndTriggerBatch(gs, BeginTriggerBatch(gs))
 	pushSelfETBTriggers(gs, perm)
+}
+
+// sagaChapterNumberFromAST is a Saga's final chapter number: the greatest
+// chapter among its chapter abilities (CR 714.2d), 0 when none is found.
+func sagaChapterNumberFromAST(ast *gameast.CardAST) int {
+	if ast == nil {
+		return 0
+	}
+	maxChapter := 0
+	for _, ab := range ast.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil {
+			continue
+		}
+		if st.Modification.ModKind != "saga_chapter" && st.Modification.ModKind != "parsed_tail" {
+			continue
+		}
+		if st.Modification.ModKind == "saga_chapter" && len(st.Modification.Args) >= 1 {
+			switch v := st.Modification.Args[0].(type) {
+			case string:
+				if n, ok := romanToInt[v]; ok && n > maxChapter {
+					maxChapter = n
+				}
+			case []interface{}:
+				for _, item := range v {
+					if s, ok := item.(string); ok {
+						if n, ok := romanToInt[s]; ok && n > maxChapter {
+							maxChapter = n
+						}
+					}
+				}
+			}
+		}
+	}
+	return maxChapter
 }

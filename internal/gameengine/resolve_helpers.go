@@ -5579,6 +5579,10 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveDrawThenSelfCounter(gs, src, raw) {
 		return true
 	}
+	// "draw two cards, then proliferate" (residual_then_action.go).
+	if resolveResidualThenKeywordAction(gs, src, raw) {
+		return true
+	}
 	// "That player may search their library for a land card with a basic
 	// land type, ..." (Boseiju; chain_controller_basic_search.go).
 	if resolveChainControllerBasicSearchText(gs, src, raw) {

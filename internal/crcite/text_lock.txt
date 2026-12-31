@@ -903,7 +903,9 @@
 714.2	55036c84e6a0	A chapter symbol is a keyword ability that represents a triggered ability referred to as a chapter ability.
 714.2b	d4f810a9cd67	A chapter symbol is a keyword ability that represents a triggered ability referred to as a chapter ability.
 714.2c	fb446a389634	A chapter symbol is a keyword ability that represents a triggered ability referred to as a chapter ability.
+714.2d	45595cef0b79	A chapter symbol is a keyword ability that represents a triggered ability referred to as a chapter ability.
 714.3a	0a110b3e7e91	Sagas use lore counters to track their progress.
+714.4	cb31790c4427	If the number of lore counters on a Saga permanent with one or more chapter abilities is greater than or equal to its final chapter number, and it isn’t the source of a chapter ability that has triggered but not yet left the stack, that Saga’s controller sacrifices it. This state-based action doesn’t use the stack.
 715.2	60438f68dde3	The text that appears in the inset frame on the left defines alternative characteristics that the object may have while it’s a spell. The card’s normal characteristics appear as usual, although with a smaller text box on the right.
 715.3	f02fa8760f7e	As a player plays an adventurer card, the player chooses whether they play the card normally or as an Adventure.
 715.3a	85c7a874d45a	As a player plays an adventurer card, the player chooses whether they play the card normally or as an Adventure.
