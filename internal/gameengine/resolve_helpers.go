@@ -5603,6 +5603,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveDrawThenSelfCounter(gs, src, raw) {
 		return true
 	}
+	// "exile two target artifacts, creatures, and/or lands you control,
+	// then return those cards to the battlefield" (Ghostly Flicker;
+	// residual_flicker_targets.go).
+	if resolveResidualFlickerTargets(gs, src, raw) {
+		return true
+	}
 	// "draw two cards, then proliferate" (residual_then_action.go).
 	if resolveResidualThenKeywordAction(gs, src, raw) {
 		return true

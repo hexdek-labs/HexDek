@@ -99,6 +99,7 @@ fight
 first-strike-deathtouch
 fizzle
 flashback
+flicker
 fog
 forge-of-heroes
 frantic-search
