@@ -77,9 +77,10 @@ type Clause struct {
 	Kind    string `json:"kind"`
 	Text    string `json:"text"`
 	Claimed bool   `json:"claimed"` // runtime text matcher claims it
-	// Granted: the clause sits in an activated ability a static grants
-	// to other objects (grantedActivatedKinds); the engine resolves it
-	// when that ability is activated, through the text matcher.
+	// Granted: the clause sits in an activated (or, for a group grant,
+	// triggered) ability a static grants to other objects
+	// (grantedActivatedKinds); the engine resolves it when that ability
+	// resolves, through the text matcher.
 	Granted bool `json:"granted,omitempty"`
 }
 
@@ -468,6 +469,15 @@ func abilityClauses(ab gameast.Ability) []Clause {
 				granted := !rider && !(attached && strings.Contains(act.Raw, "~"))
 				for _, c := range abilityClauses(act) {
 					c.Granted = granted
+					out = append(out, c)
+				}
+				continue
+			}
+			// A group grant's triggered ability rides on the recipients
+			// too (refreshGrantedTriggers); an attached grant's stays text.
+			if trig, ok := a.(*gameast.Triggered); ok && trig != nil && !attached {
+				for _, c := range abilityClauses(trig) {
+					c.Granted = !rider
 					out = append(out, c)
 				}
 				continue

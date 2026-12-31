@@ -194,6 +194,10 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 	// effects, and the cast path doesn't route here so it can't double-fire.
 	if !faceDown {
 		RegisterContinuousEffectsForPermanent(gs, perm)
+		// Abilities other permanents grant it (or it grants), before its
+		// own enter triggers are looked at: a Sliver entering under
+		// Harmonic Sliver has its "When this permanent enters" ability.
+		refreshGrantedTriggers(gs)
 	}
 
 	// CR §702.92 — Living weapon. When this Equipment enters, create a 0/0

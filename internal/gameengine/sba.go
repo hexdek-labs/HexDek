@@ -46,6 +46,8 @@ func StateBasedActions(gs *GameState) bool {
 	if gs.Flags != nil && gs.Flags["ended"] == 1 {
 		return false
 	}
+	// Triggered abilities group grants give (granted_group_activated.go).
+	refreshGrantedTriggers(gs)
 	// Stack trace: log SBA check for CR audit.
 	GlobalStackTrace.Log("sba_check", "", -1, len(gs.Stack), "checking_sbas")
 	const maxPasses = 40 // CR §704.3 safety cap (matches Python).

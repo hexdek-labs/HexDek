@@ -30,6 +30,10 @@ const grantedAbilitiesZone = "granted"
 // Equipment is attached to.
 const attachedToSourceExtra = "attached_to_source"
 
+// commanderOwnedExtra: the recipient is a commander creature the granting
+// permanent's controller owns ("commander creatures you own").
+const commanderOwnedExtra = "commander_owned"
+
 // attachedGrantKinds: "Enchanted <x> has \"<ability>\"" / "Equipped
 // creature has \"<ability>\"" (Chamber of Manipulation, Sorcerer's Wand,
 // Fishing Pole, ...): the recipient is the object the Aura or Equipment is
@@ -65,11 +69,23 @@ func groupGrantPart(st *gameast.Static) (borrowPart, bool) {
 	}
 	var abilities []gameast.Ability
 	var subj *gameast.Filter
+	hasTriggered := false
 	for _, a := range st.Modification.Args {
 		switch v := a.(type) {
 		case *gameast.Activated:
 			if v != nil && v.Effect != nil && !effectProducesMana(v.Effect) {
 				abilities = append(abilities, v)
+			}
+		case *gameast.Triggered:
+			// A granted triggered ability (Harmonic Sliver's "When this
+			// permanent enters, destroy target artifact or enchantment",
+			// a Background's "Commander creatures you own have
+			// 'Whenever this creature attacks a player, ...'"): kept on
+			// the recipients' AST, refreshed as permanents enter and at
+			// each state-based-action check (refreshGrantedTriggers).
+			if v != nil && v.Effect != nil {
+				abilities = append(abilities, v)
+				hasTriggered = true
 			}
 		case *gameast.Filter:
 			if subj == nil {
@@ -87,7 +103,7 @@ func groupGrantPart(st *gameast.Static) (borrowPart, bool) {
 	if !ok {
 		return borrowPart{}, false
 	}
-	return borrowPart{zone: grantedAbilitiesZone, granted: abilities, recipients: &recipients}, true
+	return borrowPart{zone: grantedAbilitiesZone, granted: abilities, recipients: &recipients, hasTriggered: hasTriggered}, true
 }
 
 // groupGrantRecipients turns the exporter's subject filter ("tribe:sliver",
@@ -105,6 +121,9 @@ func groupGrantRecipients(f gameast.Filter) (gameast.Filter, bool) {
 			out.Extra = append(out.Extra, "another")
 		case x == "token_only":
 			out.Extra = append(out.Extra, "token")
+		case x == "commander_only":
+			// "Commander creatures you own" (Backgrounds).
+			out.Extra = append(out.Extra, commanderOwnedExtra)
 		case strings.HasPrefix(x, "tribe:"):
 			t := strings.TrimPrefix(x, "tribe:")
 			if rest, ok := strings.CutPrefix(t, "other "); ok {
@@ -130,4 +149,39 @@ func groupGrantRecipients(f gameast.Filter) (gameast.Filter, bool) {
 		}
 	}
 	return out, true
+}
+
+// refreshGrantedTriggers keeps the triggered abilities that group grants
+// give on every recipient's AST. Triggers fire from the permanents' ASTs at
+// any event, so the set is brought up to date at each state-based-action
+// check (after anything changed what is on the battlefield) and, for an
+// entering permanent, before its enter triggers are looked at. With no
+// triggered group grant on the battlefield it is one memo lookup per
+// permanent, plus one clearing pass after the last such source leaves.
+func refreshGrantedTriggers(gs *GameState) {
+	if gs == nil {
+		return
+	}
+	groups := groupBorrowSources(gs)
+	active := false
+	for _, g := range groups {
+		if g.part.hasTriggered {
+			active = true
+			break
+		}
+	}
+	if !active && !gs.grantedTriggersActive {
+		return
+	}
+	gs.grantedTriggersActive = active
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, p := range s.Battlefield {
+			if p != nil {
+				refreshBorrowedWith(gs, p, groups)
+			}
+		}
+	}
 }

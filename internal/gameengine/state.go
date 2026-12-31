@@ -109,6 +109,10 @@ type GameState struct {
 
 	EventLog []Event
 
+	// grantedTriggersActive: a group grant of a triggered ability was on
+	// the battlefield at the last refresh (granted_group_activated.go).
+	grantedTriggersActive bool
+
 	// EventPolicy selects the EventLog retention policy (consolidation
 	// step 3 — replaces the RetainEvents bool + lastEvent single-slot
 	// dual path whose silent-drop split caused the goldilocks 1,795

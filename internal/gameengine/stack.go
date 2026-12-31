@@ -3815,6 +3815,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 
 	// Register §613 continuous effects (layers 1-7).
 	RegisterContinuousEffectsForPermanent(gs, perm)
+	// Abilities group grants give it (or it gives), before its enter
+	// triggers are looked at (granted_group_activated.go).
+	refreshGrantedTriggers(gs)
 	// Register §614 replacement effects.
 	RegisterReplacementsForPermanent(gs, perm)
 
