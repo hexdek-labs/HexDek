@@ -1663,6 +1663,10 @@ func removeFromHand(seat *Seat, card *Card) bool {
 // outside gameengine (Phase 10 Hat implementations in internal/hat).
 func ManaCostOf(card *Card) int { return manaCostOf(card) }
 
+// flagXLocked marks a resolution whose X was paid by the ability that
+// triggered it (see ResolveStackTop).
+const flagXLocked = "x_locked"
+
 // CounterSpellEffectOf exposes counterSpellEffect for Hat implementations
 // that need to detect counter-capable cards in hand.
 func CounterSpellEffectOf(card *Card) gameast.Effect { return counterSpellEffect(card) }
@@ -3219,11 +3223,28 @@ func ResolveStackTop(gs *GameState) {
 	}
 	prevX, hadX := gs.Flags["x"]
 	gs.Flags["x"] = item.ChosenX
+	// "x_locked": the X was paid for the ability that triggered this one
+	// (Shark Typhoon's cycling {X}), so an X its own text leaves
+	// undefined means that X.
+	prevLocked, hadLocked := gs.Flags[flagXLocked]
+	if locked, _ := item.CostMeta["x_locked"].(bool); locked {
+		gs.Flags[flagXLocked] = 1
+		if v, ok := item.CostMeta["x_value"].(int); ok {
+			gs.Flags["x"] = v
+		}
+	} else {
+		delete(gs.Flags, flagXLocked)
+	}
 	defer func() {
 		if hadX {
 			gs.Flags["x"] = prevX
 		} else {
 			delete(gs.Flags, "x")
+		}
+		if hadLocked {
+			gs.Flags[flagXLocked] = prevLocked
+		} else {
+			delete(gs.Flags, flagXLocked)
 		}
 	}()
 

@@ -434,10 +434,9 @@ func parseResidualTokenSpec(s string) (*residualTokenSpec, bool) {
 		return nil, false
 	}
 
-	// Consistency: an x-count or an x/x P/T needs a "where x is" phrase.
-	if (spec.countFromX || spec.ptX) && spec.xExpr == "" {
-		return nil, false
-	}
+	// An x-count or an x/x P/T with no "where x is" phrase reads the X
+	// paid for the ability that triggered it (mintResidualTokenSpec
+	// refuses when there is none).
 	// Predefined artifact tokens carry no P/T, colors or subtypes.
 	if spec.predefined != "" {
 		if spec.pt != [2]int{0, 0} || spec.ptX || len(spec.colors) > 0 ||
@@ -1042,6 +1041,13 @@ func mintResidualTokenSpec(gs *GameState, src *Permanent, seat int, spec *residu
 			return false
 		}
 		xVal = v
+	} else if spec.countFromX || spec.ptX {
+		// "When you cycle this card, create an X/X ... token": X is the
+		// value paid for the cycling cost (CR 107.3). Undefined otherwise.
+		if gs.Flags[flagXLocked] != 1 {
+			return false
+		}
+		xVal = gs.Flags["x"]
 	}
 
 	count := spec.countLiteral

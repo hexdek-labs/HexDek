@@ -9,7 +9,7 @@ import (
 )
 
 var cyclingPrintedPips = regexp.MustCompile("^(\\{[^{}]+\\}\\s*)+")
-var cyclingManaOnly = regexp.MustCompile("(?i)^(\\{([0-9]+|[WUBRGC]|[WUBRG]/[WUBRG])\\})+$")
+var cyclingManaOnly = regexp.MustCompile("(?i)^(\\{([0-9]+|[WUBRGCX]|[WUBRG]/[WUBRG])\\})+$")
 
 // cyclingKeyword identifies both ordinary cycling and typecycling even
 // when a card's cost is absent or uses a different payment mechanism.
@@ -58,7 +58,8 @@ func cyclingPayment(card *Card) (string, int, string, bool) {
 	if !cyclingManaOnly.MatchString(mana) {
 		return "", 0, "", false
 	}
-	req := ParseCostRequirements(mana)
+	// {X} is 0 here; the activator adds the chosen X (ActivateCyclingX).
+	req := ParseCostRequirements(strings.NewReplacer("{x}", "", "{X}", "").Replace(mana))
 	total := req.Generic + len(req.Hybrid)
 	for _, count := range req.Pure {
 		total += count
@@ -80,6 +81,7 @@ func PlanCyclingPayment(seat *Seat, card *Card, reserveForLater bool) ([]SpellLa
 	} else if _, ok := printedManaPayment(*EnsureTypedPool(seat), mana, cost, "cycling"); ok {
 		return nil, true
 	}
+	mana = strings.NewReplacer("{x}", "", "{X}", "").Replace(mana) // plan the X=0 part
 	req := ParseCostRequirements(mana)
 	if len(req.Hybrid) != 0 {
 		return nil, false
