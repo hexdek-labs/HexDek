@@ -859,36 +859,71 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 
 	// -----------------------------------------------------------------
 	// Counter that spell unless pay — "counter that spell or ability
-	// unless its controller pays {N}." MVP: counter it (conservative
-	// assumes opponent can't pay). Same behavior as resolveCounterSpell.
+	// unless its controller pays {N}" (Frost Titan, Diffusion Sliver).
+	// That spell's controller decides (unless_pay_offer.go).
 	// -----------------------------------------------------------------
 	case "counter_that_spell_unless_pay":
-		if len(gs.Stack) > 0 {
-			top := gs.Stack[len(gs.Stack)-1]
-			top.Countered = true
-			gs.LogEvent(Event{
-				Kind:   "counter_spell",
-				Source: sourceName(src),
-				Target: top.Controller,
-				Details: map[string]interface{}{
-					"target_id": top.ID,
-					"mode":      "unless_pay",
-					"cost":      modArgInt(e.Args, 0),
-				},
-			})
-		} else {
+		top := resolvingTriggerEventSpell(gs)
+		if top == nil && len(gs.Stack) > 0 {
+			top = gs.Stack[len(gs.Stack)-1]
+		}
+		if top == nil || top.Countered {
 			gs.LogEvent(Event{
 				Kind:   "counter_spell_fizzle",
 				Source: sourceName(src),
 			})
+			break
 		}
+		cost := modArgInt(e.Args, 0)
+		if OfferUnlessPayment(gs, top.Controller, UnlessPayOffer{
+			Source:     sourceName(src),
+			SourceSeat: controllerSeat(src),
+			Amount:     cost,
+			Stake:      StakeCounterSpell,
+			Spell:      top,
+		}) {
+			gs.LogEvent(Event{
+				Kind:   "counter_spell_paid",
+				Seat:   top.Controller,
+				Source: sourceName(src),
+				Details: map[string]interface{}{
+					"paid_amount": cost,
+					"target_card": stackItemName(top),
+				},
+			})
+			break
+		}
+		top.Countered = true
+		gs.LogEvent(Event{
+			Kind:   "counter_spell",
+			Source: sourceName(src),
+			Target: top.Controller,
+			Details: map[string]interface{}{
+				"target_id": top.ID,
+				"mode":      "unless_pay",
+				"cost":      cost,
+			},
+		})
 
 	// -----------------------------------------------------------------
 	// Draw unless pay — "you may draw a card unless that player pays
-	// {N}." MVP: draw (assume opponent doesn't pay).
+	// {N}" (Rhystic Study, Mystic Remora). That player decides
+	// (unless_pay_offer.go); with no event player recorded, the draw
+	// happens.
 	// -----------------------------------------------------------------
 	case "draw_unless_pay":
 		seat := controllerSeat(src)
+		cost := modArgInt(e.Args, 0)
+		if payer, ok := thatPlayerEventSeat(gs); ok && payer != seat {
+			if OfferUnlessPayment(gs, payer, UnlessPayOffer{
+				Source:     sourceName(src),
+				SourceSeat: seat,
+				Amount:     cost,
+				Stake:      StakeOpponentDraws,
+			}) {
+				break
+			}
+		}
 		if seat >= 0 {
 			if _, ok := gs.drawOne(seat); ok {
 				gs.LogEvent(Event{
@@ -899,7 +934,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 					Amount: 1,
 					Details: map[string]interface{}{
 						"mode": "unless_pay",
-						"cost": modArgInt(e.Args, 0),
+						"cost": cost,
 					},
 				})
 			}
