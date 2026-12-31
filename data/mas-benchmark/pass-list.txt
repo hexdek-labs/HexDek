@@ -154,6 +154,7 @@ pierce
 pierce-paid
 pitch-counter
 player-leaves
+propaganda
 propaganda-unpaid
 protection-from-sweeper
 prowess

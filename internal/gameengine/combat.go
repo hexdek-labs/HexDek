@@ -806,6 +806,22 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 						"defender": def,
 					},
 				})
+			} else if FundAndPayGenericCost(gs, seat, tax, "attack_tax", "Propaganda") {
+				// The tax is a cost to attack, totalled and paid as
+				// attackers are declared (CR 508.1h, 508.1i): the attacking
+				// player may activate mana abilities for it, not only spend
+				// floating mana.
+				gs.LogEvent(Event{
+					Kind:   "pay_mana",
+					Seat:   attackerSeat,
+					Source: "Propaganda",
+					Amount: tax,
+					Details: map[string]interface{}{
+						"reason":   "attack_tax",
+						"defender": def,
+						"funded":   true,
+					},
+				})
 			} else {
 				setPermFlag(p, flagDeclaredAttacker, false)
 				setPermFlag(p, flagAttacking, false)
