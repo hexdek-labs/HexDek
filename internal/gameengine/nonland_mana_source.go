@@ -1,6 +1,11 @@
 package gameengine
 
-import "github.com/hexdek/hexdek/internal/gameast"
+import (
+	"regexp"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
 
 // nonland_mana_source.go — mana creatures and other nonland, non-artifact
 // mana sources.
@@ -64,7 +69,22 @@ func freeTapCost(c gameast.Cost) bool {
 	return c.Tap && !c.Untap && (c.Mana == nil || len(c.Mana.Symbols) == 0) &&
 		c.Sacrifice == nil && c.Discard == nil && c.PayLife == nil &&
 		!c.ExileSelf && !c.ReturnSelfToHand && c.RemoveCountersN == nil &&
-		c.RemoveCountersKnd == "" && len(c.Extra) == 0
+		c.RemoveCountersKnd == "" && extraIsOnlyLiftedSymbols(c.Extra)
+}
+
+// labelOnlyCostRE: an Extra entry that is only an ability-word label and a
+// symbol run ("vivid - {t}", Bloom Tender). The loader lifts the symbols
+// into Cost.Tap / Cost.Mana and keeps the entry for label readers, so it
+// carries no further cost.
+var labelOnlyCostRE = regexp.MustCompile(`^(?:[^{}:]+? - )?(?:\{[^}]+\})+$`)
+
+func extraIsOnlyLiftedSymbols(extra []string) bool {
+	for _, e := range extra {
+		if !labelOnlyCostRE.MatchString(strings.ToLower(strings.TrimSpace(e))) {
+			return false
+		}
+	}
+	return true
 }
 
 // TapNonlandManaSource taps a nonland, non-artifact-only permanent seat

@@ -219,6 +219,11 @@ func effectProducesMana(e gameast.Effect) bool {
 				return true
 			}
 		}
+	case *gameast.Conditional:
+		// "For each color among permanents you control, add one mana of
+		// that color" (Bloom Tender, Faeburrow Elder) and "if ..., add"
+		// could add mana, so they are mana abilities (CR 605.1a).
+		return effectProducesMana(v.Body) && (v.ElseBody == nil || effectProducesMana(v.ElseBody))
 	case *gameast.Choice:
 		// Modal mana abilities — "{T}: Add {W} or {U}" (pain lands, dual
 		// lands, talismans, refuges, check lands, the bounce-land cycle,

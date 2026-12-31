@@ -131,6 +131,15 @@ func resolveForEach(gs *GameState, src *Permanent, e *gameast.Conditional) bool 
 			},
 		})
 	}
+	// "For each color among permanents you control, add one mana of that
+	// color" (Bloom Tender): the pool is colour-aware, so each colour is
+	// credited as itself, not as "any".
+	if cols := forEachColorManaSet(gs, src, setClause, e); cols != nil {
+		for _, c := range cols {
+			AddMana(gs, gs.Seats[controllerSeat(src)], c, 1, sourceName(src))
+		}
+		return true
+	}
 	for i := 0; i < n; i++ {
 		// Delegate to the canonical resolver so each iteration goes through
 		// the doubler chains, token-created triggers and counter pipeline
@@ -409,8 +418,51 @@ func forEachCounterTotal(p *Permanent, kind string) int {
 	return counters.CounterCount(p.AsCounterTarget(), kind)
 }
 
+// forEachColorManaSet returns the colours to add, one each, for an "add
+// one mana of that color" body over "color among [monocolored] permanents
+// you control"; nil when the body or set is anything else.
+func forEachColorManaSet(gs *GameState, src *Permanent, setClause string, e *gameast.Conditional) []string {
+	if gs == nil {
+		return nil
+	}
+	// Every corpus "add" over a colour set is "one mana of that color";
+	// a node exported without its body text carries it as one any-colour
+	// AddMana with no fixed pool.
+	if txt := forEachBodyText(e.Condition); txt != "" {
+		if !forEachAddManaColorOnly(e.Body, txt) {
+			return nil
+		}
+	} else if am, ok := e.Body.(*gameast.AddMana); !ok || len(am.Pool) != 0 || am.AnyColorCount != 1 {
+		return nil
+	}
+	seat := controllerSeat(src)
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return nil
+	}
+	mono := false
+	switch strings.ToLower(strings.TrimSpace(setClause)) {
+	case "color among permanents you control", "colour among permanents you control":
+	case "color among monocolored permanents you control", "colour among monocolored permanents you control":
+		mono = true
+	default:
+		return nil
+	}
+	seen := forEachColorSet(gs, seat, mono)
+	out := []string{}
+	for _, c := range []string{"W", "U", "B", "R", "G"} {
+		if seen[c] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // forEachDistinctColors counts distinct colors among a seat's battlefield.
 func forEachDistinctColors(gs *GameState, seatIdx int, monoOnly bool) int {
+	return len(forEachColorSet(gs, seatIdx, monoOnly))
+}
+
+func forEachColorSet(gs *GameState, seatIdx int, monoOnly bool) map[string]bool {
 	seen := map[string]bool{}
 	for _, p := range gs.Seats[seatIdx].Battlefield {
 		if p == nil || p.Card == nil {
@@ -427,7 +479,7 @@ func forEachDistinctColors(gs *GameState, seatIdx int, monoOnly bool) int {
 			seen[strings.ToUpper(col)] = true
 		}
 	}
-	return len(seen)
+	return seen
 }
 
 // forEachCountGraveyard counts cards of an optional type in a seat's
