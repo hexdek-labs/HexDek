@@ -5617,6 +5617,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveAssignsNoCombatDamageText(gs, src, raw) {
 		return true
 	}
+	// "choose target commander that entered this turn" — names the
+	// announced target for the rest of the ability (residual_choose_target.go).
+	if resolveChooseTargetText(gs, src, raw) {
+		return true
+	}
 	// "defending player loses 2 life" (residual_player_life.go).
 	if resolvePlayerLifeText(gs, src, raw) {
 		return true
