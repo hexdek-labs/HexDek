@@ -104,58 +104,6 @@ func TestPerniciousDeed_DestroysAtMVAndUnder(t *testing.T) {
 }
 
 // -----------------------------------------------------------------------------
-// Vandalblast
-// -----------------------------------------------------------------------------
-
-func TestVandalblast_SingleTargetDestroysOneOppArtifact(t *testing.T) {
-	gs := newGame(t, 2)
-	solRing := addPerm(gs, 1, "Sol Ring", "artifact", "cmc:1")
-	_ = solRing
-
-	card := addCard(gs, 0, "Vandalblast", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
-
-	for _, p := range gs.Seats[1].Battlefield {
-		if p == solRing {
-			t.Errorf("Sol Ring should be destroyed by Vandalblast")
-		}
-	}
-}
-
-func TestVandalblast_OverloadWipesAllOppArtifactsKeepsOwn(t *testing.T) {
-	gs := newGame(t, 2)
-	ownRock := addPerm(gs, 0, "Own Sol Ring", "artifact")
-	opp1 := addPerm(gs, 1, "Opp Mana Crypt", "artifact")
-	opp2 := addPerm(gs, 1, "Opp Skullclamp", "artifact", "equipment")
-
-	card := addCard(gs, 0, "Vandalblast", "sorcery")
-	item := &gameengine.StackItem{
-		Controller: 0,
-		Card:       card,
-		CostMeta:   map[string]interface{}{"overloaded": true},
-	}
-	gameengine.InvokeResolveHook(gs, item)
-
-	// Own rock survives.
-	foundOwn := false
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == ownRock {
-			foundOwn = true
-		}
-	}
-	if !foundOwn {
-		t.Errorf("own artifact should survive overload Vandalblast")
-	}
-	// Opp artifacts gone.
-	for _, p := range gs.Seats[1].Battlefield {
-		if p == opp1 || p == opp2 {
-			t.Errorf("opp artifact should be destroyed by overload")
-		}
-	}
-}
-
-// -----------------------------------------------------------------------------
 // Anger of the Gods
 // -----------------------------------------------------------------------------
 

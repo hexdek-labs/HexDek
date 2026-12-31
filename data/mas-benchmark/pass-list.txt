@@ -127,6 +127,7 @@ landcycling
 landfall-pair
 lantern
 late-double-strike
+lattice
 leyline-token
 light-out
 living-death
