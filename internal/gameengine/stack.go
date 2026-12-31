@@ -110,6 +110,13 @@ func DrainStack(gs *GameState) {
 		return
 	}
 
+	// CR 117.5: before a player would receive priority, waiting triggers go
+	// on the stack. A "whenever one or more ..." trigger is held until then
+	// (holdTriggerOnce), so an event with no stack item of its own — a
+	// sacrifice paid for a mana ability (Ashnod's Altar), a state-based
+	// death after the last resolution — left it waiting on an empty stack
+	// and it never resolved (Morbid Opportunist drew nothing).
+	placeTriggersBeforePriority(gs)
 	var ld *loopDetector
 	for drainIter := 0; len(gs.Stack) > 0 && drainIter < maxStackDrainIterations; drainIter++ {
 		// Wall-clock backstop (game_deadline.go). The iteration cap above
@@ -129,6 +136,7 @@ func DrainStack(gs *GameState) {
 		}
 		ResolveStackTop(gs)
 		StateBasedActions(gs)
+		placeTriggersBeforePriority(gs)
 		if len(gs.Stack) > 0 {
 			PriorityRound(gs)
 		}

@@ -117,6 +117,7 @@ night-falls
 no-graveyard-no-death
 offer-treasures
 one-or-more
+opportunist
 oracle-misses
 oracle-wins
 orchard-colors
