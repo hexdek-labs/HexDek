@@ -957,7 +957,18 @@ func (r *runner) cast(m *Move) error {
 			return gameengine.CastAdventure(g, m.Seat, c, -1)
 		}
 	case strings.Contains(how, "face down"):
-		return gapf("casting face down")
+		// CR 702.37c morph / 702.168a disguise: {3} instead of its cost.
+		r.fund(m.Seat, "{3}", gameengine.MorphFaceDownCost, card)
+		var err error
+		if gameengine.HasDisguise(card) {
+			_, err = gameengine.CastDisguiseFaceDown(gs, m.Seat, card)
+		} else {
+			_, err = gameengine.CastMorphFaceDown(gs, m.Seat, card)
+		}
+		if err == nil {
+			r.settle()
+		}
+		return err
 	case strings.Contains(how, "bestow"):
 		do = func(g *gameengine.GameState) error {
 			c := findIn(g.Seats[m.Seat].Hand, name)
@@ -1264,8 +1275,8 @@ func (r *runner) playLand(m *Move) error {
 }
 
 // turnUp turns a face-down permanent up: a manifested creature card for
-// its mana cost (CR 701.40a), a disguised one for its disguise cost.
-// Morph has no engine implementation.
+// its mana cost (CR 701.40a), a disguised one for its disguise cost, a
+// morph / megamorph one for its morph cost (CR 702.37e).
 func (r *runner) turnUp(m *Move) error {
 	gs := r.gs
 	seat := gs.Seats[m.Seat]
@@ -1287,8 +1298,15 @@ func (r *runner) turnUp(m *Move) error {
 		}
 		return nil
 	}
+	if gameengine.HasMorph(perm.Card) {
+		if !gameengine.TurnFaceUpMorph(gs, perm) {
+			return fmt.Errorf("could not turn %s face up for its morph cost", m.Card)
+		}
+		r.settle()
+		return nil
+	}
 	if !gameengine.CardHasTypeExact(perm.Card, "creature") {
-		return gapf("turning up a face-down non-creature (morph has no engine support)")
+		return gapf("turning up a face-down non-creature")
 	}
 	cost := perm.Card.ManaCostString
 	if !gameengine.FundAndPayManaCost(gs, seat, cost, "turn_face_up", perm.Card.DisplayName()) {
