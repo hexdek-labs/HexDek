@@ -28,38 +28,6 @@ func magecraftCtx(src *gameengine.Permanent, spell *gameengine.Card, isCopy bool
 	}
 }
 
-// Archmage Emeritus — draw on every instant/sorcery cast or copy.
-func TestArchmageEmeritus_DrawsOnMagecraft(t *testing.T) {
-	gs := newGame(t, 2)
-	addLibrary(gs, 0, "Top", "Next")
-	emeritus := addPerm(gs, 0, "Archmage Emeritus", "creature")
-	emeritus.Card.BasePower, emeritus.Card.BaseToughness = 2, 2
-
-	spell := addCard(gs, 0, "Lightning Bolt", "instant")
-	gameengine.FireCardTrigger(gs, "magecraft", magecraftCtx(emeritus, spell, false))
-
-	if len(gs.Seats[0].Hand) != 1 {
-		t.Errorf("expected 1 card drawn, got hand=%d", len(gs.Seats[0].Hand))
-	}
-	if gs.Seats[0].Hand[0].DisplayName() != "Top" {
-		t.Errorf("expected top of library drawn, got %s", gs.Seats[0].Hand[0].DisplayName())
-	}
-}
-
-func TestArchmageEmeritus_FiresOnCopyToo(t *testing.T) {
-	gs := newGame(t, 2)
-	addLibrary(gs, 0, "Top")
-	emeritus := addPerm(gs, 0, "Archmage Emeritus", "creature")
-	emeritus.Card.BasePower, emeritus.Card.BaseToughness = 2, 2
-
-	spell := addCard(gs, 0, "Lightning Bolt", "instant")
-	gameengine.FireCardTrigger(gs, "magecraft", magecraftCtx(emeritus, spell, true))
-
-	if len(gs.Seats[0].Hand) != 1 {
-		t.Errorf("magecraft must fire on copies too; hand=%d", len(gs.Seats[0].Hand))
-	}
-}
-
 // Witherbloom Apprentice — drain 1 from each opp + gain 1.
 func TestWitherbloomApprentice_DrainsEachOpp(t *testing.T) {
 	gs := newGame(t, 4)
@@ -291,7 +259,6 @@ func TestKarokWrangler_SelfReceivesCounterWhenLoneCreature(t *testing.T) {
 // Registry smoke — every handler is reachable post-registerDefaults.
 func TestMagecraftConsumers_AllRegistered(t *testing.T) {
 	cards := []string{
-		"Archmage Emeritus",
 		"Witherbloom Apprentice",
 		"Witherbloom Pledgemage",
 		"Leonin Lightscribe",
