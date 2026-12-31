@@ -98,6 +98,7 @@ fight
 first-strike-deathtouch
 fizzle
 flashback
+flicker
 fog
 frantic-search
 free-mox
