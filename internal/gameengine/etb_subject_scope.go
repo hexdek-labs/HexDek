@@ -66,6 +66,12 @@ type etbSubjectSpec struct {
 	// ("with power 2 or less", "of the chosen type", "from your
 	// graveyard", "this turn", "or planeswalker" …).
 	qualified bool
+	// stat: "with power 4 or greater" (Garruk's Uprising), "with mana
+	// value 3 or less" — statKind is "power", "toughness" or "mana value";
+	// statGE says "or greater" (else "or less").
+	statKind string
+	statN    int
+	statGE   bool
 	// anyTypes: "a creature or artifact", "an artifact or enchantment" —
 	// the permanent needs ONE of these card types (types needs all).
 	anyTypes []string
@@ -196,6 +202,14 @@ func etbSubjectFromRaw(raw, cardName string) etbSubjectSpec {
 			spec.who = c.who
 			rest = strings.Replace(rest, c.phrase, "", 1)
 		}
+	}
+	// "with power N or greater/less" and friends: a stat bound the matcher
+	// checks; anything else after "with" stays a rider.
+	if m := etbSubjectStatRE.FindStringSubmatchIndex(rest); m != nil {
+		spec.statKind = rest[m[2]:m[3]]
+		spec.statN, _ = strconv.Atoi(rest[m[4]:m[5]])
+		spec.statGE = rest[m[6]:m[7]] == "greater"
+		rest = rest[:m[0]] + rest[m[1]:]
 	}
 	// The filter is everything before the entry verb.
 	verbAt := -1
@@ -345,11 +359,27 @@ func (s etbSubjectSpec) matches(p *Permanent) (match bool, ok bool) {
 			return false, true
 		}
 	}
+	if s.statKind != "" {
+		v := 0
+		switch s.statKind {
+		case "power":
+			v = p.Power()
+		case "toughness":
+			v = p.Toughness()
+		default:
+			v = p.Card.EffectiveCMC()
+		}
+		if (s.statGE && v < s.statN) || (!s.statGE && v > s.statN) {
+			return false, true
+		}
+	}
 	if s.qualified {
 		return true, false
 	}
 	return true, true
 }
+
+var etbSubjectStatRE = regexp.MustCompile(` with (power|toughness|mana value) (\d+) or (greater|less)`)
 
 // controllerOK reports whether entering's controller satisfies the
 // subject's controller clause from observer's point of view.
