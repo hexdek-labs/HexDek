@@ -2190,6 +2190,9 @@ func putLandOntoBattlefieldFrom(gs *gameengine.GameState, seatIdx int, chosen *g
 	// §603.3b trigger batch.
 	gameengine.RegisterReplacementsForPermanent(gs, perm)
 	gameengine.FirePermanentETBTriggers(gs, perm)
+	// "Whenever an opponent plays a land" (Burgeoning) — the land play
+	// itself, not any entering land (CR 305.1).
+	gameengine.FireLandPlayedTriggers(gs, seatIdx, perm)
 	return true
 }
 
