@@ -3546,6 +3546,21 @@ func ResolveStackTop(gs *GameState) {
 					"stack_id":  item.ID,
 				},
 			})
+		} else if spellTextExilesItself(item.Card) {
+			// "Exile Teferi's Protection." — the spell's last instruction
+			// (CR 608.2c), on a card whose text exported as a placeholder.
+			MoveCard(gs, item.Card, item.Card.Owner, "stack", "exile", "self-exile-text")
+			gs.LogEvent(Event{
+				Kind:   "resolve",
+				Seat:   item.Controller,
+				Source: name,
+				Details: map[string]interface{}{
+					"to":       "exile",
+					"reason":   "card_text_exile_self",
+					"rule":     "608.2c",
+					"stack_id": item.ID,
+				},
+			})
 		} else if reboundApplies(item) {
 			// Rule 702.88a — rebound (rebound.go).
 			exileWithRebound(gs, item)

@@ -1266,3 +1266,23 @@ func markOncePerTurnConsumed(gs *GameState, p *ZoneCastPermission) {
 	}
 	src.Flags[permanentOncePerTurnCastFlag] = gs.Turn
 }
+
+// spellTextExilesItself: an instant or sorcery whose printed text ends with
+// "Exile <this card's name>." (Teferi's Protection, Psionic Ritual,
+// Deliver Unto Evil) and whose abilities exported as placeholders, so no
+// Exile(self) node does it. Read from AST.OracleText, which astload keeps
+// only for such cards. Only the resolve path asks (a countered spell
+// never follows its instructions).
+func spellTextExilesItself(c *Card) bool {
+	if c == nil || c.AST == nil || c.AST.OracleText == "" {
+		return false
+	}
+	name := strings.ToLower(strings.TrimSpace(strings.Split(c.Name, " // ")[0]))
+	for _, line := range strings.Split(c.AST.OracleText, "\n") {
+		l := strings.ToLower(strings.TrimSpace(line))
+		if l == "exile "+name+"." || l == "exile this spell." {
+			return true
+		}
+	}
+	return false
+}
