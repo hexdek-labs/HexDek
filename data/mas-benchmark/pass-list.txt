@@ -195,6 +195,7 @@ ring-turns
 rip-token
 rite
 saga-finish
+sanctuary
 sanctuary-tapped
 save-the-board
 scry-land
