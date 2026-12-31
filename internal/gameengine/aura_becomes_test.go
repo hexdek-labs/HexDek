@@ -112,3 +112,20 @@ func TestAuraBecomes_TezzeretsTouchInAddition(t *testing.T) {
 		t.Fatalf("want a 5/5 artifact creature, got %v %d/%d", c.Types, c.Power, c.Toughness)
 	}
 }
+
+// The attack legality validator reads creature-ness after the layers too:
+// an artifact animated by Tezzeret's Touch attacks with no 508.1a report.
+func TestAuraBecomes_AnimatedArtifactAttackIsLegal(t *testing.T) {
+	gs, v := phase2Game(t)
+	gs.Active, gs.Phase = 0, "combat"
+	ring := addBattlefield(gs, 0, "Sol Ring", 0, 0, "artifact")
+	attachAuraBecomes(gs, 0, auraBecomesCard("Tezzeret's Touch", "creature with base power and toughness 5/5 in addition to its other types"), ring)
+	gs.Seats[0].Hat = &cheatingAttackHat{force: []*Permanent{ring}}
+	DeclareAttackers(gs, 0)
+	if !ring.IsAttacking() {
+		t.Fatalf("the animated Sol Ring should attack")
+	}
+	if got := violationCountsByRule(v); got["508.1a"] != 0 {
+		t.Fatalf("an animated artifact is a creature: no 508.1a expected, got %v", v.Violations)
+	}
+}
