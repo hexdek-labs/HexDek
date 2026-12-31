@@ -20,6 +20,7 @@ ho-mana-leak-paid
 ho-mirror-image
 ho-noble-one-check
 ho-second-land
+ho-stolen-owner-leaves
 ho-taunt-goad
 ho-teeg-tax
 ho-terramorphic

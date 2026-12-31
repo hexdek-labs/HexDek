@@ -6799,5 +6799,231 @@
    "Gaddock Teeg"
   ],
   "rulings": []
+ },
+ {
+  "id": "ho-stolen-owner-leaves",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Four players",
+  "about": "A creature stolen with an Aura leaves with the player who owns it, and the Aura goes to the graveyard.",
+  "why": "Seat 1 loses and leaves the game with everything it owns, the stolen Hill Giant included. Mind Control is then attached to nothing and is put into its owner's graveyard.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [
+     "Mind Control",
+     "Shock"
+    ],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Island"
+     },
+     {
+      "name": "Mountain"
+     }
+    ]
+   },
+   {
+    "life": 2,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "id": "g",
+      "name": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Mind Control",
+    "targets": [
+     "g"
+    ]
+   },
+   {
+    "do": "cast",
+    "seat": 0,
+    "card": "Shock",
+    "targets": [
+     "seat:1"
+    ]
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "in_game",
+    "seat": 1,
+    "is": false
+   },
+   {
+    "fact": "battlefield_count",
+    "seat": 0,
+    "card": "Hill Giant",
+    "is": 0
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Mind Control",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "800.4a",
+   "704.5m"
+  ],
+  "tests": [
+   "Mind Control"
+  ],
+  "rulings": []
  }
 ]
