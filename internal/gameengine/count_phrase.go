@@ -74,6 +74,9 @@ func evalCountPhrase(gs *GameState, src *Permanent, phrase string) (int, bool) {
 	p = strings.TrimSpace(p)
 
 	switch p {
+	case "creatures those opponents control", "creatures those players control", "creatures that player controls":
+		// Call the Coppercoats: the players the spell targets.
+		return countCreaturesOfTargetedPlayers(gs), true
 	case "opponent you have", "opponents you have":
 		return residualLiveOpponents(gs, seat), true
 	case "opponents who control more lands than you", "opponents who control more creatures than you":
@@ -407,4 +410,26 @@ func creatureTypeForNoun(noun string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// countCreaturesOfTargetedPlayers counts the creatures controlled by the
+// players the resolving spell or ability targets.
+func countCreaturesOfTargetedPlayers(gs *GameState) int {
+	if gs == nil || len(gs.resolvingItems) == 0 {
+		return 0
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil {
+		return 0
+	}
+	n := 0
+	seen := map[int]bool{}
+	for _, t := range it.Targets {
+		if t.Kind != TargetKindSeat || seen[t.Seat] || t.Seat < 0 || t.Seat >= len(gs.Seats) {
+			continue
+		}
+		seen[t.Seat] = true
+		n += countCreaturesControlled(gs, t.Seat)
+	}
+	return n
 }

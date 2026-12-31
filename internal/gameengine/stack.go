@@ -826,6 +826,10 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// for static cost modifiers (Thalia, Trinisphere, Helm of Awakening,
 	// medallions, etc.) and applies increases → reductions → minimums.
 	baseCost := CalculateTotalCost(gs, card, seatIdx)
+	// CR 702.118a: strive adds its cost for each target beyond the first
+	// (strive_cast_cost.go).
+	strivePaid := striveSurcharge(card, targets)
+	baseCost += strivePaid
 	// CR 702.66a: delve lets the caster exile cards from their graveyard
 	// to pay generic mana. CalculateTotalCost applies the reduction
 	// (side-effect free); the cards actually leave below, once the cost is
@@ -1390,6 +1394,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.CostMeta = map[string]interface{}{}
 		}
 		item.CostMeta[offSorceryTimingKey] = true
+	}
+	if strivePaid > 0 {
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta["strive_cost"] = strivePaid
 	}
 	if counterTargetsAnnounced {
 		markCreatureCounterTargets(item)
