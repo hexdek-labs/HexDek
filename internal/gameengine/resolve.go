@@ -4390,6 +4390,21 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 	if resolveReanimateThatThing(gs, src, e) {
 		return
 	}
+	// "Return this card from your graveyard to the battlefield" (Bloodghast,
+	// from a graveyard trigger; graveyard_enter_triggers.go): the card
+	// itself, if it is still in its owner's graveyard.
+	if b := strings.ToLower(e.Query.Base); (b == "self" || b == "this") && src.Card != nil {
+		owner := src.Card.Owner
+		if owner >= 0 && owner < len(gs.Seats) && gs.Seats[owner] != nil {
+			for _, c := range gs.Seats[owner].Graveyard {
+				if c == src.Card {
+					ok := reanimateFrom(gs, src, owner, src.Controller, c, e.Destination == "battlefield_tapped")
+					reportEffectOutcome(gs, ok)
+					return
+				}
+			}
+		}
+	}
 	seat := src.Controller
 	// "with mana value X or less" (Rally the Ancestors): bound the filter
 	// by this resolution's X (reanimate_those.go).
@@ -4611,6 +4626,24 @@ func reanimateFromZone(gs *GameState, src *Permanent, fromSeat, seat int, c *Car
 func resolveRecurse(gs *GameState, src *Permanent, e *gameast.Recurse) {
 	if src == nil {
 		return
+	}
+	// "Return this card from your graveyard to your hand" (Veilborn Ghoul,
+	// from a graveyard trigger; graveyard_enter_triggers.go): the card
+	// itself, if it is still in its owner's graveyard.
+	if b := strings.ToLower(e.Query.Base); (b == "self" || b == "this") && src.Card != nil {
+		owner := src.Card.Owner
+		if owner >= 0 && owner < len(gs.Seats) && gs.Seats[owner] != nil {
+			for _, c := range gs.Seats[owner].Graveyard {
+				if c == src.Card {
+					dest := e.Destination
+					if dest == "" {
+						dest = "hand"
+					}
+					MoveCard(gs, c, owner, "graveyard", dest, "recurse")
+					return
+				}
+			}
+		}
 	}
 	seat := src.Controller
 	// "Return up to two target ... cards" returns up to two; "all ..."
