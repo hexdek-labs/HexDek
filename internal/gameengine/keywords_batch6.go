@@ -298,9 +298,15 @@ func ActivateEquip(gs *GameState, seatIdx int, equipment *Permanent, target *Per
 	}
 
 	// Detach from previous creature if any.
+	prev := equipment.AttachedTo
 	equipment.AttachedTo = target
 	// Attachment change: grants scoped to "equipped creature" move with it.
 	gs.InvalidateCharacteristicsCache()
+	if prev != nil && prev != target && permanentOnBattlefield(gs, prev) {
+		// "Whenever this Equipment becomes unattached from a permanent"
+		// (equipment_unattached.go).
+		fireBecomesUnattached(gs, equipment, prev)
+	}
 
 	gs.LogEvent(Event{
 		Kind:   "equip",
