@@ -69,6 +69,9 @@ type Input struct {
 	Handlers  map[string]bool
 	Normalize func(string) string
 	Probe     func(string) bool
+	// StaticProbe reports whether a permanent's fallback static with this
+	// text is registered as a continuous effect (nil = never).
+	StaticProbe func(string) bool
 }
 
 // Clause is one fallback node inside an ability.
@@ -176,6 +179,22 @@ func Analyze(in Input) *Report {
 		examples []string
 	}
 	phrases := map[string]*phAcc{}
+	staticCache := map[string]bool{}
+	// staticRegistered: a permanent's whole fallback static the engine
+	// registers as a continuous effect (in.StaticProbe).
+	staticRegistered := func(ab gameast.Ability, spell bool, c Clause) bool {
+		st, ok := ab.(*gameast.Static)
+		if !ok || spell || in.StaticProbe == nil || st.Condition != nil || st.Modification == nil ||
+			st.Modification.ModKind != c.Kind || c.Kind != "parsed_tail" {
+			return false
+		}
+		if v, ok := staticCache[st.Raw]; ok {
+			return v
+		}
+		v := in.StaticProbe(st.Raw)
+		staticCache[st.Raw] = v
+		return v
+	}
 	probeCache := map[string]bool{}
 	probe := func(s string) bool {
 		if in.Probe == nil || s == "" {
@@ -253,7 +272,8 @@ func Analyze(in Input) *Report {
 					if c.Kind == "parsed_effect_residual" || c.Kind == "untyped_effect" {
 						sawStrict = true
 					}
-					if (probeable(ab, spell) || continuation || c.Granted) && probedKinds[c.Kind] && probe(c.Text) {
+					if (probeable(ab, spell) || continuation || c.Granted) && probedKinds[c.Kind] && probe(c.Text) ||
+						staticRegistered(ab, spell, c) {
 						c.Claimed = true
 						cr.Status = worse(cr.Status, StatusTextMatched)
 					} else {

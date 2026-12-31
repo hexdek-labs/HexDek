@@ -132,3 +132,33 @@ func TestAnalyzeProbesOnlyWhatTheEngineRoutes(t *testing.T) {
 		}
 	}
 }
+
+// A permanent's parsed_tail static the engine registers as a continuous
+// effect (StaticProbe) counts as read; one it doesn't stays unresolved;
+// an instant's never asks.
+func TestAnalyzeStaticProbe(t *testing.T) {
+	tail := func(name, text string) *gameast.CardAST {
+		return &gameast.CardAST{Name: name, Abilities: []gameast.Ability{&gameast.Static{
+			Modification: &gameast.Modification{ModKind: "parsed_tail", Args: []interface{}{text}}, Raw: text}}}
+	}
+	cards := []*gameast.CardAST{
+		tail("Registered", "this creature has flying as long as you control an artifact"),
+		tail("Not Registered", "this creature can't be blocked by walls"),
+	}
+	rows := map[string]Row{}
+	for _, c := range cards {
+		rows[c.Name] = Row{Name: c.Name, TypeLine: "Creature — Bear"}
+	}
+	asked := 0
+	rep := Analyze(Input{Cards: cards, Rows: rows, Handlers: map[string]bool{}, Normalize: strings.ToLower,
+		StaticProbe: func(s string) bool { asked++; return strings.HasPrefix(s, "this creature has flying") }})
+	want := map[string]string{"Registered": StatusTextMatched, "Not Registered": StatusUnresolved}
+	for _, c := range rep.Cards {
+		if want[c.Name] != c.Status {
+			t.Errorf("%s: status %q, want %q", c.Name, c.Status, want[c.Name])
+		}
+	}
+	if asked != 2 {
+		t.Errorf("StaticProbe asked %d times, want 2", asked)
+	}
+}

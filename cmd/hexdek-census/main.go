@@ -60,6 +60,7 @@ func main() {
 	}
 	if !*noProbe {
 		in.Probe = gameengine.ProbeResidualText
+		in.StaticProbe = gameengine.ProbeStaticText
 	}
 	rep := census.Analyze(in)
 
