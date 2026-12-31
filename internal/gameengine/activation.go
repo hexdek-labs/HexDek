@@ -1285,6 +1285,10 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		InvokeActivatedHook(gs, perm, abilityIdx, manaCtx)
 		if eff != nil && !PerCardOwnsActivatedEffect(perm.Card.DisplayName(), abilityIdx) {
 			ResolveEffect(gs, perm, eff)
+			// Later sentences of the same mana ability ("{T}: Add {G}{G}.
+			// You gain 2 life." — The Great Henge) resolve with it (CR
+			// 605.3b); the stack path already ran them.
+			resolveContinuations(gs, perm, abilityIdx)
 		}
 		// Apply any rider the parser split off into a standalone Static
 		// sibling (pain-land self_damage downside, …) — see CR §605.1a:
