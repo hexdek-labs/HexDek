@@ -224,6 +224,15 @@ func parseConditionText(cond string) *gameast.Condition {
 		return &gameast.Condition{Kind: "self_was_not_cast"}
 	}
 
+	// "it had a revival counter on it" (Nine-Lives Familiar): the counters
+	// the source left with (a leave trigger's stand-in carries them).
+	if m := reSelfHadCounter.FindStringSubmatch(cond); m != nil {
+		return &gameast.Condition{Kind: "self_had_counter", Args: []interface{}{m[1]}}
+	}
+	if cond == "it had no counters on it" {
+		return &gameast.Condition{Kind: "self_had_no_counters"}
+	}
+
 	// "this creature attacked this turn" (Riders of the Mark): the source
 	// itself attacked, not merely its controller (that is raid's "you
 	// attacked this turn").
@@ -359,21 +368,23 @@ func parseConditionText(cond string) *gameast.Condition {
 }
 
 var (
-	reDealDamage  = regexp.MustCompile(`^(?:it |~ |that (?:creature |permanent )?)?deals? (\d+) damage`)
-	reDraw        = regexp.MustCompile(`^(?:you )?(?:may )?draw (?:a |(\d+) )?cards?`)
-	reDrawCard    = regexp.MustCompile(`^(?:you )?draw a card`)
-	reGainLife    = regexp.MustCompile(`^(?:you )?(?:may )?gain (\d+) life`)
-	reLoseLife    = regexp.MustCompile(`^(?:each opponent|target opponent|that player) loses? (\d+) life`)
-	reYouLoseLife = regexp.MustCompile(`^you lose (\d+) life`)
-	rePutCounter  = regexp.MustCompile(`^put (?:a |an |(\d+) )?(\+\d+/\+\d+|\-\d+/\-\d+|\w+) counters? on`)
-	reCreateToken = regexp.MustCompile(`^create (?:a |an |(\d+|two|three|four|five|six|seven|eight|nine|ten) )?(.+?) (?:creature |artifact )?tokens?`)
-	reDestroy     = regexp.MustCompile(`^destroy (?:target |that )?`)
-	reExile       = regexp.MustCompile(`^exile (?:target |that )?`)
-	reUntap       = regexp.MustCompile(`^untap (?:all |each |target |that )?`)
-	reReturn      = regexp.MustCompile(`^return (?:it|~|this (?:creature|card)|that (?:creature|card|permanent)|target )`)
-	reSacrifice   = regexp.MustCompile(`^sacrifice (?:it|~|this|that|a |an )`)
-	reDiscard     = regexp.MustCompile(`^(?:each player |each opponent |that player )?discards? (?:a |an? |(\d+|two|three|four|five|six|seven|eight|nine|ten) )?cards?`)
-	reWinGame     = regexp.MustCompile(`^(?:you |that player )?wins? the game`)
+	reDealDamage     = regexp.MustCompile(`^(?:it |~ |that (?:creature |permanent )?)?deals? (\d+) damage`)
+	reDraw           = regexp.MustCompile(`^(?:you )?(?:may )?draw (?:a |(\d+) )?cards?`)
+	reDrawCard       = regexp.MustCompile(`^(?:you )?draw a card`)
+	reGainLife       = regexp.MustCompile(`^(?:you )?(?:may )?gain (\d+) life`)
+	reLoseLife       = regexp.MustCompile(`^(?:each opponent|target opponent|that player) loses? (\d+) life`)
+	reYouLoseLife    = regexp.MustCompile(`^you lose (\d+) life`)
+	rePutCounter     = regexp.MustCompile(`^put (?:a |an |(\d+) )?(\+\d+/\+\d+|\-\d+/\-\d+|\w+) counters? on`)
+	reCreateToken    = regexp.MustCompile(`^create (?:a |an |(\d+|two|three|four|five|six|seven|eight|nine|ten) )?(.+?) (?:creature |artifact )?tokens?`)
+	reDestroy        = regexp.MustCompile(`^destroy (?:target |that )?`)
+	reExile          = regexp.MustCompile(`^exile (?:target |that )?`)
+	reUntap          = regexp.MustCompile(`^untap (?:all |each |target |that )?`)
+	reReturn         = regexp.MustCompile(`^return (?:it|~|this (?:creature|card)|that (?:creature|card|permanent)|target )`)
+	reSelfHadCounter = regexp.MustCompile(`^it had (?:a|an|one or more) ([a-z]+|\+1/\+1) counters? on it$`)
+	reReturnToHand   = regexp.MustCompile(`to (?:its owner's|their owner's|your|their) hand`)
+	reSacrifice      = regexp.MustCompile(`^sacrifice (?:it|~|this|that|a |an )`)
+	reDiscard        = regexp.MustCompile(`^(?:each player |each opponent |that player )?discards? (?:a |an? |(\d+|two|three|four|five|six|seven|eight|nine|ten) )?cards?`)
+	reWinGame        = regexp.MustCompile(`^(?:you |that player )?wins? the game`)
 	// Compound effects: "each opponent loses N life and you gain N life"
 	reLoseGain = regexp.MustCompile(`^(?:each opponent|target (?:opponent|player)) loses? (\d+) life and you gain (\d+) life`)
 )
@@ -480,7 +491,10 @@ func parseEffectText(eff string, src *Permanent) gameast.Effect {
 		return &gameast.UntapEffect{}
 	}
 
-	if reReturn.MatchString(eff) {
+	// Only a return to a hand is a bounce. "Return it to the battlefield
+	// ..." goes to the residual dispatcher (residual_return_it_battlefield.go);
+	// as a Bounce it threw an unrelated permanent back to its owner's hand.
+	if reReturn.MatchString(eff) && reReturnToHand.MatchString(eff) {
 		return &gameast.Bounce{}
 	}
 

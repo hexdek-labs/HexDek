@@ -3720,14 +3720,6 @@ def teferis_time_twist_handler(card):
     )
 
 
-def nine_lives_familiar_handler(card):
-    """Nine-Lives Familiar (#2780) — This creature enters with eight revival counters on it if you cast it. When this"""
-    return _ast(
-        card["name"],
-        _custom("nine_lives_familiar"),
-    )
-
-
 def flameshadow_conjuring_handler(card):
     """Flameshadow Conjuring (#2781) — Whenever a nontoken creature you control enters, you may pay {R}. If you do, cre"""
     return _ast(
@@ -5586,7 +5578,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'The Jolly Balloon Man': the_jolly_balloon_man_handler,
     "Lae'zel's Acrobatics": laezels_acrobatics_handler,
     "Teferi's Time Twist": teferis_time_twist_handler,
-    'Nine-Lives Familiar': nine_lives_familiar_handler,
     'Flameshadow Conjuring': flameshadow_conjuring_handler,
     'Lagomos, Hand of Hatred': lagomos_hand_of_hatred_handler,
     'Ghoulish Impetus': ghoulish_impetus_handler,
