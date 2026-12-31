@@ -121,6 +121,7 @@ hand-size-limit
 helm
 henge
 hexproof
+hideaway
 homeward
 hostage
 howling-mine
