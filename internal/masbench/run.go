@@ -1421,9 +1421,9 @@ func (r *runner) activateFromHand(m *Move, card *gameengine.Card) error {
 	case strings.Contains(lab, "cycling"):
 		_, costStr := keywordCost(card, "cycling")
 		r.fundFor(m.Seat, costStr, &gameengine.Card{Name: card.DisplayName(), ManaCostString: costStr}, gameengine.ManaCostOf(&gameengine.Card{ManaCostString: costStr}), func(g *gameengine.GameState) error {
-			return gameengine.ActivateCycling(g, m.Seat, findIn(g.Seats[m.Seat].Hand, card.DisplayName()))
+			return gameengine.ActivateCyclingX(g, m.Seat, findIn(g.Seats[m.Seat].Hand, card.DisplayName()), cycleX(m))
 		}, func(ev *gameengine.Event) bool { return strings.Contains(ev.Kind, "cycl") })
-		err := gameengine.ActivateCycling(gs, m.Seat, card)
+		err := gameengine.ActivateCyclingX(gs, m.Seat, card, cycleX(m))
 		if err == nil {
 			r.settle()
 		}
@@ -1446,6 +1446,14 @@ func (r *runner) activateFromHand(m *Move, card *gameengine.Card) error {
 
 // keywordCost finds a keyword's mana cost on a card ("channel", "cycling",
 // "suspend"...): the cost's mana value and its string.
+// cycleX is the X a cycling move names (-1: the largest affordable).
+func cycleX(m *Move) int {
+	if m.X != nil && *m.X >= 0 {
+		return *m.X
+	}
+	return -1
+}
+
 func keywordCost(c *gameengine.Card, kw string) (int, string) {
 	if c == nil || c.AST == nil {
 		return 0, ""

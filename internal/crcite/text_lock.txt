@@ -678,7 +678,6 @@
 702.28	bcec87655671	Shadow
 702.29	0e41c2f253c6	Cycling
 702.29a	9fcffeae8954	Cycling
-702.29b	c9a1f7142173	Cycling
 702.29c	1d7ae9442823	Cycling
 702.29e	d023ce0cfe47	Cycling
 702.2b	a0a66f6d81c2	Deathtouch

@@ -18,6 +18,7 @@ package gameengine
 //  10. Devoid (131 cards)        — CR §702.114
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -68,6 +69,19 @@ func TypecyclingType(card *Card) string {
 //
 // Returns error if activation is illegal.
 func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
+	return ActivateCyclingX(gs, seatIdx, card, -1)
+}
+
+// cyclingXCount is the number of {X} in a cycling cost (Shark Typhoon's
+// "Cycling {X}{1}{U}").
+func cyclingXCount(mana string) int {
+	return strings.Count(strings.ToUpper(mana), "{X}")
+}
+
+// ActivateCyclingX cycles card choosing X for an {X} in the cycling cost
+// (CR 107.3: X is chosen as the ability is activated); x < 0 takes the
+// largest X the pool affords.
+func ActivateCyclingX(gs *GameState, seatIdx int, card *Card, x int) error {
 	if gs == nil || card == nil {
 		return &CastError{Reason: "nil game or card"}
 	}
@@ -93,6 +107,18 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 		return &CastError{Reason: "card does not have a supported cycling cost"}
 	}
 	pool := EnsureTypedPool(seat)
+	chosenX := 0
+	if xs := cyclingXCount(mana); xs > 0 {
+		if x < 0 {
+			x = max(0, (pool.Total()-cost)/xs)
+		}
+		chosenX = x
+		cost += x * xs
+		mana = strings.ReplaceAll(strings.ReplaceAll(mana, "{X}", ""), "{x}", "")
+		if x*xs > 0 {
+			mana = "{" + strconv.Itoa(x*xs) + "}" + mana
+		}
+	}
 	paid, ok := printedManaPayment(*pool, mana, cost, "cycling")
 	if !ok {
 		if pool.Total() < cost {
@@ -136,7 +162,7 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 				Details: map[string]interface{}{
 					"type":  typeSearch,
 					"found": found.DisplayName(),
-					"rule":  "702.29b",
+					"rule":  "702.29e",
 				},
 			})
 		}
@@ -145,8 +171,10 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 		DrawN(gs, seatIdx, 1, &Permanent{Card: card, Owner: card.Owner, Controller: seatIdx})
 	}
 
-	// Fire "when you cycle" triggers on permanents.
+	// Fire "when you cycle" triggers on permanents, and the cycled card's
+	// own "when you cycle this card" (CR 702.29c).
 	fireCyclingTriggers(gs, seatIdx, card)
+	fireSelfCycleTriggers(gs, seatIdx, card, chosenX)
 
 	return nil
 }
@@ -155,7 +183,7 @@ func ActivateCycling(gs *GameState, seatIdx int, card *Card) error {
 // type (for typecycling), reveals it, moves it to hand, and shuffles the
 // library. Returns the found card or nil.
 //
-// CR §702.29c: a typecycling ability is "search your library for a [type]
+// CR §702.29e: a typecycling ability is "search your library for a [type]
 // card, reveal it, put it into your hand, then shuffle." The shuffle is
 // mandatory and happens whether or not a matching card was found — per
 // CR §701.24b searching a library shuffles it regardless of the result.
@@ -252,6 +280,39 @@ func fireCyclingTriggers(gs *GameState, seatIdx int, cycledCard *Card) {
 				}
 			}
 		}
+	}
+}
+
+// fireSelfCycleTriggers puts the cycled card's own "When you cycle this
+// card, ..." abilities on the stack. They trigger from the graveyard the
+// card was discarded to (CR 702.29c), so the battlefield scan above never
+// saw them: 50-odd cards (Shark Typhoon, Decree of Justice, the Sojourners,
+// the Onslaught cyclers) did nothing when cycled. The exporter keeps the
+// effect as a cast_trigger_tail "this card, <effect>"; the effect text is
+// resolved as a residual sentence. x is the X paid for the cycling cost.
+func fireSelfCycleTriggers(gs *GameState, seatIdx int, card *Card, x int) {
+	if gs == nil || card == nil || card.AST == nil {
+		return
+	}
+	for _, ab := range card.AST.Abilities {
+		t, ok := ab.(*gameast.Triggered)
+		if !ok || t.Effect == nil || !EventEquals(t.Trigger.Event, "cycle") {
+			continue
+		}
+		raw := strings.ToLower(strings.TrimSpace(t.Raw))
+		if !strings.HasPrefix(raw, "when you cycle this card, ") && !strings.HasPrefix(raw, "when you cycle ~, ") {
+			continue
+		}
+		eff := t.Effect
+		if m, ok := eff.(*gameast.ModificationEffect); ok && m.ModKind == "cast_trigger_tail" {
+			body := strings.TrimPrefix(raw, "when you cycle this card, ")
+			body = strings.TrimPrefix(body, "when you cycle ~, ")
+			eff = &gameast.ModificationEffect{ModKind: "parsed_effect_residual", Args: []interface{}{body}}
+		}
+		src := &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner, Flags: map[string]int{}}
+		pushTriggeredAbility(gs, src, eff, t.InterveningIf, t, map[string]interface{}{
+			"x_locked": true, "x_value": x,
+		})
 	}
 }
 
