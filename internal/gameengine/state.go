@@ -2242,6 +2242,11 @@ type Permanent struct {
 	// ones, and go at cleanup or when the permanent leaves.
 	TempAbilities []gameast.Ability
 
+	// KeptAbilities: abilities an effect gave this permanent with no end
+	// ("It has 'Sacrifice this token: Add {C}.'", pronoun_quoted_grant.go);
+	// carried like TempAbilities and gone when it leaves the battlefield.
+	KeptAbilities []gameast.Ability
+
 	// AnimatedAddedTypes records the card-type tokens added by an
 	// "becomes a creature until end of turn" animation (manlands like
 	// Mutavault, the Restless cycle). The until-EOT P/T lives in

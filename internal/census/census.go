@@ -89,6 +89,9 @@ type Clause struct {
 // granted_group_activated.go).
 var grantedActivatedKinds = map[string]bool{
 	"group_quoted_ability_grant": true, "aura_inline_ability": true, "equip_inline_ability": true,
+	// "It has '<ability>'" after a token maker (gameengine
+	// pronoun_quoted_grant.go).
+	"pronoun_quoted_grant": true,
 }
 
 // AbilityReport is one non-clean ability of a card.
@@ -462,7 +465,7 @@ func abilityClauses(ab gameast.Ability) []Clause {
 				rider = true
 			}
 		}
-		attached := st.Modification.ModKind != "group_quoted_ability_grant"
+		attached := st.Modification.ModKind == "aura_inline_ability" || st.Modification.ModKind == "equip_inline_ability"
 		var rest []interface{}
 		for _, a := range st.Modification.Args {
 			if act, ok := a.(*gameast.Activated); ok && act != nil {
