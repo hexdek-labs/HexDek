@@ -1670,15 +1670,6 @@ def beseech_mirror_handler(card):
     )
 
 
-def elesh_norn_mom_handler(card):
-    return _ast(
-        card["name"],
-        Keyword(name="vigilance", raw="Vigilance"),
-        _custom("elesh_norn_mom_etb_triggers_extra"),
-        _custom("elesh_norn_mom_opp_etb_no_trigger"),
-    )
-
-
 def agadeems_awakening_handler(card):
     return _ast(
         card["name"],
@@ -5319,7 +5310,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Chain of Vapor": chain_of_vapor_handler,
     "Thousand-Year Elixir": thousand_year_elixir_handler,
     "Beseech the Mirror": beseech_mirror_handler,
-    "Elesh Norn, Mother of Machines": elesh_norn_mom_handler,
     "Agadeem's Awakening // Agadeem, the Undercrypt": agadeems_awakening_handler,
     "Rewind": rewind_handler,
     "Razorkin Needlehead": razorkin_needlehead_handler,
