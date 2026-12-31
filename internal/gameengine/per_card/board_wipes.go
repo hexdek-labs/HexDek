@@ -62,60 +62,10 @@ func damnationResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 // -X/-X until end of turn" resolves from the card text with that X
 // (residual_ptkeyword_r179.go).
 
-// --- Blasphemous Act ---
-//
-// Oracle text:
-//
-//	This spell costs {1} less to cast for each creature on the
-//	battlefield.
-//	Blasphemous Act deals 13 damage to each creature.
-//
-// 8R sorcery. Often costs {R} in creature-heavy games.
-func registerBlasphemousAct(r *Registry) {
-	r.OnResolve("Blasphemous Act", blasphemousActResolve)
-}
-
-func blasphemousActResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "blasphemous_act"
-	if gs == nil || item == nil {
-		return
-	}
-
-	// Deal 13 damage to each creature.
-	damaged := 0
-	for _, s := range gs.Seats {
-		if s == nil {
-			continue
-		}
-		// Snapshot creatures to avoid mutation during iteration.
-		creatures := make([]*gameengine.Permanent, 0)
-		for _, p := range s.Battlefield {
-			if p != nil && gs.IsCreatureOf(p) {
-				creatures = append(creatures, p)
-			}
-		}
-		for _, p := range creatures {
-			p.MarkedDamage += 13
-			damaged++
-			gs.LogEvent(gameengine.Event{
-				Kind:   "damage",
-				Seat:   item.Controller,
-				Target: p.Controller,
-				Source: "Blasphemous Act",
-				Amount: 13,
-				Details: map[string]interface{}{
-					"target_card": p.Card.DisplayName(),
-				},
-			})
-		}
-	}
-
-	emit(gs, slug, "Blasphemous Act", map[string]interface{}{
-		"seat":    item.Controller,
-		"damaged": damaged,
-		"damage":  13,
-	})
-}
+// Blasphemous Act has no handler: "deals 13 damage to each creature" is the
+// card's typed Damage effect, which goes through damage prevention
+// (protection), lifelink and damage triggers; the cost reduction is the
+// shared this_spell_colored_cost_reduce static.
 
 // --- Vanquish the Horde ---
 //

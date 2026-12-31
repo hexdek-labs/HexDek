@@ -145,6 +145,7 @@ pierce-paid
 pitch-counter
 player-leaves
 propaganda-unpaid
+protection-from-sweeper
 purphoros
 rancor
 reach
