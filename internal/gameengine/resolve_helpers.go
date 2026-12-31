@@ -115,6 +115,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// permanent never phased (tape r5 g402). PhaseOut is the real thing;
 	// PhaseInAll brings it back at its controller's next untap step.
 	// -----------------------------------------------------------------
+	// "<subject> gets +N/+M and gains <keywords> and \"<ability>\" until
+	// end of turn" (granted_abilities_eot.go).
+	case grantAbilitiesKind:
+		if !resolveGrantAbilities(gs, src, e) {
+			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"handled": false}})
+		}
 	case "phase_out_self":
 		if src != nil && permanentOnBattlefield(gs, src) {
 			PhaseOut(gs, src)

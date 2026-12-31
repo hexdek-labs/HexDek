@@ -42,6 +42,12 @@ type CardAST struct {
 	// Abilities is that AST plus the borrowed activated abilities. Never
 	// set on a corpus AST. Not serialized.
 	BorrowBase *CardAST `json:"-"`
+
+	// GrantShell marks the empty AST the engine gives an object that has
+	// none (a token) so it can carry abilities granted until end of turn
+	// (gameengine/granted_abilities_eot.go); the object goes back to no AST
+	// when they end. Never set on a corpus AST. Not serialized.
+	GrantShell bool `json:"-"`
 }
 
 // Signature returns a stable structural fingerprint of the AST. Two cards

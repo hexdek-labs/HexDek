@@ -162,7 +162,7 @@ func refreshBorrowedWith(gs *GameState, p *Permanent, groups []groupSource) {
 			hasSelf = true
 		}
 	}
-	if !hasSelf && len(groups) == 0 {
+	if !hasSelf && len(groups) == 0 && len(p.TempAbilities) == 0 {
 		if p.Card.AST != base {
 			p.Card.AST = base
 		}
@@ -181,6 +181,8 @@ func refreshBorrowedWith(gs *GameState, p *Permanent, groups []groupSource) {
 			}
 		}
 	}
+	// Abilities an effect gave it until end of turn (granted_abilities_eot.go).
+	borrowed = append(borrowed, p.TempAbilities...)
 	cur := p.Card.AST
 	if cur != base && sameAbilities(cur.Abilities[len(base.Abilities):], borrowed) {
 		return
@@ -204,9 +206,13 @@ func refreshBorrowedWith(gs *GameState, p *Permanent, groups []groupSource) {
 // printed AST back: the borrowed abilities exist only while the static
 // functions on the battlefield.
 func revertBorrowedActivated(p *Permanent) {
+	if p != nil {
+		p.TempAbilities = nil
+	}
 	if p != nil && p.Card != nil && p.Card.AST != nil && p.Card.AST.BorrowBase != nil {
 		p.Card.AST = p.Card.AST.BorrowBase
 	}
+	dropGrantShell(p)
 }
 
 func sameAbilities(a, b []gameast.Ability) bool {

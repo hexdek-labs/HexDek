@@ -897,6 +897,141 @@ def _grant_kw_target_eot(m):
                         duration="until_end_of_turn")
 
 
+# ---- "<subject> gets +N/+M and gains <keywords> and "<ability>" until end
+# of turn" (either position of "until end of turn") ----
+# One node, kind grant_abilities, args (subject, duration, power, toughness,
+# keywords, abilities, ability texts): the engine picks the subject once and
+# gives each object the buff, the keywords and the quoted triggered /
+# activated abilities, parsed here like any other ability, until end of turn
+# (Feign Death, Showstopper, Driven // Despair, Lightning Volley + ~60).
+# A subject or a conjunct outside this grammar, or a quoted ability that
+# does not parse to a triggered or activated ability, declines the rule.
+_GRANT_EOT_KEYWORDS = frozenset((
+    "flying", "first strike", "double strike", "deathtouch", "haste",
+    "hexproof", "indestructible", "lifelink", "menace", "reach", "trample",
+    "vigilance", "shroud", "wither", "infect",
+))
+_GRANT_EOT_QUOTE = re.compile(r'"([^"]+)"')
+_GRANT_EOT_VERB = re.compile(r"\s(?:each\s+)?(?:gets?|gains?|has|have)\s")
+_GRANT_EOT_NUM = {"one": 1, "two": 2, "three": 3}
+
+
+def _grant_eot_subject(s: str) -> Optional[Filter]:
+    s = s.strip()
+    if s in ("it", "that creature"):
+        return Filter(base="that_creature", targeted=False)
+    if s in ("~", "this creature", "this artifact", "this equipment", "this vehicle"):
+        return Filter(base="self", targeted=False)
+    if s == "all creatures":
+        return Filter(base="creature", quantifier="all", targeted=False)
+    m = re.match(r"^(another |up to (one|two|three) |any number of )?target "
+                 r"(attacking )?(creatures?|([a-z]+) you control)( you control)?$", s)
+    if m and m.group(5) in ("creature", "permanent", "artifact", "land"):
+        m = None
+    if m:
+        extra = []
+        if m.group(1) == "another ":
+            extra.append("another")
+        if m.group(3):
+            extra.append("attacking")
+        quant, count = "one", None
+        if m.group(2):
+            quant, count = "up_to_n", _GRANT_EOT_NUM[m.group(2)]
+        elif m.group(1) == "any number of ":
+            quant, count = "up_to_n", 99
+        types = (m.group(5),) if m.group(5) else ()
+        return Filter(base="creature", quantifier=quant, count=count, targeted=True,
+                      you_control=bool(m.group(6)) or bool(m.group(5)),
+                      creature_types=types, extra=tuple(extra))
+    m = re.match(r"^(each (?:other )?creature|(?:other |attacking )?creatures"
+                 r"|permanents|lands|each ([a-z]+)|([a-z]+?)s) you control$", s)
+    if m:
+        head = m.group(1)
+        base, extra, types = "creature", [], ()
+        tribe = m.group(2) or m.group(3)
+        if head in ("permanents", "lands"):
+            base = head[:-1]
+        elif tribe and tribe not in ("creature", "other creature", "permanent", "land", "artifact"):
+            types = (tribe,)
+        elif tribe:
+            return None
+        if "other" in head:
+            extra.append("another")
+        if head.startswith("attacking"):
+            extra.append("attacking")
+        return Filter(base=base, quantifier="all", targeted=False, you_control=True,
+                      creature_types=types, extra=tuple(extra))
+    return None
+
+
+def _grant_eot_body(body: str):
+    quotes = _GRANT_EOT_QUOTE.findall(body)
+    if not quotes:
+        return None
+    for i, q in enumerate(quotes):
+        body = body.replace('"' + q + '"', f"Q{i}", 1)
+    if '"' in body:
+        return None
+    power = toughness = 0
+    kws: list[str] = []
+    abilities: list = []
+    texts: list[str] = []
+    granting = False
+    for part in re.split(r",\s*and\s+|,\s+|\s+and\s+", body.strip()):
+        part = part.strip()
+        if part.startswith("each "):
+            part = part[5:]
+        m = re.match(r"^gets? ([+-]\d+)/([+-]\d+)$", part)
+        if m:
+            power, toughness, granting = int(m.group(1)), int(m.group(2)), False
+            continue
+        m = re.match(r"^(?:gains?|has|have) (.+)$", part)
+        if m:
+            granting, part = True, m.group(1).strip()
+        if not granting:
+            return None
+        mq = re.match(r"^Q(\d+)$", part)
+        if mq:
+            text = quotes[int(mq.group(1))].strip().rstrip(".").strip()
+            ab = parse_quoted_ability(text)
+            if not isinstance(ab, (Triggered, Activated)):
+                return None
+            abilities.append(ab)
+            texts.append(text)
+        elif part in _GRANT_EOT_KEYWORDS:
+            kws.append(part)
+        else:
+            return None
+    if not abilities:
+        return None
+    return power, toughness, tuple(kws), tuple(abilities), tuple(texts)
+
+
+def _grant_abilities_eot(text: str):
+    """The grant_abilities node for text, or None. Tried before the
+    " and " trial split (_parse_effect_impl), which would otherwise cut
+    "gets +2/+0 and gains \"...\"" into two nodes that pick their target
+    separately."""
+    text = text.strip().rstrip(".").strip()
+    lead = text.startswith("until end of turn,")
+    trail = text.endswith('" until end of turn')
+    if lead == trail:
+        return None
+    text = text[len("until end of turn,"):] if lead else text[:-len(" until end of turn")]
+    text = text.strip()
+    q = text.find('"')
+    v = _GRANT_EOT_VERB.search(" " + text[:q])
+    if v is None:
+        return None
+    subject = _grant_eot_subject(text[:v.start()])
+    body = _grant_eot_body(text[v.start():])
+    if subject is None or body is None:
+        return None
+    power, toughness, kws, abilities, texts = body
+    return Modification(kind="grant_abilities", args=(
+        subject, "until_end_of_turn", power, toughness, kws, abilities, texts))
+
+
 # ---- Token creation ----
 @rule(r"^create (a|one|two|three|x|\d+) (\d+)/(\d+) ([a-z ]+?) creature tokens?(?:\.|$)")
 def _token(m):
@@ -1607,6 +1742,11 @@ def _parse_effect_impl(text: str) -> Optional[Effect]:
     # Many catch-all EFFECT_RULES would otherwise swallow compound effects as
     # single opaque UnknownEffect blobs. We only commit the split when both
     # halves are genuinely typed (see _trial_and_split docstring).
+    if '"' in text:
+        grant = _grant_abilities_eot(text)
+        if grant is not None:
+            return grant
+
     split = _trial_and_split(text)
     if split is not None:
         return split
