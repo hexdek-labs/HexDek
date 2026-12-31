@@ -115,6 +115,10 @@ func bindPreparedGraveyardReturnRoll(gs *GameState, item *StackItem) {
 	targets, err := planGraveyardReturnRollTargets(gs, item.Controller, item.Targets)
 	if err != nil {
 		gs.LogEvent(Event{Kind: "parser_gap", Seat: item.Controller, Source: item.Card.DisplayName(), Details: map[string]interface{}{"reason": "invalid_prepared_graveyard_roll_announcement"}})
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta["removed_not_countered"] = true
 		item.Countered = true
 		return
 	}

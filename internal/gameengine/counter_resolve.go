@@ -448,12 +448,18 @@ func spellCannotBeCountered(si *StackItem) bool {
 			}
 		}
 	}
-	// Check AST for "parsed_tail" modification with "can't be countered".
+	// Check AST for "this spell can't be countered": a restriction static
+	// (Supreme Verdict, Abrupt Decay) or a parsed_tail.
 	if si.Card != nil && si.Card.AST != nil {
 		for _, ab := range si.Card.AST.Abilities {
 			s, ok := ab.(*gameast.Static)
 			if !ok || s.Modification == nil {
 				continue
+			}
+			if s.Modification.ModKind == "restriction" && s.Condition == nil && len(s.Modification.Args) > 0 {
+				if a, _ := s.Modification.Args[0].(string); a == "uncounterable" {
+					return true
+				}
 			}
 			if s.Modification.ModKind == "parsed_tail" && len(s.Modification.Args) > 0 {
 				if text, ok := s.Modification.Args[0].(string); ok {
@@ -570,4 +576,15 @@ func stackItemManaValue(si *StackItem) int {
 		mv += xs * si.ChosenX
 	}
 	return mv
+}
+
+// removedWithoutCounter: the item was taken off the stack as an illegal
+// announcement (Countered reused as the removal flag), not by a counter
+// effect, so "can't be countered" does not keep it.
+func removedWithoutCounter(si *StackItem) bool {
+	if si == nil || si.CostMeta == nil {
+		return false
+	}
+	b, _ := si.CostMeta["removed_not_countered"].(bool)
+	return b
 }

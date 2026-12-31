@@ -2984,6 +2984,24 @@ func ResolveStackTop(gs *GameState) {
 		},
 	})
 
+	// A spell that can't be countered (Supreme Verdict, Abrupt Decay, a
+	// creature cast with Cavern of Souls mana) ignores a counter effect:
+	// the "can't" wins (CR 101.2) and the ability works on the stack (CR
+	// 113.6g). Checked here, where every counter effect lands, so the
+	// per-card counterspells that flag Countered directly obey it too.
+	if item.Countered && isSpell && spellCannotBeCountered(item) && !removedWithoutCounter(item) {
+		item.Countered = false
+		gs.LogEvent(Event{
+			Kind:   "counter_spell_blocked",
+			Seat:   item.Controller,
+			Source: name,
+			Details: map[string]interface{}{
+				"stack_id": item.ID,
+				"reason":   "cannot_be_countered",
+				"rule":     "101.2",
+			},
+		})
+	}
 	if item.Countered {
 		// CR §701.6a: a countered spell is put into its owner's graveyard.
 		// (§701.5 is Cast — the number here was wrong until r96, and it
