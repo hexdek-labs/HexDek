@@ -782,6 +782,10 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 				if sc, ok := cm["spree_cost"].(int); ok {
 					expected += sc
 				}
+				// Strive: per target beyond the first (CR 601.2f).
+				if sc, ok := cm["strive_cost"].(int); ok {
+					expected += sc
+				}
 			}
 		}
 	default:
