@@ -1,5 +1,6 @@
 # mas-benchmark rules boards the engine gets right. A board may be added, never removed
 # (TestMASRulesBoards fails when one of these stops being right).
+adventure
 affinity
 ageless-insight
 all-die-together
