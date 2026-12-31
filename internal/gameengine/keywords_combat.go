@@ -1520,6 +1520,12 @@ func HasAdventure(card *Card) bool {
 // the card is exiled (not graveyard). From exile, the creature half
 // can be cast later.
 func CastAdventure(gs *GameState, seatIdx int, card *Card, adventureCost int) error {
+	return CastAdventureTargets(gs, seatIdx, card, adventureCost, nil)
+}
+
+// CastAdventureTargets is CastAdventure with the targets announced for the
+// Adventure half (nil: chosen by the usual policy).
+func CastAdventureTargets(gs *GameState, seatIdx int, card *Card, adventureCost int, targets []Target) error {
 	if gs == nil || card == nil {
 		return &CastError{Reason: "nil game or card"}
 	}
@@ -1538,6 +1544,18 @@ func CastAdventure(gs *GameState, seatIdx int, card *Card, adventureCost int) er
 	}
 	if handIdx < 0 {
 		return &CastError{Reason: "card not in hand"}
+	}
+
+	// CR 715.3b: cast the Adventure half itself — its cost, type line and
+	// text — through the normal cast path, so it uses the stack, can be
+	// responded to and resolves its own effect; as it resolves it is
+	// exiled with the creature castable from exile (adventure_half.go).
+	if UseAdventureHalf(card) {
+		if err := CastSpell(gs, seatIdx, card, targets); err != nil {
+			RestoreSplitHalfCost(card)
+			return err
+		}
+		return nil
 	}
 
 	// Pay adventure cost. CR §118.9 / §601.2f — cost modifiers apply to the

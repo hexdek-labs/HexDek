@@ -954,7 +954,7 @@ func (r *runner) cast(m *Move) error {
 	case strings.Contains(how, "adventure"):
 		do = func(g *gameengine.GameState) error {
 			c := findIn(g.Seats[m.Seat].Hand, name)
-			return gameengine.CastAdventure(g, m.Seat, c, -1)
+			return gameengine.CastAdventureTargets(g, m.Seat, c, -1, r.scriptTargets(g, m))
 		}
 	case strings.Contains(how, "face down"):
 		// CR 702.37c morph / 702.168a disguise: {3} instead of its cost.
