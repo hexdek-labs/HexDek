@@ -135,7 +135,18 @@ func IsMultiManaLand(c *Card) bool {
 // a granted ability (Chromatic Lantern) or the land's type instead keeps
 // the ordinary single-mana path.
 func addLandManaBundle(gs *GameState, seat *Seat, land *Permanent, color string) bool {
-	bundle := cachedLandManaProfile(land.Card).bundle
+	prof := cachedLandManaProfile(land.Card)
+	bundle := prof.bundle
+	if len(bundle) < 2 {
+		// A restricted multi-mana ability adds its whole bundle while its
+		// condition holds (Temple of the False God with five lands).
+		for _, ca := range prof.conds {
+			if len(ca.bundle) > 1 && landCondMet(gs, land, ca.cond) {
+				bundle = ca.bundle
+				break
+			}
+		}
+	}
 	if len(bundle) < 2 || LandManaOverridden(gs, land) {
 		return false
 	}
