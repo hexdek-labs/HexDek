@@ -3514,14 +3514,6 @@ def necropotence_handler(card):
     )
 
 
-def whip_of_erebos_handler(card):
-    """Whip of Erebos (#722) — Creatures you control have lifelink. {2}{B}{B}, {T}: Return target creature card"""
-    return _ast(
-        card["name"],
-        _custom("whip_of_erebos"),
-    )
-
-
 def eerie_interlude_handler(card):
     """Eerie Interlude (#896) — Exile any number of target creatures you control. Return those cards to the batt"""
     return _ast(
@@ -5578,7 +5570,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'Vial Smasher the Fierce': vial_smasher_the_fierce_handler,
     # ---- Wave 5 (top-200 PARTIAL escapees, ranks ~501 to ~14123) -------
 'Necropotence': necropotence_handler,
-    'Whip of Erebos': whip_of_erebos_handler,
     'Eerie Interlude': eerie_interlude_handler,
     'Nezahal, Primal Tide': nezahal_primal_tide_handler,
     'Kiki-Jiki, Mirror Breaker': kiki_jiki_mirror_breaker_handler,
