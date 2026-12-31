@@ -124,7 +124,7 @@ func TestSourceTriggerDoublers_ParseFamily(t *testing.T) {
 		"if a triggered ability of a legendary creature you control triggers, that ability triggers an additional time":            1, // Annie Joins Up
 		"if a triggered ability of a ninja creature you control triggers, that ability triggers an additional time":                1, // Splinter
 		"if a triggered ability of equipped creature triggers, that ability triggers an additional time":                           0, // Wizard's Staff: prowess_instances.go
-		"if a triggered ability of a creature you control with power 2 or less triggers, that ability triggers an additional time": 0, // Delney: rider not read
+		"if a triggered ability of a creature you control with power 2 or less triggers, that ability triggers an additional time": 1, // Delney: the power bound is read now
 	} {
 		if got := len(sourceTriggerDoublersOf(mk(raw))); got != want {
 			t.Errorf("%q: %d doubler(s), want %d", raw, got, want)
