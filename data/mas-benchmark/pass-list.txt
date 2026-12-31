@@ -87,6 +87,7 @@ everyone-sacrifices
 evoke
 evolve
 exalted
+exert
 exile-until
 exoskeleton
 extort

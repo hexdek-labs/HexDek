@@ -1,5 +1,12 @@
 package gameengine
 
+import (
+	"regexp"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
 // keywords_exert.go — Exert (CR §701.43, Amonkhet 2017).
 //
 // CR §701.43d: "You may exert [this creature] as it attacks" is a special
@@ -73,4 +80,82 @@ func ExertCreature(gs *GameState, perm *Permanent) bool {
 		"controller": perm.Controller,
 	})
 	return true
+}
+
+// reExertAsItAttacks: "you may exert this creature / ~ / it as it attacks"
+// (27 cards; Combat Celebrant prefixes "If this creature hasn't been
+// exerted this turn, ").
+var reExertAsItAttacks = regexp.MustCompile(`you may exert (?:it|this creature|~) as it attacks`)
+
+// ExertChooser is an optional Hat capability: whether to exert an
+// attacking creature that may be exerted as it attacks. A Hat without it
+// never exerts (the engine's choice so far).
+type ExertChooser interface {
+	ChooseExert(gs *GameState, seatIdx int, attacker *Permanent) bool
+}
+
+// canExertAsItAttacks: the creature has exert, or the printed "If this
+// creature hasn't been exerted this turn, you may exert it as it attacks"
+// (Combat Celebrant), which the export keeps as an if-tail static.
+func canExertAsItAttacks(card *Card) (exertIdx int, ok bool) {
+	if card == nil || card.AST == nil {
+		return -1, false
+	}
+	for i, ab := range card.AST.Abilities {
+		if k, isKw := ab.(*gameast.Keyword); isKw && strings.EqualFold(k.Name, "exert") {
+			return i, true
+		}
+		if st, isSt := ab.(*gameast.Static); isSt && reExertAsItAttacks.MatchString(strings.ToLower(st.Raw)) {
+			return i, true
+		}
+	}
+	return -1, false
+}
+
+// ApplyExertForAttackers offers each declared attacker that can be exerted
+// to its controller (CR 701.43d: as it attacks). An exerted creature's
+// "When you do, ..." / "When you exert this creature, ..." abilities go on
+// the stack.
+func ApplyExertForAttackers(gs *GameState, seatIdx int, declared []*Permanent) {
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return
+	}
+	chooser, ok := gs.Seats[seatIdx].Hat.(ExertChooser)
+	if !ok {
+		return
+	}
+	for _, p := range declared {
+		if p == nil || p.Card == nil || gs.HasLostAllAbilities(p) {
+			continue
+		}
+		idx, can := canExertAsItAttacks(p.Card)
+		// "hasn't been exerted this turn": ExertCreature refuses a creature
+		// still carrying its one-shot skip-untap flag.
+		if !can || !chooser.ChooseExert(gs, seatIdx, p) {
+			continue
+		}
+		if !ExertCreature(gs, p) {
+			continue
+		}
+		// The reflexive "When you do, ..." right after the exert sentence.
+		if idx+1 < len(p.Card.AST.Abilities) {
+			if tr, isTr := p.Card.AST.Abilities[idx+1].(*gameast.Triggered); isTr && tr.Effect != nil &&
+				strings.EqualFold(tr.Trigger.Event, "when_you_do") {
+				PushTriggeredAbilityNode(gs, p, tr)
+			}
+		}
+		// "Whenever you exert a creature, ..." (Vizier of the True,
+		// Resolute Survivors) on any of the controller's permanents.
+		for _, q := range gs.Seats[seatIdx].Battlefield {
+			if q == nil || q.Card == nil || q.Card.AST == nil || gs.HasLostAllAbilities(q) {
+				continue
+			}
+			for _, ab := range q.Card.AST.Abilities {
+				if tr, isTr := ab.(*gameast.Triggered); isTr && tr.Effect != nil &&
+					(strings.EqualFold(tr.Trigger.Event, "you_exert_creature") || strings.EqualFold(tr.Trigger.Event, "exert")) {
+					PushTriggeredAbilityNode(gs, q, tr)
+				}
+			}
+		}
+	}
 }
