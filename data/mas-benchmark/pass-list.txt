@@ -59,6 +59,7 @@ drake-alone
 dryad-after-moon
 emblem
 end-the-turn
+entomb
 escape
 esper-sentinel
 everyone-sacrifices
@@ -111,6 +112,7 @@ minus-beats-indestructible
 mirage-mirror
 mobilize
 monarch-draw
+morbid
 multikicker
 myriad
 narset-wheel
@@ -193,6 +195,7 @@ trinisphere-free
 trinisphere-paid
 triple
 turn-order-triggers
+tutor-to-top
 two-doublers
 two-token-doublers
 uncounterable
@@ -205,5 +208,6 @@ voidwalker
 ward
 ward-paid
 wheel
+witness
 wrath-indestructible
 x-creature
