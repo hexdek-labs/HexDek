@@ -104,6 +104,12 @@ func destroyPermanentImpl(gs *GameState, perm *Permanent, source *Permanent, all
 		return false
 	}
 
+	// CR 702.89a — umbra armor replaces the destruction (not regeneration:
+	// "can't be regenerated" doesn't stop it; umbra_armor.go).
+	if tryUmbraArmor(gs, perm) {
+		return false
+	}
+
 	// §701.19a: a regeneration shield replaces the destruction — tap,
 	// remove from combat, and clear marked damage instead of destroying.
 	// Skipped for "can't be regenerated" destruction (regeneration restriction, Wrath of
