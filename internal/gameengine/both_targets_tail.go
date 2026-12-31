@@ -42,9 +42,27 @@ func resolveBothTargetsTail(gs *GameState, src *Permanent, e *gameast.Modificati
 		return
 	}
 	it := gs.resolvingItems[len(gs.resolvingItems)-1]
-	if it == nil || len(it.Targets) < 2 {
+	if it == nil {
 		reportEffectOutcome(gs, false)
 		return
+	}
+	body := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0))), ".")
+	if len(it.Targets) < 2 {
+		// Activated with no targets announced (the AI's activation path
+		// passes none): pick the pair the controller would, its cheapest
+		// permanent for its best graveyard card, or do nothing.
+		if m := reSwapSacReturn.FindStringSubmatch(body); m != nil {
+			if perm, card := bestOwnSwapPair(gs, controllerSeat(src), m[1], m[2]); perm != nil {
+				it.Targets = []Target{
+					{Kind: TargetKindPermanent, Permanent: perm, Seat: perm.Controller},
+					{Kind: TargetKindCard, Card: card, Seat: card.Owner, Zone: "graveyard"},
+				}
+			}
+		}
+		if len(it.Targets) < 2 {
+			reportEffectOutcome(gs, false)
+			return
+		}
 	}
 	for _, t := range it.Targets {
 		if !isTargetStillLegal(gs, it, t) {
@@ -52,7 +70,6 @@ func resolveBothTargetsTail(gs *GameState, src *Permanent, e *gameast.Modificati
 			return
 		}
 	}
-	body := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0))), ".")
 	if reSwapSacReturn.MatchString(body) {
 		var perm *Permanent
 		var card *Card
@@ -76,4 +93,35 @@ func resolveBothTargetsTail(gs *GameState, src *Permanent, e *gameast.Modificati
 		return
 	}
 	reportEffectOutcome(gs, resolveResidualByText(gs, src, body))
+}
+
+// bestOwnSwapPair is seat's highest-mana-value <cardType> card in its
+// graveyard and its lowest-mana-value <permType> permanent, when the swap
+// gains mana value; otherwise nil.
+func bestOwnSwapPair(gs *GameState, seat int, permType, cardType string) (*Permanent, *Card) {
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return nil, nil
+	}
+	var card *Card
+	for _, c := range gs.Seats[seat].Graveyard {
+		if c != nil && cardHasType(c, cardType) && (card == nil || c.CMC > card.CMC) {
+			card = c
+		}
+	}
+	if card == nil {
+		return nil, nil
+	}
+	var perm *Permanent
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p == nil || p.Card == nil || p.PhasedOut || !gs.HasTypeOf(p, permType) {
+			continue
+		}
+		if perm == nil || p.Card.CMC < perm.Card.CMC {
+			perm = p
+		}
+	}
+	if perm == nil || perm.Card.CMC >= card.CMC {
+		return nil, nil
+	}
+	return perm, card
 }

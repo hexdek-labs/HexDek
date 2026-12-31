@@ -77,3 +77,29 @@ func TestGoblinWelderFromText_TargetGone(t *testing.T) {
 		t.Fatal("with one target gone nothing happens: Sol Ring stays")
 	}
 }
+
+// The AI activates with no targets announced: the Welder swaps its own
+// controller's cheapest artifact for its best artifact card.
+func TestGoblinWelderFromText_NoTargetsAnnounced(t *testing.T) {
+	gs, welder, _, _ := welderSetup(t)
+	stone := addPerm(gs, 0, "Mind Stone", "artifact")
+	stone.Card.CMC = 2
+	sphere := &gameengine.Card{Name: "Myr Battlesphere", Owner: 0, Types: []string{"artifact", "creature"}, BasePower: 4, BaseToughness: 7, CMC: 7}
+	gs.Seats[0].Graveyard = append(gs.Seats[0].Graveyard, sphere)
+	if err := gameengine.ActivateAbility(gs, 0, welder, 0, nil); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+	gameengine.DrainStack(gs)
+	back := false
+	for _, p := range gs.Seats[0].Battlefield {
+		if p.Card == sphere {
+			back = true
+		}
+		if p == stone {
+			t.Fatal("Mind Stone is sacrificed")
+		}
+	}
+	if !back {
+		t.Fatal("Myr Battlesphere returns")
+	}
+}
