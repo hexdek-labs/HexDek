@@ -1132,7 +1132,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// Dismember with one land and four life. payPrintedSpellMana below
 	// is the real check for those spells.
 	lifeCanPay := len(altCostMeta) == 0 && card.ManaCostString != "" && !card.CastingBackFace &&
-		manaCostHasPhyrexian(manaCostFromString(card.ManaCostString))
+		manaCostHasPhyrexian(manaCostFromString(spellCostWithLifePips(gs, seatIdx, card)))
 	if availMana < cost && !lifeCanPay {
 		seat.Hand = append(seat.Hand, card)
 		return &CastError{Reason: "insufficient_mana"}

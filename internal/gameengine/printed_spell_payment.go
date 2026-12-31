@@ -6,7 +6,13 @@ package gameengine
 // 107.4f), never with other mana (phyrexian_activation.go).
 func payPrintedSpellMana(gs *GameState, seat *Seat, card *Card, cost int) bool {
 	pool := EnsureTypedPool(seat)
-	if mc := manaCostFromString(card.ManaCostString); manaCostHasPhyrexian(mc) {
+	// K'rrik: {B} pips its controller may pay with life are Phyrexian
+	// (pay_life_for_color.go).
+	costStr := card.ManaCostString
+	if gs != nil && seat != nil {
+		costStr = spellCostWithLifePips(gs, seat.Idx, card)
+	}
+	if mc := manaCostFromString(costStr); manaCostHasPhyrexian(mc) {
 		payStr, lifePips, ok := planPhyrexianPips(seat, mc)
 		if !ok {
 			return false
