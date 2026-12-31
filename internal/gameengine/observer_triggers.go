@@ -406,7 +406,16 @@ func fireObserverCastTriggers(gs *GameState, casterSeat int, card *Card) {
 
 			for _, ab := range observer.Card.AST.Abilities {
 				trig, ok := ab.(*gameast.Triggered)
-				if !ok || trig.Effect == nil {
+				if !ok {
+					// An ability-word cast trigger on a permanent ("Opus —
+					// Whenever you cast an instant or sorcery spell, ...",
+					// "Repartee — ...", "Flurry — Whenever you cast your
+					// second spell each turn, ..."): the inner trigger of
+					// the Static{ability_word} wrapper. Heroic and
+					// magecraft keep their own dispatch.
+					trig = unwrapAbilityWordTriggered(ab)
+				}
+				if trig == nil || trig.Effect == nil {
 					continue
 				}
 
