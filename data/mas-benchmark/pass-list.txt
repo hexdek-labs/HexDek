@@ -116,6 +116,7 @@ hushbringer
 imprisoned
 infect-kills
 kicked-copies
+lab-man
 landcycling
 landfall-pair
 lantern
