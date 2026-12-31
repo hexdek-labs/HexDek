@@ -142,6 +142,9 @@ func landManaProfileOf(c *Card) landManaProfile {
 	if c == nil || c.AST == nil {
 		return prof
 	}
+	// A placeholder mana ability reads from its printed line
+	// (placeholder_oracle_text.go): Forbidden Orchard.
+	abilities := withPlaceholderManaEffects(c)
 	selfDmg, tappedDmg := 0, 0
 	manaAbilities := 0
 	spendRestricted := false
@@ -153,7 +156,7 @@ func landManaProfileOf(c *Card) landManaProfile {
 	// before it (Castle Doom's second ability, not its {C}).
 	spendTagOf := map[*gameast.Activated]string{}
 	var lastMana *gameast.Activated
-	for _, ab := range c.AST.Abilities {
+	for _, ab := range abilities {
 		switch v := ab.(type) {
 		case *gameast.Activated:
 			// The restriction belongs to the ability right before it, mana
@@ -194,7 +197,7 @@ func landManaProfileOf(c *Card) landManaProfile {
 			}
 		}
 	}
-	for _, ab := range c.AST.Abilities {
+	for _, ab := range abilities {
 		act, ok := ab.(*gameast.Activated)
 		if !ok || !effectProducesMana(act.Effect) || effectTargets(act.Effect) {
 			continue

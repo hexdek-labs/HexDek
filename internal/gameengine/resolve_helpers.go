@@ -2433,6 +2433,18 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// -----------------------------------------------------------------
 	case "untyped_effect":
 		raw := modArgString(e.Args, 0)
+		// A "<per-card:...>" placeholder resolves its printed sentence
+		// (placeholder_oracle_text.go): Forbidden Orchard's "target
+		// opponent creates a 1/1 colorless Spirit creature token".
+		if placeholderAbilityText(raw) && src != nil {
+			if txt, ok := placeholderEffectTextFor(src.Card, raw); ok {
+				if m := addManaFromText(txt); m != nil {
+					ResolveEffect(gs, src, m)
+					return
+				}
+				raw = txt
+			}
+		}
 		// "Whenever one or more creatures you control deal combat damage
 		// to one or more players, <effect>": the exporter leaves the end of
 		// the trigger condition in front of the effect, and the event has
