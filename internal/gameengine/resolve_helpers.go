@@ -5628,6 +5628,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveAssignsNoCombatDamageText(gs, src, raw) {
 		return true
 	}
+	// "target creature can't be the target of spells or abilities your
+	// opponents control this turn" (residual_cant_be_targeted.go).
+	if resolveCantBeTargetedEOTText(gs, src, raw) {
+		return true
+	}
 	// "choose target commander that entered this turn" — names the
 	// announced target for the rest of the ability (residual_choose_target.go).
 	if resolveChooseTargetText(gs, src, raw) {

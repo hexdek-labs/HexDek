@@ -3070,11 +3070,6 @@ def blastfurnace_hellkite_handler(card):
     return _ast(card["name"], _custom("blastfurnace_hellkite"))
 
 
-def vines_of_vastwood_handler(card):
-    """Vines of Vastwood (#3903) — Kicker {G} (You may pay an additional {G} as you cast this spell.)"""
-    return _ast(card["name"], _custom("vines_of_vastwood"))
-
-
 def zhurtaa_druid_handler(card):
     """Zhur-Taa Druid (#3951) — {T}: Add {G}."""
     return _ast(card["name"], _custom("zhurtaa_druid"))
@@ -5466,7 +5461,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'Firebending Student': firebending_student_handler,
     'Oubliette': oubliette_handler,
     'Blast-Furnace Hellkite': blastfurnace_hellkite_handler,
-    'Vines of Vastwood': vines_of_vastwood_handler,
     'Zhur-Taa Druid': zhurtaa_druid_handler,
     'All-Out Assault': allout_assault_handler,
     'Feasting Hobbit': feasting_hobbit_handler,

@@ -487,6 +487,7 @@
 702.118	608ba7c3cdca	Skulk
 702.118a	521c020819e3	Skulk
 702.119	6dd0e144ceb2	Emerge
+702.11b	3020195e04ad	Hexproof
 702.11d	45f504c34a50	Hexproof
 702.12	f7ec65aba174	Indestructible
 702.120	84216ea67e5c	Escalate
