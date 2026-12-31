@@ -35,6 +35,16 @@ grants ("Lands you control have '{T}: Add one mana of any color.'") into
 shapes the grant reader did not take, and 45 cards lost their mana until
 #1996 / #1997.
 
+One loss is expected and needs no fix: `spell_body` on a permanent card
+(a creature, artifact, enchantment, land or planeswalker). An exporter
+change that types a leftover static (an untyped `parsed_tail` becoming a
+`typed_spell_effect`, a trigger or a structured static) moves the text
+out of the shape astdiff counts as a spell body. Permanents have no spell
+body to run, so check that the card's ability is still there in its new
+shape (the candidate row, or a hexdek-mas / unit test that uses it) and
+list the count in the deploy note. A `spell_body` loss on an instant or
+sorcery is a real loss.
+
 ## 3. Benchmark and judge on the candidate
 
 ```bash
