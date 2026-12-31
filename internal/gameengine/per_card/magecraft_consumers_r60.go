@@ -32,7 +32,6 @@ func registerMagecraftConsumersR60(r *Registry) {
 	if r == nil {
 		return
 	}
-	r.OnTrigger("Archmage Emeritus", "magecraft", archmageEmeritusMagecraft)
 	r.OnTrigger("Witherbloom Apprentice", "magecraft", witherbloomApprenticeMagecraft)
 	r.OnTrigger("Witherbloom Pledgemage", "magecraft", witherbloomPledgemageMagecraft)
 	r.OnTrigger("Leonin Lightscribe", "magecraft", leoninLightscribeMagecraft)
@@ -74,19 +73,8 @@ func magecraftCommonGuard(perm *gameengine.Permanent, ctx map[string]interface{}
 	return src, seat
 }
 
-// Archmage Emeritus — {2}{U}{U} Creature
-// Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card.
-func archmageEmeritusMagecraft(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "archmage_emeritus_draw"
-	src, seat := magecraftCommonGuard(perm, ctx)
-	if src == nil {
-		return
-	}
-	drawOne(gs, seat, src.Card.DisplayName())
-	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-		"seat": seat,
-	})
-}
+// Archmage Emeritus has no handler: its "draw a card" resolves from its own
+// magecraft ability (keywords_magecraft.go, magecraftAbilityWordTrigger).
 
 // Witherbloom Apprentice — {B}{G} Creature
 // Magecraft — Whenever you cast or copy an instant or sorcery spell,

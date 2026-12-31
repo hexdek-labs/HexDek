@@ -43,6 +43,8 @@ package gameengine
 // "instant/sorcery only" + "own spells only" filtering in one place.
 
 import (
+	"strings"
+
 	"github.com/hexdek/hexdek/internal/gameast"
 )
 
@@ -94,7 +96,52 @@ func permanentHasMagecraft(gs *GameState, p *Permanent) bool {
 	if permHasTriggerEvent(gs, p, "magecraft") {
 		return true
 	}
-	return false
+	// The export's form: "Magecraft — Whenever you cast or copy …" as an
+	// ability_word static wrapping the Triggered node.
+	if magecraftAbilityWordTrigger(p) != nil {
+		return true
+	}
+	return HasTriggerHook != nil && HasTriggerHook(p.Card.DisplayName(), "magecraft")
+}
+
+// magecraftCopyPrefix is what the export leaves at the front of a magecraft
+// trigger's untyped effect: its trigger word is "cast", so the "or copy an
+// instant or sorcery spell" half of "whenever you cast or copy an instant or
+// sorcery spell, <effect>" lands in the effect text.
+const magecraftCopyPrefix = "or copy an instant or sorcery spell, "
+
+// magecraftAbilityWordTrigger returns p's magecraft triggered ability from
+// the ability_word static, with the stray trigger words removed from a raw
+// effect so the text resolver reads only the effect ("draw a card"). nil
+// when p has none, or when its abilities are lost.
+func magecraftAbilityWordTrigger(p *Permanent) *gameast.Triggered {
+	if p == nil || p.Card == nil || p.Card.AST == nil {
+		return nil
+	}
+	for _, ab := range p.Card.AST.Abilities {
+		st, ok := ab.(*gameast.Static)
+		if !ok || st.Modification == nil || st.Modification.ModKind != "ability_word" || len(st.Modification.Args) < 3 {
+			continue
+		}
+		if w, _ := st.Modification.Args[0].(string); !equalFoldTrimmed(w, "magecraft") {
+			continue
+		}
+		t, ok := st.Modification.Args[2].(*gameast.Triggered)
+		if !ok || t.Effect == nil {
+			continue
+		}
+		if me, ok := t.Effect.(*gameast.ModificationEffect); ok && len(me.Args) > 0 {
+			if text, ok := me.Args[0].(string); ok {
+				if rest, cut := strings.CutPrefix(strings.ToLower(strings.TrimSpace(text)), magecraftCopyPrefix); cut {
+					cp := *t
+					cp.Effect = &gameast.ModificationEffect{ModKind: me.ModKind, Args: append([]interface{}{rest}, me.Args[1:]...)}
+					return &cp
+				}
+			}
+		}
+		return t
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -167,6 +214,12 @@ func FireMagecraftTriggers(gs *GameState, casterSeat int, spell *Card, isCopy bo
 				"rule":    "207.2c",
 			},
 		})
+		// The card's own magecraft ability, unless a per-card handler owns
+		// it (that one runs through FireCardTrigger below).
+		if trig := magecraftAbilityWordTrigger(p); trig != nil &&
+			!(HasTriggerHook != nil && HasTriggerHook(p.Card.DisplayName(), "magecraft")) && !gs.HasLostAllAbilities(p) {
+			PushTriggeredAbilityNode(gs, p, trig)
+		}
 		FireCardTrigger(gs, "magecraft", map[string]interface{}{
 			"source":     p,
 			"controller": casterSeat,
