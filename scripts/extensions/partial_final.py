@@ -154,10 +154,23 @@ def _fortified_land(m, raw):
 
 # --- Tribal-typed statics: "<type>s you control ..." / "creatures named X ..."
 # Also handles multi-type: "nagas and serpents you control are snakes"
+# The whole line is one quoted grant to "creatures you control" or to a
+# creature type ("Elves you control"), the subjects quoted_abilities.py
+# reads; anything else in the line keeps it here.
+_PURE_GROUP_QUOTED_GRANT = re.compile(
+    r'^(?:(?:other |nontoken |legendary )?creatures|(?!(?:artifact|enchantment|land|planeswalker|permanent|token|'
+    r'treasure|food|clue|card|spell|white|blue|black|red|green)s )[a-z]+s) you control have "[^"]+"\.?$')
+
+
 @_sp(r"^(?:modified |white |kithkin |noncreature,? ?non-?equipment )?"
      r"[a-z]+s?(?: and [a-z]+s?)? (?:you control|your opponents control|named [^,]+) "
      r"(?:get |have |gain |can'?t |are |also |attack |enter |can ).+$")
 def _tribal_static(m, raw):
+    # '<group> have "<ability>"' is a quoted grant: quoted_abilities.py
+    # exports it as a group_quoted_ability_grant carrying the parsed
+    # ability, which the engine gives to the group. Decline it here.
+    if _PURE_GROUP_QUOTED_GRANT.match(raw.lower().strip()):
+        return None
     return Static(modification=Modification(kind="parsed_tail",
                   args=(raw,)), raw=raw)
 
