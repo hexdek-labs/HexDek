@@ -106,12 +106,18 @@ func greenSunsZenithResolve(gs *gameengine.GameState, item *gameengine.StackItem
 	shuffleLibraryPerCard(gs, seat)
 }
 
-// cardIsGreen reports whether a card is green. Per_card layer doesn't
-// see ColorIdentity, so we check for "pip:G" type tags or "green" /
-// "color:G" tags that test fixtures use.
+// cardIsGreen reports whether a card is green: its Colors, or the "pip:G" /
+// "green" / "color:G" type tags that test fixtures use.
 func cardIsGreen(c *gameengine.Card) bool {
 	if c == nil {
 		return false
+	}
+	// A real card carries its colours in Card.Colors (the corpus loader
+	// fills it); the type tags below are the older fixture convention.
+	// Reading only the tags, Green Sun's Zenith found no green creature in
+	// a real library (Fyndhorn Elves).
+	if gameengine.CardHasColor(c, "G") {
+		return true
 	}
 	for _, t := range c.Types {
 		switch t {
