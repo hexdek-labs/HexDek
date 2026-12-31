@@ -5570,6 +5570,20 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// Cottage, the Eldraine castles' kin) exports as an enters trigger
 	// whose text keeps "untapped, ": it does nothing if the land entered
 	// tapped, and otherwise is the rest of the sentence.
+	// "Whenever a player casts their second spell each turn, ..." leaves
+	// "each turn, " on the effect; the ordinal is the cast dispatcher's
+	// (observer_raw_dispatch.go).
+	if rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(raw)), "each turn, "); ok {
+		raw = rest
+	}
+	// "this creature connives" (Ledger Shredder): connive 1 (CR 701.50a).
+	switch strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".") {
+	case "this creature connives", "~ connives", "it connives":
+		if src != nil {
+			Connive(gs, src, 1)
+			return true
+		}
+	}
 	if rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(raw)), "untapped, "); ok {
 		if src != nil && src.Flags != nil && src.Flags["enters_tapped"] == 1 {
 			return true // the trigger condition was false: nothing happens
