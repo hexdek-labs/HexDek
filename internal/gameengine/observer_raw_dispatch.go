@@ -91,12 +91,18 @@ type deathRawSpec struct {
 	// permanent's last-known counters.
 	withCounter bool
 	counterKind string
+	// withoutKeyword: "a creature you control without flying dies"
+	// (Luminous Broodmoth): the dying permanent lacked the keyword.
+	withoutKeyword string
 }
 
 // deathWithCounterRE matches the counter qualifier of a death trigger's
 // actor: "with a +1/+1 counter on it", "with an impostor counter on it",
 // "with a counter on it", "with one or more counters on it".
 var deathWithCounterRE = regexp.MustCompile(`\s+with (?:a|an|one or more) (?:([a-z0-9+/-]+) )?counters? on it\b`)
+
+// deathWithoutKeywordRE matches "without <keyword>" right before "dies".
+var deathWithoutKeywordRE = regexp.MustCompile(`\s+without (flying|first strike|double strike|deathtouch|haste|trample|vigilance|reach|lifelink|menace|defender) dies\b`)
 
 // deathSpecFromRaw recovers the observer-death filter from the oracle
 // wording. ok=false ⇒ unrecognized (conditional/compound actors the parser
@@ -117,9 +123,19 @@ func deathSpecFromRaw(raw string) (deathRawSpec, bool) {
 			r = r[:m[0]] + r[m[1]:]
 		}
 	}
+	withoutKw := ""
+	if i := strings.Index(r, ","); i > 0 {
+		if m := deathWithoutKeywordRE.FindStringSubmatchIndex(r[:i]); m != nil {
+			withoutKw = r[m[2]:m[3]]
+			r = r[:m[0]] + " dies" + r[m[1]:]
+		}
+	}
 	spec, ok := deathSpecFromRawUnqualified(r)
 	if ok && withCounter {
 		spec.withCounter, spec.counterKind = true, counterKind
+	}
+	if ok {
+		spec.withoutKeyword = withoutKw
 	}
 	return spec, ok
 }
@@ -222,6 +238,9 @@ func observerDeathMatchesByRaw(trig *gameast.Triggered, observer, dying *Permane
 		return false
 	}
 	if spec.nontoken && dying.IsToken() {
+		return false
+	}
+	if spec.withoutKeyword != "" && dying.HasKeyword(spec.withoutKeyword) {
 		return false
 	}
 	if spec.withCounter {

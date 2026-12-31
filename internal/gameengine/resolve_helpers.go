@@ -5520,7 +5520,7 @@ var (
 	reResGainControl        = regexp.MustCompile(`(?i)^gain control of `)
 	reResReturnCreature     = regexp.MustCompile(`(?i)^return (?:a |up to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:target )?)?(?:creatures?|permanents?)(?: (?:cards?|you control))? to (?:its|their) owner'?s? hands?`)
 	reResDrawXLoseX         = regexp.MustCompile(`(?i)^draw (\d+|x),? (?:then )?lose (\d+|x) life`)
-	reResReturnBF           = regexp.MustCompile(`(?i)^return (?:that card|it|this creature|that creature) (?:to the battlefield|from your graveyard to the battlefield) under (?:your|its owner'?s?) control`)
+	reResReturnBF           = regexp.MustCompile(`(?i)^return (?:that card|it|this creature|that creature) (?:to the battlefield|from your graveyard to the battlefield)( tapped)? under (your|its owner'?s?) control(?: with an? ([a-z]+|\+1/\+1) counter on it)?\.?$`)
 	reResFight              = regexp.MustCompile(`(?i)^target creature you control fights target creature`)
 	reResSkipTurn           = regexp.MustCompile(`(?i)^skip (?:your )?next turn`)
 	reResChangeTgt          = regexp.MustCompile(`(?i)^(?:change target|you may choose new targets?)`)
@@ -5900,9 +5900,8 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
-	if reResReturnBF.MatchString(raw) {
-		ResolveEffect(gs, src, &gameast.Reanimate{})
-		return true
+	if m := reResReturnBF.FindStringSubmatch(raw); m != nil {
+		return resolveReturnItToBattlefield(gs, src, m[1] != "", strings.HasPrefix(strings.ToLower(m[2]), "its"), strings.ToLower(m[3]))
 	}
 
 	if reResFight.MatchString(raw) {
