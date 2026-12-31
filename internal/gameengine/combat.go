@@ -694,7 +694,7 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 		chosen = seat.Hat.ChooseAttackers(gs, attackerSeat, legal)
 	} else {
 		for _, p := range legal {
-			if p.Power() > 0 {
+			if gs.PowerOf(p) > 0 {
 				chosen = append(chosen, p)
 			}
 		}
@@ -994,12 +994,19 @@ func canAttack(p *Permanent) bool {
 // gate in legality.go, which already union p.HasKeyword with gs.HasKeywordOf.
 // canAttack (raw) is kept for the nil-gs / legacy callers.
 func canAttackGS(gs *GameState, p *Permanent) bool {
-	if p == nil || !p.IsCreature() {
+	if p == nil {
 		return false
 	}
-	// A layer effect can take the creature type away (Song of the Dryads,
-	// Imprisoned in the Moon): it is no longer a creature and can't attack.
-	if gs != nil && !gs.IsCreatureOf(p) {
+	// Creature-ness is read after the layers whenever there is a game: a
+	// layer effect can take the creature type away (Song of the Dryads,
+	// Imprisoned in the Moon) or give it (Mirage Mirror copying a
+	// creature, a manland animating), and either decides whether it can
+	// attack. Only the nil-gs legacy path falls back to the printed types.
+	if gs != nil {
+		if !gs.IsCreatureOf(p) {
+			return false
+		}
+	} else if !p.IsCreature() {
 		return false
 	}
 	if p.Tapped || p.PhasedOut {
