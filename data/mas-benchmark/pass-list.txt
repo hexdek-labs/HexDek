@@ -97,6 +97,7 @@ hexproof
 homeward
 hostage
 howling-mine
+howling-mine-tapped
 hushbringer
 imprisoned
 infect-kills
