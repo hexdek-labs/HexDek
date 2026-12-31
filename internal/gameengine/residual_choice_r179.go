@@ -214,6 +214,13 @@ func choiceStateFingerprint(gs *GameState) int {
 			for _, n := range p.Counters {
 				seatH += n * 19
 			}
+			// Granted keywords / abilities and type or control changes
+			// are state too ("have target creature gain flying").
+			seatH += len(p.GrantedAbilities)*23 + len(p.TempAbilities)*29
+			if p.Card != nil {
+				seatH += len(p.Card.Types) * 31
+			}
+			seatH += p.Controller * 37
 		}
 		h += (i + 1) * seatH
 	}
@@ -501,6 +508,16 @@ func choiceHaveCausative(gs *GameState, src *Permanent, txt string) bool {
 		return true
 	}
 
+	// Any other "have <subject> <verb> ...": the same sentence with the
+	// subject doing it ("you may have it deal 1 damage to any target" is
+	// "it deals 1 damage to any target" — Solar Blast, Deem Worthy,
+	// Munitions Expert, Reclusive Artificer, Kinsbaile Balloonist,
+	// Painsmith, Highland Berserker, Faerie Tauntings + ~15). Accepted
+	// only if the game state actually moved (delegateResidualVerified).
+	if rewritten, ok := haveCausativeRewrite(txt); ok {
+		return delegateResidualVerified(gs, src, rewritten)
+	}
+
 	return false
 }
 
@@ -603,4 +620,29 @@ func grantPlayOnCard(gs *GameState, src *Permanent, seat int, card *Card, durati
 		},
 	})
 	return true
+}
+
+var reHaveCausative = regexp.MustCompile(`^have (.+?) (deal|gain|get|fight|lose|become|connive|mill|sacrifice|block|create|exchange) (.+)$`)
+
+var haveCausativePluralRE = regexp.MustCompile(`\b(creatures|permanents|lands|players|opponents|tokens|artifacts|treasures|allies|shapeshifters)\b`)
+
+// haveCausativeRewrite turns "have <subject> <verb> <rest>" into
+// "<subject> <verb>s <rest>". The subject must not itself hold a verb.
+func haveCausativeRewrite(txt string) (string, bool) {
+	m := reHaveCausative.FindStringSubmatch(strings.ToLower(strings.TrimSpace(txt)))
+	if m == nil {
+		return "", false
+	}
+	subj, verb, rest := strings.TrimSpace(m[1]), m[2], m[3]
+	if subj == "" || strings.ContainsAny(subj, ",.\"") {
+		return "", false
+	}
+	plural := !strings.HasPrefix(subj, "each ") && haveCausativePluralRE.MatchString(subj)
+	if verb == "exchange" {
+		plural = true
+	}
+	if !plural {
+		verb += "s"
+	}
+	return subj + " " + verb + " " + rest, true
 }

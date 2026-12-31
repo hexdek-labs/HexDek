@@ -91,6 +91,13 @@ func resolveGrantKeywordEOTText(gs *GameState, src *Permanent, raw string) bool 
 	}
 	targets := pickGrantSubjects(gs, src, subject)
 	if len(targets) == 0 {
+		// A mass subject with nothing to grant to ("Ally creatures you
+		// control" with no Ally) resolved correctly: nothing happens.
+		if strings.Contains(subject, "creatures") && strings.Contains(subject, "you control") {
+			gs.LogEvent(Event{Kind: "grant_keyword_eot", Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"keywords": kws, "targets": 0}})
+			return true
+		}
 		return false
 	}
 
@@ -156,12 +163,18 @@ func pickGrantSubjects(gs *GameState, src *Permanent, subject string) []*Permane
 		(strings.Contains(subject, "creatures") && strings.Contains(subject, "you control")) {
 		// Optional color filter ("white creatures you control").
 		color := leadingColorWord(subject)
+		// Optional creature type ("Ally creatures you control" —
+		// Highland Berserker, Joraga Bard): only creatures of that type.
+		ctype := leadingCreatureTypeWord(subject)
 		var out []*Permanent
 		for _, p := range bf {
 			if p == nil || p.PhasedOut || !gs.IsCreatureOf(p) {
 				continue
 			}
 			if color != "" && !permHasColor(gs, p, color) {
+				continue
+			}
+			if ctype != "" && !gs.HasTypeOf(p, ctype) {
 				continue
 			}
 			out = append(out, p)
@@ -235,6 +248,31 @@ func permHasGranted(p *Permanent, kw string) bool {
 
 // leadingColorWord returns a WUBRG color word if the subject names one
 // ("white creatures you control"), else "".
+// leadingCreatureTypeWord is the single word right before "creatures" in
+// a mass subject when it names a creature type rather than a color, a
+// quantifier or a state ("ally creatures you control" -> "ally").
+func leadingCreatureTypeWord(subject string) string {
+	i := strings.Index(subject, " creatures")
+	if i <= 0 {
+		return ""
+	}
+	words := strings.Fields(subject[:i])
+	if len(words) == 0 {
+		return ""
+	}
+	w := words[len(words)-1]
+	switch w {
+	case "white", "blue", "black", "red", "green", "colorless", "multicolored", "monocolored",
+		"other", "all", "each", "attacking", "blocking", "tapped", "untapped", "nontoken", "token",
+		"legendary", "your", "those", "the", "more", "many", "number", "of", "artifact", "enchantment":
+		return ""
+	}
+	if strings.ContainsAny(w, "0123456789") {
+		return ""
+	}
+	return w
+}
+
 func leadingColorWord(subject string) string {
 	for _, c := range []string{"white", "blue", "black", "red", "green"} {
 		if strings.Contains(subject, c+" creature") {
