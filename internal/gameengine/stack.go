@@ -3835,6 +3835,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// (checklands / fastlands / slowlands / life- and opponent-count lands).
 	// Inert before this; the land entered untapped for free.
 	ApplyEntersTappedUnless(gs, perm)
+	ApplyRevealOrEntersTapped(gs, perm)
 	// CR §614.1d — generic unconditional "enters tapped" static (Guildgates,
 	// Temples, bouncelands, tapped mana rocks). Also inert before this.
 	ApplySelfEntersTapped(gs, perm)
@@ -3932,6 +3933,7 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 		if perm.CopiableSnapshot != nil && perm.CopiableSnapshot != preCopySnap {
 			ApplyStaticETBCounters(gs, perm)
 			ApplyEntersTappedUnless(gs, perm)
+			ApplyRevealOrEntersTapped(gs, perm)
 			ApplySelfEntersTapped(gs, perm)
 			ApplyLandsEnterUntapped(gs, perm)
 			ApplyVanishingFadingETBCounters(gs, perm)

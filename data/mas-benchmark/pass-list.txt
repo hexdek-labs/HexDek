@@ -185,6 +185,7 @@ remora-paid
 remora-unpaid
 remove-blocker
 reservoir
+reveal-land
 ring-out
 ring-protects
 ring-turns
