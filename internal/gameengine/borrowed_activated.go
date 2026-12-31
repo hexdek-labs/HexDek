@@ -409,6 +409,9 @@ func borrowedCopy(donor *gameast.CardAST, idx int, a *gameast.Activated) *gameas
 // grants to: a permanent of the given type (or subtype) src's controller
 // controls, optionally with a counter on it.
 func borrowRecipientMatches(gs *GameState, src, p *Permanent, f gameast.Filter) bool {
+	if filterHasExtra(f, attachedToSourceExtra) {
+		return src.AttachedTo != nil && p == src.AttachedTo
+	}
 	if f.YouControl && p.Controller != src.Controller {
 		return false
 	}

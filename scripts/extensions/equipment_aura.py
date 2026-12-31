@@ -157,10 +157,25 @@ def _subj_has_quoted(m, raw):
         modification=Modification(
             kind="aura_inline_ability" if subj.startswith("enchanted")
             else "equip_inline_ability",
-            args=(m.group("body").strip(), _subject_filter(subj)),
+            args=_inline_ability_args(m.group("body").strip(), _subject_filter(subj)),
         ),
         raw=raw,
     )
+
+
+def _inline_ability_args(body, subject):
+    """(text, subject[, parsed ability]): a quoted activated ability is
+    also carried parsed like a printed one, so the engine can give it to
+    the enchanted / equipped object (gameengine
+    granted_group_activated.go). Other shapes keep the two args."""
+    try:
+        import parser as P  # the parser loads this extension
+        inner = P.parse_quoted_ability(body)
+    except Exception:
+        inner = None
+    if type(inner).__name__ == "Activated":
+        return (body, subject, inner)
+    return (body, subject)
 
 
 # --- "<subject> has protection from <X>" (plus optional "and from Y") ---
