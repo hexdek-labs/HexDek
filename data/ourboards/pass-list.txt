@@ -19,6 +19,7 @@ ho-magus-yavimaya
 ho-mana-leak-paid
 ho-mirror-image
 ho-noble-one-check
+ho-ooze-borrows
 ho-second-land
 ho-stolen-owner-leaves
 ho-taunt-goad

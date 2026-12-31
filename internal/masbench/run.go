@@ -1174,6 +1174,10 @@ func (r *runner) activate(m *Move) error {
 		}
 		return gapf("station without naming the creature")
 	}
+	// Abilities it has from other objects ("has all activated abilities
+	// of ...": Drana and Linvala, Necrotic Ooze) are read when someone is
+	// about to activate, as the engine's own activation path does.
+	gameengine.RefreshBorrowedActivated(gs, m.Seat)
 	idx := abilityIndex(perm.Card, m.Ability)
 	if idx < 0 && perm.IsToken() && !hasActivated(perm.Card) {
 		idx = 0 // a predefined token (Clue, Food, Treasure...): the engine knows its ability
