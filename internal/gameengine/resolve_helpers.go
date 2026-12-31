@@ -122,6 +122,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
 				Details: map[string]interface{}{"handled": false}})
 		}
+	// "It has '<ability>'" after a token maker (pronoun_quoted_grant.go).
+	case pronounQuotedGrantKind:
+		if !resolvePronounQuotedGrant(gs, src, e) {
+			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"handled": false}})
+		}
 	case "phase_out_self":
 		if src != nil && permanentOnBattlefield(gs, src) {
 			PhaseOut(gs, src)

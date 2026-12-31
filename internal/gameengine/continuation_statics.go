@@ -123,6 +123,12 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 					continue
 				}
 			}
+			// "It has 'Sacrifice this token: Add {C}.'" after a token
+			// maker (pronoun_quoted_grant.go).
+			if eff := pronounQuotedGrantEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 			// #1322: "That creature's controller gains life equal to its
 			// power" (Solitude) continues the ability before it.
 			if st.Modification != nil && st.Modification.ModKind == "chain_possessive_controller" && st.Condition == nil {
