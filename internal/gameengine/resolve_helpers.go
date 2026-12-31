@@ -3760,6 +3760,15 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// metadata; log for downstream scaling resolution.
 	// -----------------------------------------------------------------
 	case "for_each_scaling":
+		// The exporter keeps a trigger's "for the first time each turn"
+		// condition in front of the effect (Aurelia: "for the first time
+		// each turn, untap all creatures you control"); the trigger gate
+		// has already applied it (combat.go), so run the effect.
+		if rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0))), "for the first time each turn, "); ok {
+			if resolveResidualByText(gs, src, rest) {
+				return
+			}
+		}
 		// "For each X" scaling modifier — count relevant permanents and
 		// apply a scaled effect. Args[0] is typically the thing to count,
 		// Args[1] may be the effect to scale.

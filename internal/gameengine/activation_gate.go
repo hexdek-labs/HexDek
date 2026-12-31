@@ -157,7 +157,22 @@ func markAttackedThisTurn(gs *GameState, perm *Permanent) {
 	if perm.Flags == nil {
 		perm.Flags = map[string]int{}
 	}
+	if perm.Flags[attackedTurnFlag] != gs.Turn+1 {
+		perm.Flags[attacksThisTurnFlag] = 0
+	}
 	perm.Flags[attackedTurnFlag] = gs.Turn + 1
+	perm.Flags[attacksThisTurnFlag]++
+}
+
+const attacksThisTurnFlag = "_attacks_this_turn"
+
+// AttacksThisTurn counts the combats this turn in which perm was declared
+// as an attacker, the current one included.
+func AttacksThisTurn(gs *GameState, perm *Permanent) int {
+	if !AttackedThisTurn(gs, perm) {
+		return 0
+	}
+	return perm.Flags[attacksThisTurnFlag]
 }
 
 // AttackedThisTurn reports whether perm was declared as an attacker during

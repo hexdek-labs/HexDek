@@ -1216,6 +1216,12 @@ func fireAttackTriggers(gs *GameState, activeSeat int, declared []*Permanent) {
 			if !attacksAloneGate(atk, ab, declared) {
 				continue
 			}
+			// "Whenever ~ attacks for the first time each turn" (Aurelia,
+			// the Warleader): not on a later combat's attack. It fired on
+			// every attack, and each one added another combat.
+			if strings.Contains(strings.ToLower(ab.Raw), "attacks for the first time each turn") && AttacksThisTurn(gs, atk) > 1 {
+				continue
+			}
 			// "Whenever a goaded creature attacks" (Vengeful Ancestor)
 			// fires for the bearer's own attack only when it is goaded.
 			if spec := classifyAttackTrigger(ab.Raw); spec.goaded && !spec.matchesAttacker(gs, atk) {
