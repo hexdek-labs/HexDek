@@ -96,6 +96,7 @@ first-strike-deathtouch
 fizzle
 flashback
 fog
+forge-of-heroes
 frantic-search
 free-mox
 free-with-commander
