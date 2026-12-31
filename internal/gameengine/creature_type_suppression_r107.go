@@ -67,6 +67,11 @@ func permSuppressesCreatureType(p *Permanent) bool {
 	if p.Flags["not_creature_while_impending"] == 1 {
 		return true
 	}
+	// "Return it to the battlefield ... It's an enchantment. (It's not a
+	// creature.)" (reanimate_self_dies.go).
+	if p.Flags[flagReturnedNotACreature] == 1 {
+		return true
+	}
 	return false
 }
 

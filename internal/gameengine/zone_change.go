@@ -936,7 +936,7 @@ func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string,
 			Controller: perm.Controller,
 			Owner:      perm.Owner,
 			Timestamp:  perm.Timestamp,
-			Flags:      map[string]int{},
+			Flags:      lkiCreatureSuppressionFlags(perm),
 			Counters:   lkiCounters,
 		}, trig.Effect)
 		if gs.CheckEnd() {

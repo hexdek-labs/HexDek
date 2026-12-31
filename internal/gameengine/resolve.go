@@ -942,8 +942,10 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		return gs.Seats[src.Controller].Turn.LifeGained > 0
 
 	case "it_was_a_creature":
-		// A dies/leaves gate — "it" is the source, past tense.
-		if src == nil {
+		// A dies/leaves gate — "it" is the source, past tense. A permanent
+		// that had stopped being a creature (a returned Enduring
+		// enchantment, a bestowed Aura) was not one.
+		if src == nil || permSuppressesCreatureType(src) {
 			return false
 		}
 		return src.hasType("creature") || (src.Card != nil && cardHasType(src.Card, "creature"))
@@ -4381,6 +4383,11 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 	// actual battlefield arrival reports success.
 	if src == nil {
 		reportEffectOutcome(gs, false)
+		return
+	}
+	// "Return it to the battlefield" in a dies trigger (Enduring cycle;
+	// reanimate_self_dies.go).
+	if resolveReanimateThatThing(gs, src, e) {
 		return
 	}
 	seat := src.Controller
