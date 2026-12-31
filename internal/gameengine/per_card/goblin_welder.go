@@ -20,7 +20,8 @@ import (
 // (a token counts as mana value 0) for the most expensive artifact card in
 // the graveyard; failing that, on an opponent's side, their most expensive
 // artifact for the cheapest artifact card in their graveyard. A swap that
-// gains nothing is not made.
+// gains nothing is not made. When the activation declared its targets,
+// those are used instead (goblinWelderDeclared).
 func registerGoblinWelder(r *Registry) {
 	r.OnActivated("Goblin Welder", goblinWelderActivated)
 	r.OwnsActivatedEffect("Goblin Welder")
@@ -35,7 +36,18 @@ func goblinWelderActivated(gs *gameengine.GameState, src *gameengine.Permanent, 
 	if me < 0 || me >= len(gs.Seats) || gs.Seats[me] == nil {
 		return
 	}
-	art, card, seat := goblinWelderPick(gs, me)
+	var art *gameengine.Permanent
+	var card *gameengine.Card
+	seat := 0
+	if ts, _ := ctx["targets"].([]gameengine.Target); len(ts) > 0 {
+		// The targets were chosen on activation. "If both targets are
+		// still legal as this ability resolves" (CR 608.2b): the
+		// artifact is still on the battlefield and the card is still in
+		// that player's graveyard; otherwise nothing happens.
+		art, card, seat = goblinWelderDeclared(gs, ts)
+	} else {
+		art, card, seat = goblinWelderPick(gs, me)
+	}
 	if art == nil || card == nil {
 		emit(gs, slug, "Goblin Welder", map[string]interface{}{"seat": me, "swapped": false})
 		return
@@ -113,4 +125,41 @@ func goblinWelderPick(gs *gameengine.GameState, me int) (*gameengine.Permanent, 
 		return nil, nil, 0
 	}
 	return bestArt, bestCard, bestSeat
+}
+
+// goblinWelderDeclared reads the declared pair: the artifact permanent and
+// the artifact card in its controller's graveyard. Nil when either target
+// is gone or the card is not in that player's graveyard.
+func goblinWelderDeclared(gs *gameengine.GameState, ts []gameengine.Target) (*gameengine.Permanent, *gameengine.Card, int) {
+	var art *gameengine.Permanent
+	var card *gameengine.Card
+	for _, t := range ts {
+		if t.Permanent != nil && art == nil {
+			art = t.Permanent
+		} else if t.Card != nil && card == nil {
+			card = t.Card
+		}
+	}
+	if art == nil || card == nil || art.Card == nil || !art.IsArtifact() || !cardHasType(card, "artifact") {
+		return nil, nil, 0
+	}
+	seat := art.Controller
+	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return nil, nil, 0
+	}
+	onBF, inGY := false, false
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p == art {
+			onBF = true
+		}
+	}
+	for _, c := range gs.Seats[seat].Graveyard {
+		if c == card {
+			inGY = true
+		}
+	}
+	if !onBF || !inGY {
+		return nil, nil, 0
+	}
+	return art, card, seat
 }

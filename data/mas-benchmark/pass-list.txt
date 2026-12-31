@@ -281,6 +281,7 @@ vitality
 voidwalker
 ward
 ward-paid
+welder
 wheel
 wild-growth
 witness
