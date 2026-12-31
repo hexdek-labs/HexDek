@@ -128,6 +128,7 @@ hushbringer
 imprisoned
 infect-kills
 kicked-copies
+krrik
 lab-man
 landcycling
 landfall-pair
