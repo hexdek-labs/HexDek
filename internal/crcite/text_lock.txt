@@ -486,6 +486,7 @@
 702.117	24c7954b1467	Surge
 702.117a	27b819c13005	Surge
 702.119	6dd0e144ceb2	Emerge
+702.11b	3020195e04ad	Hexproof
 702.11d	45f504c34a50	Hexproof
 702.12	f7ec65aba174	Indestructible
 702.120	84216ea67e5c	Escalate
