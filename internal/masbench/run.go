@@ -1258,8 +1258,8 @@ func (r *runner) playLand(m *Move) error {
 }
 
 // turnUp turns a face-down permanent up: a manifested creature card for
-// its mana cost (CR 701.40a), a disguised one for its disguise cost.
-// Morph has no engine implementation.
+// its mana cost (CR 701.40a), a disguised one for its disguise cost, a
+// morph / megamorph one for its morph cost (CR 702.37e).
 func (r *runner) turnUp(m *Move) error {
 	gs := r.gs
 	seat := gs.Seats[m.Seat]
