@@ -9,7 +9,7 @@ import (
 func TestSyrKonradLookback_DiesWithOthersInWrath(t *testing.T) {
 	gs := newGame(t, 4)
 	konrad, others := addSyrKonradDeathGroup(gs)
-	wrathOfGodResolve(gs, &gameengine.StackItem{Controller: 0})
+	resolveBoardWipe(t, gs, "Wrath of God", 3) // seat 3: its graveyard holds only the Wrath
 
 	assertSyrKonradDeathGroup(t, gs, konrad, others)
 	assertSyrKonradDamage(t, gs, 2)
