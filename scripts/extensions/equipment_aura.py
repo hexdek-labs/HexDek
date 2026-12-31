@@ -164,16 +164,16 @@ def _subj_has_quoted(m, raw):
 
 
 def _inline_ability_args(body, subject):
-    """(text, subject[, parsed ability]): a quoted activated ability is
-    also carried parsed like a printed one, so the engine can give it to
-    the enchanted / equipped object (gameengine
+    """(text, subject[, parsed ability]): a quoted activated or triggered
+    ability is also carried parsed like a printed one, so the engine can
+    give it to the enchanted / equipped object (gameengine
     granted_group_activated.go). Other shapes keep the two args."""
     try:
         import parser as P  # the parser loads this extension
         inner = P.parse_quoted_ability(body)
     except Exception:
         inner = None
-    if type(inner).__name__ == "Activated":
+    if type(inner).__name__ in ("Activated", "Triggered"):
         return (body, subject, inner)
     return (body, subject)
 
