@@ -943,6 +943,9 @@ func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string,
 		for k, v := range perm.Counters {
 			lkiCounters[k] = v
 		}
+		// It also remembers what it was attached to: "that creature's
+		// controller sacrifices it" (Animate Dead) names the creature the
+		// Aura enchanted as it left (CR 608.2h).
 		PushTriggeredAbility(gs, &Permanent{
 			Card:       perm.Card,
 			Controller: perm.Controller,
@@ -950,6 +953,7 @@ func fireSelfZoneChangeTriggers(gs *GameState, perm *Permanent, events []string,
 			Timestamp:  perm.Timestamp,
 			Flags:      lkiCreatureSuppressionFlags(perm),
 			Counters:   lkiCounters,
+			AttachedTo: perm.AttachedTo,
 		}, trig.Effect)
 		if gs.CheckEnd() {
 			return
