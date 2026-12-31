@@ -446,6 +446,9 @@ var ptkwSubjects = map[string]ptkwSubjectKind{
 	"that creature":    ptkwSingleAmbig,
 	"it":               ptkwSingleAmbig,
 	"another creature": ptkwSingleAmbig,
+	// "another target creature gets +3/+3 and gains trample" (Wose
+	// Pathfinder): any creature but the source.
+	"another target creature": ptkwSingleAmbig,
 
 	"creatures you control":        ptkwMassOwn,
 	"creature you control":         ptkwMassOwn,

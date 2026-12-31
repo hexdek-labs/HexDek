@@ -204,8 +204,15 @@ var (
 // (Lost Monarch of Ifnir).
 var reCombatDmgBy = regexp.MustCompile(`^a player was dealt combat damage by an? ([a-z]+) this turn$`)
 
+var reAPermYouControlHas = regexp.MustCompile(`^an? ([a-z]+) you control has ([a-z ]+)$`)
+
 func parseConditionText(cond string) *gameast.Condition {
 	cond = strings.TrimSpace(strings.ToLower(cond))
+	// "a creature you control has flying" says the same as "you control
+	// a creature with flying".
+	if m := reAPermYouControlHas.FindStringSubmatch(cond); m != nil {
+		cond = "you control a " + m[1] + " with " + m[2]
+	}
 
 	if reKickedTwice.MatchString(cond) {
 		return &gameast.Condition{Kind: "kicked", Args: []interface{}{2}}

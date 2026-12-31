@@ -31,6 +31,8 @@ package gameengine
 import (
 	"regexp"
 	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // reTailGrantKw captures the keyword list in "... gains <kws> until end of
@@ -64,18 +66,45 @@ func resolveGrantKeywordEOTText(gs *GameState, src *Permanent, raw string) bool 
 	if plan, ok := parsePTKeywordClause(raw); ok && plan.HasPT {
 		return false
 	}
-	low := strings.ToLower(raw)
+	low := strings.ToLower(strings.TrimSpace(raw))
+	// "Until end of turn, <subject> gains <keywords>." is the same grant
+	// with the duration written first.
+	if rest, ok := strings.CutPrefix(low, "until end of turn, "); ok && !strings.Contains(rest, "until end of turn") {
+		low = strings.TrimSuffix(rest, ".") + " until end of turn"
+	}
+	// "... until end of turn if <condition>" (Odric, Lunarch Marshal;
+	// Majestic Myriarch): read the condition when the engine can answer
+	// it, otherwise leave the sentence unresolved.
+	var cond *gameast.Condition
+	if i := strings.Index(low, " until end of turn if "); i >= 0 {
+		cond = parseConditionText(strings.TrimSuffix(low[i+len(" until end of turn if "):], "."))
+		if cond == nil || !StaticConditionIsEvaluable(cond) {
+			return false
+		}
+		low = low[:i] + " until end of turn"
+	}
 	mm := reTailGrantKw.FindStringSubmatchIndex(low)
 	if mm == nil {
 		return false
 	}
 	kwList := low[mm[2]:mm[3]]
 	kws := parseGrantableKeywords(kwList)
-	if len(kws) == 0 {
+	if len(kws) == 0 || len(kws) != grantListLen(kwList) {
+		// An unknown word in the keyword list ("gains flying and becomes
+		// a Bird") is part of the sentence this arm can't do: stay
+		// unresolved rather than grant half of it.
+		return false
+	}
+	// Nothing but punctuation may follow "until end of turn": "... until
+	// end of turn and loses defender" / ", then ..." is more sentence.
+	if rest := strings.Trim(low[mm[1]:], " .;"); rest != "" {
 		return false
 	}
 	// Subject = the clause preceding "gains".
 	subject := strings.TrimSpace(low[:mm[0]])
+	if grantSubjectHasOtherClause(subject) {
+		return false
+	}
 	// Conservative guard: if the clause carries trigger/conditional framing
 	// ("whenever …", "when …", "at the beginning …", "if …", "as long as
 	// …"), this is a triggered/conditional ability the parser failed to
@@ -88,6 +117,11 @@ func resolveGrantKeywordEOTText(gs *GameState, src *Permanent, raw string) bool 
 	}
 	if strings.HasPrefix(subject, "if ") || strings.Contains(subject, " if ") {
 		return false
+	}
+	if cond != nil && !evalCondition(gs, src, cond) {
+		gs.LogEvent(Event{Kind: "grant_keyword_eot", Seat: controllerSeat(src), Source: sourceName(src),
+			Details: map[string]interface{}{"keywords": kws, "targets": 0, "condition": false}})
+		return true
 	}
 	targets := pickGrantSubjects(gs, src, subject)
 	if len(targets) == 0 {
@@ -125,6 +159,46 @@ func resolveGrantKeywordEOTText(gs *GameState, src *Permanent, raw string) bool 
 		},
 	})
 	return true
+}
+
+// grantListLen counts the items of a keyword list ("menace, lifelink, and
+// haste" is three).
+func grantListLen(s string) int {
+	s = strings.ReplaceAll(s, " and ", ", ")
+	n := 0
+	for _, p := range strings.Split(s, ",") {
+		if strings.TrimSpace(p) != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// grantSubjectHasOtherClause reports a subject that carries another
+// clause of the sentence ("target creature becomes a 0/1 and", "it loses
+// defender and", "until end of turn, target creature gets +1/+1 and"):
+// granting only the keywords would drop the P/T, type or ability change.
+func grantSubjectHasOtherClause(subject string) bool {
+	// Text before the last comma is framing the exporter left in the
+	// clause (the rest of a trigger condition, "this turn,", "during your
+	// turn,"); the subject is what follows it.
+	if i := strings.LastIndex(subject, ", "); i >= 0 {
+		subject = subject[i+2:]
+	}
+	// "you may have <subject> gain ..." is still a plain grant.
+	subject = strings.TrimPrefix(strings.TrimPrefix(subject, "you may "), "have ")
+	if strings.HasSuffix(subject, " and") || strings.HasSuffix(subject, ",") || strings.HasPrefix(subject, "and ") {
+		return true
+	}
+	padded := " " + subject + " "
+	for _, verb := range []string{" becomes ", " become ", " loses ", " lose ", " gets ", " get ", " has ", " have ",
+		" is ", " are ", " can't ", " deals ", " deal ", " untap ", " tap ", " sacrifice ", " put ", " return ",
+		" draw ", " switch ", " fights ", " fight ", " until end of turn "} {
+		if strings.Contains(padded, verb) {
+			return true
+		}
+	}
+	return false
 }
 
 // parseGrantableKeywords splits "menace, lifelink, and haste" into the

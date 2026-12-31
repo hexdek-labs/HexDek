@@ -1100,8 +1100,17 @@ func countControlledByType(gs *GameState, seat int, filter string) int {
 			minPower = n
 		}
 	}
+	// "creature with flying": a keyword the permanent has now.
+	requireKw := ""
+	if idx := strings.Index(filter, " with "); idx > 0 && grantableKeywords[strings.TrimSpace(filter[idx+6:])] {
+		requireKw = strings.TrimSpace(filter[idx+6:])
+		filter = strings.TrimSpace(filter[:idx])
+	}
 	for _, p := range gs.Seats[seat].Battlefield {
 		if p == nil || p.Card == nil {
+			continue
+		}
+		if requireKw != "" && !gs.HasKeywordOf(p, requireKw) {
 			continue
 		}
 		if requireColor != "" {
