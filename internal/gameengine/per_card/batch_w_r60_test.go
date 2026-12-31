@@ -240,85 +240,8 @@ func TestGuardianProject_IgnoresNoncreatures(t *testing.T) {
 	}
 }
 
-// -----------------------------------------------------------------------------
-// The Great Henge
-// -----------------------------------------------------------------------------
-
-func TestTheGreatHenge_ETBGainsLifeEqualToPower(t *testing.T) {
-	gs := newGame(t, 2)
-	henge := addPerm(gs, 0, "The Great Henge", "artifact", "legendary")
-	henge.Card.BasePower = 5
-	henge.Card.BaseToughness = 5
-	pre := gs.Seats[0].Life
-
-	gameengine.InvokeETBHook(gs, henge)
-
-	if gs.Seats[0].Life != pre+5 {
-		t.Errorf("expected +5 life on Henge ETB (power=5), life=%d (was %d)",
-			gs.Seats[0].Life, pre)
-	}
-}
-
-func TestTheGreatHenge_CreatureETBAddsCounterAndDraws(t *testing.T) {
-	gs := newGame(t, 2)
-	henge := addPerm(gs, 0, "The Great Henge", "artifact", "legendary")
-	addLibrary(gs, 0, "A", "B", "C")
-
-	entering := addPerm(gs, 0, "Llanowar Elves", "creature")
-	gameengine.FireCardTrigger(gs, "nonland_permanent_etb", map[string]interface{}{
-		"perm":            entering,
-		"controller_seat": 0,
-	})
-
-	if entering.Counters["+1/+1"] != 1 {
-		t.Errorf("expected +1/+1 counter on entering creature, got %d",
-			entering.Counters["+1/+1"])
-	}
-	if len(gs.Seats[0].Hand) != 1 {
-		t.Errorf("Henge should cantrip on creature ETB, hand=%d", len(gs.Seats[0].Hand))
-	}
-	_ = henge
-}
-
-func TestTheGreatHenge_DoesNotTriggerOnSelfETB(t *testing.T) {
-	gs := newGame(t, 2)
-	henge := addPerm(gs, 0, "The Great Henge", "artifact", "legendary")
-	addLibrary(gs, 0, "A", "B", "C")
-
-	// Fire the creature-ETB trigger with Henge as the entering perm —
-	// the "ANOTHER nontoken creature" guard must skip self-reference
-	// (also Henge isn't a creature, but the perm==self check should fire first).
-	gameengine.FireCardTrigger(gs, "nonland_permanent_etb", map[string]interface{}{
-		"perm":            henge,
-		"controller_seat": 0,
-	})
-
-	if len(gs.Seats[0].Hand) != 0 {
-		t.Errorf("Henge must not trigger on itself entering, hand=%d", len(gs.Seats[0].Hand))
-	}
-}
-
-func TestTheGreatHenge_IgnoresOpponentCreatureETB(t *testing.T) {
-	gs := newGame(t, 2)
-	addPerm(gs, 0, "The Great Henge", "artifact", "legendary")
-	addLibrary(gs, 0, "A", "B")
-
-	// Opponent's creature ETB shouldn't pump or cantrip.
-	entering := addPerm(gs, 1, "Grizzly Bears", "creature")
-	gameengine.FireCardTrigger(gs, "nonland_permanent_etb", map[string]interface{}{
-		"perm":            entering,
-		"controller_seat": 1,
-	})
-
-	if entering.Counters["+1/+1"] != 0 {
-		t.Errorf("Henge must not pump opponent's creature, counters=%d",
-			entering.Counters["+1/+1"])
-	}
-	if len(gs.Seats[0].Hand) != 0 {
-		t.Errorf("Henge must not cantrip on opp creature ETB, hand=%d",
-			len(gs.Seats[0].Hand))
-	}
-}
+// The Great Henge has no handler: it resolves from its own text
+// (cost_reduction_var_test.go).
 
 // -----------------------------------------------------------------------------
 // Registry smoke test — confirm all 5 handlers are wired
@@ -326,8 +249,8 @@ func TestTheGreatHenge_IgnoresOpponentCreatureETB(t *testing.T) {
 
 func TestBatchWR60_AllRegistered(t *testing.T) {
 	// ETB handlers
-	if !HasETB("The Great Henge") {
-		t.Errorf("expected ETB handler for The Great Henge")
+	if HasETB("The Great Henge") {
+		t.Errorf("The Great Henge has an ETB handler again; it resolves from its text")
 	}
 	// Trigger-only cards — exercise via FireCardTrigger and check event log
 	// movement (mirrors batch_u_r60_test.go convention).

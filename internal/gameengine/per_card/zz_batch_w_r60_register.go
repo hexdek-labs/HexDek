@@ -34,5 +34,4 @@ func RegisterBatchWR60(r *Registry) {
 	registerToski(r)
 	registerBeastWhisperer(r)
 	registerGuardianProject(r)
-	registerTheGreatHenge(r)
 }

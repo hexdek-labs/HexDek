@@ -839,6 +839,21 @@ func residualTokenCount(gs *GameState, src *Permanent, seat int, phrase string) 
 		return residualGreatestAmongCreatures(gs, seat, true), true
 	case p == "greatest toughness among creatures you control":
 		return residualGreatestAmongCreatures(gs, seat, false), true
+	case p == "total power of creatures you control" || p == "total toughness of creatures you control":
+		// Ghalta, Volcanic Salvo, The Pride of Hull Clade.
+		power := strings.HasPrefix(p, "total power")
+		n := 0
+		for _, q := range gs.Seats[seat].Battlefield {
+			if q == nil || !gs.IsCreatureOf(q) {
+				continue
+			}
+			if power {
+				n += maxZero(gs.PowerOf(q))
+			} else {
+				n += maxZero(gs.ToughnessOf(q))
+			}
+		}
+		return n, true
 
 	case p == "its power" || p == "this creature's power" || p == "~'s power":
 		if src == nil {

@@ -37,7 +37,25 @@ func selfSpellCostReductionMods(gs *GameState, card *Card, seatIdx int) []CostMo
 	var out []CostModifier
 	for _, ab := range card.AST.Abilities {
 		st, ok := ab.(*gameast.Static)
-		if !ok || st.Modification == nil || st.Modification.ModKind != "this_spell_colored_cost_reduce" {
+		if !ok || st.Modification == nil {
+			continue
+		}
+		// "This spell costs {X} less to cast, where X is the greatest power
+		// among creatures you control" (The Great Henge; your devotion to
+		// black: Gray Merchant's kin): cost_reduction_var [x, <count>],
+		// read by the shared count reader.
+		if st.Modification.ModKind == "cost_reduction_var" && len(st.Modification.Args) >= 2 &&
+			strings.EqualFold(asString(st.Modification.Args[0]), "x") {
+			if n, known := residualTokenCount(gs, nil, seatIdx, asString(st.Modification.Args[1])); known && n > 0 {
+				out = append(out, CostModifier{
+					Kind:   CostModReduction,
+					Amount: n,
+					Source: card.DisplayName() + " (self cost reduction)",
+				})
+			}
+			continue
+		}
+		if st.Modification.ModKind != "this_spell_colored_cost_reduce" {
 			continue
 		}
 		args := st.Modification.Args
