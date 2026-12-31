@@ -320,6 +320,24 @@ func (h *scriptHat) ChooseLifeX(gs *gameengine.GameState, seatIdx int, card *gam
 	return 0
 }
 
+// ChooseColor: a scripted "white"/"blue"/... choice for "the color of your
+// choice" (gameengine.ColorChooser).
+func (h *scriptHat) ChooseColor(gs *gameengine.GameState, seatIdx int, source *gameengine.Card, reason string) string {
+	m := h.r.cur
+	if m == nil || m.Seat != seatIdx {
+		return ""
+	}
+	letters := map[string]string{"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+	for _, c := range m.Choices {
+		for w, l := range letters {
+			if strings.Contains(strings.ToLower(c), w) {
+				return l
+			}
+		}
+	}
+	return ""
+}
+
 var kickTimesRE = regexp.MustCompile(`kicked (once|twice|three times|(\d+) times)`)
 
 func (h *scriptHat) ChooseKickCount(gs *gameengine.GameState, seatIdx int, card *gameengine.Card, kickerCost, maxKicks int) int {
