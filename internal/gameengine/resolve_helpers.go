@@ -2403,6 +2403,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// through ResolveEffect in case the raw text matches a known pattern;
 	// otherwise emit a structured event so Goldilocks sees activity.
 	// -----------------------------------------------------------------
+	case bothTargetsTailKind:
+		resolveBothTargetsTail(gs, src, e)
+
 	case "parsed_effect_residual":
 		raw := modArgString(e.Args, 0)
 		if !resolveResidualByText(gs, src, raw) {
