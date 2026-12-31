@@ -102,6 +102,7 @@ grave-pact
 greaves-haste
 hand-size
 hand-size-limit
+helm
 hexproof
 homeward
 hostage
@@ -192,6 +193,7 @@ signet
 silence-the-table
 skullclamp
 sol-ring
+spark-double
 sphinx
 split-attack
 split-second
