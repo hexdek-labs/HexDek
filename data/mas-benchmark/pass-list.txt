@@ -110,6 +110,7 @@ metalcraft-off
 mirage-mirror
 mobilize
 monarch-draw
+multikicker
 myriad
 narset-wheel
 necromancy
