@@ -37,6 +37,11 @@ type fetchLandConfig struct {
 	// with a basic land type (Breeding Pool, a Forest Island) is not a
 	// legal find (tape r15 #996: Evolving Wilds fetched Breeding Pool).
 	BasicOnly bool
+
+	// UntapIfLands: "Then if you control N or more lands, untap that
+	// land" (Fabled Passage). The land enters tapped and is untapped
+	// after it has entered when the count holds, the land itself counted.
+	UntapIfLands int
 }
 
 // fetchLandDefs maps card names to their fetchland configuration.
@@ -55,9 +60,10 @@ var fetchLandDefs = map[string]fetchLandConfig{
 	// Slow fetches — no life, enters tapped, any basic.
 	"Evolving Wilds":      {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, EntersTapped: true, BasicOnly: true},
 	"Terramorphic Expanse": {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, EntersTapped: true, BasicOnly: true},
-	// Fabled Passage — no life cost; enters tapped unless you control 4+ lands.
-	// MVP: we treat it as untapped (cEDH games usually have 4+ lands when cracked).
-	"Fabled Passage":      {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, LifeCost: 0, BasicOnly: true},
+	// Fabled Passage — no life cost; the land enters tapped, then is
+	// untapped if you control four or more lands (the Passage, already
+	// sacrificed, doesn't count).
+	"Fabled Passage":      {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, EntersTapped: true, BasicOnly: true, UntapIfLands: 4},
 	// Prismatic Vista — pay 1 life, any basic, untapped.
 	"Prismatic Vista":     {LandTypes: []string{"plains", "island", "swamp", "mountain", "forest"}, LifeCost: 1, BasicOnly: true},
 }
@@ -139,6 +145,15 @@ func fetchLandActivated(gs *gameengine.GameState, src *gameengine.Permanent, car
 
 	// Put the land onto the battlefield with full ETB cascade.
 	enterBattlefieldWithETB(gs, seat, landCard, cfg.EntersTapped)
+	untapped := false
+	if cfg.UntapIfLands > 0 && gameengine.CountPermanentsByType(gs, seat, "land") >= cfg.UntapIfLands {
+		for _, p := range s.Battlefield {
+			if p != nil && p.Card == landCard {
+				p.Tapped = false
+				untapped = true
+			}
+		}
+	}
 
 	gs.LogEvent(gameengine.Event{
 		Kind:   "search_library",
@@ -147,6 +162,7 @@ func fetchLandActivated(gs *gameengine.GameState, src *gameengine.Permanent, car
 		Details: map[string]interface{}{
 			"found_card":    landCard.DisplayName(),
 			"enters_tapped": cfg.EntersTapped,
+			"untapped":      untapped,
 			"reason":        "fetchland",
 		},
 	})
