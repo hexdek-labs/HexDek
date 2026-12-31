@@ -250,7 +250,8 @@ var eventAliasTable = map[string][]string{
 	"block_or_becomes_blocked": {"block", "blocked"},
 	"attack_or_block":          {"attack", "block"},
 	"attack_alone":             {"attack"},
-	"attack_unblocked":         {"attack"},
+	// "attack_unblocked" is not an attack alias: it fires in the declare
+	// blockers step for an unblocked attacker (unblocked_attack_triggers.go).
 
 	// -----------------------------------------------------------------------
 	// Cycle aliases
