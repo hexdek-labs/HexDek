@@ -97,11 +97,57 @@ func spellKeywordSentence(kw *gameast.Keyword) gameast.Effect {
 	if kw == nil {
 		return nil
 	}
-	switch strings.ToLower(strings.TrimSpace(kw.Name)) {
+	name := strings.ToLower(strings.TrimSpace(kw.Name))
+	switch name {
 	case "the ring tempts you":
 		return &gameast.ModificationEffect{ModKind: "ring_tempts"}
 	}
+	// Keyword actions written as their own sentence ("Surveil 2.",
+	// "Investigate.", "Amass Orcs 2.", "Proliferate.", "Manifest the top
+	// card of your library."): the shared keyword_action resolver.
+	for _, ka := range spellKeywordActions {
+		if name == ka || strings.HasPrefix(name, ka+" ") {
+			raw := strings.ToLower(strings.TrimSpace(kw.Raw))
+			if raw == "" {
+				raw = name
+			}
+			return &gameast.ModificationEffect{ModKind: "keyword_action", Args: []interface{}{raw}}
+		}
+	}
 	return nil
+}
+
+var spellKeywordActions = []string{"scry", "surveil", "investigate", "proliferate", "populate", "bolster", "amass", "manifest"}
+
+// keywordOnlySpellBody is the body of an instant or sorcery whose every
+// sentence is a keyword action (Soul Summons: "Manifest the top card of
+// your library."), or nil.
+func keywordOnlySpellBody(ast *gameast.CardAST) gameast.Effect {
+	if ast == nil {
+		return nil
+	}
+	var items []gameast.Effect
+	for _, ab := range ast.Abilities {
+		switch a := ab.(type) {
+		case *gameast.Keyword:
+			if eff := spellKeywordSentence(a); eff != nil {
+				items = append(items, eff)
+			}
+		case *gameast.Static:
+			if a.Modification != nil && (a.Modification.ModKind == "typed_spell_effect" || a.Modification.ModKind == "spell_effect") {
+				return nil
+			}
+		case *gameast.Triggered, *gameast.Activated:
+			return nil
+		}
+	}
+	switch len(items) {
+	case 0:
+		return nil
+	case 1:
+		return items[0]
+	}
+	return &gameast.Sequence{Items: items}
 }
 
 // spellSentenceEffect converts one later sentence into an effect, or nil

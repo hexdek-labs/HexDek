@@ -3561,7 +3561,24 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			// (black 0/0 Zombie Army token if none, same-Army growth, doubler
 			// chain). The prior inline path created a colorless token whose
 			// Card.Types lacked "army"/the subtype and bypassed +1/+1 doublers.
-			Amass(gs, kaSeat, kaCount, "zombie")
+			sub := "zombie"
+			if f := strings.Fields(kaRaw); len(f) >= 3 {
+				// "amass orcs 2": the named Army subtype.
+				sub = strings.TrimSuffix(f[1], "s")
+			}
+			Amass(gs, kaSeat, kaCount, sub)
+			kaResolved = true
+		case strings.HasPrefix(kaRaw, "manifest"):
+			// CR 701.40a "manifest the top [N] card(s) of your library".
+			n := 1
+			if m := reManifestCount.FindStringSubmatch(kaRaw); m != nil {
+				if v, ok := wordToInt(m[1]); ok {
+					n = v
+				}
+			}
+			for i := 0; i < n; i++ {
+				manifestTopOfLibrary(gs, kaSeat)
+			}
 			kaResolved = true
 		default:
 			// Fall back to text-based residual dispatch.
@@ -5539,6 +5556,7 @@ var (
 	reResGainControl        = regexp.MustCompile(`(?i)^gain control of `)
 	reResReturnCreature     = regexp.MustCompile(`(?i)^return (?:a |up to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:target )?)?(?:creatures?|permanents?)(?: (?:cards?|you control))? to (?:its|their) owner'?s? hands?`)
 	reResDrawXLoseX         = regexp.MustCompile(`(?i)^draw (\d+|x),? (?:then )?lose (\d+|x) life`)
+	reManifestCount         = regexp.MustCompile(`top (one|two|three|four|five) cards`)
 	reResReturnBF           = regexp.MustCompile(`(?i)^return (?:that card|it|this creature|that creature) (?:to the battlefield|from your graveyard to the battlefield)( tapped)?(?: under (your|its owner'?s?) control)?(?: with (an?|one|two|three|four|five|six|seven|eight|nine|ten|one fewer) ([a-z]+|\+1/\+1) counters? on it)?\.?$`)
 	reResFight              = regexp.MustCompile(`(?i)^target creature you control fights target creature`)
 	reResSkipTurn           = regexp.MustCompile(`(?i)^skip (?:your )?next turn`)

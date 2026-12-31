@@ -17,10 +17,12 @@ ho-journey-returns
 ho-kalitas
 ho-magus-yavimaya
 ho-mana-leak-paid
+ho-manifest-turn-up
 ho-mirror-image
 ho-noble-one-check
 ho-ooze-borrows
 ho-second-land
+ho-soul-summons
 ho-stolen-owner-leaves
 ho-taunt-goad
 ho-teeg-tax
