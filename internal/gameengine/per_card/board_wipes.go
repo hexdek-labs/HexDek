@@ -11,51 +11,9 @@ import (
 // indestructible (Toxic Deluge via -X/-X, Farewell via exile).
 // ============================================================================
 
-// --- Wrath of God ---
-//
-// Oracle text:
-//
-//	Destroy all creatures. They can't be regenerated.
-//
-// 2WW sorcery. The canonical board wipe.
-func registerWrathOfGod(r *Registry) {
-	r.OnResolve("Wrath of God", wrathOfGodResolve)
-}
-
-func wrathOfGodResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "wrath_of_god"
-	if gs == nil || item == nil {
-		return
-	}
-	destroyed := destroyAllCreaturesNoRegen(gs)
-	emit(gs, slug, "Wrath of God", map[string]interface{}{
-		"seat":      item.Controller,
-		"destroyed": destroyed,
-	})
-}
-
-// --- Damnation ---
-//
-// Oracle text:
-//
-//	Destroy all creatures. They can't be regenerated.
-//
-// 2BB sorcery. Black Wrath of God.
-func registerDamnation(r *Registry) {
-	r.OnResolve("Damnation", damnationResolve)
-}
-
-func damnationResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
-	const slug = "damnation"
-	if gs == nil || item == nil {
-		return
-	}
-	destroyed := destroyAllCreaturesNoRegen(gs)
-	emit(gs, slug, "Damnation", map[string]interface{}{
-		"seat":      item.Controller,
-		"destroyed": destroyed,
-	})
-}
+// Wrath of God and Damnation have no handler: "Destroy all creatures. They
+// can't be regenerated." is the card's Destroy body plus its no_regen_tail
+// sentence, which the shared destroy honours (sourceForbidsRegeneration).
 
 // Toxic Deluge has no handler: its "pay X life" additional cost is announced
 // and paid while casting (mandatory_additional_cost.go) and "all creatures get
@@ -211,12 +169,6 @@ func austereCommandResolve(gs *gameengine.GameState, item *gameengine.StackItem)
 // dies/LTB triggers). Returns the count destroyed.
 func destroyAllCreatures(gs *gameengine.GameState) int {
 	return destroyCreatureGroup(gs, true)
-}
-
-// destroyAllCreaturesNoRegen is the "can't be regenerated" variant used by
-// Wrath of God and Damnation.
-func destroyAllCreaturesNoRegen(gs *gameengine.GameState) int {
-	return destroyCreatureGroup(gs, false)
 }
 
 func destroyCreatureGroup(gs *gameengine.GameState, allowRegen bool) int {

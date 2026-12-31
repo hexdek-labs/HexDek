@@ -9,8 +9,8 @@ import (
 // #1937 — every "whenever this or another creature you control dies"
 // watcher sees each creature that dies in the same event as itself, wherever
 // it sits on the battlefield (CR 603.10a). Production path: the registered
-// per-card handlers and Wrath of God's handler (destroy all creatures in one
-// instruction), four seats. Zulaport Cutthroat is the mas-benchmark board
+// per-card handlers and Wrath of God's own text (destroy all creatures in
+// one instruction), four seats. Zulaport Cutthroat is the mas-benchmark board
 // `all-die-together`; Cruel Celebrant is the sibling with the same trigger.
 func TestSimultaneousDeathWatchers_PerCard(t *testing.T) {
 	for _, watcher := range []string{"Zulaport Cutthroat", "Cruel Celebrant"} {
@@ -31,7 +31,7 @@ func TestSimultaneousDeathWatchers_PerCard(t *testing.T) {
 				opp := addPerm(gs, 1, "Opposing Bear", "creature")
 				opp.Card.BasePower, opp.Card.BaseToughness = 2, 2
 
-				wrathOfGodResolve(gs, &gameengine.StackItem{Controller: 1})
+				resolveBoardWipe(t, gs, "Wrath of God", 1)
 				gameengine.StateBasedActions(gs)
 				gameengine.DrainStack(gs)
 

@@ -107,9 +107,7 @@ func TestWrathOfGod_DestroysAllCreatures(t *testing.T) {
 	addPerm(gs, 1, "Tarmogoyf", "creature")
 	addPerm(gs, 1, "Sword of Fire and Ice", "artifact", "equipment") // should survive
 
-	card := addCard(gs, 0, "Wrath of God", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
+	resolveBoardWipe(t, gs, "Wrath of God", 0)
 
 	// All creatures gone, artifacts remain.
 	for _, s := range gs.Seats {
@@ -138,9 +136,7 @@ func TestDamnation_DestroysAllCreatures(t *testing.T) {
 	addPerm(gs, 0, "Grizzly Bears", "creature")
 	addPerm(gs, 1, "Llanowar Elves", "creature")
 
-	card := addCard(gs, 0, "Damnation", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
+	resolveBoardWipe(t, gs, "Damnation", 0)
 
 	for _, s := range gs.Seats {
 		for _, p := range s.Battlefield {
@@ -157,9 +153,7 @@ func TestWrathOfGod_IndestructibleSurvives(t *testing.T) {
 	god.Flags["indestructible"] = 1
 	addPerm(gs, 1, "Llanowar Elves", "creature")
 
-	card := addCard(gs, 0, "Wrath of God", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
+	resolveBoardWipe(t, gs, "Wrath of God", 0)
 
 	// Indestructible creature should survive.
 	found := false
@@ -595,13 +589,18 @@ func TestBatch8_AllCardsRegistered(t *testing.T) {
 	}
 
 	boardWipes := []string{
-		"Wrath of God", "Damnation",
 		"Vanquish the Horde", "Farewell",
 		"Austere Command",
 	}
 	for _, name := range boardWipes {
 		if !HasResolve(name) {
 			t.Errorf("expected Resolve handler for %s", name)
+		}
+	}
+	// Their own text resolves them (board_wipe_rows_test.go).
+	for _, name := range []string{"Wrath of God", "Damnation"} {
+		if HasResolve(name) {
+			t.Errorf("%s has a Resolve handler again; its destroy + no-regen text resolves it", name)
 		}
 	}
 
