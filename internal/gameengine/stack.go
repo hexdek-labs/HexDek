@@ -1449,6 +1449,9 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	}
 	queueAnnouncedCrime(gs, item)
 	fireTargetedBySpell(gs, seatIdx, card, item.Targets)
+	// "Spells your opponents cast that target this creature cost an
+	// additional 3 life to cast" (Terror of the Peaks; targeting_life_tax.go).
+	payTargetingLifeTax(gs, seatIdx, item)
 
 	// Ride-along legality validator: the announcement is complete — the
 	// spell is on the stack with its targets and CostMeta stamped, and
