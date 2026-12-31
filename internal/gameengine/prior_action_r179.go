@@ -171,7 +171,9 @@ func priorActionReportingKind(item gameast.Effect) bool {
 			// "<trigger remnant>, you may pay <cost>" (untyped_optional_cost.go).
 			return true
 		}
-		return e.ModKind == "exile_effect" || e.ModKind == "return_effect"
+		// Clash reports whether you won ("If you win, ...":
+		// clash_if_you_win.go).
+		return e.ModKind == "exile_effect" || e.ModKind == "return_effect" || e.ModKind == "clash"
 	}
 	return false
 }

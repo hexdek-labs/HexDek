@@ -113,6 +113,9 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 	if eff := itsControllerLifeEffect(st); eff != nil {
 		return eff // "Its controller gains 4 life" (its_controller_life.go)
 	}
+	if eff := clashWinTailEffect(st); eff != nil {
+		return eff // "Clash with an opponent. If you win, ..." (clash_if_you_win.go)
+	}
 	if eff := pronounQuotedGrantEffect(st); eff != nil {
 		return eff // "It has 'Sacrifice this token: Add {C}.'" (pronoun_quoted_grant.go)
 	}

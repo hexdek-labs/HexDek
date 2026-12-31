@@ -239,7 +239,7 @@ func Analyze(in Input) *Report {
 			case *gameast.Triggered, *gameast.Activated:
 				inRun = true
 			case *gameast.Static:
-				if a.Modification != nil && a.Modification.ModKind == "typed_spell_effect" {
+				if a.Modification != nil && (a.Modification.ModKind == "typed_spell_effect" || isClashWinTail(a)) {
 					continuation = inRun
 				} else {
 					inRun = false
@@ -718,4 +718,19 @@ func Family(ab gameast.Ability) string {
 		return "static"
 	}
 	return "other"
+}
+
+// isClashWinTail: "If you win, <effect>" after a clash (gameengine
+// clash_if_you_win.go reads it as a later sentence of the ability).
+func isClashWinTail(st *gameast.Static) bool {
+	if st == nil || st.Condition != nil || st.Modification == nil || st.Modification.ModKind != "if_intervening_tail" ||
+		len(st.Modification.Args) < 2 {
+		return false
+	}
+	cond, ok := st.Modification.Args[0].(*gameast.Modification)
+	if !ok || cond == nil || cond.ModKind != "state_flag_check" || len(cond.Args) == 0 {
+		return false
+	}
+	flag, _ := cond.Args[0].(string)
+	return flag == "you_win"
 }
