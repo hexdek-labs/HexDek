@@ -114,6 +114,7 @@ ABILITY_WORDS: tuple[str, ...] = (
     # (converge, valiant, kinship and the others) are not added.
     "celebration",
     "enrage",
+    "flurry",
     "opus",
     "paradox",
     "rally",
