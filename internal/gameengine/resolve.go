@@ -4862,6 +4862,10 @@ func resolveCopyPermanent(gs *GameState, src *Permanent, e *gameast.CopyPermanen
 		if !hasToken {
 			card.Types = append([]string{"token"}, card.Types...)
 		}
+		// "..., except the token isn't legendary" (Helm of the Host,
+		// Miirym; copy_except.go).
+		except, _ := ParseCopyExcept(abilityRawForEffect(src.Card, e))
+		except.StripLegendary(card)
 		p := &Permanent{
 			Card:          card,
 			Owner:         card.Owner,

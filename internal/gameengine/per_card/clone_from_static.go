@@ -18,9 +18,9 @@ import (
 // 0/0 or blank selves. When a card has no named ETB handler, fireETB now
 // runs the shared clone replacement (cloneVariantETB) with the scope
 // parsed into a copy-source predicate ("enter tapped as a copy", Vesuva,
-// also taps it). A sentence with an "except" rider
-// (Spark Double, Glasspool Mimic) or a scope outside the table below is
-// left alone rather than copied without its rider.
+// also taps it). An "except" rider the shared reader knows (Spark Double)
+// is applied; one it doesn't, or a scope outside the table below, leaves
+// the card alone rather than copied without its rider.
 
 type cloneScope struct {
 	types []string // any one of these card types
@@ -55,7 +55,12 @@ func cloneFromStatic(gs *gameengine.GameState, perm *gameengine.Permanent) (clon
 			continue
 		}
 		lraw := strings.ToLower(st.Raw)
-		if strings.Contains(lraw, "except") {
+		// An "except" rider is applied when every clause of it is one the
+		// shared reader knows (Spark Double: the extra counter and "isn't
+		// legendary"; gameengine/copy_except.go); otherwise the card is
+		// left alone rather than copied without its rider.
+		except, known := gameengine.ParseCopyExcept(st.Raw)
+		if !known {
 			return nil, nil
 		}
 		raw, _ := st.Modification.Args[0].(string)
@@ -63,9 +68,17 @@ func cloneFromStatic(gs *gameengine.GameState, perm *gameengine.Permanent) (clon
 		if !ok {
 			return nil, nil
 		}
+		tapped := strings.Contains(lraw, "enter tapped as a copy")
 		var rider cloneRider
-		if strings.Contains(lraw, "enter tapped as a copy") {
-			rider = func(p *gameengine.Permanent) { p.Tapped = true }
+		if tapped || !except.IsZero() {
+			rider = func(p *gameengine.Permanent) {
+				if tapped {
+					p.Tapped = true
+				}
+				if p.OriginalCard != nil {
+					except.Apply(gs, p) // only when it did become a copy
+				}
+			}
 		}
 		controller := perm.Controller
 		return func(p *gameengine.Permanent) bool {
