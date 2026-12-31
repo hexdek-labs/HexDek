@@ -1292,43 +1292,10 @@ func CopyPermanentLayeredWithTypes(gs *GameState, target, source *Permanent, dur
 //	§613.1f layer 6  — ability-removing effects
 //	§613.4b layer 7b — set P/T to a specific value
 func RegisterHumility(gs *GameState, p *Permanent) {
-	if p == nil {
+	if gs == nil || p == nil {
 		return
 	}
-	ts := gs.NextTimestamp()
-	stripAbilities := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types, "creature") {
-			return
-		}
-		chars.Abilities = nil
-		chars.Keywords = nil
-		chars.LostAllAbilities = true
-	}
-	setBase11 := func(_ *GameState, _ *Permanent, chars *Characteristics) {
-		if !charsHaveType(chars.Types, "creature") {
-			return
-		}
-		chars.Power = 1
-		chars.Toughness = 1
-		chars.BasePower = 1
-		chars.BaseToughness = 1
-	}
-	gs.RegisterContinuousEffect(&ContinuousEffect{
-		Layer: LayerAbility, Timestamp: ts,
-		SourcePerm: p, SourceCardName: "Humility",
-		ControllerSeat: p.Controller,
-		HandlerID:      layerHandlerKey("humility_strip", p),
-		Predicate:      func(*GameState, *Permanent) bool { return true },
-		ApplyFn:        stripAbilities,
-	})
-	gs.RegisterContinuousEffect(&ContinuousEffect{
-		Layer: LayerPT, Sublayer: "b", Timestamp: ts,
-		SourcePerm: p, SourceCardName: "Humility",
-		ControllerSeat: p.Controller,
-		HandlerID:      layerHandlerKey("humility_pt", p),
-		Predicate:      func(*GameState, *Permanent) bool { return true },
-		ApplyFn:        setBase11,
-	})
+	registerLoseAllAbilities(gs, p, "Humility", false, "", 1, 1)
 }
 
 // RegisterSetPT (R54) registers a Layer 7b continuous effect that sets
@@ -3124,7 +3091,7 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	}
 	// Named handlers for complex layer interactions (paradoxes, dependencies).
 	switch p.Card.DisplayName() {
-	case "Humility":
+	case "Humility": // AST-less fixtures; same handler keys as the text path
 		RegisterHumility(gs, p)
 	case "Opalescence":
 		RegisterOpalescence(gs, p)
@@ -3168,6 +3135,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	registerGrantedLandTypes(gs, p)
 	// Generic AST-driven registration for anthems and keyword grants.
 	registerASTStaticEffects(gs, p)
+	// "[All|Other] creatures lose all abilities [and have base power and
+	// toughness N/N]" — Humility, Dress Down (group_lose_all_abilities.go).
+	registerGroupLoseAllAbilities(gs, p)
 	// #1292: "enchanted/equipped creature can't be blocked [and has shroud]".
 	registerAttachmentRestrictionGrants(gs, p)
 	// "You control enchanted creature" (aura_control_swap.go).

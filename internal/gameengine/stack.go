@@ -3860,58 +3860,13 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 		opened := BeginTriggerBatch(gs)
 		defer EndTriggerBatch(gs, opened)
 
-		// Fire ETB triggered abilities (§603.6).
-		if card.AST != nil {
-			for _, ab := range card.AST.Abilities {
-				trig, ok := ab.(*gameast.Triggered)
-				if !ok || trig.Effect == nil {
-					continue
-				}
-				// Observer wordings ("another creature you control enters",
-				// "whenever an artifact enters", ...) alias to "etb" but only
-				// fire here when the entering permanent itself satisfies
-				// them; same gate as the non-cast path (etb_dispatch.go).
-				// Without it a cast Temur Ascendancy saw its own entry and
-				// drew a card (tape g58 #503-#508).
-				if !selfETBTriggerFires(perm, trig) {
-					continue
-				}
-				// "As this enters, choose a creature type / card name" is a
-				// replacement made as the permanent entered, not a trigger;
-				// same gate as the non-cast path (tape r11: Cover of
-				// Darkness, Urza's Incubator, Roaming Throne pushed an empty
-				// ability when cast).
-				if isAsEntersChoiceMadeOnEntry(trig) {
-					continue
-				}
-				// Judge r63 double-fire gate (cast path): per_card owns this
-				// card's self-ETB (an OnETB handler, or an OnTrigger on the
-				// etb-family events) — skip the generic AST push or the printed
-				// ability resolves TWICE (the per_card hook below + this push).
-				// The non-cast path (etb_dispatch.go::FirePermanentETBTriggers)
-				// already had this gate; the cast path — the common case for a
-				// normally-cast permanent — was missing it, so e.g. Ezrim,
-				// Agency Chief investigated twice from BOTH paths → 4 Clues
-				// instead of 2 (live grinder OUTCOME over-count). Same class as
-				// the 22 cards listed in the etb_dispatch.go gate.
-				if name := card.DisplayName(); (HasETBHook != nil && HasETBHook(name)) ||
-					PerCardOwnsTrigger(name, "permanent_etb", "etb", "nonland_permanent_etb", "creature_etb") {
-					continue
-				}
-				// CR §614 — consult would_fire_etb_trigger so Panharmonicon
-				// and friends can add additional firings. See parallel fix
-				// in etb_dispatch.go::FirePermanentETBTriggers.
-				n, cancelled := FireETBTriggerEventFor(gs, perm, perm)
-				if cancelled {
-					continue
-				}
-				for i := 0; i < n; i++ {
-					withoutSourceTriggerDoubling(gs, func() { PushTriggeredAbilityNode(gs, perm, trig) })
-					if gs.CheckEnd() {
-						return
-					}
-				}
-			}
+		// Fire ETB triggered abilities (§603.6) — the same push the non-cast
+		// path uses (etb_dispatch.go): self-ETB scope, as-enters choices,
+		// the per_card double-fire gate, the ETB-doubler chain, ability-word
+		// enters triggers (Imprint, Raid, ...) and no triggers from a
+		// permanent that has lost all abilities.
+		if !pushSelfETBTriggers(gs, perm) {
+			return
 		}
 
 		// Per-card ETB snowflake dispatch. Fires AFTER stock AST ETB triggers
