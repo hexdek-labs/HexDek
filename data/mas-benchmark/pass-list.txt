@@ -14,6 +14,7 @@ blink
 blink-token
 block-and-sacrifice
 blood-moon-urborg
+bloom
 bog
 bog-basics
 both-modes
