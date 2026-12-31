@@ -103,6 +103,7 @@ late-double-strike
 leyline-token
 light-out
 living-death
+magecraft-copies
 mana-creature
 mana-vault
 manifest-turns-up
