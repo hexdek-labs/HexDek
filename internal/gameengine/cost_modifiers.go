@@ -231,7 +231,7 @@ func applyCostModifiersFloored(baseCost int, mods []CostModifier, floor int) int
 	// count (CR §601.2f-h: generic reductions can't touch colored/colorless
 	// pips).
 	for _, m := range mods {
-		if m.Kind == CostModReduction && !m.ColorCapable {
+		if m.Kind == CostModReduction && !m.ColorCapable && !isPaymentMethodMod(m) {
 			cost -= m.Amount
 			if cost < floor {
 				cost = floor
@@ -239,10 +239,10 @@ func applyCostModifiersFloored(baseCost int, mods []CostModifier, floor int) int
 		}
 	}
 
-	// Step 2b: Apply color-capable reductions (Convoke), which CAN pay colored
-	// pips and so floor at 0.
+	// Step 2b: Apply color-capable reductions, which CAN pay colored pips
+	// and so floor at 0.
 	for _, m := range mods {
-		if m.Kind == CostModReduction && m.ColorCapable {
+		if m.Kind == CostModReduction && m.ColorCapable && !isPaymentMethodMod(m) {
 			cost -= m.Amount
 			if cost < 0 {
 				cost = 0
@@ -250,7 +250,8 @@ func applyCostModifiersFloored(baseCost int, mods []CostModifier, floor int) int
 		}
 	}
 
-	// Step 3: Apply minimums (Trinisphere).
+	// Step 3: Apply minimums (Trinisphere). They are part of the total
+	// cost (CR 601.2f).
 	for _, m := range mods {
 		if m.Kind == CostModMinimum {
 			if cost < m.Amount {
@@ -259,7 +260,38 @@ func applyCostModifiersFloored(baseCost int, mods []CostModifier, floor int) int
 		}
 	}
 
+	// Step 4: Delve, improvise and convoke are ways to PAY the locked-in
+	// total cost (CR 702.66a, 702.126a, 702.51a; 601.2g-h), so they come
+	// after the minimum: under Trinisphere a Treasure Cruise still costs
+	// eight, and seven exiled cards pay seven of it.
+	for _, m := range mods {
+		if m.Kind == CostModReduction && !m.ColorCapable && isPaymentMethodMod(m) {
+			cost -= m.Amount
+			if cost < floor {
+				cost = floor
+			}
+		}
+	}
+	for _, m := range mods {
+		if m.Kind == CostModReduction && m.ColorCapable && isPaymentMethodMod(m) {
+			cost -= m.Amount
+			if cost < 0 {
+				cost = 0
+			}
+		}
+	}
+
 	return cost
+}
+
+// isPaymentMethodMod reports a modifier that models a way of paying the
+// cost (delve, improvise, convoke) rather than a change to it.
+func isPaymentMethodMod(m CostModifier) bool {
+	switch m.Source {
+	case "delve", "improvise", "convoke":
+		return true
+	}
+	return false
 }
 
 // ScanCostModifiers walks every permanent on every battlefield and

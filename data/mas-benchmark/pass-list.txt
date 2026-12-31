@@ -63,6 +63,7 @@ deathtouch-trample
 defense-grid-own-turn
 delirium
 delve
+delve-trinisphere
 discount-floor
 double-loyalty
 double-strike
