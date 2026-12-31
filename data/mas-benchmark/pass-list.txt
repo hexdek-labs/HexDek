@@ -53,6 +53,7 @@ counters-cancel
 crop-rotation
 culling-ritual
 curse
+cycling
 deadly-dispute
 deathtouch-trample
 defense-grid-own-turn
