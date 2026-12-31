@@ -196,6 +196,7 @@ split-attack
 split-second
 steal-from-graveyard
 stolen-comes-back
+stolen-then-gone
 storm-count
 sun-titan
 surveil-land

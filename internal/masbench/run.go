@@ -402,19 +402,36 @@ func (r *runner) runMoves(step string) {
 		}
 		m.done = true
 		r.execMove(m.move)
-		gameengine.StateBasedActions(r.gs)
-		gameengine.DrainStack(r.gs)
-		gameengine.StateBasedActions(r.gs)
+		r.settle()
 		if r.gs.CheckEnd() {
 			return
 		}
 	}
 }
 
+// settle runs state-based actions, the stack, and state-based actions
+// again. A player who lost leaves the game in CheckEnd (CR 800.4a); the
+// engine's next priority check runs state-based actions on the board
+// without them (an Aura on their stolen creature goes to the graveyard),
+// so the runner does the same before anything reads the board.
 func (r *runner) settle() {
 	gameengine.StateBasedActions(r.gs)
 	gameengine.DrainStack(r.gs)
 	gameengine.StateBasedActions(r.gs)
+	if r.seatLeftUnsettled() && !r.gs.CheckEnd() {
+		gameengine.StateBasedActions(r.gs)
+		gameengine.DrainStack(r.gs)
+	}
+}
+
+// seatLeftUnsettled reports a seat that has lost but not yet left.
+func (r *runner) seatLeftUnsettled() bool {
+	for _, s := range r.gs.Seats {
+		if s != nil && s.Lost && !s.LeftGame {
+			return true
+		}
+	}
+	return false
 }
 
 // beginTurn advances into the next turn and runs untap, upkeep and draw.
