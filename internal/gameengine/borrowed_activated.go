@@ -45,6 +45,9 @@ type borrowPart struct {
 	// the group of permanents that do ("creatures you control with +1/+1
 	// counters on them have ...": Agatha's Soul Cauldron).
 	recipients *gameast.Filter
+	// granted holds the abilities a group grant gives (zone "granted",
+	// granted_group_activated.go).
+	granted []gameast.Ability
 }
 
 // groupSource is a permanent on the battlefield whose borrow part grants
@@ -68,6 +71,10 @@ func borrowParts(ast *gameast.CardAST) []borrowPart {
 	var parts []borrowPart
 	for _, ab := range ast.Abilities {
 		st, ok := ab.(*gameast.Static)
+		if part, isGrant := groupGrantPart(st); isGrant {
+			parts = append(parts, part)
+			continue
+		}
 		if !ok || st.Modification == nil || st.Modification.ModKind != borrowActivatedKind || len(st.Modification.Args) < 2 {
 			continue
 		}
@@ -230,6 +237,8 @@ func sameAbilities(a, b []gameast.Ability) bool {
 func appendBorrowedFrom(gs *GameState, p *Permanent, part borrowPart, out []gameast.Ability) []gameast.Ability {
 	f := part.filter
 	switch part.zone {
+	case grantedAbilitiesZone:
+		out = append(out, part.granted...)
 	case "graveyard":
 		for i, s := range gs.Seats {
 			if s == nil || (f.YouControl && i != p.Controller) {
@@ -401,6 +410,12 @@ func borrowedCopy(donor *gameast.CardAST, idx int, a *gameast.Activated) *gameas
 // controls, optionally with a counter on it.
 func borrowRecipientMatches(gs *GameState, src, p *Permanent, f gameast.Filter) bool {
 	if f.YouControl && p.Controller != src.Controller {
+		return false
+	}
+	if p == src && filterHasExtra(f, "another") {
+		return false
+	}
+	if filterHasExtra(f, "token") && !p.IsToken() {
 		return false
 	}
 	if f.Base != "" && f.Base != "permanent" && !gs.HasTypeOf(p, f.Base) {
