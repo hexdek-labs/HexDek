@@ -42,6 +42,14 @@ func registerConditionalStaticSelfBuffs(gs *GameState, p *Permanent) {
 	}
 	for i, ab := range p.Card.AST.Abilities {
 		st, ok := ab.(*gameast.Static)
+		if ok && st.Modification != nil && st.Modification.ModKind == "parsed_tail" && st.Condition == nil {
+			// "This creature has deathtouch as long as you control a green
+			// permanent" (self_keyword_as_long_as below).
+			if kws, r, ok := selfKeywordAsLongAs(gs, p, st.Raw); ok && !hasConditionalKeywordTail(st.Raw) {
+				registerConditionalStaticSelfBuff(gs, p, i, 0, 0, kws, r)
+			}
+			continue
+		}
 		if !ok || st.Modification == nil || st.Modification.ModKind != "conditional_static" {
 			continue
 		}
@@ -90,4 +98,51 @@ func registerConditionalStaticSelfBuff(gs *GameState, p *Permanent, idx, pow, to
 	for _, kw := range kws {
 		registerKeywordGrant(gs, p, kw, disc+"-"+kw, pred)
 	}
+}
+
+// "This creature has <keywords> as long as <condition>." (Toxic Iguanar,
+// Bloodghast, Lightwalker, Paradise Druid, Markov Crusader, Aeronaut
+// Tinkerer, Pterodon Knight, Embraal Bruiser + ~40). The exporter leaves
+// the sentence as a parsed_tail static nothing read: the keyword never
+// came, whatever the board. The keywords are layer 6 grants on the source
+// under the condition, read through the same "as long as" grammar as the
+// P/T form above; a keyword list or condition it can't read leaves the
+// static inert.
+var reSelfHasAsLongAs = regexp.MustCompile(`^(?:this creature|~|this permanent|this artifact|this vehicle|this enchantment) has ([a-z0-9 ,]+?) as long as (.+?)\.?$`)
+
+func selfKeywordAsLongAs(gs *GameState, p *Permanent, raw string) ([]string, ptRider, bool) {
+	m := reSelfHasAsLongAs.FindStringSubmatch(strings.ToLower(strings.TrimSpace(raw)))
+	if m == nil {
+		return nil, ptRider{}, false
+	}
+	kws := parseAttachmentKeywords(m[1])
+	parts := 0
+	for _, part := range strings.Split(strings.ReplaceAll(m[1], " and ", ","), ",") {
+		if strings.TrimSpace(part) != "" {
+			parts++
+		}
+	}
+	if len(kws) == 0 || len(kws) != parts {
+		return nil, ptRider{}, false
+	}
+	for _, kw := range kws {
+		// Flash works from the hand, where a battlefield grant never
+		// reaches (Colossal Rattlewurm, Take for a Ride).
+		if kw == "flash" {
+			return nil, ptRider{}, false
+		}
+	}
+	r, ok := parsePTRider(gs, p, "as long as "+m[2])
+	if !ok || r.mult != nil {
+		return nil, ptRider{}, false
+	}
+	return kws, r, true
+}
+
+// hasConditionalKeywordTail: the "as long as you control a/an/another
+// <X>" and "unless it's attacking" forms registerConditionalKeywordTails
+// already registers (mod_tail_conditional_keyword.go).
+func hasConditionalKeywordTail(raw string) bool {
+	r := stripAbilityWordPrefix(strings.ToLower(strings.TrimSpace(raw)))
+	return reTailCondKw.MatchString(r) || reTailKwUnlessCombat.MatchString(r)
 }
