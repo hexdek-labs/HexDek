@@ -2300,7 +2300,7 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 		if !alive(gs, atk) {
 			continue
 		}
-		if !dealsInStep(gs, atk, isFirstStrike) {
+		if !dealsInStep(gs, atk, isFirstStrike) || assignsNoCombatDamage(atk) {
 			continue
 		}
 		dmg := gs.PowerOf(atk)
@@ -2458,7 +2458,7 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 			if !alive(gs, b) || !alive(gs, atk) {
 				continue
 			}
-			if !dealsInStep(gs, b, isFirstStrike) {
+			if !dealsInStep(gs, b, isFirstStrike) || assignsNoCombatDamage(b) {
 				continue
 			}
 			dmg := gs.PowerOf(b)
