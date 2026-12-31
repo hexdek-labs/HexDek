@@ -1828,6 +1828,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// Self-animating artifacts with a printed N/M (keyrunes, totems,
 		// monuments, Firdoch Core, Guardian Idol). Copy / targeted /
 		// choose-a-type variants are not handled and keep the gap.
+		// "This artifact becomes a copy of target ..." (becomes_copy.go).
+		if resolveSelfBecomesCopy(gs, src, e) {
+			break
+		}
 		if !resolveBecomesCreatureSubject(gs, src, e) {
 			resolveModificationGap(gs, src, e)
 		}
@@ -2405,6 +2409,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// -----------------------------------------------------------------
 	case "parsed_effect_residual":
 		raw := modArgString(e.Args, 0)
+		// "This land becomes a copy of target land ..." (becomes_copy.go).
+		if resolveSelfBecomesCopy(gs, src, e) {
+			break
+		}
 		if !resolveResidualByText(gs, src, raw) {
 			gs.LogEvent(Event{
 				Kind:   "parsed_effect_residual",

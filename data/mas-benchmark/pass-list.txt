@@ -146,6 +146,7 @@ mana-creature
 mana-vault
 manifest-turns-up
 marauder
+marit
 maze
 mdfc-land
 mdfc-spell

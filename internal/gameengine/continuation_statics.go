@@ -211,7 +211,18 @@ func resolveContinuations(gs *GameState, src *Permanent, idx int) {
 	if gs == nil || src == nil || src.Card == nil {
 		return
 	}
-	conts := continuationEffects(src.Card.AST, idx)
+	resolveContinuationsFrom(gs, src, src.Card.AST, idx)
+}
+
+// resolveContinuationsFrom resolves the continuation sentences of the
+// ability at idx in ast: the AST the ability was printed in, which an
+// ability that turns its own permanent into a copy of something else
+// (becomes_copy.go) has replaced by the time its later sentences run.
+func resolveContinuationsFrom(gs *GameState, src *Permanent, ast *gameast.CardAST, idx int) {
+	if gs == nil || src == nil || src.Card == nil {
+		return
+	}
+	conts := continuationEffects(ast, idx)
 	if len(conts) == 0 {
 		return
 	}
@@ -224,7 +235,7 @@ func resolveContinuations(gs *GameState, src *Permanent, idx int) {
 	}
 	savedPrior := gs.Flags[flagPriorActionOutcome]
 	defer func() { gs.Flags[flagPriorActionOutcome] = savedPrior }()
-	prev := abilityEffectAt(src.Card.AST, idx)
+	prev := abilityEffectAt(ast, idx)
 	for _, eff := range conts {
 		if gs.CheckEnd() {
 			return

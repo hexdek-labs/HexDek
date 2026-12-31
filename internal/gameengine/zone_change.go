@@ -829,6 +829,42 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 		RevertTransformedDFCToFrontFace(gs, perm)
 		revertModalMergedAST(perm.Card) // #1305
 		revertBorrowedActivated(perm)
+		// A copy effect ends as the permanent leaves (CR 707.2, 400.7): the
+		// card that arrives is the real card, not the copy it was showing
+		// (becomes_copy.go, clones).
+		revertCopyCardOnLeave(gs, perm, toZone)
+	}
+}
+
+// revertCopyCardOnLeave puts perm's real card in place of the copy card in
+// the zone it went to.
+func revertCopyCardOnLeave(gs *GameState, perm *Permanent, toZone string) {
+	if gs == nil || perm == nil || perm.OriginalCard == nil || perm.Card == nil || perm.OriginalCard == perm.Card || perm.IsToken() {
+		return
+	}
+	owner := perm.OriginalCard.Owner
+	if owner < 0 || owner >= len(gs.Seats) || gs.Seats[owner] == nil {
+		return
+	}
+	s := gs.Seats[owner]
+	var zone *[]*Card
+	switch toZone {
+	case "graveyard":
+		zone = &s.Graveyard
+	case "exile":
+		zone = &s.Exile
+	case "hand":
+		zone = &s.Hand
+	case "library":
+		zone = &s.Library
+	default:
+		return
+	}
+	for i, c := range *zone {
+		if c == perm.Card {
+			(*zone)[i] = perm.OriginalCard
+			return
+		}
 	}
 }
 
