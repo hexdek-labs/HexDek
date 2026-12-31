@@ -13,32 +13,10 @@ import (
 // UPKEEP ENGINES
 // ===================================================================
 
-// ---------------------------------------------------------------------------
-// Howling Mine — "At the beginning of each player's draw step, that
-// player draws an additional card."
-// ---------------------------------------------------------------------------
-
-func registerHowlingMine(r *Registry) {
-	r.OnTrigger("Howling Mine", "upkeep_controller", howlingMineUpkeep)
-}
-
-func howlingMineUpkeep(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	if gs == nil || perm == nil {
-		return
-	}
-	activeSeat, _ := ctx["active_seat"].(int)
-	seat := gs.Seats[activeSeat]
-	if seat == nil || seat.Lost || len(seat.Library) == 0 {
-		return
-	}
-	card := seat.Library[0]
-	gameengine.MoveCard(gs, card, activeSeat, "library", "hand", "draw")
-	emit(gs, "howling_mine_draw", "Howling Mine", map[string]interface{}{
-		"seat":    activeSeat,
-		"card":    card.DisplayName(),
-		"mine_at": perm.Controller,
-	})
-}
+// Howling Mine has no handler: its own trigger ("at the beginning of each
+// player's draw step, if this artifact is untapped, that player draws an
+// additional card") resolves from the card text (astload
+// trigger_tail_fragment.go + the that-player step resolvers).
 
 // ---------------------------------------------------------------------------
 // Black Market Connections — "At the beginning of your precombat main
@@ -1256,7 +1234,6 @@ func init() {
 
 func registerBatch17Sweep(r *Registry) {
 	// Upkeep engines
-	registerHowlingMine(r)
 	registerBlackMarketConnections(r)
 	registerThassaGodOfTheSea(r)
 	registerChronozoa(r)

@@ -2177,7 +2177,6 @@ func registerDefaults() {
 	registerHermesOverseerOfElpis(Global())
 	registerHexingSquelcher(Global())
 	registerHopeEstheim(Global())
-	registerHowlingMine(Global())
 	registerHyldaOfTheIcyCrown(Global())
 	registerIllunaApexOfWishes(Global())
 	registerImotekh(Global())
