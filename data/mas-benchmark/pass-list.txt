@@ -206,6 +206,7 @@ throne
 tithe-wheel
 top
 tower-identity
+transform
 trigger-doubler
 trigger-stopper
 trinisphere-free
