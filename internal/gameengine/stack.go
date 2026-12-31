@@ -3037,6 +3037,7 @@ func ResolveStackTop(gs *GameState) {
 	// illegal, the spell/ability is countered on resolution ("fizzles").
 	// If SOME targets are illegal but at least one is legal, resolve with
 	// the legal targets only.
+	var droppedTargets []Target
 	if len(item.Targets) > 0 {
 		allIllegal, legalTargets := CheckTargetLegality(gs, item)
 		if allIllegal {
@@ -3059,7 +3060,10 @@ func ResolveStackTop(gs *GameState) {
 			}
 			return
 		}
-		// Update the stack item's targets to only the legal subset.
+		// Update the stack item's targets to only the legal subset, and
+		// remember the ones that became illegal: their part of the effect
+		// does nothing and must not pick a new object (CR 608.2b).
+		droppedTargets = illegalTargetsDropped(item.Targets, legalTargets)
 		item.Targets = legalTargets
 	} else {
 		// Lazy-pick path: targets were not announced onto item.Targets (the
@@ -3120,13 +3124,14 @@ func ResolveStackTop(gs *GameState) {
 	// them — across the boundary. Always assign (nil when empty) so an
 	// item WITHOUT announced targets resolves fully lazily even when an
 	// outer frame had targets.
-	prevAnnounced := gs.announcedTargets
+	prevAnnounced, prevDropped := gs.announcedTargets, gs.droppedTargets
 	if len(item.Targets) > 0 {
 		gs.announcedTargets = item.Targets
 	} else {
 		gs.announcedTargets = nil
 	}
-	defer func() { gs.announcedTargets = prevAnnounced }()
+	gs.droppedTargets = droppedTargets
+	defer func() { gs.announcedTargets, gs.droppedTargets = prevAnnounced, prevDropped }()
 
 	// First-play instrumentation. Record only for true spell stack items
 	// (item.Card set, no Source permanent) — triggered/activated abilities
