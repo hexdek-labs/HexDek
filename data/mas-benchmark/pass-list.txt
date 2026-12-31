@@ -93,6 +93,7 @@ hostage
 howling-mine
 imprisoned
 infect-kills
+landcycling
 lantern
 late-double-strike
 leyline-token
