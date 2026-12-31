@@ -1486,12 +1486,17 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 		// continuations ("+1: tap target permanent. It doesn't untap
 		// ..." -- Tamiyo, the Moon Sage).
 		frame := pushPronounFrame(gs)
-		ResolveEffect(gs, src, item.Effect)
-		// Later sentences of the same ability, split off by the parser
-		// as typed_spell_effect Statics (continuation_statics.go).
-		// (A hand-activated ability — channel — has a synthetic source.)
-		if src != nil {
-			resolveContinuations(gs, src, item.AbilityIdx)
+		// "... at the beginning of the next end step" as a separate marker
+		// right after the ability (deferred_trigger_marker.go).
+		deferred := src != nil && src.Card != nil && deferToDelayedMarker(gs, item, src, src.Card.AST, item.AbilityIdx, item.Effect)
+		if !deferred {
+			ResolveEffect(gs, src, item.Effect)
+			// Later sentences of the same ability, split off by the parser
+			// as typed_spell_effect Statics (continuation_statics.go).
+			// (A hand-activated ability — channel — has a synthetic source.)
+			if src != nil {
+				resolveContinuations(gs, src, item.AbilityIdx)
+			}
 		}
 		popPronounFrame(gs, frame)
 	}
