@@ -258,11 +258,7 @@ func exileLinkedPermanent(gs *gameengine.GameState, source, target *gameengine.P
 	if gs == nil || source == nil || target == nil || target.Card == nil {
 		return
 	}
-	owner := target.Owner
-	tgtCard := target.Card
-	removePermanent(gs, target)
-	gs.UnregisterReplacementsForPermanent(target)
-	gameengine.ExileLinked(gs, source, tgtCard, owner, "battlefield")
+	gameengine.ExileLinkedPermanent(gs, source, target)
 }
 
 // pickOppCreatureTarget — best opp creature (power desc, then CMC desc).

@@ -2799,6 +2799,11 @@ func ExileLinked(gs *GameState, perm *Permanent, card *Card, ownerSeat int, from
 		})
 		return
 	}
+	stampExileLink(gs, perm, card, ownerSeat, fromZone)
+}
+
+// stampExileLink records that card, now in exile, is held by perm.
+func stampExileLink(gs *GameState, perm *Permanent, card *Card, ownerSeat int, fromZone string) {
 	card.ExiledByTimestamp = perm.Timestamp
 	perm.LinkedExile = append(perm.LinkedExile, card)
 	if card.InstanceID != "" {
@@ -2818,6 +2823,38 @@ func ExileLinked(gs *GameState, perm *Permanent, card *Card, ownerSeat int, from
 			"rule":             "406.7",
 		},
 	})
+}
+
+// ExileLinkedPermanent exiles a permanent "until <source> leaves the
+// battlefield" (Banisher Priest, Oblivion Ring, Mardu Siegebreaker,
+// Hostage Taker, champion). The target leaves through the canonical exit
+// (ExilePermanent: replacements, its own leave triggers, its own linked
+// exiles returned, attachments detached), and only a card that actually
+// lands in exile is linked. If the source has already left the
+// battlefield, nothing is exiled (CR 610.3b). Returns whether the target
+// was exiled.
+//
+// The per-card handlers used to take the target off with removePermanent
+// and then move its card: the exiled permanent's own bookkeeping never
+// ran, so an Oblivion Ring exiled this way orphaned the card IT held
+// (ExileLinkageIntegrity, #2028: Lunar Convocation, Ardyn) and Auras
+// stayed attached to the vanished permanent.
+func ExileLinkedPermanent(gs *GameState, source, target *Permanent) bool {
+	if gs == nil || source == nil || source.Card == nil || target == nil || target.Card == nil {
+		return false
+	}
+	if !permanentOnBattlefield(gs, source) || !permanentOnBattlefield(gs, target) {
+		return false
+	}
+	card, owner, token := target.Card, target.Card.Owner, target.IsToken()
+	if !ExilePermanent(gs, target, source) {
+		return false
+	}
+	if token || !cardInExileOf(gs, card) || !permanentOnBattlefield(gs, source) {
+		return true
+	}
+	stampExileLink(gs, source, card, owner, "battlefield")
+	return true
 }
 
 // ReleaseSourceLinkedExiles clears all §406.7 linked-exile bookkeeping
