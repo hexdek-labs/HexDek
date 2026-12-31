@@ -35,6 +35,10 @@ type insteadRider struct {
 	word string
 	main gameast.Effect // the typed spell body it replaces
 	repl gameast.Effect
+	// castMode, when set, is the condition instead of an ability word:
+	// "If this spell was kicked, create five of those tokens instead"
+	// (Rite of Replication; cast_mode_r137.go).
+	castMode string
 }
 
 // spellInsteadRiders lists card's instead riders paired with the body each
@@ -57,6 +61,20 @@ func spellInsteadRiders(card *Card) []insteadRider {
 				if e, ok := m.Args[0].(gameast.Effect); ok {
 					lastBody = e
 				}
+			}
+		case "if_intervening_tail":
+			// "If this spell was kicked / cast from a graveyard, create
+			// <N> of those tokens instead": the token body with count N.
+			if len(m.Args) < 2 || lastBody == nil {
+				continue
+			}
+			mode, ok := castModeConditionArg(m.Args[0])
+			text, _ := m.Args[1].(string)
+			if !ok {
+				continue
+			}
+			if main, repl := insteadTokenCountVariant(lastBody, text); repl != nil {
+				out = append(out, insteadRider{castMode: mode, main: main, repl: repl})
 			}
 		case "ability_word":
 			if len(m.Args) < 3 || lastBody == nil {
@@ -91,12 +109,17 @@ func spellInsteadRiders(card *Card) []insteadRider {
 
 // applyInsteadRiders returns the spell effect to resolve: eff with each
 // rider whose condition holds swapped in for the body it replaces.
-func applyInsteadRiders(gs *GameState, card *Card, seat int, eff gameast.Effect) gameast.Effect {
-	if gs == nil || eff == nil {
+func applyInsteadRiders(gs *GameState, item *StackItem, eff gameast.Effect) gameast.Effect {
+	if gs == nil || eff == nil || item == nil {
 		return eff
 	}
+	card, seat := item.Card, item.Controller
 	for _, r := range spellInsteadRiders(card) {
-		if !abilityWordConditionHolds(gs, seat, r.word) {
+		if r.castMode != "" {
+			if ok, known := castModeSatisfied(item, r.castMode); !ok || !known {
+				continue
+			}
+		} else if !abilityWordConditionHolds(gs, seat, r.word) {
 			continue
 		}
 		repl := bindInsteadTarget(r.main, r.repl)
@@ -110,6 +133,7 @@ func applyInsteadRiders(gs *GameState, card *Card, seat int, eff gameast.Effect)
 				Source: card.DisplayName(),
 				Details: map[string]interface{}{
 					"ability_word": r.word,
+					"cast_mode":    r.castMode,
 					"rule":         "614.1a",
 				},
 			})
@@ -357,4 +381,45 @@ func insteadNumericVariant(body gameast.Effect, text string) (main, repl gameast
 		}
 	}
 	return nil, nil
+}
+
+var reInsteadTokenCount = regexp.MustCompile(`^create ([a-z]+|\d+) of those tokens instead\.?$`)
+
+// insteadTokenCountVariant reads "create <N> of those tokens instead" as
+// the token-making body (the body itself, or its one CreateToken) with
+// count N.
+func insteadTokenCountVariant(body gameast.Effect, text string) (main, repl gameast.Effect) {
+	m := reInsteadTokenCount.FindStringSubmatch(strings.ToLower(strings.TrimSpace(text)))
+	if m == nil || body == nil {
+		return nil, nil
+	}
+	n, ok := wordToInt(m[1])
+	if !ok {
+		if v, err := strconv.Atoi(m[1]); err == nil {
+			n, ok = v, true
+		}
+	}
+	if !ok || n <= 0 {
+		return nil, nil
+	}
+	var ct *gameast.CreateToken
+	switch b := body.(type) {
+	case *gameast.CreateToken:
+		ct = b
+	case *gameast.Sequence:
+		for _, it := range b.Items {
+			if c, isCT := it.(*gameast.CreateToken); isCT {
+				if ct != nil {
+					return nil, nil // ambiguous
+				}
+				ct = c
+			}
+		}
+	}
+	if ct == nil {
+		return nil, nil
+	}
+	cp := *ct
+	cp.Count = gameast.NumberOrRef{IsInt: true, Int: n}
+	return ct, &cp
 }
