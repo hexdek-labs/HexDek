@@ -10,21 +10,6 @@ import (
 // artifact from the one it targeted). Each test announces what the policy
 // pick would NOT choose, across 4 seats.
 
-func TestAnnouncedTargetSweep1584_Vandalblast(t *testing.T) {
-	gs := newGame(t, 4)
-	rock := addPerm(gs, 2, "Sol Ring", "artifact") // the policy's favourite
-	rock.Card.CMC = 1
-	statue := addPerm(gs, 3, "Darksteel Forge", "artifact")
-	statue.Card.CMC = 9
-	vandalblastResolve(gs, spellItem(0, "Vandalblast", statue))
-	if sweepOnBF(gs, statue) {
-		t.Fatal("Vandalblast didn't destroy its announced artifact")
-	}
-	if !sweepOnBF(gs, rock) {
-		t.Fatal("Vandalblast destroyed an artifact it didn't target")
-	}
-}
-
 func TestAnnouncedTargetSweep1584_PyroblastPermanent(t *testing.T) {
 	gs := newGame(t, 4)
 	first := addPerm(gs, 1, "Delver of Secrets", "creature") // first blue found

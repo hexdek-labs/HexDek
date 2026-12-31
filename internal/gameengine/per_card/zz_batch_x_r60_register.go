@@ -27,7 +27,6 @@ func RegisterBatchXR60(r *Registry) {
 	}
 	registerSupremeVerdict(r)
 	registerPerniciousDeed(r)
-	registerVandalblast(r)
 	registerAngerOfTheGods(r)
 	registerMercilessEviction(r)
 }
