@@ -4751,6 +4751,8 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				"won":     won,
 			},
 		})
+		// "If you win, ..." reads this (clash_if_you_win.go).
+		reportEffectOutcome(gs, won)
 
 	case "return_exiled_to_hand":
 		seat := controllerSeat(src)

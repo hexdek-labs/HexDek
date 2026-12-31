@@ -82,6 +82,12 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 			// doesn't, ..." / "If you do, ..." after the ability's action
 			// (prior_action_tail.go): decided by whether that action
 			// happened.
+			// "If you win, ..." after "clash with an opponent"
+			// (clash_if_you_win.go).
+			if eff := clashWinTailEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 			if st.Modification != nil && st.Modification.ModKind == "if_intervening_tail" && st.Condition == nil &&
 				len(st.Modification.Args) >= 2 {
 				if _, affirm, ok := prevActionResponseArg(st.Modification.Args[0]); ok {
