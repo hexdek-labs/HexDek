@@ -214,6 +214,7 @@ saga-moon
 sanctuary
 sanctuary-tapped
 save-the-board
+scepter
 scry-land
 seedborn
 shadow
