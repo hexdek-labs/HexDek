@@ -944,19 +944,18 @@ func applyLayer(gs *GameState, perm *Permanent, chars *Characteristics, layer in
 	if len(candidates) == 0 {
 		return
 	}
-	// CR §613.7 / §101.4 — APNAP tiebreak: within a layer the active
-	// player's effects apply first when timestamps tie. Mirrors the
-	// replacement.go §616.1 sort pattern (active-player wins, then
-	// timestamp asc).
+	// CR §613.7 / §101.4 — timestamp order; the active player's effects
+	// apply first only when timestamps tie. The sort used the controller
+	// as the primary key, so on a player's own turn their older Dryad of
+	// the Ilysian Grove applied after an opponent's newer Blood Moon ...
+	// and the reverse on the opponent's turn.
 	active := gs.Active
 	sort.SliceStable(candidates, func(i, j int) bool {
 		a, b := candidates[i], candidates[j]
-		aActive := a.ControllerSeat == active
-		bActive := b.ControllerSeat == active
-		if aActive != bActive {
-			return aActive
+		if a.Timestamp != b.Timestamp {
+			return a.Timestamp < b.Timestamp
 		}
-		return a.Timestamp < b.Timestamp
+		return a.ControllerSeat == active && b.ControllerSeat != active
 	})
 
 	// CR §613.8 — dependency ordering. After timestamp sort, reorder
