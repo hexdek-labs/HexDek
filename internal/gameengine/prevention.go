@@ -26,6 +26,8 @@ package gameengine
 import (
 	"fmt"
 	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // PreventionShield represents a "prevent the next N damage" effect.
@@ -126,7 +128,7 @@ func PreventDamageToPlayer(gs *GameState, targetSeat int, amount int, src *Perma
 	if seat.Flags["protection_from_everything"] > 0 {
 		addFullPrevention("protection_from_everything", "702.16d")
 	}
-	if seat.Flags["prevent_all_damage"] > 0 {
+	if seat.Flags["prevent_all_damage"] > 0 || controlsPreventAllDamageToYou(gs, targetSeat) {
 		addFullPrevention("prevent_all_damage", "615.1")
 	}
 	for i := range gs.PreventionShields {
@@ -428,4 +430,25 @@ func permanentName(src *Permanent) string {
 		return "<unknown>"
 	}
 	return src.Card.DisplayName()
+}
+
+// controlsPreventAllDamageToYou: seat controls a permanent whose static
+// reads "Prevent all damage that would be dealt to you" (Glacial Chasm,
+// Solitary Confinement). It applies while that permanent is on the
+// battlefield with its abilities, not only after its enter handler ran.
+func controlsPreventAllDamageToYou(gs *GameState, seat int) bool {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return false
+	}
+	for _, p := range gs.Seats[seat].Battlefield {
+		if p == nil || p.Card == nil || p.Card.AST == nil || p.PhasedOut || gs.HasLostAllAbilities(p) {
+			continue
+		}
+		for _, ab := range p.Card.AST.Abilities {
+			if st, ok := ab.(*gameast.Static); ok && strings.TrimSuffix(strings.ToLower(strings.TrimSpace(st.Raw)), ".") == "prevent all damage that would be dealt to you" {
+				return true
+			}
+		}
+	}
+	return false
 }
