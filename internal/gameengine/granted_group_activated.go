@@ -1,0 +1,101 @@
+package gameengine
+
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
+// granted_group_activated.go — "All Slivers have '{2}, Sacrifice this
+// permanent: This permanent deals 2 damage to any target.'" (Acidic
+// Sliver), "... '{B}: Regenerate this permanent.'" (Sedge Sliver), Spectral
+// / Armor / Barbed / Telekinetic / Necrotic / Mnemonic / Darkheart Sliver,
+// "Other Humans you control have ..." and the other static grants of a
+// quoted ACTIVATED ability to a group.
+//
+// The exporter compiles the line to a group_quoted_ability_grant static
+// whose args carry the quoted ability parsed like a printed one and the
+// subject filter, and nothing read it (except the mana slice,
+// granted_mana.go): no Sliver ever had the ability. The ability-adding
+// effect applies in layer 6 (CR 613.1f) to every permanent the subject
+// matches, so it is one more group part of the borrowed-abilities AST
+// (borrowed_activated.go): the recipients get the ability after their
+// printed ones, re-read whenever someone is about to activate, with the
+// recipient as its source ("this permanent"). Mana abilities stay with
+// granted_mana.go; a conditional grant ("as long as ...") is left alone.
+
+const grantedAbilitiesZone = "granted"
+
+// groupGrantPart reads a group_quoted_ability_grant static as a part.
+func groupGrantPart(st *gameast.Static) (borrowPart, bool) {
+	if st == nil || st.Condition != nil || st.Modification == nil || st.Modification.ModKind != "group_quoted_ability_grant" {
+		return borrowPart{}, false
+	}
+	var abilities []gameast.Ability
+	var subj *gameast.Filter
+	for _, a := range st.Modification.Args {
+		switch v := a.(type) {
+		case *gameast.Activated:
+			if v != nil && v.Effect != nil && !effectProducesMana(v.Effect) {
+				abilities = append(abilities, v)
+			}
+		case *gameast.Filter:
+			if subj == nil {
+				subj = v
+			}
+		case []interface{}:
+			// a ("tail", text) rider: a condition this part doesn't read.
+			return borrowPart{}, false
+		}
+	}
+	if len(abilities) == 0 || subj == nil {
+		return borrowPart{}, false
+	}
+	recipients, ok := groupGrantRecipients(*subj)
+	if !ok {
+		return borrowPart{}, false
+	}
+	return borrowPart{zone: grantedAbilitiesZone, granted: abilities, recipients: &recipients}, true
+}
+
+// groupGrantRecipients turns the exporter's subject filter ("tribe:sliver",
+// "tribe:other elve", "other", "token_only") into a recipients filter.
+func groupGrantRecipients(f gameast.Filter) (gameast.Filter, bool) {
+	switch f.Base {
+	case "creature", "permanent", "artifact", "land", "enchantment":
+	default:
+		return gameast.Filter{}, false
+	}
+	out := gameast.Filter{Base: f.Base, YouControl: f.YouControl}
+	for _, x := range f.Extra {
+		switch {
+		case x == "other":
+			out.Extra = append(out.Extra, "another")
+		case x == "token_only":
+			out.Extra = append(out.Extra, "token")
+		case strings.HasPrefix(x, "tribe:"):
+			t := strings.TrimPrefix(x, "tribe:")
+			if rest, ok := strings.CutPrefix(t, "other "); ok {
+				out.Extra = append(out.Extra, "another")
+				t = rest
+			}
+			if t == "creature token" {
+				out.Base = "creature"
+				out.Extra = append(out.Extra, "token")
+				continue
+			}
+			if strings.Contains(t, " ") || t == "" {
+				return gameast.Filter{}, false
+			}
+			// The exporter singularized by dropping the plural "s":
+			// "elves" -> "elve", "wolves" -> "wolve".
+			if strings.HasSuffix(t, "ve") {
+				t = strings.TrimSuffix(t, "ve") + "f"
+			}
+			out.CreatureTypes = append(out.CreatureTypes, t)
+		default:
+			return gameast.Filter{}, false
+		}
+	}
+	return out, true
+}
