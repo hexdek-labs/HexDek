@@ -205,10 +205,18 @@ func FireCastTriggerObservers(gs *GameState, cast *Card, controller int, fromCop
 		if perm.Controller == controller && keywordActive(gs, perm, "extort") {
 			// Check if the caster can pay 1 mana for the extort trigger.
 			casterSeat := gs.Seats[controller]
+			// The {W/B} is paid like any cost: from floating mana, or by
+			// tapping a mana source for it (Crypt Ghast's extra {B}).
+			paid := false
 			if casterSeat != nil && casterSeat.ManaPool >= 1 {
 				casterSeat.ManaPool -= 1
 				SyncManaAfterSpend(casterSeat)
 				gs.Legality.NoteManaSpend(controller, 1) // aux payment, not spell cost
+				paid = true
+			} else if casterSeat != nil && FundAndPayGenericCost(gs, casterSeat, 1, "extort", name) {
+				paid = true
+			}
+			if paid {
 				// Each opponent loses 1 life, controller gains that much.
 				opps := gs.Opponents(controller)
 				totalDrained := 0
