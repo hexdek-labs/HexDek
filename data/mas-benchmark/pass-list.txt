@@ -95,6 +95,7 @@ hexproof
 homeward
 hostage
 howling-mine
+hushbringer
 imprisoned
 infect-kills
 landcycling
