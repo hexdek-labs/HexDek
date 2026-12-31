@@ -134,43 +134,6 @@ func TestUpwelling_LTBClearsAllSeatExemption(t *testing.T) {
 // Cabal Coffers — Add {B} per Swamp
 // ---------------------------------------------------------------------
 
-func TestCabalCoffers_AddsBPerSwamp(t *testing.T) {
-	gs := newGame(t, 2)
-	coffers := addPerm(gs, 0, "Cabal Coffers", "land")
-	// Three Swamps.
-	for i := 0; i < 3; i++ {
-		addPerm(gs, 0, "Swamp", "land", "basic", "swamp")
-	}
-	// One mountain (not a Swamp).
-	addPerm(gs, 0, "Mountain", "land", "basic", "mountain")
-	gs.Seats[0].ManaPool = 2
-
-	cabalCoffersActivate(gs, coffers, 0, nil)
-
-	if !coffers.Tapped {
-		t.Error("Cabal Coffers should be tapped after activation")
-	}
-	if gs.Seats[0].Mana.B != 3 {
-		t.Errorf("expected B=3 (one per Swamp); got %d", gs.Seats[0].Mana.B)
-	}
-}
-
-func TestCabalCoffers_FailsWithoutManaCost(t *testing.T) {
-	gs := newGame(t, 2)
-	coffers := addPerm(gs, 0, "Cabal Coffers", "land")
-	addPerm(gs, 0, "Swamp", "land", "swamp")
-	gs.Seats[0].ManaPool = 1 // insufficient
-
-	cabalCoffersActivate(gs, coffers, 0, nil)
-
-	if coffers.Tapped {
-		t.Error("should not have tapped without paying {2}")
-	}
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Error("expected per_card_failed: insufficient_mana")
-	}
-}
-
 // ---------------------------------------------------------------------
 // Sanctum Weaver — Add X mana per enchantment
 // ---------------------------------------------------------------------

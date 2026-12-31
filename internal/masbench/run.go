@@ -48,6 +48,11 @@ type schedMove struct {
 
 // runner plays one board.
 type runner struct {
+	// reservePidx: while funding an activation with {T} in its cost, the
+	// battlefield index of the source on the activating seat; it must not
+	// be tapped for mana to pay its own cost. -1 = none.
+	reservePidx int
+
 	board *Board
 	src   *CardSource
 	gs    *gameengine.GameState
@@ -64,7 +69,7 @@ type runner struct {
 	attack    *Move
 	blocks    []*Move
 
-	moveErrors    []string
+	moveErrors []string
 
 	rel int // turns taken since the board's turn
 
@@ -784,6 +789,22 @@ func cardIs(c *gameengine.Card, name string) bool {
 }
 
 // poolTotal returns the typed pool's colour counts.
+// withReserved runs fund with the activation's source (reservePidx) held
+// tapped so the funder doesn't spend it, then restores it.
+func (r *runner) withReserved(g *gameengine.GameState, seatIdx int, fund func()) {
+	var p *gameengine.Permanent
+	if r.reservePidx >= 0 && seatIdx >= 0 && seatIdx < len(g.Seats) && r.reservePidx < len(g.Seats[seatIdx].Battlefield) {
+		p = g.Seats[seatIdx].Battlefield[r.reservePidx]
+	}
+	if p == nil || p.Tapped {
+		fund()
+		return
+	}
+	p.Tapped = true
+	fund()
+	p.Tapped = false
+}
+
 func poolOf(s *gameengine.Seat) gameengine.ColoredManaPool {
 	p := gameengine.EnsureTypedPool(s)
 	return *p
@@ -821,15 +842,22 @@ func (r *runner) probeAt(idx, seatIdx int, card *gameengine.Card, action func(g 
 	if card != nil {
 		cost = card.ManaCostString
 	}
-	gameengine.FundManaForCost(g, seat, cost, 1<<20, card) // taps everything
+	r.withReserved(g, seatIdx, func() { gameengine.FundManaForCost(g, seat, cost, 1<<20, card) }) // taps everything
 	before := poolOf(seat)
-	last := before
+	// The lowest the pool went before marker fired is what the action
+	// took. A mana ability that costs mana (Cabal Coffers' {2}) refills the
+	// pool before its own event, so the pool at the marker would read a
+	// negative cost.
+	low := before.Total()
 	seen := false
 	g.EventTap = func(_ *gameengine.GameState, ev *gameengine.Event) {
 		if seen {
 			return
 		}
-		last = poolOf(seat)
+		if p := poolOf(seat); p.Total() < low {
+			t := p.Total()
+			low = t
+		}
 		if marker(ev) {
 			seen = true
 		}
@@ -838,9 +866,12 @@ func (r *runner) probeAt(idx, seatIdx int, card *gameengine.Card, action func(g 
 		return 0, false
 	}
 	if !seen {
-		last = poolOf(seat)
+		if p := poolOf(seat); p.Total() < low {
+			t := p.Total()
+			low = t
+		}
 	}
-	return before.Total() - last.Total(), true
+	return before.Total() - low, true
 }
 
 // fundFor funds move r.curIdx: a replay uses what the real run funded; the
@@ -851,7 +882,7 @@ func (r *runner) fundFor(seatIdx int, costStr string, card *gameengine.Card, fal
 		if n, ok := r.funded[r.curIdx]; ok {
 			r.fund(seatIdx, costStr, n, card)
 		} else {
-			gameengine.FundManaForCost(r.gs, r.gs.Seats[seatIdx], costStr, 1<<20, card)
+			r.withReserved(r.gs, seatIdx, func() { gameengine.FundManaForCost(r.gs, r.gs.Seats[seatIdx], costStr, 1<<20, card) })
 		}
 		return
 	}
@@ -870,7 +901,9 @@ func (r *runner) fund(seatIdx int, cost string, total int, card *gameengine.Card
 		return
 	}
 	seat := r.gs.Seats[seatIdx]
-	if !gameengine.FundManaForCost(r.gs, seat, cost, total, card) {
+	ok := false
+	r.withReserved(r.gs, seatIdx, func() { ok = gameengine.FundManaForCost(r.gs, seat, cost, total, card) })
+	if !ok {
 		r.notef("could not fund %d (%s) for %s", total, cost, card.DisplayName())
 	}
 }
@@ -1165,6 +1198,10 @@ func (r *runner) activate(m *Move) error {
 		}
 	}
 	if costStr != "" {
+		if ab.Cost.Tap {
+			r.reservePidx = pidx
+			defer func() { r.reservePidx = -1 }()
+		}
 		r.fundFor(seatIdx, costStr, &gameengine.Card{Name: name, ManaCostString: costStr}, gameengine.ManaCostOf(&gameengine.Card{ManaCostString: costStr}), do, func(ev *gameengine.Event) bool {
 			return (ev.Kind == "activate_ability" || ev.Kind == "activated" || ev.Kind == "activate_mana_ability") &&
 				ev.Seat == seatIdx && strings.EqualFold(ev.Source, name)
@@ -1438,7 +1475,7 @@ func names(cards []*gameengine.Card) []string {
 }
 
 func newRunner(b *Board, src *CardSource) *runner {
-	return &runner{board: b, src: src, ids: map[string]*gameengine.Permanent{},
+	return &runner{reservePidx: -1, board: b, src: src, ids: map[string]*gameengine.Permanent{},
 		tokens: map[int]map[string]int{}, seenTokens: map[*gameengine.Card]bool{},
 		blockMade: map[*Move]bool{}, attackMade: map[*Move]map[string]bool{}, attackChecked: map[*Move]bool{}, stopAt: -1, funded: map[int]int{}}
 }

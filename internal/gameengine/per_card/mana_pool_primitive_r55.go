@@ -116,56 +116,9 @@ func upwellingLTB(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[
 	gameengine.UnregisterManaPoolExemptionForPerm(gs, perm)
 }
 
-// ---------------------------------------------------------------------
-// Cabal Coffers — Legendary Land
-//
-// Oracle (Scryfall, verified):
-//
-//   {2}, {T}: Add {B} for each Swamp you control.
-//
-// AddManaPerCount with a "is Swamp" predicate. Cost gate {2}+{T}
-// enforced defensively in-handler (engine activation dispatcher pays
-// before reaching here; the guard is a fixture-mode safety).
-// ---------------------------------------------------------------------
-
-func registerCabalCoffers(r *Registry) {
-	r.OnActivated("Cabal Coffers", cabalCoffersActivate)
-}
-
-func cabalCoffersActivate(gs *gameengine.GameState, src *gameengine.Permanent, abilityIdx int, ctx map[string]interface{}) {
-	const slug = "cabal_coffers_tap_per_swamp"
-	if gs == nil || src == nil || src.Card == nil {
-		return
-	}
-	if src.Tapped {
-		emitFail(gs, slug, src.Card.DisplayName(), "already_tapped", nil)
-		return
-	}
-	seatIdx := src.Controller
-	seat := gs.Seats[seatIdx]
-	if seat == nil {
-		return
-	}
-	if seat.ManaPool < 2 {
-		emitFail(gs, slug, src.Card.DisplayName(), "insufficient_mana", map[string]interface{}{
-			"required": 2, "available": seat.ManaPool,
-		})
-		return
-	}
-	seat.ManaPool -= 2
-	gameengine.SyncManaAfterSpend(seat)
-	src.Tapped = true
-	n := gameengine.AddManaPerCount(gs, seatIdx, "B", func(p *gameengine.Permanent) bool {
-		return cardHasType(p.Card, "swamp") ||
-			strings.Contains(strings.ToLower(p.Card.TypeLine), "swamp")
-	}, "Cabal Coffers")
-	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-		"seat":      seatIdx,
-		"swamps":    n,
-		"added":     n,
-		"new_pool":  seat.ManaPool,
-	})
-}
+// Cabal Coffers has no handler: "{2}, {T}: Add {B} for each Swamp you
+// control" is its own add_mana_per ability, counted after the layers (an
+// Urborg-made Swamp counts).
 
 // ---------------------------------------------------------------------
 // Sanctum Weaver — {1}{G}, Creature

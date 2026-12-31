@@ -1542,7 +1542,6 @@ func registerDefaults() {
 	// AddManaPerCount / AddRestrictedMana primitives.
 	registerOmnathLocusOfMana(Global())
 	registerUpwelling(Global())
-	registerCabalCoffers(Global())
 	registerSanctumWeaver(Global())
 	registerAncientZiggurat(Global())
 	// R57 — three new mana-primitive ports. (Gaea's Cradle + Serra's
