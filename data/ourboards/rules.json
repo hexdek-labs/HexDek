@@ -7025,5 +7025,203 @@
    "Mind Control"
   ],
   "rulings": []
+ },
+ {
+  "id": "ho-ooze-borrows",
+  "set": "holdout",
+  "kind": "rules",
+  "area": "Changing cards",
+  "about": "Necrotic Ooze uses the activated ability of a creature card in a graveyard.",
+  "why": "The Ooze has Prodigal Sorcerer's ability while the Sorcerer is in a graveyard; the damage comes from the Ooze, which taps.",
+  "turn": 21,
+  "active": 0,
+  "phase": "main1",
+  "players": [
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [
+     "Prodigal Sorcerer"
+    ],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": [
+     {
+      "name": "Necrotic Ooze"
+     }
+    ]
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   },
+   {
+    "life": 40,
+    "hand": [],
+    "library": [
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes",
+     "Wastes"
+    ],
+    "graveyard": [],
+    "exile": [],
+    "command": [
+     "Atogatog"
+    ],
+    "commanders": [
+     "Atogatog"
+    ],
+    "battlefield": []
+   }
+  ],
+  "script": [
+   {
+    "do": "activate",
+    "seat": 0,
+    "card": "Necrotic Ooze",
+    "targets": [
+     "seat:1"
+    ],
+    "ability": "{T}: "
+   }
+  ],
+  "check_at": "after_script",
+  "expect": [
+   {
+    "fact": "life",
+    "seat": 1,
+    "is": 39
+   },
+   {
+    "fact": "tapped_count",
+    "seat": 0,
+    "card": "Necrotic Ooze",
+    "is": 1
+   },
+   {
+    "fact": "graveyard_count",
+    "seat": 0,
+    "card": "Prodigal Sorcerer",
+    "is": 1
+   }
+  ],
+  "rules": [
+   "613.1f",
+   "602.2"
+  ],
+  "tests": [
+   "Necrotic Ooze"
+  ],
+  "rulings": []
  }
 ]
