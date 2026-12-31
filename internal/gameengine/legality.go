@@ -557,6 +557,15 @@ func legalityCardIsInstantSpeed(c *Card) bool {
 			if kw, ok := ab.(*gameast.Keyword); ok && strings.EqualFold(kw.Name, "flash") {
 				return true
 			}
+			// "You may cast this spell as though it had flash." (Necromancy,
+			// Spider Climb), CR 702.8a. The forms with a condition or an
+			// extra cost ("if you pay {2} more", "if you control a Human")
+			// are not read here.
+			if st, ok := ab.(*gameast.Static); ok && st.Modification != nil &&
+				st.Modification.ModKind == "grant_flash_self" &&
+				strings.TrimSuffix(strings.ToLower(strings.TrimSpace(st.Raw)), ".") == "you may cast this spell as though it had flash" {
+				return true
+			}
 		}
 	}
 	return false

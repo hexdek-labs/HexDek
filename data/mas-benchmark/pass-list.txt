@@ -134,6 +134,7 @@ mutation-math
 myriad
 narset-wheel
 necromancy
+necromancy-flash
 necropotence
 night-falls
 no-graveyard-no-death

@@ -653,6 +653,8 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	if SplitSecondActive(gs) {
 		return &CastError{Reason: "split_second"}
 	}
+	// Whether a sorcery could have been cast now (flash_cleanup_sacrifice.go).
+	offSorceryTiming := !sorceryTimingNow(gs, seatIdx)
 
 	// CR §307.1: sorcery-speed timing. Sorcery-type cards can only be cast
 	// during the active player's main phase when the stack is empty.
@@ -1382,6 +1384,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 			item.CostMeta["bought_back"] = true
 			item.CostMeta["buyback_cost"] = buybackCost
 		}
+	}
+	if offSorceryTiming && hasCleanupSacrificeRider(card) {
+		if item.CostMeta == nil {
+			item.CostMeta = map[string]interface{}{}
+		}
+		item.CostMeta[offSorceryTimingKey] = true
 	}
 	if counterTargetsAnnounced {
 		markCreatureCounterTargets(item)
@@ -3356,6 +3364,10 @@ func ResolveStackTop(gs *GameState) {
 					}
 				}
 			}
+
+			// "If you cast it any time a sorcery couldn't have been cast,
+			// ... sacrifices it at the beginning of the next cleanup step."
+			registerCleanupSacrifice(gs, item, etbPerm)
 
 			// Wave 2: evoke — if the spell was cast with evoke, register
 			// a sacrifice trigger on ETB per CR 702.74a.
