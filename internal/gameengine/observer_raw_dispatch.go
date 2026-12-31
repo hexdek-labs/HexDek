@@ -472,6 +472,16 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 	// "your second spell each turn," (Cosmogrand Zenith), "your first
 	// spell during each opponent's turn,": an ordinal over the caster's
 	// spells this turn (tape r9 g801: Zenith never triggered).
+	// "a player / an opponent casts their second spell each turn," (Ledger
+	// Shredder; the Reckless-Spite-style opponent punishers): the same
+	// ordinal over the caster's spells this turn.
+	if who == "any" || who == "opp" {
+		for _, o := range []struct{ word, n string }{{"first", "1"}, {"second", "2"}, {"third", "3"}} {
+			if strings.HasPrefix(rest, "their "+o.word+" spell each turn,") {
+				return castRawSpec{who: who, filter: "ordinal:" + o.n + ":any"}, true
+			}
+		}
+	}
 	if who == "you" {
 		for _, o := range []struct {
 			word string

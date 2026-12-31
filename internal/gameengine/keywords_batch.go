@@ -555,20 +555,34 @@ func Connive(gs *GameState, perm *Permanent, n int) {
 		return
 	}
 	s := gs.Seats[seat]
-	drawn := 0
-	for i := 0; i < n && len(s.Library) > 0; i++ {
-		c := s.Library[0]
-		MoveCard(gs, c, seat, "library", "hand", "connive")
-		drawn++
+	// The draw is a real draw (draw replacements and triggers; DrawN), the
+	// discard is the player's choice (the Hat), and the counters go
+	// through the counter pipeline (doublers, counter_placed).
+	drawn := DrawN(gs, seat, n, perm)
+	k := n
+	if k > len(s.Hand) {
+		k = len(s.Hand)
 	}
-	discarded := 0
-	for i := 0; i < n && len(s.Hand) > 0; i++ {
-		last := s.Hand[len(s.Hand)-1]
-		DiscardCard(gs, last, seat)
-		if last != nil && !cardHasType(last, "land") {
-			perm.AddCounter("+1/+1", 1)
+	var picks []*Card
+	if k > 0 && s.Hat != nil {
+		picks = s.Hat.ChooseDiscard(gs, seat, append([]*Card(nil), s.Hand...), k)
+	}
+	if len(picks) != k {
+		picks = append([]*Card(nil), s.Hand[len(s.Hand)-k:]...)
+	}
+	discarded, nonland := 0, 0
+	for _, c := range picks {
+		if c == nil {
+			continue
 		}
+		DiscardCard(gs, c, seat)
 		discarded++
+		if !cardHasType(c, "land") {
+			nonland++
+		}
+	}
+	if nonland > 0 {
+		PutCountersTriggered(gs, perm, "+1/+1", nonland, perm)
 	}
 	gs.LogEvent(Event{
 		Kind: "connive", Seat: seat,
