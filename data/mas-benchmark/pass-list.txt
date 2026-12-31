@@ -122,6 +122,7 @@ manifest-turns-up
 marauder
 maze
 mdfc-land
+megamorph
 meren
 metalcraft
 metalcraft-off
@@ -130,6 +131,8 @@ mirage-mirror
 mobilize
 monarch-draw
 morbid
+morph
+morph-dies
 mother-of-runes
 multikicker
 mutation-math
