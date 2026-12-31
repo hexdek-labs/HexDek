@@ -3938,6 +3938,14 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// resolver with amount from args.
 	// -----------------------------------------------------------------
 	case "damage_effect":
+		// A sentence the exporter left as text ("it assigns no combat
+		// damage this turn and defending player loses 4 life", "it deals
+		// 5 damage divided as you choose among any number of targets")
+		// resolves through the text matcher when it claims it; before,
+		// every such node dealt 1 damage to a default target.
+		if txt := modArgString(e.Args, 0); txt != "" && resolveResidualByText(gs, src, txt) {
+			break
+		}
 		n := 1
 		if len(e.Args) > 0 {
 			if v, ok := asInt(e.Args[0]); ok && v > 0 {
@@ -4403,15 +4411,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		})
 
 	case "no_combat_damage_this_turn":
-		if gs.Flags == nil {
-			gs.Flags = map[string]int{}
-		}
-		gs.Flags["prevent_all_combat_damage"] = 1
-		gs.LogEvent(Event{
-			Kind:   "no_combat_damage",
-			Seat:   controllerSeat(src),
-			Source: sourceName(src),
-		})
+		// "this creature assigns no combat damage this turn": that
+		// creature only, not a Fog (assigns_no_combat_damage.go).
+		markNoCombatDamage(gs, src, src)
 
 	case "pay_cost_effect", "may_pay_life", "pay_any_amount":
 		seat := controllerSeat(src)
@@ -5553,6 +5555,15 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 	if resolveDrawThenSelfCounter(gs, src, raw) {
+		return true
+	}
+	// "this creature assigns no combat damage this turn"
+	// (assigns_no_combat_damage.go).
+	if resolveAssignsNoCombatDamageText(gs, src, raw) {
+		return true
+	}
+	// "defending player loses 2 life" (residual_player_life.go).
+	if resolvePlayerLifeText(gs, src, raw) {
 		return true
 	}
 	// "draw a card, then you may cast a spell from your hand with mana
