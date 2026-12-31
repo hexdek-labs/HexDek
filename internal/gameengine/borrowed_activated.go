@@ -46,8 +46,10 @@ type borrowPart struct {
 	// counters on them have ...": Agatha's Soul Cauldron).
 	recipients *gameast.Filter
 	// granted holds the abilities a group grant gives (zone "granted",
-	// granted_group_activated.go).
-	granted []gameast.Ability
+	// granted_group_activated.go); hasTriggered when one of them is a
+	// triggered ability.
+	granted      []gameast.Ability
+	hasTriggered bool
 }
 
 // groupSource is a permanent on the battlefield whose borrow part grants
@@ -411,6 +413,10 @@ func borrowedCopy(donor *gameast.CardAST, idx int, a *gameast.Activated) *gameas
 func borrowRecipientMatches(gs *GameState, src, p *Permanent, f gameast.Filter) bool {
 	if filterHasExtra(f, attachedToSourceExtra) {
 		return src.AttachedTo != nil && p == src.AttachedTo
+	}
+	if filterHasExtra(f, commanderOwnedExtra) &&
+		(p.Card == nil || p.Card.Owner != src.Controller || !IsCommanderCard(gs, src.Controller, p.Card)) {
+		return false
 	}
 	if f.YouControl && p.Controller != src.Controller {
 		return false
