@@ -3326,8 +3326,15 @@ func ResolveStackTop(gs *GameState) {
 			// condition holds at resolution.
 			resolveEff = applyInsteadRiders(gs, item, resolveEff)
 		}
-		ResolveEffect(gs, src, resolveEff)
-		if item.Trigger != nil {
+		// "... at the beginning of the next end step" as a separate marker
+		// right after the trigger: the action waits for it
+		// (deferred_trigger_marker.go).
+		deferred := item.Kind == "triggered" && item.Source != nil && item.Source.Card != nil &&
+			deferToDelayedMarker(gs, item, src, item.Source.Card.AST, triggerIndexOf(item), resolveEff)
+		if !deferred {
+			ResolveEffect(gs, src, resolveEff)
+		}
+		if item.Trigger != nil && !deferred {
 			// The reflexive verdict is the FIRST sentence's; read it before
 			// the continuation sentences can overwrite the outcome slot.
 			outcome := PriorActionOutcome(gs.Flags[flagEffectOutcome])
