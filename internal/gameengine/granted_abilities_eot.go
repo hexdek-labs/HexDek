@@ -78,7 +78,7 @@ func resolveGrantAbilities(gs *GameState, src *Permanent, e *gameast.Modificatio
 		return false
 	}
 	seat := controllerSeat(src)
-	for _, t := range PickTarget(gs, src, f) {
+	for _, t := range grantAbilitiesSubjects(gs, src, f) {
 		p := t.Permanent
 		if t.Kind != TargetKindPermanent || p == nil || p.Card == nil || p.PhasedOut || !permanentOnBattlefield(gs, p) {
 			continue
@@ -105,6 +105,27 @@ func resolveGrantAbilities(gs *GameState, src *Permanent, e *gameast.Modificatio
 	}
 	gs.InvalidateCharacteristicsCache()
 	return true
+}
+
+// grantAbilitiesSubjects picks the objects a grant_abilities node names.
+// A spell's "that creature" after "Choose target creature" (Malakir
+// Rebirth) has no earlier sentence that acted on the creature, so the
+// pronoun finds nothing (or the spell itself, which is not on the
+// battlefield); it then means the creature the spell targets.
+func grantAbilitiesSubjects(gs *GameState, src *Permanent, f gameast.Filter) []Target {
+	ts := PickTarget(gs, src, f)
+	if f.Base != "that_creature" && f.Base != "that creature" {
+		return ts
+	}
+	if src != nil && IsEffectivelyOnBattlefield(gs, src) {
+		return ts
+	}
+	for _, t := range ts {
+		if t.Kind == TargetKindPermanent && t.Permanent != nil && t.Permanent != src && permanentOnBattlefield(gs, t.Permanent) {
+			return ts
+		}
+	}
+	return PickTarget(gs, src, gameast.Filter{Base: "creature", Quantifier: "one", Targeted: true})
 }
 
 // GrantTempAbilities gives p the abilities until end of turn.
