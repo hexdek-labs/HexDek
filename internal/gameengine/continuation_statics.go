@@ -59,6 +59,13 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, eff)
 				continue
 			}
+			// "Prevent all combat damage that would be dealt to and dealt
+			// by that creature this turn" (Maze of Ith;
+			// pronoun_combat_prevention.go).
+			if eff := pronounCombatPreventionEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 			// "Its controller gains/loses N life" (its_controller_life.go).
 			if eff := itsControllerLifeEffect(st); eff != nil {
 				out = append(out, eff)

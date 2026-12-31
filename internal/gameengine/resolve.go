@@ -2701,8 +2701,10 @@ func resolveUntap(gs *GameState, src *Permanent, e *gameast.UntapEffect) {
 			// it (opponent_controls). The multi-target pick ranks by raw
 			// power and happily handed out opponent untaps.
 			mandatoryFanOut := e.Target.Quantifier == "each" || e.Target.Quantifier == "all"
+			// A target its controller announced is untapped whoever
+			// controls it: Maze of Ith untaps the opponent's attacker.
 			if t.Permanent.Controller != srcSeat && !e.Target.OpponentControls &&
-				!mandatoryFanOut && srcSeat >= 0 {
+				!mandatoryFanOut && srcSeat >= 0 && !isAnnouncedTarget(gs, t.Permanent) {
 				continue
 			}
 			// Route through canonical UntapPermanent so the §702.124
@@ -5316,6 +5318,19 @@ func sourceForbidsRegeneration(src *Permanent) bool {
 			case "no_regen_tail", "no_regen_tail_it":
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// isAnnouncedTarget: p is one of the resolving item's announced targets.
+func isAnnouncedTarget(gs *GameState, p *Permanent) bool {
+	if gs == nil || p == nil {
+		return false
+	}
+	for _, t := range gs.announcedTargets {
+		if t.Kind == TargetKindPermanent && t.Permanent == p {
+			return true
 		}
 	}
 	return false
