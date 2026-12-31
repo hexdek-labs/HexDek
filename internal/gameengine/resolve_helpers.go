@@ -5557,7 +5557,7 @@ var (
 	reResReturnCreature     = regexp.MustCompile(`(?i)^return (?:a |up to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:target )?)?(?:creatures?|permanents?)(?: (?:cards?|you control))? to (?:its|their) owner'?s? hands?`)
 	reResDrawXLoseX         = regexp.MustCompile(`(?i)^draw (\d+|x),? (?:then )?lose (\d+|x) life`)
 	reManifestCount         = regexp.MustCompile(`top (one|two|three|four|five) cards`)
-	reResReturnBF           = regexp.MustCompile(`(?i)^return (?:that card|it|this creature|that creature) (?:to the battlefield|from your graveyard to the battlefield)( tapped)?(?: under (your|its owner'?s?) control)?(?: with (an?|one|two|three|four|five|six|seven|eight|nine|ten|one fewer) ([a-z]+|\+1/\+1) counters? on it)?\.?$`)
+	reResReturnBF           = regexp.MustCompile(`(?i)^return (?:that card|it|this creature|that creature) (?:to the battlefield|from your graveyard to the battlefield)( tapped)?(?: under (your|its owner'?s?) control)?(?: with (an?|one|two|three|four|five|six|seven|eight|nine|ten|one fewer) ([a-z]+|\+1/\+1) counters? on it)?(?:, then create an? ([a-z]+) role token attached to it)?\.?$`)
 	reResFight              = regexp.MustCompile(`(?i)^target creature you control fights target creature`)
 	reResSkipTurn           = regexp.MustCompile(`(?i)^skip (?:your )?next turn`)
 	reResChangeTgt          = regexp.MustCompile(`(?i)^(?:change target|you may choose new targets?)`)
@@ -6003,7 +6003,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if m := reResReturnBF.FindStringSubmatch(raw); m != nil {
 		// No "under ... control": the ability's controller's (CR 110.2a).
 		owners := strings.HasPrefix(strings.ToLower(m[2]), "its")
-		return resolveReturnItToBattlefieldN(gs, src, m[1] != "", owners, strings.ToLower(m[4]), returnCounterCount(src, strings.ToLower(m[3]), strings.ToLower(m[4])))
+		if m[5] == "" {
+			return resolveReturnItToBattlefieldN(gs, src, m[1] != "", owners, strings.ToLower(m[4]), returnCounterCount(src, strings.ToLower(m[3]), strings.ToLower(m[4])))
+		}
+		// "..., then create a Wicked Role token attached to it" (Not Dead
+		// After All): the Role goes on the permanent that came back.
+		return resolveReturnItWithRole(gs, src, m[1] != "", owners, strings.ToLower(m[5]))
 	}
 
 	if reResFight.MatchString(raw) {
