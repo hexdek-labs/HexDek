@@ -231,6 +231,10 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 		if spellTailEvaluable(m.Args[0]) {
 			return &gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}
 		}
+		// "If you control a Wizard, draw a card" (if_tail_decidable.go).
+		if eff := abilityIfTailEffect(st); eff != nil {
+			return eff
+		}
 	}
 	return nil
 }
