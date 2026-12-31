@@ -902,7 +902,11 @@ func checkLegalityAttackDecl(gs *GameState, obs *LegalityObservation) []Legality
 			Rule: rule, Detail: detail,
 		})
 	}
-	if !p.IsCreature() {
+	// Creature-ness after the layers, as the engine's attack check reads
+	// it: an artifact animated by an Aura (Ensoul Artifact, a Zendikon)
+	// or a copy effect is a creature and may attack; a creature turned
+	// into a land (Song of the Dryads) is not.
+	if !gs.IsCreatureOf(p) {
 		add("508.1a", "declared attacker is not a creature")
 		return out
 	}
