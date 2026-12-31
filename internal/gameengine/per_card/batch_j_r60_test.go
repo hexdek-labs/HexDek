@@ -117,8 +117,12 @@ func TestSolemnSimulacrum_ETBTutorsBasicLand(t *testing.T) {
 	basic := &gameengine.Card{Name: "Plains", Owner: 0, Types: []string{"basic", "land"}}
 	gs.Seats[0].Library = []*gameengine.Card{nonbasic, basic}
 
+	// No handler: the card's own enter trigger (a Tutor) resolves.
 	solemn := addPerm(gs, 0, "Solemn Simulacrum", "artifact", "creature")
-	gameengine.InvokeETBHook(gs, solemn)
+	solemn.Card.AST = doubleEffectAST(t, "Solemn Simulacrum")
+	solemn.Card.BasePower, solemn.Card.BaseToughness = 2, 2
+	gameengine.FirePermanentETBTriggers(gs, solemn)
+	gameengine.DrainStack(gs)
 
 	// Basic land should be on battlefield tapped.
 	foundLand := false
@@ -134,7 +138,13 @@ func TestSolemnSimulacrum_ETBTutorsBasicLand(t *testing.T) {
 		t.Errorf("Plains should be on battlefield after Solemn ETB")
 	}
 	// Non-basic still in library.
-	if len(gs.Seats[0].Library) != 1 || gs.Seats[0].Library[0] != nonbasic {
+	stillThere := false
+	for _, c := range gs.Seats[0].Library {
+		if c == nonbasic {
+			stillThere = true
+		}
+	}
+	if !stillThere {
 		t.Errorf("non-basic should remain in library")
 	}
 }
@@ -337,8 +347,8 @@ func TestBatchJR60_AllRegistered(t *testing.T) {
 	if !HasTrigger("Skullclamp", "creature_dies") {
 		t.Errorf("Skullclamp dies trigger not registered")
 	}
-	if !HasETB("Solemn Simulacrum") {
-		t.Errorf("Solemn Simulacrum ETB not registered")
+	if HasETB("Solemn Simulacrum") {
+		t.Errorf("Solemn Simulacrum has an ETB handler again; its text resolves it")
 	}
 	if !HasETB("Hullbreacher") {
 		t.Errorf("Hullbreacher ETB not registered")

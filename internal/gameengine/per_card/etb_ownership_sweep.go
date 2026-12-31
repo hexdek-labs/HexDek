@@ -25,7 +25,7 @@ package per_card
 // ETB-doubler static that doubles the AST trigger; the doubler suite
 // pins that).
 var etbOwnershipSweep = []string{
-	"Palinchron", "Solemn Simulacrum", "Angel of Despair", "Sharuum the Hegemon",
+	"Palinchron", "Angel of Despair", "Sharuum the Hegemon",
 	"Bojuka Bog", "Up the Beanstalk", "Ty Lee, Chi Blocker", "Volatile Stormdrake",
 	"Detention Sphere", "Peregrine Drake", "Yathan Roadwatcher", "Tolsimir, Midnight's Light",
 	"Bringer of the Last Gift", "Niv-Mizzet Reborn", "The Meathook Massacre", "Goblin Goliath",
