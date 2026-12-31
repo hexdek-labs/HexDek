@@ -24,6 +24,7 @@ buried-alive
 cascade
 chalice-kicker
 chalice-x
+changeling
 chaos-warp
 check-land
 check-land-tapped

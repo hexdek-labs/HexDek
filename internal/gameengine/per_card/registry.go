@@ -1635,7 +1635,6 @@ func registerDefaults() {
 
 	// Batch #26 — high-impact tutor / token / ninjutsu commanders.
 	registerSisayWeatherlightCaptain(Global())
-	registerKrenkoMobBoss(Global())
 	registerSatoruUmezawa(Global())
 	// Batch #26 — Spacecraft station, DFC saga commander, Merfolk tribal.
 	registerHearthhull(Global())

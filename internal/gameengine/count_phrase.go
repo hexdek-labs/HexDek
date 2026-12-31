@@ -341,6 +341,12 @@ func cpSingular(w string) string {
 // permanentHasSubtypeNoun: q has a subtype whose singular or plural form
 // is noun ("elf"/"elves", "plains", "shrine"/"shrines").
 func permanentHasSubtypeNoun(gs *GameState, q *Permanent, noun string) bool {
+	// A changeling is every creature type (CR 702.73a), and a creature
+	// that is the chosen type by its own ability has that type: Krenko
+	// counts Changeling Outcast among "Goblins you control".
+	if ct, ok := creatureTypeForNoun(noun); ok && permIsCreatureTypeByAbility(q, ct) {
+		return true
+	}
 	ch := GetEffectiveCharacteristics(gs, q)
 	// Subtypes come from the type line; a token built without one carries
 	// its subtypes in Types, so read both.
@@ -386,4 +392,19 @@ func cpCountByType(gs *GameState, seat int, land bool) int {
 		}
 	}
 	return n
+}
+
+// creatureTypeForNoun maps a printed type noun ("goblins", "elves",
+// "goblin") to the creature type it names, if it names one.
+func creatureTypeForNoun(noun string) (string, bool) {
+	noun = strings.ToLower(strings.TrimSpace(noun))
+	if isCreatureTypeWord(noun) {
+		return noun, true
+	}
+	for w := range creatureTypeWords {
+		if pluralizeCreatureType(w) == noun {
+			return w, true
+		}
+	}
+	return "", false
 }
