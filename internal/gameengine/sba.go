@@ -2410,6 +2410,10 @@ func destroyPermSBA(gs *GameState, p *Permanent, reason, rule string) {
 	// damage (§704.5g/h) — NOT the toughness≤0 / loyalty / legend / world
 	// SBAs (those put the permanent into the graveyard, not "destroy").
 	if reason == "lethal_damage" || reason == "deathtouch_damage" {
+		// CR 702.89a — umbra armor (umbra_armor.go).
+		if tryUmbraArmor(gs, p) {
+			return
+		}
 		if TryRegenerate(gs, p) {
 			return
 		}
