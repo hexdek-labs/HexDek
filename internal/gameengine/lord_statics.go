@@ -59,7 +59,7 @@ func lordHaveKeywords(tail string) ([]string, bool) {
 	var kws []string
 	for _, part := range strings.Split(tail, ",") {
 		kw := strings.TrimSpace(part)
-		if !grantableKeywordVocab[kw] && !lordLandwalk[kw] {
+		if !grantableKeywordVocab[kw] && !lordLandwalk[kw] && !lordDeathKeywords[kw] {
 			return nil, false
 		}
 		kws = append(kws, kw)
@@ -75,6 +75,12 @@ var lordLandwalk = map[string]bool{
 	"plainswalk": true, "islandwalk": true, "swampwalk": true,
 	"mountainwalk": true, "forestwalk": true,
 }
+
+// lordDeathKeywords: "Other non-Human creatures you control get +1/+1 and
+// have undying" (Mikaeus, the Unhallowed), "... have persist". The dies
+// chokepoint reads them layer-aware (keywordActive in CheckUndying /
+// CheckPersist), so a layer-6 grant is enough.
+var lordDeathKeywords = map[string]bool{"undying": true, "persist": true}
 
 var lordColorLetters = map[string]string{
 	"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G",
@@ -137,7 +143,7 @@ func lordTailKeywords(tail string) []string {
 	}
 	tail = strings.ReplaceAll(tail, " and ", ",")
 	for _, part := range strings.Split(tail, ",") {
-		if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] || lordLandwalk[kw] {
+		if kw := strings.TrimSpace(part); grantableKeywordVocab[kw] || lordLandwalk[kw] || lordDeathKeywords[kw] {
 			kws = append(kws, kw)
 		}
 	}

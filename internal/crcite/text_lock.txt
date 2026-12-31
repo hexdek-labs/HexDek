@@ -141,6 +141,7 @@
 303.4c	b7f1f3735199	Some enchantments have the subtype “Aura.” An Aura enters the battlefield attached to an object or player. What an Aura can be attached to is defined by its enchant keyword ability (see rule 702.5, “Enchant”). Other effects can limit what a permanent can be enchanted by.
 303.4d	05b2406445b1	Some enchantments have the subtype “Aura.” An Aura enters the battlefield attached to an object or player. What an Aura can be attached to is defined by its enchant keyword ability (see rule 702.5, “Enchant”). Other effects can limit what a permanent can be enchanted by.
 303.4f	75d28e7d47cd	Some enchantments have the subtype “Aura.” An Aura enters the battlefield attached to an object or player. What an Aura can be attached to is defined by its enchant keyword ability (see rule 702.5, “Enchant”). Other effects can limit what a permanent can be enchanted by.
+303.7	14eec20375e3	Some Aura enchantments also have the subtype “Role.”
 304.4	d2a6e8abfa04	Instants can’t enter the battlefield. If an instant would enter the battlefield, it remains in its previous zone instead.
 305.1	7b1530f942ed	A player who has priority may play a land card from their hand during a main phase of their turn when the stack is empty. Playing a land is a special action; it doesn’t use the stack (see rule 116). Rather, the player simply puts the land onto the battlefield. Since the land doesn’t go on the stack, it is never a spell, and players can’t respond to it with instants or activated abilities.
 305.2	73989911bce7	A player can normally play one land during their turn; however, continuous effects may increase this number.
@@ -269,6 +270,7 @@
 603.7	a86d3aaab430	An effect may create a delayed triggered ability that can do something at a later time. A delayed triggered ability will contain “when,” “whenever,” or “at,” although that word won’t usually begin the ability.
 603.7c	bec92520d363	An effect may create a delayed triggered ability that can do something at a later time. A delayed triggered ability will contain “when,” “whenever,” or “at,” although that word won’t usually begin the ability.
 603.7d	6504b972920f	An effect may create a delayed triggered ability that can do something at a later time. A delayed triggered ability will contain “when,” “whenever,” or “at,” although that word won’t usually begin the ability.
+603.8	dddc0efdcdd8	Some triggered abilities trigger when a game state (such as a player controlling no permanents of a particular card type) is true, rather than triggering when an event occurs. These abilities trigger as soon as the game state matches the condition. They’ll go onto the stack at the next available opportunity. These are called state triggers. (Note that state triggers aren’t the same as state-based actions.) A state-triggered ability doesn’t trigger again until the ability has resolved, has been countered, or has otherwise left the stack. Then, if the object with the ability is still in the same zone and the game state still matches its trigger condition, the ability will trigger again.
 605.1	18954479ef81	Some activated abilities and some triggered abilities are mana abilities, which are subject to special rules. Only abilities that meet either of the following two sets of criteria are mana abilities, regardless of what other effects they may generate or what timing restrictions (such as “Activate only as an instant”) they may have.
 605.1a	ab1518e4c1e4	Some activated abilities and some triggered abilities are mana abilities, which are subject to special rules. Only abilities that meet either of the following two sets of criteria are mana abilities, regardless of what other effects they may generate or what timing restrictions (such as “Activate only as an instant”) they may have.
 605.1b	86aa199197be	Some activated abilities and some triggered abilities are mana abilities, which are subject to special rules. Only abilities that meet either of the following two sets of criteria are mana abilities, regardless of what other effects they may generate or what timing restrictions (such as “Activate only as an instant”) they may have.
@@ -484,9 +486,8 @@
 702.116b	fb1d08d04576	Myriad
 702.117	24c7954b1467	Surge
 702.117a	27b819c13005	Surge
-702.118	608ba7c3cdca	Skulk
-702.118a	521c020819e3	Skulk
 702.119	6dd0e144ceb2	Emerge
+702.11b	3020195e04ad	Hexproof
 702.11d	45f504c34a50	Hexproof
 702.12	f7ec65aba174	Indestructible
 702.120	84216ea67e5c	Escalate

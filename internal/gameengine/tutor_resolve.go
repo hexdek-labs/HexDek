@@ -43,7 +43,7 @@ package gameengine
 //
 // Opposition Agent interaction:
 //
-//   CR §701.19 — if an opponent controls an Opposition Agent, the searching
+//   CR §701.23 — if an opponent controls an Opposition Agent, the searching
 //   player's found cards are exiled to the Agent controller's exile zone
 //   instead of going to the searcher's destination. This is handled by
 //   checking oppositionAgentControlsSeat before placement.
@@ -91,7 +91,7 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 	// full candidate set lets selectTutorMatches consult the Hat's
 	// TutorTargetChooser (combo piece, finisher, board answer, missing land)
 	// and only falls back to the highest-CMC baseline when no Hat opinion
-	// is available. CR §701.19/§401.1 — the searcher freely chooses.
+	// is available. CR §701.23/§401.1 — the searcher freely chooses.
 	lib := gs.Seats[casterSeat].Library
 	matches := []match{}
 	sharesColor, needsShare := tutorSharesColorWithLegend(gs, casterSeat, tutor.Query)
@@ -149,7 +149,7 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 
 	// Limit to count. The selecting player depends on Opposition Agent:
 	// normally the caster picks, but with Agent active the Agent's
-	// CONTROLLER conducts the search (CR 701.19, "you control your
+	// CONTROLLER conducts the search (CR 701.23, "you control your
 	// opponents while they're searching their libraries").
 	if len(matches) > count {
 		matches = selectTutorMatches(gs, casterSeat, matches, count, tutor, agentController)
@@ -198,48 +198,7 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 			}
 		}
 		if agentController >= 0 {
-			// Opposition Agent (CR 701.19): "You control your opponents
-			// while they're searching their libraries." The Agent's
-			// controller conducted the search (card selection above) and
-			// found cards go to exile. The Agent's controller may PLAY
-			// those exiled cards, spending mana as any color.
-			//
-			// The card goes to its OWNER's exile pile, like every other
-			// exiled card (#1288); the Agent's controller plays it from
-			// there through the zone-cast grant (CastFromZone takes a
-			// granted card out of its owner's zone, #1268).
-			ownerSeat := casterSeat
-			if o := m.card.Owner; o >= 0 && o < len(gs.Seats) && gs.Seats[o] != nil {
-				ownerSeat = o
-			}
-			gs.Seats[ownerSeat].Exile = append(gs.Seats[ownerSeat].Exile, m.card)
-			// Grant zone-cast permission: Agent controller can play the
-			// exiled card as though it had any color of mana.
-			if gs.ZoneCastGrants == nil {
-				gs.ZoneCastGrants = make(map[*Card]*ZoneCastPermission)
-			}
-			// "You may play those cards for as long as they remain exiled,
-			// and you may spend mana as though it were mana of any color":
-			// the normal cost is paid, and the grant ends when the card
-			// leaves exile (#1190).
-			agentGrant := NewFreeCastFromExilePermission(agentController, "Opposition Agent")
-			agentGrant.ManaCost = -1
-			agentGrant.SpendAnyColor = true
-			agentGrant.Duration = GrantWhileInZone
-			gs.ZoneCastGrants[m.card] = agentGrant
-			gs.LogEvent(Event{
-				Kind:   "opposition_agent_exile",
-				Seat:   agentController,
-				Source: "Opposition Agent",
-				Details: map[string]interface{}{
-					"exiled_card":       m.card.DisplayName(),
-					"searcher_seat":     casterSeat,
-					"controller_seat":   agentController,
-					"can_play_exiled":   true,
-					"any_color_mana":    true,
-					"rule":              "701.19",
-				},
-			})
+			exileSearchFindForAgent(gs, casterSeat, agentController, m.card)
 		} else {
 			placeTutoredCard(gs, casterSeat, m.card, cardDest)
 		}
@@ -283,10 +242,10 @@ func ResolveTutorGeneric(gs *GameState, casterSeat int, tutor *gameast.Tutor) in
 		details["found_cards"] = names
 	}
 	gs.LogEvent(Event{
-		Kind:   "tutor",
-		Seat:   casterSeat,
-		Source: "generic_tutor",
-		Amount: found,
+		Kind:    "tutor",
+		Seat:    casterSeat,
+		Source:  "generic_tutor",
+		Amount:  found,
 		Details: details,
 	})
 
@@ -433,7 +392,7 @@ func cardMatchesTutorFilter(c *Card, f gameast.Filter) bool {
 				return false
 			}
 		} else if strings.HasPrefix(base, "non") && base != "nonbasic_land" {
-		// Handle negation-as-base: "nonlegendary", "noncreature", "nonland", etc.
+			// Handle negation-as-base: "nonlegendary", "noncreature", "nonland", etc.
 			parts := strings.SplitN(base, " ", 2)
 			if len(parts) == 2 {
 				// "nonland permanent" → check not-land + permanent type
@@ -821,4 +780,63 @@ func tutorSharesColorWithLegend(gs *GameState, seat int, f gameast.Filter) (func
 		}
 		return false
 	}, true
+}
+
+// InterceptSearchFind applies Opposition Agent to a card a searcher found
+// in their library (CR 701.23): when an opponent controls an Agent, the
+// card is exiled and that opponent may play it. It returns true when the
+// card was intercepted; the caller then does not put it where the search
+// said. The caller has already removed the card from the library.
+func InterceptSearchFind(gs *GameState, searcherSeat int, card *Card) bool {
+	agentController := oppositionAgentControlsSeat(gs, searcherSeat)
+	if agentController < 0 || card == nil {
+		return false
+	}
+	exileSearchFindForAgent(gs, searcherSeat, agentController, card)
+	return true
+}
+
+func exileSearchFindForAgent(gs *GameState, casterSeat, agentController int, card *Card) {
+	// Opposition Agent (CR 701.23): "You control your opponents
+	// while they're searching their libraries." The Agent's
+	// controller conducted the search (card selection above) and
+	// found cards go to exile. The Agent's controller may PLAY
+	// those exiled cards, spending mana as any color.
+	//
+	// The card goes to its OWNER's exile pile, like every other
+	// exiled card (#1288); the Agent's controller plays it from
+	// there through the zone-cast grant (CastFromZone takes a
+	// granted card out of its owner's zone, #1268).
+	ownerSeat := casterSeat
+	if o := card.Owner; o >= 0 && o < len(gs.Seats) && gs.Seats[o] != nil {
+		ownerSeat = o
+	}
+	gs.Seats[ownerSeat].Exile = append(gs.Seats[ownerSeat].Exile, card)
+	// Grant zone-cast permission: Agent controller can play the
+	// exiled card as though it had any color of mana.
+	if gs.ZoneCastGrants == nil {
+		gs.ZoneCastGrants = make(map[*Card]*ZoneCastPermission)
+	}
+	// "You may play those cards for as long as they remain exiled,
+	// and you may spend mana as though it were mana of any color":
+	// the normal cost is paid, and the grant ends when the card
+	// leaves exile (#1190).
+	agentGrant := NewFreeCastFromExilePermission(agentController, "Opposition Agent")
+	agentGrant.ManaCost = -1
+	agentGrant.SpendAnyColor = true
+	agentGrant.Duration = GrantWhileInZone
+	gs.ZoneCastGrants[card] = agentGrant
+	gs.LogEvent(Event{
+		Kind:   "opposition_agent_exile",
+		Seat:   agentController,
+		Source: "Opposition Agent",
+		Details: map[string]interface{}{
+			"exiled_card":     card.DisplayName(),
+			"searcher_seat":   casterSeat,
+			"controller_seat": agentController,
+			"can_play_exiled": true,
+			"any_color_mana":  true,
+			"rule":            "701.23",
+		},
+	})
 }

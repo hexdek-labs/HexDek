@@ -2,10 +2,11 @@ package gameengine
 
 import "strings"
 
-// keywords_strive.go — CR §702.118 Strive (Journey into Nyx, 2014).
+// keywords_strive.go — Strive (Journey into Nyx, 2014). Strive is an
+// ability word (CR 207.2c), not a keyword with its own rule.
 //
-// Strive is an ADDITIONAL cost (CR §601.2g, NOT the §601.2f alt-cost
-// path used by Flashback / Spectacle / Warp / Disguise). Per §702.118a:
+// Its text adds to the spell's total cost (CR 601.2f), unlike the
+// alternative costs used by Flashback / Spectacle / Warp / Disguise:
 //
 //   "Strive — This spell costs {N} more to cast for each target beyond
 //    the first."
@@ -75,7 +76,7 @@ func StrivePerTargetCost(card *Card) int {
 // with `numTargets` targets, given a base mana cost from card.CMC and
 // an additional per-extra-target cost of `strivePerTarget`.
 //
-// Formula (CR §702.118a):
+// Formula (CR 601.2f):
 //
 //   total = card.CMC + max(0, numTargets - 1) * strivePerTarget
 //
@@ -105,7 +106,7 @@ func StriveCastCost(card *Card, strivePerTarget, numTargets int) int {
 
 // CastWithStrive casts `card` from `seatIdx`'s hand for its full
 // strive-inclusive cost, with the caller-declared target count.
-// CR §702.118a + §601.2g.
+// CR 601.2f.
 //
 // Preconditions:
 //   - card carries strive (HasStrive).
@@ -129,11 +130,11 @@ func StriveCastCost(card *Card, strivePerTarget, numTargets int) int {
 //       "strive_total_cost"   = total
 //       "strive_extra_paid"   = extra (the per-target add-on portion)
 //     CastZone is ZoneHand. Note: strive is an ADDITIONAL cost
-//     (§601.2g), not an alt cost — we use "alt_cost"="strive" for
+//     (CR 601.2f), not an alt cost — we use "alt_cost"="strive" for
 //     consistency with the other alt-cost helpers' tagging scheme even
 //     though the printed mana cost is still being paid (as part of the
 //     total). The "strive" boolean is the load-bearing flag.
-//   - A "strive_cast" event is logged with rule 702.118a, recording
+//   - A "strive_cast" event is logged with rule 601.2f, recording
 //     amount = total cost paid.
 //
 // Returns a minimal CostPaymentResult on success, or a CastError with
@@ -192,7 +193,7 @@ func CastWithStrive(gs *GameState, seatIdx int, card *Card, strivePerTarget, num
 			Details: map[string]interface{}{
 				"reason":         "strive_cast",
 				"keyword":        "strive",
-				"rule":           "601.2g",
+				"rule":           "601.2h",
 				"strive_targets": numTargets,
 			},
 		})
@@ -233,7 +234,7 @@ func CastWithStrive(gs *GameState, seatIdx int, card *Card, strivePerTarget, num
 		Source: card.DisplayName(),
 		Amount: total,
 		Details: map[string]interface{}{
-			"rule":           "702.118a",
+			"rule":           "601.2f",
 			"strive_targets": numTargets,
 			"extra_paid":     extraPaid,
 		},

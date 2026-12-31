@@ -1494,12 +1494,17 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 		// right after the ability (deferred_trigger_marker.go).
 		deferred := src != nil && src.Card != nil && deferToDelayedMarker(gs, item, src, src.Card.AST, item.AbilityIdx, item.Effect)
 		if !deferred {
+			var printed *gameast.CardAST
+			if src != nil && src.Card != nil {
+				printed = src.Card.AST
+			}
 			ResolveEffect(gs, src, item.Effect)
 			// Later sentences of the same ability, split off by the parser
-			// as typed_spell_effect Statics (continuation_statics.go).
+			// as typed_spell_effect Statics (continuation_statics.go), read
+			// from the AST the ability was printed in.
 			// (A hand-activated ability — channel — has a synthetic source.)
 			if src != nil {
-				resolveContinuations(gs, src, item.AbilityIdx)
+				resolveContinuationsFrom(gs, src, printed, item.AbilityIdx)
 			}
 		}
 		popPronounFrame(gs, frame)

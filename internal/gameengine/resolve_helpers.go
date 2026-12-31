@@ -1828,6 +1828,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		// Self-animating artifacts with a printed N/M (keyrunes, totems,
 		// monuments, Firdoch Core, Guardian Idol). Copy / targeted /
 		// choose-a-type variants are not handled and keep the gap.
+		// "This artifact becomes a copy of target ..." (becomes_copy.go).
+		if resolveSelfBecomesCopy(gs, src, e) {
+			break
+		}
 		if !resolveBecomesCreatureSubject(gs, src, e) {
 			resolveModificationGap(gs, src, e)
 		}
@@ -2405,6 +2409,10 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// -----------------------------------------------------------------
 	case "parsed_effect_residual":
 		raw := modArgString(e.Args, 0)
+		// "This land becomes a copy of target land ..." (becomes_copy.go).
+		if resolveSelfBecomesCopy(gs, src, e) {
+			break
+		}
 		if !resolveResidualByText(gs, src, raw) {
 			gs.LogEvent(Event{
 				Kind:   "parsed_effect_residual",
@@ -3561,7 +3569,24 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			// (black 0/0 Zombie Army token if none, same-Army growth, doubler
 			// chain). The prior inline path created a colorless token whose
 			// Card.Types lacked "army"/the subtype and bypassed +1/+1 doublers.
-			Amass(gs, kaSeat, kaCount, "zombie")
+			sub := "zombie"
+			if f := strings.Fields(kaRaw); len(f) >= 3 {
+				// "amass orcs 2": the named Army subtype.
+				sub = strings.TrimSuffix(f[1], "s")
+			}
+			Amass(gs, kaSeat, kaCount, sub)
+			kaResolved = true
+		case strings.HasPrefix(kaRaw, "manifest"):
+			// CR 701.40a "manifest the top [N] card(s) of your library".
+			n := 1
+			if m := reManifestCount.FindStringSubmatch(kaRaw); m != nil {
+				if v, ok := wordToInt(m[1]); ok {
+					n = v
+				}
+			}
+			for i := 0; i < n; i++ {
+				manifestTopOfLibrary(gs, kaSeat)
+			}
 			kaResolved = true
 		default:
 			// Fall back to text-based residual dispatch.
@@ -5539,7 +5564,8 @@ var (
 	reResGainControl        = regexp.MustCompile(`(?i)^gain control of `)
 	reResReturnCreature     = regexp.MustCompile(`(?i)^return (?:a |up to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:target )?)?(?:creatures?|permanents?)(?: (?:cards?|you control))? to (?:its|their) owner'?s? hands?`)
 	reResDrawXLoseX         = regexp.MustCompile(`(?i)^draw (\d+|x),? (?:then )?lose (\d+|x) life`)
-	reResReturnBF           = regexp.MustCompile(`(?i)^return (?:that card|it|this creature|that creature) (?:to the battlefield|from your graveyard to the battlefield)( tapped)?(?: under (your|its owner'?s?) control)?(?: with (an?|one|two|three|four|five|six|seven|eight|nine|ten|one fewer) ([a-z]+|\+1/\+1) counters? on it)?\.?$`)
+	reManifestCount         = regexp.MustCompile(`top (one|two|three|four|five) cards`)
+	reResReturnBF           = regexp.MustCompile(`(?i)^return (?:that card|it|this creature|that creature) (?:to the battlefield|from your graveyard to the battlefield)( tapped)?(?: under (your|its owner'?s?) control)?(?: with (an?|one|two|three|four|five|six|seven|eight|nine|ten|one fewer) ([a-z]+|\+1/\+1) counters? on it)?(?:, then create an? ([a-z]+) role token attached to it)?\.?$`)
 	reResFight              = regexp.MustCompile(`(?i)^target creature you control fights target creature`)
 	reResSkipTurn           = regexp.MustCompile(`(?i)^skip (?:your )?next turn`)
 	reResChangeTgt          = regexp.MustCompile(`(?i)^(?:change target|you may choose new targets?)`)
@@ -5614,6 +5640,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveAuraLTBSacrifice(gs, src, raw) {
 		return true
 	}
+	// "Until end of turn, target creature ... gains 'When this creature
+	// dies, return it to the battlefield ...'" (residual_dies_return_grant.go).
+	if resolveDiesReturnGrant(gs, src, raw) {
+		return true
+	}
 	// "draw two cards, then proliferate" (residual_then_action.go).
 	if resolveResidualThenKeywordAction(gs, src, raw) {
 		return true
@@ -5631,6 +5662,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// "each player other than its controller creates a token that's a
 	// copy of it" (Fractured Identity; residual_others_copy_token.go).
 	if resolveOthersCopyTokenText(gs, src, raw) {
+		return true
+	}
+	// "target creature can't be the target of spells or abilities your
+	// opponents control this turn" (residual_cant_be_targeted.go).
+	if resolveCantBeTargetedEOTText(gs, src, raw) {
 		return true
 	}
 	// "choose target commander that entered this turn" — names the
@@ -5990,7 +6026,12 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if m := reResReturnBF.FindStringSubmatch(raw); m != nil {
 		// No "under ... control": the ability's controller's (CR 110.2a).
 		owners := strings.HasPrefix(strings.ToLower(m[2]), "its")
-		return resolveReturnItToBattlefieldN(gs, src, m[1] != "", owners, strings.ToLower(m[4]), returnCounterCount(src, strings.ToLower(m[3]), strings.ToLower(m[4])))
+		if m[5] == "" {
+			return resolveReturnItToBattlefieldN(gs, src, m[1] != "", owners, strings.ToLower(m[4]), returnCounterCount(src, strings.ToLower(m[3]), strings.ToLower(m[4])))
+		}
+		// "..., then create a Wicked Role token attached to it" (Not Dead
+		// After All): the Role goes on the permanent that came back.
+		return resolveReturnItWithRole(gs, src, m[1] != "", owners, strings.ToLower(m[5]))
 	}
 
 	if reResFight.MatchString(raw) {

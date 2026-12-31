@@ -3,6 +3,7 @@
 adventure
 affinity
 ageless-insight
+agent-fetch
 all-die-together
 anger
 animate-dead
@@ -36,6 +37,7 @@ changeling
 channel-burn
 channel-land
 chaos-warp
+chasm
 check-land
 check-land-tapped
 citadel
@@ -145,8 +147,10 @@ mana-creature
 mana-vault
 manifest-turns-up
 marauder
+marit
 maze
 mdfc-land
+mdfc-spell
 megamorph
 meren
 metalcraft
@@ -159,6 +163,7 @@ moon-after-dryad
 morbid
 morph
 morph-dies
+mother-of-machines
 mother-of-runes
 multikicker
 mutation-math
@@ -188,6 +193,7 @@ passage-untaps
 path
 peaks-damage
 persist-once
+phase-out
 phyrexian-mana
 pierce
 pierce-paid
@@ -267,6 +273,7 @@ two-doublers
 two-token-doublers
 umbra
 uncounterable
+undying-loop
 untapped-lands
 uprising
 uprising-trample
@@ -277,6 +284,7 @@ vitality
 voidwalker
 ward
 ward-paid
+welder
 wheel
 wild-growth
 witness
