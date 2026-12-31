@@ -160,35 +160,14 @@ func TestOzai_R49_ClearsGrantsBelowSixMana(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Progenitus — graveyard-shuffle replacement
+// 5. Progenitus — protection from everything (the graveyard shuffle is
+//    engine-side: self_shuffle_instead.go)
 // ---------------------------------------------------------------------------
-
-func TestProgenitus_R49_ReplacementRedirectsToLibrary(t *testing.T) {
-	gs := newGame(t, 2)
-	prog := stampCreaturePT(addPerm(gs, 0, "Progenitus", "creature"), 10, 10)
-	progenitusETBSetProtectionAndRegisterReplacement(gs, prog)
-
-	// Simulate the would_be_put_into_graveyard event.
-	ev := gameengine.NewReplEvent("would_be_put_into_graveyard")
-	ev.TargetSeat = 0
-	ev.TargetPerm = prog
-	ev.Source = prog
-	ev.Payload["card_name"] = "Progenitus"
-	ev.Payload["to_zone"] = "graveyard"
-	gameengine.FireEvent(gs, ev)
-
-	if !ev.Cancelled {
-		t.Errorf("Progenitus replacement should cancel the event after manual library insert")
-	}
-	if len(gs.Seats[0].Library) != 1 || gs.Seats[0].Library[0] != prog.Card {
-		t.Errorf("Progenitus Card should be in library; library=%+v", gs.Seats[0].Library)
-	}
-}
 
 func TestProgenitus_R49_ProtectionFlagSet(t *testing.T) {
 	gs := newGame(t, 2)
 	prog := stampCreaturePT(addPerm(gs, 0, "Progenitus", "creature"), 10, 10)
-	progenitusETBSetProtectionAndRegisterReplacement(gs, prog)
+	progenitusETBSetProtection(gs, prog)
 	if prog.Flags["prot:*"] != 1 {
 		t.Errorf("expected Progenitus universal-protection sentinel set, got %d", prog.Flags["prot:*"])
 	}

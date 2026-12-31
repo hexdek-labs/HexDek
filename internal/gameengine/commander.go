@@ -319,6 +319,25 @@ func fireZoneChangeInner(gs *GameState, perm *Permanent, card *Card, ownerSeat i
 	// CR §614.1d: if the destination is graveyard, also fire
 	// would_be_put_into_graveyard for replacement effects like Rest in
 	// Peace that listen on that specific event type.
+	// The card's own "would be put into a graveyard from anywhere ...
+	// shuffle it into its owner's library instead" (self_shuffle_instead.go).
+	// When another graveyard replacement also applies (Rest in Peace), the
+	// card's owner chooses which applies first (CR 616.1, 616.1e) and
+	// chooses this one: it keeps the card.
+	shuffleInstead := false
+	if dest == "graveyard" && !cardHasType(card, "token") && shufflesIntoLibraryInsteadOfGraveyard(card) {
+		dest = "library"
+		shuffleInstead = true
+		gs.LogEvent(Event{
+			Kind: "replacement_applied", Seat: ownerSeat, Target: -1,
+			Source: card.DisplayName(),
+			Details: map[string]interface{}{
+				"rule":      "616.1e",
+				"effect":    "shuffle_into_owner_library",
+				"from_zone": fromZone,
+			},
+		})
+	}
 	if dest == "graveyard" {
 		gyEv := NewReplEvent("would_be_put_into_graveyard")
 		gyEv.TargetSeat = ownerSeat
@@ -393,6 +412,9 @@ func fireZoneChangeInner(gs *GameState, perm *Permanent, card *Card, ownerSeat i
 		gs.moveToZoneWithEntries(controllerSeat, card, dest, entries)
 	} else {
 		gs.moveToZone(ownerSeat, card, dest)
+	}
+	if shuffleInstead {
+		shuffleLibrary(gs, card.Owner)
 	}
 	// §613 cache: graveyard/battlefield/exile-counting CDAs (Mortivore,
 	// Tarmogoyf, Lhurgoyf, Lord of Extinction, Nighthowler) and battlefield-
