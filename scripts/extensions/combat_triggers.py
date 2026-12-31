@@ -74,7 +74,7 @@ TRIGGER_PATTERNS = [
     # Attack triggers
     # ------------------------------------------------------------------
     # Specializations first
-    (re.compile(rf"^whenever {_SELF} attacks and isn['’]t blocked", re.I),
+    (re.compile(rf"^whenever {_SELF} attacks(?: a player)? and isn['’]t blocked", re.I),
      "attack_unblocked", "self"),
     (re.compile(rf"^whenever {_ACTOR} attacks and isn['’]t blocked", re.I),
      "attack_unblocked", "actor"),

@@ -537,11 +537,14 @@ def _your_lands_enter_untapped(m):
 # GROUP 15: Set life total
 # ============================================================================
 # "target player's life total becomes N" (3)
-@_eff(r"^(?:target (?:player|opponent)'?s?|your|each player's) life total becomes (\d+)(?:\.|$)")
+@_eff(r"^(?:target (?:player|opponent)'?s?|your|each player's|that player's) life total becomes (\d+)(?:\.|$)")
 def _set_life_total(m):
     n = int(m.group(1))
     text_low = m.group(0).lower()
-    if "each player" in text_low:
+    if text_low.startswith("that player's"):
+        # Master of Cruelties: the player the trigger is about.
+        who = Filter(base="that_player", targeted=False)
+    elif "each player" in text_low:
         who = EACH_PLAYER
     elif "opponent" in text_low:
         who = TARGET_OPPONENT
