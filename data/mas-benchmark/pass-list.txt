@@ -48,6 +48,7 @@ commander-exiled
 commander-tax
 commander-tax-short
 connections
+connive
 constrictor
 convoke
 copter-crewed
