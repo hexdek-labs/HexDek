@@ -308,6 +308,8 @@ func setAttackerDefender(p *Permanent, seatIdx int) {
 	if p.Flags == nil {
 		p.Flags = map[string]int{}
 	}
+	// A new defender replaces any battle / planeswalker it attacked before.
+	delete(p.Flags, flagDefenderBattleTS)
 	if seatIdx < 0 {
 		delete(p.Flags, flagDefenderSeat)
 		return
@@ -789,6 +791,12 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 			def = fd
 		}
 		setAttackerDefender(p, def)
+		// CR 508.1b: it may attack a planeswalker that player controls.
+		if ch, ok := seat.Hat.(AttackPermanentChooser); ok && seat.Hat != nil {
+			if pw := ch.ChooseAttackPermanent(gs, attackerSeat, p, def); pw != nil {
+				setAttackedPlaneswalker(gs, p, pw)
+			}
+		}
 
 		// Propaganda / Ghostly Prison: pay {2} per attacker or skip.
 		tax := propagandaTaxFor(gs, def)
@@ -2341,7 +2349,7 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 			if len(declaredBlockers) == 0 {
 				// Unblocked battle-attacker — all damage to the battle.
 				if battle, ok := LookupBattleByTimestamp(gs, battleTS); ok {
-					ApplyCombatDamageToBattle(gs, atk, dmg, battle)
+					applyCombatDamageToAttacked(gs, atk, dmg, battle)
 				}
 				continue
 			}
@@ -2350,7 +2358,7 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 				// spills to the battle.
 				if keywordActive(gs, atk, "trample") {
 					if battle, ok := LookupBattleByTimestamp(gs, battleTS); ok {
-						ApplyCombatDamageToBattle(gs, atk, dmg, battle)
+						applyCombatDamageToAttacked(gs, atk, dmg, battle)
 					}
 				}
 				continue
@@ -2389,7 +2397,7 @@ func DealCombatDamageStep(gs *GameState, attackers []*Permanent, blockerMap map[
 			}
 			if remaining > 0 && hasTrample {
 				if battle, ok := LookupBattleByTimestamp(gs, battleTS); ok {
-					ApplyCombatDamageToBattle(gs, atk, remaining, battle)
+					applyCombatDamageToAttacked(gs, atk, remaining, battle)
 				}
 			}
 			continue
