@@ -17,6 +17,41 @@ import "github.com/hexdek/hexdek/internal/gameast"
 // the counter; the tapped form did not match at all.
 
 func resolveReturnItToBattlefield(gs *GameState, src *Permanent, tapped, ownersControl bool, counter string) bool {
+	n := 0
+	if counter != "" {
+		n = 1
+	}
+	return resolveReturnItToBattlefieldN(gs, src, tapped, ownersControl, counter, n)
+}
+
+// returnCounterCount is how many counters "with <count> <kind> counters on
+// it" puts on the returned permanent: a number, or "one fewer" than the
+// source had as it left (Nine-Lives Familiar; its stand-in carries the
+// counters it died with).
+func returnCounterCount(src *Permanent, count, kind string) int {
+	if kind == "" {
+		return 0
+	}
+	if count == "one fewer" {
+		if src == nil || src.Counters == nil {
+			return 0
+		}
+		if n := src.Counters[kind] - 1; n > 0 {
+			return n
+		}
+		return 0
+	}
+	if count == "a" || count == "an" {
+		return 1
+	}
+	if n, ok := wordToInt(count); ok {
+		return n
+	}
+	return 1
+}
+
+// resolveReturnItToBattlefieldN returns it with n counters of kind.
+func resolveReturnItToBattlefieldN(gs *GameState, src *Permanent, tapped, ownersControl bool, counter string, n int) bool {
 	if gs == nil || src == nil {
 		return false
 	}
@@ -52,12 +87,12 @@ func resolveReturnItToBattlefield(gs *GameState, src *Permanent, tapped, ownersC
 		reportEffectOutcome(gs, false)
 		return true
 	}
-	if counter != "" {
+	if counter != "" && n > 0 {
 		// Placed right after it arrives (simplification: an enter
 		// trigger that reads its power has already seen it without).
 		for _, p := range gs.Seats[seat].Battlefield {
 			if p != nil && p.Card == c {
-				PutCountersTriggered(gs, p, counter, 1, src)
+				PutCountersTriggered(gs, p, counter, n, src)
 				break
 			}
 		}

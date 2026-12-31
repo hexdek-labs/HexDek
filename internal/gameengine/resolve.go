@@ -941,6 +941,25 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		}
 		return gs.Seats[src.Controller].Turn.LifeGained > 0
 
+	case "self_had_counter":
+		// "If it had a <kind> counter on it": the source as it left.
+		kind := ""
+		if len(c.Args) > 0 {
+			kind, _ = c.Args[0].(string)
+		}
+		return src != nil && kind != "" && src.Counters[kind] > 0
+
+	case "self_had_no_counters":
+		if src == nil {
+			return false
+		}
+		for _, n := range src.Counters {
+			if n > 0 {
+				return false
+			}
+		}
+		return true
+
 	case "it_was_a_creature":
 		// A dies/leaves gate — "it" is the source, past tense. A permanent
 		// that had stopped being a creature (a returned Enduring
