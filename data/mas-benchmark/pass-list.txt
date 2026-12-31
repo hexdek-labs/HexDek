@@ -111,6 +111,7 @@ howling-mine-tapped
 hushbringer
 imprisoned
 infect-kills
+kicked-copies
 landcycling
 lantern
 late-double-strike
