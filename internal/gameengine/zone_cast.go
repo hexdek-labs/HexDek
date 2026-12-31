@@ -897,7 +897,13 @@ func emitGrantExpired(gs *GameState, card *Card, p *ZoneCastPermission, reason s
 
 // GetZoneCastGrant returns the zone-cast permission for a card, if any.
 func GetZoneCastGrant(gs *GameState, card *Card) *ZoneCastPermission {
-	if gs == nil || card == nil || gs.ZoneCastGrants == nil {
+	if gs == nil || card == nil {
+		return nil
+	}
+	// "Cast spells from the top of your library" follows the top card
+	// (top_of_library_cast.go).
+	topOfLibraryGrant(gs, card)
+	if gs.ZoneCastGrants == nil {
 		return nil
 	}
 	return gs.ZoneCastGrants[card]
