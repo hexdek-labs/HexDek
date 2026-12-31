@@ -562,18 +562,6 @@ def nowhere_to_run_handler(card):
     )
 
 
-def master_of_cruelties_handler(card):
-    return _ast(
-        card["name"],
-        Keyword(name="first strike", raw="First strike"),
-        Keyword(name="deathtouch", raw="deathtouch"),
-        _custom("master_of_cruelties_attack_alone"),
-        _custom_triggered("master_of_cruelties_set_life_to_1",
-                          "attack_player_unblocked"),
-        _custom("master_of_cruelties_no_combat_damage"),
-    )
-
-
 def keen_duelist_handler(card):
     return _ast(
         card["name"],
@@ -5231,7 +5219,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Season of Weaving": season_of_weaving_handler,
     "Eluge, the Shoreless Sea": eluge_handler,
     "Nowhere to Run": nowhere_to_run_handler,
-    "Master of Cruelties": master_of_cruelties_handler,
     "Keen Duelist": keen_duelist_handler,
     "Tenuous Truce": tenuous_truce_handler,
     "Illusionist's Gambit": illusionists_gambit_handler,

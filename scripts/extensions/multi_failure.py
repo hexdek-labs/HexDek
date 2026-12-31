@@ -419,6 +419,14 @@ def _must_be_blocked_by_exactly(m, raw):
 @_sp(r"^this creature (?:can only attack alone|"
      r"assigns no combat damage(?:\s+this combat)?)\s*$")
 def _master_cruelties_pair(m, raw):
+    # "This creature assigns no combat damage this combat" is the second
+    # sentence of Master of Cruelties' attack trigger: a spell-effect
+    # sentence the engine resolves as part of the trigger before it
+    # (continuation statics), the same kind the one-shot form compiles to.
+    if "assigns no combat damage" in m.group(0).lower():
+        return Static(modification=Modification(
+            kind="typed_spell_effect",
+            args=(Modification(kind="no_combat_damage_this_turn", args=()),)), raw=raw)
     return Static(modification=Modification(
         kind="master_cruelties_pair"), raw=raw)
 

@@ -94,9 +94,14 @@ func fireUnblockedAttackTriggers(gs *GameState, attackers []*Permanent, blockerM
 						Kind: "trigger_fires", Seat: bearer.Controller, Source: bearer.Card.DisplayName(),
 						Details: map[string]interface{}{"event": "attack_unblocked", "attacker": atk.Card.DisplayName(), "rule": "509.3g"},
 					})
-					withTriggerEventObject(gs, atk, func() {
-						PushTriggeredAbilityNode(gs, bearer, trig)
-					})
+					push := func() { PushTriggeredAbilityNode(gs, bearer, trig) }
+					// "that player" is the defending player (Master of
+					// Cruelties: "that player's life total becomes 1").
+					if def, ok := AttackerDefender(atk); ok && def >= 0 && def < len(gs.Seats) {
+						withTriggerEventPerm(gs, def, 0, atk, push)
+					} else {
+						withTriggerEventObject(gs, atk, push)
+					}
 					if gs.CheckEnd() {
 						return
 					}
