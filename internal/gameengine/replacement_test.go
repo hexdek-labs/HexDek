@@ -17,12 +17,22 @@ package gameengine
 
 import (
 	"testing"
+
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // registerAt lays down a permanent and wires its §614 replacements. Returns
 // the permanent so tests can poke at it.
 func registerAt(gs *GameState, seat int, name string, pow, tough int, types ...string) *Permanent {
 	p := addBattlefield(gs, seat, name, pow, tough, types...)
+	if name == "Alhammarret's Archive" {
+		// Its draw doubler is read from the card's static now
+		// (draw_doubler_static.go), so the fixture carries it.
+		p.Card.AST = &gameast.CardAST{Name: name, Abilities: []gameast.Ability{
+			&gameast.Static{Modification: &gameast.Modification{ModKind: "if_intervening_tail", Args: []interface{}{
+				"you would draw a card except the first one you draw in each of your draw steps", "draw two cards instead"}}},
+		}}
+	}
 	RegisterReplacementsForPermanent(gs, p)
 	return p
 }

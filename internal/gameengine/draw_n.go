@@ -78,7 +78,7 @@ func drawCards(gs *GameState, seat, n int, src *Permanent, drawStep bool) []*Car
 		if NarsetBlocksDraw(gs, seat) {
 			break
 		}
-		modifiedCount, cancelled := FireDrawEvent(gs, seat, src)
+		modifiedCount, cancelled := fireDrawEvent(gs, seat, src, drawStep && i == 0 && seat == gs.Active)
 		if cancelled {
 			continue
 		}

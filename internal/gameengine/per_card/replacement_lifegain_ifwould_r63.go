@@ -73,10 +73,9 @@ func registerLifeGainIfWouldR63(r *Registry) {
 		})
 	}
 
-	// D. "if you would draw a card, draw two cards instead."
-	r.OnETB("Thought Reflection", func(gs *gameengine.GameState, perm *gameengine.Permanent) {
-		registerSelfDrawMultiplier(gs, perm, "Thought Reflection", 2)
-	})
+	// D. "if you would draw a card, draw two cards instead" (Thought
+	// Reflection) is read from the card's static by the engine
+	// (draw_doubler_static.go); no handler.
 }
 
 // registerSelfLifeGainDelta registers a would_gain_life replacement that
