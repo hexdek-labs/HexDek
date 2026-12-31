@@ -499,6 +499,11 @@ func (h *scriptHat) ChooseEntryLifePayment(gs *gameengine.GameState, seatIdx int
 	return yes
 }
 
+func (h *scriptHat) ChooseExert(gs *gameengine.GameState, seatIdx int, attacker *gameengine.Permanent) bool {
+	yes, ok := h.answer("exert")
+	return ok && yes
+}
+
 func (h *scriptHat) ChooseOptionalDraw(gs *gameengine.GameState, seat int, source *gameengine.Card) bool {
 	yes, ok := h.answer("draw")
 	return ok && yes

@@ -941,6 +941,8 @@ func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 	// is stamped attacking so the enlistee can't be one of them. Primitive was
 	// complete but had no live caller — enlist was inert.
 	ApplyEnlistForAttackers(gs, attackerSeat, declared)
+	// CR 701.43d — exert as it attacks (keywords_exert.go).
+	ApplyExertForAttackers(gs, attackerSeat, declared)
 
 	// Step 3: fire attack triggers — only for creatures actually declared.
 	// §508.1 / §603.3a. Handles both "this attacks" (self actor) and
