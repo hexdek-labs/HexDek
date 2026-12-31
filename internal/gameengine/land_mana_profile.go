@@ -70,6 +70,10 @@ type landCondAbility struct {
 	colorless bool
 	painful   bool
 	cond      string // the restriction text, lowercased
+	// bundle: the fixed multi-mana it adds ("{T}: Add {C}{C}. Activate
+	// only if you control five or more lands." — Temple of the False
+	// God), when it is the land's only mana ability; nil otherwise.
+	bundle []string
 }
 
 const allColorBits = colorBitMaskW | colorBitMaskU | colorBitMaskB | colorBitMaskR | colorBitMaskG
@@ -234,8 +238,12 @@ func landManaProfileOf(c *Card) landManaProfile {
 			if identity {
 				continue // not modelled together
 			}
-			prof.conds = append(prof.conds, landCondAbility{mask: mask, colorless: colorless,
-				painful: life > 0 || dmg > 0, cond: cond})
+			ca := landCondAbility{mask: mask, colorless: colorless,
+				painful: life > 0 || dmg > 0, cond: cond}
+			if b := fixedManaBundle(act.Effect); len(b) > 1 && manaAbilities == 1 && life == 0 && dmg == 0 {
+				ca.bundle = b
+			}
+			prof.conds = append(prof.conds, ca)
 			if life > 0 || dmg > 0 {
 				prof.painDmg = max(prof.painDmg, dmg)
 				prof.payLife = max(prof.payLife, life)

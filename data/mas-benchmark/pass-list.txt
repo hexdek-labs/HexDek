@@ -69,6 +69,7 @@ exile-until
 extra-turn
 face-down
 fact-or-fiction
+false-god
 false-god-four
 famine
 fetch-shock
