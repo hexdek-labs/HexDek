@@ -803,6 +803,7 @@
 702.88	cec354697233	Rebound
 702.88a	159c4113b22c	Rebound
 702.89	10d3f8893af3	Umbra Armor
+702.8a	ddb0bdc146a0	Flash
 702.9	1e7507163813	Flying
 702.90	bb25cd524212	Infect
 702.90c	62274d401eef	Infect

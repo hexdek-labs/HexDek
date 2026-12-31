@@ -27,11 +27,9 @@ import (
 //     card (prefer our own graveyard first), MoveCard it to our
 //     battlefield, attach this Necromancy to the new permanent, and
 //     record the pair in necromancyTargets for the LTB-sacrifice half.
-//   - Flash and "sac at next cleanup if cast off-curve" are upstream
-//     concerns (cast-time gates, cleanup-step delayed triggers) that
-//     the general engine doesn't model granularly enough yet —
-//     documented but no emitPartial fires (cast-time gates aren't a
-//     per_card trigger surface).
+//   - Flash and "sac at next cleanup if cast off-curve" come from the
+//     shared parts (legalityCardIsInstantSpeed and
+//     gameengine/flash_cleanup_sacrifice.go), not from here.
 //   - LTB-sacrifice: wired via necromancyLTBSacBondedCreature (R52
 //     batchM) using necromancyTargets sync.Map to track the bonded
 //     creature. R60 batch 5 dropped the stale "unimplemented for
@@ -119,8 +117,7 @@ func necromancyETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	})
 
 	// LTB sacrifice rider wired in necromancyLTBSacBondedCreature (R52
-	// batchM). Flash + off-curve cleanup sacrifice is a cast-time gate
-	// the engine doesn't surface at the per-card layer; left documented.
+	// batchM). Flash + off-curve cleanup sacrifice: shared parts.
 }
 
 // necromancyLTBSacBondedCreature fires when Necromancy itself leaves
