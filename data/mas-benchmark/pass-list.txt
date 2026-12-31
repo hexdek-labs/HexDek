@@ -188,6 +188,7 @@ ring-protects
 ring-turns
 rip-token
 rite
+saga-finish
 sanctuary-tapped
 save-the-board
 scry-land
