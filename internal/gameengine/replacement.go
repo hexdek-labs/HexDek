@@ -522,10 +522,20 @@ func pickReplacement(gs *GameState, ev *ReplEvent) *ReplacementEffect {
 // modified count (may be 0 if cancelled, may be >1 if a doubler fired).
 // Used by resolveDraw's per-card loop.
 func FireDrawEvent(gs *GameState, seat int, src *Permanent) (count int, cancelled bool) {
+	return fireDrawEvent(gs, seat, src, false)
+}
+
+// fireDrawEvent is FireDrawEvent that also says whether this draw is the
+// first one of the player's own draw step ("except the first one you draw
+// in each of your draw steps" — Teferi's Ageless Insight).
+func fireDrawEvent(gs *GameState, seat int, src *Permanent, firstInOwnDrawStep bool) (count int, cancelled bool) {
 	ev := NewReplEvent("would_draw")
 	ev.TargetSeat = seat
 	ev.Source = src
 	ev.SetCount(1)
+	if firstInOwnDrawStep {
+		ev.Payload["first_in_own_draw_step"] = true
+	}
 	FireEvent(gs, ev)
 	return ev.Count(), ev.Cancelled
 }
@@ -776,27 +786,8 @@ func RegisterAlhammarretsArchive(gs *GameState, p *Permanent) {
 	if p == nil {
 		return
 	}
-	// Draw doubler.
-	gs.RegisterReplacement(&ReplacementEffect{
-		EventType:      "would_draw",
-		HandlerID:      handlerKey("Alhammarret's Archive", "draw_dbl", p),
-		SourcePerm:     p,
-		ControllerSeat: p.Controller,
-		Timestamp:      p.Timestamp,
-		Category:       CategoryOther,
-		Applies: func(gs *GameState, ev *ReplEvent) bool {
-			return ev.TargetSeat == p.Controller && ev.Count() > 0
-		},
-		ApplyFn: func(gs *GameState, ev *ReplEvent) {
-			ev.SetCount(ev.Count() * 2)
-			gs.LogEvent(Event{
-				Kind: "replacement_applied", Seat: p.Controller,
-				Source:  "Alhammarret's Archive",
-				Amount:  ev.Count(),
-				Details: map[string]interface{}{"rule": "614", "effect": "draw_doubler"},
-			})
-		},
-	})
+	// The draw doubler, with its draw-step exception, comes from the
+	// card's static (draw_doubler_static.go).
 	// Life doubler.
 	gs.RegisterReplacement(&ReplacementEffect{
 		EventType:      "would_gain_life",
@@ -1315,6 +1306,9 @@ func RegisterReplacementsForPermanent(gs *GameState, p *Permanent) {
 	// "Creatures entering don't cause abilities to trigger" (Torpor Orb;
 	// etb_trigger_stopper.go).
 	registerETBTriggerStopper(gs, p)
+	// "If you would draw a card[ ...], draw two cards instead"
+	// (draw_doubler_static.go).
+	registerDrawDoublers(gs, p)
 }
 
 // RegisterDauthiVoidwalker — "If a card would be put into an opponent's
