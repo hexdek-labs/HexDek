@@ -128,6 +128,9 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 		}
 		return nil
 	}
+	if eff := pronounCombatPreventionEffect(st); eff != nil {
+		return eff
+	}
 	if m.ModKind == "pronoun_stun" {
 		// "Tap target creature. It doesn't untap during its
 		// controller's next untap step." (Sleep of the Dead, Rush of

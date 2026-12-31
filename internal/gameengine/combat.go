@@ -2635,6 +2635,10 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 	if amount <= 0 || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return CombatPlayerHit{}
 	}
+	if combatDamageDealtByPrevented(gs, src) {
+		logPronounCombatPrevented(gs, src, amount, "player")
+		return CombatPlayerHit{}
+	}
 	// §614 damage replacement (R54) — Torbran +2 to opponents,
 	// Lightning stagger doubling, Kuja Flare-Star doubling, Neriv
 	// ETB-this-turn doubling, Sokrates dialogue prevent-and-draw
@@ -2800,6 +2804,10 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 // and per-instance combat-damage triggers.
 func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, target *Permanent) {
 	if amount <= 0 || target == nil {
+		return
+	}
+	if combatDamageDealtByPrevented(gs, src) || combatDamageDealtToPrevented(gs, target) {
+		logPronounCombatPrevented(gs, src, amount, target.Card.DisplayName())
 		return
 	}
 	if attackerHasProtectionFromGS(gs, target, src) {

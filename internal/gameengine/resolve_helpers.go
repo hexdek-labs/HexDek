@@ -142,6 +142,8 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// next untap step." Sets a flag; the untap-step handler skips
 	// permanents with stun > 0 and decrements after.
 	// -----------------------------------------------------------------
+	case pronounCombatPreventKind:
+		resolvePronounCombatPrevention(gs, src, e)
 	case "pronoun_stun":
 		// "It doesn't untap during its controller's next untap step": the
 		// permanent the ability just targeted (pronoun_referent.go).
