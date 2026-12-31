@@ -143,6 +143,16 @@ func fetchLandActivated(gs *gameengine.GameState, src *gameengine.Permanent, car
 	// Shuffle library.
 	shuffleLibraryPerCard(gs, seat)
 
+	// Opposition Agent: an opponent's Agent exiles the found land.
+	if gameengine.InterceptSearchFind(gs, seat, landCard) {
+		emit(gs, slug, cardName, map[string]interface{}{
+			"seat": seat, "found": true, "intercepted_by": "opposition_agent",
+			"fetched_land": landCard.DisplayName(), "life_paid": cfg.LifeCost,
+		})
+		_ = gs.CheckEnd()
+		return
+	}
+
 	// Put the land onto the battlefield with full ETB cascade.
 	enterBattlefieldWithETB(gs, seat, landCard, cfg.EntersTapped)
 	untapped := false
