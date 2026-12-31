@@ -3306,7 +3306,7 @@ func ResolveStackTop(gs *GameState) {
 			// Ability-word "instead" riders (instead_rider.go): Morbid,
 			// Threshold, Delirium ... replace the spell body when their
 			// condition holds at resolution.
-			resolveEff = applyInsteadRiders(gs, item.Card, item.Controller, resolveEff)
+			resolveEff = applyInsteadRiders(gs, item, resolveEff)
 		}
 		ResolveEffect(gs, src, resolveEff)
 		if item.Trigger != nil {
