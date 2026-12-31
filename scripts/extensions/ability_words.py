@@ -107,6 +107,17 @@ ABILITY_WORDS: tuple[str, ...] = (
     "cleave",
     "plot",
     "discover",
+    # More of the CR 207.2c list whose triggered abilities were left as
+    # opaque parsed_tail text ("Enrage — Whenever this creature is dealt
+    # damage, ...", "Rally — Whenever this creature or another Ally you
+    # control enters, ..."). Words whose lines other rules already type
+    # (converge, valiant, kinship and the others) are not added.
+    "celebration",
+    "enrage",
+    "opus",
+    "paradox",
+    "rally",
+    "repartee",
 )
 
 # Ability-word prefix: <name> - <body>.  Body is everything after the dash.
