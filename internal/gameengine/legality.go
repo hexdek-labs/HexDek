@@ -760,8 +760,12 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 				}
 			}
 			// Every {X} in the cost is paid X (CR 107.3i): {X}{X} with
-			// X=2 spends four. Mirrors CastSpell's xSymbols.
-			xSymbols := 1
+			// X=2 spends four. Mirrors CastSpell: a cost with no {X}
+			// pays no X mana — ChosenX then carries an X paid some other
+			// way ("As an additional cost, pay X life": Fire Covenant,
+			// Toxic Deluge), which the validator read as X more mana
+			// (judge seed 7: "announced total 7 but ... 3 spent").
+			xSymbols := 0
 			if ManaCostContainsX(obs.Card) {
 				xSymbols = manaCostStringXCount(obs.Card.ManaCostString)
 			}
