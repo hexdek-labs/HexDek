@@ -22,12 +22,9 @@ import (
 // 1-per-cast life and eventually activates Aetherflux for 50 damage.
 //
 // Implementation:
-//   - OnETB: register a ZoneCastPermission for the controller's top-
-//     of-library cards (library_cast keyword with life cost). This
-//     integrates with the engine's zone_cast.go CastFromZone primitive
-//     so the Hat/AI can actually cast spells from the top of library
-//     paying life instead of mana. Also set gs.Flags for the cast-
-//     from-top presence check.
+//   - OnETB: set gs.Flags for the cast-from-top presence check. The
+//     cast permission itself follows the top card through
+//     gameengine/top_of_library_cast.go.
 //   - OnActivated(0, ...): the "play top of library paying life" mode.
 //     Moves the top card to hand and pays life = CMC as an MVP fallback
 //     for when the zone-cast path isn't exercised directly. In normal
@@ -53,30 +50,12 @@ func bolassCitadelETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	}
 	gs.Flags["bolas_citadel_active_seat_"+intToStr(seat)] = perm.Timestamp
 
-	// Register zone-cast permission for the top of library. The engine's
-	// zone_cast.go CastFromZone path will consult this when the Hat/AI
-	// decides to cast. The LifeCostInsteadOfMana field tells the engine
-	// to pay life = CMC instead of mana.
-	//
-	// We grant the permission to the current top card of the library. As
-	// the Hat exercises CastFromZone, subsequent top cards become eligible
-	// via the citadel_active flag check in the zone-cast scanner.
-	if seat >= 0 && seat < len(gs.Seats) {
-		s := gs.Seats[seat]
-		if len(s.Library) > 0 {
-			topCard := s.Library[0]
-			cmc := cardCMC(topCard)
-			perm := gameengine.NewLibraryCastPermission(cmc)
-			perm.RequireController = seat
-			perm.SourceName = "Bolas's Citadel"
-			gameengine.RegisterZoneCastGrant(gs, topCard, perm)
-		}
-	}
+	// Casting from the top of the library follows the top card through
+	// gameengine/top_of_library_cast.go (the static's text); no grant here.
 
 	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
 		"seat":          seat,
 		"zone_cast":     "library_cast_with_life_cost",
-		"integrated":    true,
 	})
 }
 

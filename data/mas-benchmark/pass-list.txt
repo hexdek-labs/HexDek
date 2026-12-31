@@ -38,6 +38,7 @@ channel-land
 chaos-warp
 check-land
 check-land-tapped
+citadel
 clone-counters
 clone-legend
 clone-mutated
