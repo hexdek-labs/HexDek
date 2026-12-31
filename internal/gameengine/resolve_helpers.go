@@ -5566,6 +5566,16 @@ var (
 func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// #1290: a trigger's "that many" is its event amount.
 	raw = substituteEventThatMany(gs, raw)
+	// "When this land enters untapped, ..." (Mystic Sanctuary, Witch's
+	// Cottage, the Eldraine castles' kin) exports as an enters trigger
+	// whose text keeps "untapped, ": it does nothing if the land entered
+	// tapped, and otherwise is the rest of the sentence.
+	if rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(raw)), "untapped, "); ok {
+		if src != nil && src.Flags != nil && src.Flags["enters_tapped"] == 1 {
+			return true // the trigger condition was false: nothing happens
+		}
+		raw = rest
+	}
 	// "search your library for a card, put that card into your graveyard,
 	// then shuffle" (Entomb; residual_tutor_to_graveyard.go).
 	if resolveResidualTutorToGraveyard(gs, src, strings.ToLower(strings.TrimSpace(raw))) {
