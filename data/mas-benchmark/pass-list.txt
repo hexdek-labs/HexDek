@@ -193,6 +193,7 @@ passage-untaps
 path
 peaks-damage
 persist-once
+phase-out
 phyrexian-mana
 pierce
 pierce-paid
