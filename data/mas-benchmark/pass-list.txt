@@ -150,6 +150,7 @@ pitch-counter
 player-leaves
 propaganda-unpaid
 protection-from-sweeper
+prowess
 purphoros
 rancor
 reach
