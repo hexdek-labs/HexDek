@@ -94,6 +94,12 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, eff)
 				continue
 			}
+			// "If both targets are still legal as this ability resolves,
+			// ..." (Goblin Welder; both_targets_tail.go).
+			if eff := bothTargetsTailEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 			if st.Modification != nil && st.Modification.ModKind == "if_intervening_tail" && st.Condition == nil &&
 				len(st.Modification.Args) >= 2 {
 				if _, affirm, ok := prevActionResponseArg(st.Modification.Args[0]); ok {
