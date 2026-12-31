@@ -45,6 +45,28 @@ var triggerDoublerRE = regexp.MustCompile(`^if a triggered ability of (.+?) trig
 type sourceTriggerDoubler struct {
 	spec       etbSubjectSpec
 	chosenType bool // "... of the chosen type" (Roaming Throne)
+	// alts: "a Shaman or another Wizard you control" (Harmonic Prodigy) —
+	// the source matches when it matches any one of these; each keeps its
+	// own "another". spec is unused when alts is set.
+	alts []etbSubjectSpec
+}
+
+// matchesSource reports whether src (not q itself where the subject says
+// "another") is a source this doubler doubles.
+func (d sourceTriggerDoubler) matchesSource(q, src *Permanent) bool {
+	specs := d.alts
+	if len(specs) == 0 {
+		specs = []etbSubjectSpec{d.spec}
+	}
+	for _, spec := range specs {
+		if spec.excludesSelf && q == src {
+			continue
+		}
+		if m, ok := spec.matches(src); ok && m {
+			return true
+		}
+	}
+	return false
 }
 
 var sourceTriggerDoublerMemo sync.Map // *gameast.CardAST -> []sourceTriggerDoubler
@@ -91,6 +113,20 @@ func sourceTriggerDoublersOf(card *Card) []sourceTriggerDoubler {
 		if s, ok := strings.CutSuffix(subject, " of the chosen type"); ok {
 			subject, d.chosenType = s, true
 		}
+		// "a shaman or another wizard you control": one doubler, two
+		// alternative subjects, each read by the same subject parser.
+		if first, second, ok := strings.Cut(subject, " or another "); ok && strings.HasSuffix(second, " you control") && !d.chosenType {
+			a := etbSubjectFromRaw("whenever "+first+" you control enters", card.DisplayName())
+			b := etbSubjectFromRaw("whenever another "+second+" enters", card.DisplayName())
+			usable := func(sp etbSubjectSpec) bool {
+				return sp.kind == etbSubjObserver && !sp.qualified && sp.who != "opp"
+			}
+			if usable(a) && usable(b) {
+				d.alts = []etbSubjectSpec{a, b}
+				out = append(out, d)
+			}
+			continue
+		}
 		spec := etbSubjectFromRaw("whenever "+subject+" enters", card.DisplayName())
 		if spec.kind != etbSubjObserver || spec.qualified || spec.who == "opp" {
 			continue
@@ -118,10 +154,7 @@ func sourceTriggerExtra(gs *GameState, src *Permanent) int {
 			continue
 		}
 		for _, d := range sourceTriggerDoublersOf(q.Card) {
-			if d.spec.excludesSelf && q == src {
-				continue
-			}
-			if m, ok := d.spec.matches(src); !ok || !m {
+			if !d.matchesSource(q, src) {
 				continue
 			}
 			if d.chosenType && (q.ChosenCreatureType == "" || !PermanentIsCreatureType(gs, src, q.ChosenCreatureType)) {
