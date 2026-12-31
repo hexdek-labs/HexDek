@@ -66,6 +66,12 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, eff)
 				continue
 			}
+			// "After this main phase, there is an additional combat phase
+			// ..." (Aggravated Assault; extra_combat_sentence.go).
+			if eff := extraCombatSentenceEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 			// "Its controller gains/loses N life" (its_controller_life.go).
 			if eff := itsControllerLifeEffect(st); eff != nil {
 				out = append(out, eff)

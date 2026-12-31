@@ -10,6 +10,7 @@ animate-dead-size
 annihilator
 arcane-denial
 arena
+assault
 authority
 beacon
 blink

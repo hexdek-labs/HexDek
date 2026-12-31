@@ -22,52 +22,9 @@ import (
 // Vanisher). Tests fire with the engine-canonical "perm" key.
 // ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// Aggravated Assault — {5}: untap your creatures + extra combat
-// ---------------------------------------------------------------------------
-
-func TestAggravatedAssault_HappyPathUntapsAndQueuesCombat(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Active = 0
-	aa := addPerm(gs, 0, "Aggravated Assault", "enchantment")
-	gs.Seats[0].ManaPool = 5
-
-	atkr := addPerm(gs, 0, "Llanowar Elves", "creature")
-	atkr.Tapped = true
-	other := addPerm(gs, 0, "Sol Ring", "artifact")
-	other.Tapped = true // non-creature, should NOT be untapped
-
-	gameengine.InvokeActivatedHook(gs, aa, 0, nil)
-
-	if atkr.Tapped {
-		t.Errorf("expected creature untapped after Aggravated Assault, still tapped")
-	}
-	if !other.Tapped {
-		t.Errorf("non-creature artifact should NOT be untapped")
-	}
-	if len(gs.PendingExtraCombats) != 1 {
-		t.Errorf("expected 1 pending extra combat, got %d", len(gs.PendingExtraCombats))
-	}
-	if gs.Seats[0].ManaPool != 0 {
-		t.Errorf("expected mana pool drained to 0, got %d", gs.Seats[0].ManaPool)
-	}
-}
-
-func TestAggravatedAssault_FailsOnInsufficientMana(t *testing.T) {
-	gs := newGame(t, 2)
-	gs.Active = 0
-	aa := addPerm(gs, 0, "Aggravated Assault", "enchantment")
-	gs.Seats[0].ManaPool = 4 // short by 1
-
-	gameengine.InvokeActivatedHook(gs, aa, 0, nil)
-
-	if len(gs.PendingExtraCombats) != 0 {
-		t.Errorf("should not queue extra combat when mana insufficient")
-	}
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Errorf("expected per_card_failed event on insufficient mana")
-	}
-}
+// Aggravated Assault has no handler: its activated ability and the
+// "additional combat phase" sentence resolve from its text
+// (gameengine/extra_combat_sentence_test.go).
 
 func TestAggravatedAssault_FailsOnOpponentTurn(t *testing.T) {
 	gs := newGame(t, 2)
