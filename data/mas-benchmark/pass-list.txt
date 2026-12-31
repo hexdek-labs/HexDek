@@ -36,6 +36,7 @@ changeling
 channel-burn
 channel-land
 chaos-warp
+chasm
 check-land
 check-land-tapped
 citadel
