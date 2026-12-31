@@ -1840,7 +1840,9 @@ func collectSpellEffect(card *Card) gameast.Effect {
 	if eff := typedSpellBodyEffect(card); eff != nil {
 		return eff
 	}
-	return nil
+	// A spell that is only keyword actions ("Manifest the top card of your
+	// library."; spell_body_sentences.go).
+	return keywordOnlySpellBody(card.AST)
 }
 
 // typedSpellBodyEffect pulls the typed Effect out of an instant/sorcery whose
