@@ -3302,6 +3302,11 @@ func ResolveStackTop(gs *GameState) {
 			frame = pushPronounFrame(gs)
 		}
 		resolveEff := item.Effect
+		if item.Trigger != nil && item.Source != nil {
+			// "If <condition>, <effect> instead" after a trigger (Scute
+			// Swarm; instead_rider.go).
+			resolveEff = applyTriggerInsteadRider(gs, item.Source, item.Trigger, resolveEff)
+		}
 		if item.Source == nil && item.Trigger == nil && item.Card != nil {
 			// Ability-word "instead" riders (instead_rider.go): Morbid,
 			// Threshold, Delirium ... replace the spell body when their

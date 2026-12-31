@@ -114,6 +114,7 @@ imprisoned
 infect-kills
 kicked-copies
 landcycling
+landfall-pair
 lantern
 late-double-strike
 leyline-token

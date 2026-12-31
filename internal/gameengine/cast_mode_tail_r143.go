@@ -116,6 +116,14 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 		}
 		return countControlledByType(gs, src.Controller, typ) > 0, true
 	}
+	// "If you control six or more lands, ..." (Scute Swarm): a plain
+	// card-type count; any other noun is left undecided.
+	if n, typ, ok := controlsCountTailCondition(args[0]); ok {
+		if src == nil || src.Controller < 0 || src.Controller >= len(gs.Seats) {
+			return false, false
+		}
+		return countPermanentsByTypeLayered(gs, src.Controller, typ) >= n, true
+	}
 	// "If its mana value was N or less, ..." (Seedship Impact): the
 	// spell's target, by its last-known mana value.
 	if n, ok := targetMVTailCondition(args[0]); ok {
@@ -142,4 +150,30 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 		return false, false
 	}
 	return satisfied, true
+}
+
+// controlsCountTailCondition reads controls_count_threshold [N, "<plural
+// card type>", "or_more"] ("if you control six or more lands").
+func controlsCountTailCondition(arg interface{}) (n int, typ string, ok bool) {
+	kind, args, ok := modShape(arg)
+	if !ok || kind != "controls_count_threshold" || len(args) < 3 {
+		return 0, "", false
+	}
+	if mode, _ := args[2].(string); mode != "or_more" {
+		return 0, "", false
+	}
+	switch v := args[0].(type) {
+	case int:
+		n = v
+	case float64:
+		n = int(v)
+	default:
+		return 0, "", false
+	}
+	noun, _ := args[1].(string)
+	switch noun {
+	case "lands", "creatures", "artifacts", "enchantments", "planeswalkers":
+		return n, noun[:len(noun)-1], n > 0
+	}
+	return 0, "", false
 }
