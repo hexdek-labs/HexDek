@@ -37,18 +37,48 @@ func registerETBTriggerText(gs *GameState, p *Permanent) {
 	if gs == nil || p == nil || p.Card == nil || p.Card.AST == nil || etbTextNamed[p.Card.DisplayName()] {
 		return
 	}
+	var placeholders []int
 	for i, ab := range p.Card.AST.Abilities {
 		st, ok := ab.(*gameast.Static)
 		if !ok || st.Condition != nil || (st.Modification != nil && st.Modification.ModKind == "suppress_etb_triggers") {
 			continue
 		}
-		raw := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(st.Raw)), ".")
-		if m := reETBDoubler.FindStringSubmatch(raw); m != nil {
-			registerETBTextDoubler(gs, p, i, enteringMatcher(m[1]))
-		} else if m := reETBStopper.FindStringSubmatch(raw); m != nil {
-			registerETBTextStopper(gs, p, i, enteringMatcher(m[1]), m[2] != "")
+		if placeholderAbilityText(st.Raw) {
+			placeholders = append(placeholders, i)
+			continue
+		}
+		registerETBTextLine(gs, p, i, st.Raw)
+	}
+	// A card whose statics exported as "<per-card:...>" placeholders keeps
+	// its printed text in AST.OracleText (Elesh Norn, Mother of Machines):
+	// read the doubler / stopper sentences from there, one per placeholder.
+	if len(placeholders) == 0 {
+		return
+	}
+	k := 0
+	for _, line := range strings.Split(p.Card.AST.OracleText, "\n") {
+		if k >= len(placeholders) {
+			break
+		}
+		if registerETBTextLine(gs, p, placeholders[k], line) {
+			k++
 		}
 	}
+}
+
+// registerETBTextLine registers the doubler or stopper one sentence reads
+// as, and reports whether it was one.
+func registerETBTextLine(gs *GameState, p *Permanent, idx int, text string) bool {
+	raw := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(text)), ".")
+	if m := reETBDoubler.FindStringSubmatch(raw); m != nil {
+		registerETBTextDoubler(gs, p, idx, enteringMatcher(m[1]))
+		return true
+	}
+	if m := reETBStopper.FindStringSubmatch(raw); m != nil {
+		registerETBTextStopper(gs, p, idx, enteringMatcher(m[1]), m[2] != "")
+		return true
+	}
+	return false
 }
 
 // enteringMatcher turns the subject ("a permanent", "an artifact or
