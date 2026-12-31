@@ -100,3 +100,25 @@ func resolveReturnItToBattlefieldN(gs *GameState, src *Permanent, tapped, owners
 	reportEffectOutcome(gs, true)
 	return true
 }
+
+// resolveReturnItWithRole returns it, then creates a <kind> Role token
+// attached to the permanent it became (CR 303.7 Role tokens).
+func resolveReturnItWithRole(gs *GameState, src *Permanent, tapped, ownersControl bool, role string) bool {
+	c := returnSelfDiesCard(gs, src)
+	if c == nil {
+		return resolveReturnItToBattlefieldN(gs, src, tapped, ownersControl, "", 0)
+	}
+	resolveReturnItToBattlefieldN(gs, src, tapped, ownersControl, "", 0)
+	for _, s := range gs.Seats {
+		if s == nil {
+			continue
+		}
+		for _, p := range s.Battlefield {
+			if p != nil && p.Card == c {
+				CreateRoleToken(gs, controllerSeat(src), role, p, src)
+				return true
+			}
+		}
+	}
+	return true
+}
