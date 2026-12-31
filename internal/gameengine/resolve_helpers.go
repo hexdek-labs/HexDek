@@ -5609,6 +5609,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveResidualFlickerTargets(gs, src, raw) {
 		return true
 	}
+	// "When this enchantment leaves the battlefield, that creature's
+	// controller sacrifices it" (Animate Dead; aura_ltb_sacrifice.go).
+	if resolveAuraLTBSacrifice(gs, src, raw) {
+		return true
+	}
 	// "draw two cards, then proliferate" (residual_then_action.go).
 	if resolveResidualThenKeywordAction(gs, src, raw) {
 		return true

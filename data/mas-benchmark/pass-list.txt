@@ -5,6 +5,7 @@ affinity
 ageless-insight
 all-die-together
 anger
+animate-dead
 animate-dead-size
 annihilator
 arcane-denial
