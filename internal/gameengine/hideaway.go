@@ -195,7 +195,7 @@ func resolveHideawayPlay(gs *GameState, src *Permanent, text string) bool {
 	}
 	c := src.HideawayCard
 	c.FaceDown = false
-	RegisterZoneCastGrant(gs, c, &ZoneCastPermission{
+	perm := &ZoneCastPermission{
 		Zone:              ZoneExile,
 		Keyword:           "hideaway",
 		ManaCost:          0,
@@ -204,7 +204,18 @@ func resolveHideawayPlay(gs *GameState, src *Permanent, text string) bool {
 		Duration:          "until_end_of_turn",
 		GrantTurn:         gs.Turn,
 		SourceTimestamp:   src.Timestamp,
-	})
+	}
+	RegisterZoneCastGrant(gs, c, perm)
+	// The card is played as the ability resolves (CR 608.2g): a nonland
+	// card is cast now, for free. (A land keeps the permission, since
+	// playing it uses a land drop.)
+	if !cardHasType(c, "land") {
+		defer func() {
+			if _, err := CastFromZone(gs, seat, c, ZoneExile, perm, nil); err == nil {
+				src.HideawayCard = nil
+			}
+		}()
+	}
 	gs.LogEvent(Event{
 		Kind: "permission_granted", Seat: seat, Source: sourceName(src), Amount: 1,
 		Details: map[string]interface{}{"permission": "play_hideaway_card", "card": c.DisplayName(), "free": true, "rule": "702.75"},
