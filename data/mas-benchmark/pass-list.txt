@@ -172,6 +172,7 @@ phyrexian-mana
 pierce
 pierce-paid
 pitch-counter
+planeswalker-attack
 player-leaves
 propaganda
 propaganda-unpaid

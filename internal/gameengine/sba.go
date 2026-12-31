@@ -770,7 +770,8 @@ func applyCreatureDeathRules(gs *GameState, rules creatureDeathRules) bool {
 // counter key is assumed to not-yet-initialized and is skipped this pass.
 // A key with value ≤ 0 dies.
 func sba704_5i(gs *GameState) bool {
-	changed := false
+	// CR 120.3c: damage dealt to a planeswalker removes loyalty counters.
+	changed := sbaPlaneswalkerDamage(gs)
 	for _, s := range gs.Seats {
 		if s == nil {
 			continue

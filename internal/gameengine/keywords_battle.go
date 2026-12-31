@@ -303,7 +303,8 @@ func LookupBattleByTimestamp(gs *GameState, ts int) (*Permanent, bool) {
 			if p == nil {
 				continue
 			}
-			if p.Timestamp == ts && IsBattle(p) {
+			// A planeswalker can be attacked the same way (planeswalker_attack.go).
+			if p.Timestamp == ts && (IsBattle(p) || gs.HasTypeOf(p, "planeswalker")) {
 				return p, true
 			}
 		}

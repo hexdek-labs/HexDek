@@ -86,8 +86,17 @@ func (h *scriptHat) ChooseAttackTarget(gs *gameengine.GameState, seatIdx int, at
 					}
 				}
 				h.note("defender %s not legal for %s (legal %v)", a.Defender, attacker.Card.DisplayName(), legal)
+			} else if pw := h.r.permFor(a.Defender); pw != nil {
+				// A planeswalker: the attack goes to its controller, and
+				// ChooseAttackPermanent names the planeswalker.
+				for _, l := range legal {
+					if l == pw.Controller {
+						return l
+					}
+				}
+				h.note("defender %s not legal for %s (legal %v)", a.Defender, attacker.Card.DisplayName(), legal)
 			} else {
-				h.r.gap("attack at %s (only players can be named as defenders)", a.Defender)
+				h.r.gap("attack at %s (not found)", a.Defender)
 			}
 		}
 	}
@@ -95,6 +104,24 @@ func (h *scriptHat) ChooseAttackTarget(gs *gameengine.GameState, seatIdx int, at
 		return legal[0]
 	}
 	return -1
+}
+
+// ChooseAttackPermanent names the planeswalker a scripted attacker
+// attacks (gameengine.AttackPermanentChooser).
+func (h *scriptHat) ChooseAttackPermanent(gs *gameengine.GameState, seatIdx int, attacker *gameengine.Permanent, defenderSeat int) *gameengine.Permanent {
+	m := h.r.attack
+	if m == nil {
+		return nil
+	}
+	for _, a := range m.Attackers {
+		if h.r.permFor(a.ID) != attacker || strings.HasPrefix(a.Defender, "seat:") {
+			continue
+		}
+		if pw := h.r.permFor(a.Defender); pw != nil && pw.Controller == defenderSeat {
+			return pw
+		}
+	}
+	return nil
 }
 
 func (h *scriptHat) AssignBlockers(gs *gameengine.GameState, seatIdx int, attackers []*gameengine.Permanent) map[*gameengine.Permanent][]*gameengine.Permanent {
