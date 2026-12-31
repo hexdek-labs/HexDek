@@ -27,8 +27,8 @@ import (
 func TestBanisherPriest_LTBDispatch_ViaDestroyPermanent(t *testing.T) {
 	gs := newTestGS(2)
 
-	priestCard := &gameengine.Card{Name: "Banisher Priest", Owner: 0, InstanceID: "h0OGVC000001", Types: []string{"creature"}}
-	preyCard := &gameengine.Card{Name: "Goblin Guide", Owner: 1, InstanceID: "h1OGVC000002", Types: []string{"creature"}}
+	priestCard := &gameengine.Card{Name: "Banisher Priest", Owner: 0, InstanceID: "h0OGVC000001", Types: []string{"creature"}, BasePower: 2, BaseToughness: 2}
+	preyCard := &gameengine.Card{Name: "Goblin Guide", Owner: 1, InstanceID: "h1OGVC000002", Types: []string{"creature"}, BasePower: 2, BaseToughness: 2}
 	gs.MintedInstanceIDs = map[string]struct{}{
 		priestCard.InstanceID: {},
 		preyCard.InstanceID:   {},
@@ -121,7 +121,7 @@ func TestBanisherPriest_LTBDispatch_FamilyCoverage(t *testing.T) {
 				srcTypes = []string{"enchantment"}
 			}
 			src := &gameengine.Permanent{
-				Card:       &gameengine.Card{Name: tc.sourceName, Owner: 0, InstanceID: "hX_" + tc.sourceName, Types: srcTypes},
+				Card:       &gameengine.Card{Name: tc.sourceName, Owner: 0, InstanceID: "hX_" + tc.sourceName, Types: srcTypes, BasePower: 2, BaseToughness: 2},
 				Controller: 0, Owner: 0, Timestamp: 20,
 				Flags: map[string]int{}, Counters: map[string]int{},
 			}
@@ -130,6 +130,9 @@ func TestBanisherPriest_LTBDispatch_FamilyCoverage(t *testing.T) {
 				Owner:      1,
 				InstanceID: "hY_prey_" + tc.sourceName,
 				Types:      []string{tc.preyType},
+				// The exile now runs through the canonical exit, whose
+				// state-based actions would kill a 0/0 fixture.
+				BasePower: 2, BaseToughness: 2,
 			}
 			prey := &gameengine.Permanent{
 				Card: preyCard, Controller: 1, Owner: 1, Timestamp: 21,

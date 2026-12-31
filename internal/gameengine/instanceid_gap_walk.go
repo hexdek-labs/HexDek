@@ -66,7 +66,11 @@ func EnforceBattlefieldUniqueInstanceID(gs *GameState, card *Card, controllerSea
 	// here covers every entry path. A genuine "exile until ~ leaves"
 	// linkage (Banisher Priest) is re-formed by ExileLinked after any
 	// later re-exile, so legitimate returns are unaffected.
-	card.ExiledByTimestamp = 0
+	// The source loses track of it too (CR 400.7): clearing only the
+	// card's stamp left the source claiming a card no longer in exile
+	// (#2028: Mardu Siegebreaker "has InstanceID in ExiledByMe but the
+	// card is not present in any seat's exile").
+	UnlinkExiledCard(gs, card)
 	if card.InstanceID == "" {
 		return false
 	}

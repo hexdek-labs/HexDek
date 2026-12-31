@@ -142,16 +142,11 @@ func ApplyChampion(gs *GameState, perm *Permanent) *Card {
 		return nil
 	}
 
-	owner := victim.Card.Owner
 	victimCard := victim.Card
-	// Remove + exile-link the championed permanent (mirrors the proven
-	// Banisher-Priest removePermanent → ExileLinked sequence). ExileLinked
-	// stamps the §406.7 linkage (LinkedExile / ExiledByMe / LTBReturn) so the
-	// ExileLinkageIntegrity invariant tracks it and the LTB return finds it.
-	gs.removePermanent(victim)
-	gs.UnregisterReplacementsForPermanent(victim)
-	gs.UnregisterContinuousEffectsForPermanent(victim)
-	ExileLinked(gs, perm, victimCard, owner, "battlefield")
+	// Exile-link the championed permanent through the canonical exit
+	// (ExileLinkedPermanent): the §406.7 linkage (LinkedExile / ExiledByMe /
+	// LTBReturn) lets the LTB return find it.
+	ExileLinkedPermanent(gs, perm, victim)
 
 	gs.LogEvent(Event{
 		Kind:   "champion",
