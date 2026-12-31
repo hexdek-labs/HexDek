@@ -3,6 +3,7 @@
 adventure
 affinity
 ageless-insight
+agent-fetch
 all-die-together
 anger
 animate-dead
