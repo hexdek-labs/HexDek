@@ -123,6 +123,7 @@ necromancy
 necropotence
 night-falls
 no-graveyard-no-death
+no-regenerate
 offer-treasures
 one-or-more
 opportunist
