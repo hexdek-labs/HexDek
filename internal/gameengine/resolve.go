@@ -1979,7 +1979,7 @@ func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 		}
 	}
 	chainRecordPerms(gs, permanents) // #1290: "that permanent's mana value"
-	anyDestroyed := DestroyPermanents(gs, permanents, src, true) > 0
+	anyDestroyed := DestroyPermanents(gs, permanents, src, !sourceForbidsRegeneration(src)) > 0
 	reportEffectOutcome(gs, anyDestroyed)
 }
 
@@ -5260,4 +5260,24 @@ func chooseCardsFrom(chosen, cands []*Card, n int) []*Card {
 		}
 	}
 	return out
+}
+
+// sourceForbidsRegeneration: the resolving card's text says the creatures
+// it destroys can't be regenerated — "It can't be regenerated." (Terminate,
+// Dismember's kin) or "They can't be regenerated." (Wrath of God), exported
+// as a no_regen_tail / no_regen_tail_it static sentence after the destroy.
+// A regeneration shield then does nothing.
+func sourceForbidsRegeneration(src *Permanent) bool {
+	if src == nil || src.Card == nil || src.Card.AST == nil {
+		return false
+	}
+	for _, ab := range src.Card.AST.Abilities {
+		if st, ok := ab.(*gameast.Static); ok && st.Modification != nil {
+			switch st.Modification.ModKind {
+			case "no_regen_tail", "no_regen_tail_it":
+				return true
+			}
+		}
+	}
+	return false
 }
