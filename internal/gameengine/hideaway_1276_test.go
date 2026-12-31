@@ -99,10 +99,15 @@ func TestHideaway_PlayNeedsItsCondition(t *testing.T) {
 	if !HideawayPlayUseful(gs, p, idx) {
 		t.Errorf("not offered with total power 10")
 	}
+	hidden := p.HideawayCard
 	ResolveEffect(gs, p, act.Effect)
-	grant, ok := gs.ZoneCastGrants[p.HideawayCard]
-	if !ok || grant.ManaCost != 0 || grant.RequireController != 0 {
-		t.Fatalf("grant %+v ok=%v, want a free cast for seat 0", grant, ok)
+	DrainStack(gs)
+	// The hidden card is played as the ability resolves (CR 608.2g), for
+	// free: it has left exile.
+	for _, c := range gs.Seats[0].Exile {
+		if c == hidden {
+			t.Fatalf("the hidden card %s should have been played, still in exile", hidden.DisplayName())
+		}
 	}
 }
 

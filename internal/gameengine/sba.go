@@ -323,6 +323,10 @@ func StateBasedActions(gs *GameState) bool {
 		}
 	}
 
+	// "When ~ has no <kind> counters on it, ..." state triggers (CR 603.8;
+	// state_trigger_no_counters.go), checked with the state-based actions.
+	checkNoCountersStateTriggers(gs)
+
 	// r63 seat-outcome self-checker: consistency snapshot after the
 	// loss sweeps settle (nil-safe no-op when the checker is off).
 	gs.SeatOutcome.CheckConsistency(gs, "sba")

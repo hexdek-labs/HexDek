@@ -1840,7 +1840,9 @@ func collectSpellEffect(card *Card) gameast.Effect {
 	if eff := typedSpellBodyEffect(card); eff != nil {
 		return eff
 	}
-	return nil
+	// A spell that is only keyword actions ("Manifest the top card of your
+	// library."; spell_body_sentences.go).
+	return keywordOnlySpellBody(card.AST)
 }
 
 // typedSpellBodyEffect pulls the typed Effect out of an instant/sorcery whose
@@ -3544,6 +3546,21 @@ func ResolveStackTop(gs *GameState) {
 					"stack_id":  item.ID,
 				},
 			})
+		} else if spellTextExilesItself(item.Card) {
+			// "Exile Teferi's Protection." — the spell's last instruction
+			// (CR 608.2c), on a card whose text exported as a placeholder.
+			MoveCard(gs, item.Card, item.Card.Owner, "stack", "exile", "self-exile-text")
+			gs.LogEvent(Event{
+				Kind:   "resolve",
+				Seat:   item.Controller,
+				Source: name,
+				Details: map[string]interface{}{
+					"to":       "exile",
+					"reason":   "card_text_exile_self",
+					"rule":     "608.2c",
+					"stack_id": item.ID,
+				},
+			})
 		} else if reboundApplies(item) {
 			// Rule 702.88a — rebound (rebound.go).
 			exileWithRebound(gs, item)
@@ -4246,6 +4263,14 @@ func isPermanentSpell(c *Card) bool {
 	types := c.Types
 	if c.CastingBackFace && len(c.BackFaceTypes) > 0 {
 		types = c.BackFaceTypes
+	} else if c.FaceLayout == "modal_dfc" && len(c.Faces) == 2 && len(c.Faces[0].Types) > 0 {
+		// A modal DFC off the battlefield carries both faces' types
+		// ("Instant // Land"); cast front up, it is only its front face
+		// (CR 712.8f): Malakir Rebirth resolved as its land back face.
+		types = c.Faces[0].Types
+		if c.CastingBackFace {
+			types = c.Faces[1].Types
+		}
 	}
 	for _, t := range types {
 		switch strings.ToLower(t) {

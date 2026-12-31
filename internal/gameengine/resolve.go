@@ -1897,6 +1897,13 @@ func resolveLoseLife(gs *GameState, src *Permanent, e *gameast.LoseLife) {
 				continue
 			}
 		}
+		// "Your life total can't change" (Teferi's Protection): no life
+		// is lost, so none counts as "lost this way".
+		if s := gs.Seats[seat]; s != nil && s.Flags != nil && s.Flags["life_cant_change"] > 0 {
+			gs.LogEvent(Event{Kind: "life_change_prevented", Seat: seat, Source: sourceName(src),
+				Amount: perTargetAmount, Details: map[string]interface{}{"reason": "life_cant_change"}})
+			continue
+		}
 		// §614: would_lose_life replacement chain.
 		modified, cancelled := FireLoseLifeEvent(gs, seat, perTargetAmount, src)
 		if cancelled || modified <= 0 {

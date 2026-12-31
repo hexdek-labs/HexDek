@@ -24,7 +24,6 @@ func RegisterBatchJR60(r *Registry) {
 	}
 	registerCounterspell(r)
 	registerSkullclamp(r)
-	registerSolemnSimulacrum(r)
 	registerHullbreacher(r)
 	registerPyroblast(r)
 }

@@ -3,6 +3,7 @@
 adventure
 affinity
 ageless-insight
+agent-fetch
 all-die-together
 anger
 animate-dead
@@ -36,6 +37,7 @@ changeling
 channel-burn
 channel-land
 chaos-warp
+chasm
 check-land
 check-land-tapped
 citadel
@@ -121,6 +123,7 @@ hand-size-limit
 helm
 henge
 hexproof
+hideaway
 homeward
 hostage
 howling-mine
@@ -144,8 +147,10 @@ mana-creature
 mana-vault
 manifest-turns-up
 marauder
+marit
 maze
 mdfc-land
+mdfc-spell
 megamorph
 meren
 metalcraft
@@ -158,6 +163,7 @@ moon-after-dryad
 morbid
 morph
 morph-dies
+mother-of-machines
 mother-of-runes
 multikicker
 mutation-math
@@ -187,6 +193,7 @@ passage-untaps
 path
 peaks-damage
 persist-once
+phase-out
 phyrexian-mana
 pierce
 pierce-paid
@@ -217,6 +224,7 @@ saga-moon
 sanctuary
 sanctuary-tapped
 save-the-board
+scepter
 scry-land
 seedborn
 shadow
@@ -265,6 +273,7 @@ two-doublers
 two-token-doublers
 umbra
 uncounterable
+undying-loop
 untapped-lands
 uprising
 uprising-trample

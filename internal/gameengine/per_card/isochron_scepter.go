@@ -115,32 +115,12 @@ func isochronScepterActivate(gs *gameengine.GameState, src *gameengine.Permanent
 	// {2} cost is caller-paid; {T} we enforce locally.
 	src.Tapped = true
 	seat := src.Controller
-	// Copy-and-cast-for-free: build a StackItem with the imprinted
-	// card AS-IF cast for free. IsCopy=true ensures the card doesn't
-	// move zones to the graveyard afterward (CR §707.10 — a copy
-	// ceases to exist).
-	item := &gameengine.StackItem{
-		Controller: seat,
-		Card:       imprinted,
-		IsCopy:     true,
-	}
-	// Run the ResolveHook chain — if Dramatic Reversal (or whatever
-	// instant is imprinted) has a per-card Resolve handler, it'll fire.
-	// If not, we emit a log event only (stock resolve dispatch is in
-	// stack.go for non-copy items; for copies we rely on the handler
-	// path).
-	fired := gameengine.InvokeResolveHook(gs, item)
+	// Copy the imprinted card and cast the copy without paying its mana
+	// cost, through the shared cast path (gameengine/cast_copy_free.go).
+	gameengine.CastCopyOfCardFree(gs, seat, imprinted)
 	emit(gs, slug, src.Card.DisplayName(), map[string]interface{}{
-		"seat":             seat,
-		"imprinted_card":   imprinted.DisplayName(),
-		"resolved_via":     "copy",
-		"handlers_fired":   fired,
+		"seat":           seat,
+		"imprinted_card": imprinted.DisplayName(),
+		"resolved_via":   "cast_copy",
 	})
-	if fired == 0 {
-		// No snowflake handler — log a partial noting the copy was
-		// built but not fully resolved. Dramatic Reversal and other
-		// per-card Resolve handlers will bypass this branch.
-		emitPartial(gs, slug, src.Card.DisplayName(),
-			"no_resolve_handler_for_imprinted_card_copy_logged_but_no_effect")
-	}
 }

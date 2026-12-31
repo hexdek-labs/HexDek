@@ -8,7 +8,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Test helpers — Strive (CR §702.118)
+// Test helpers — Strive (an ability word, CR 207.2c)
 // ---------------------------------------------------------------------------
 
 func newStriveGame(t *testing.T) *GameState {
@@ -189,7 +189,7 @@ func TestCastWithStrive_StampsStriveTargetsOnCostMeta(t *testing.T) {
 			}
 		}
 		if ev.Kind == "strive_cast" && ev.Amount == 6 {
-			if rule, _ := ev.Details["rule"].(string); rule == "702.118a" {
+			if rule, _ := ev.Details["rule"].(string); rule == "601.2f" {
 				sawCast = true
 			}
 		}
@@ -198,7 +198,7 @@ func TestCastWithStrive_StampsStriveTargetsOnCostMeta(t *testing.T) {
 		t.Error("expected a pay_mana event reason=strive_cast amount=6")
 	}
 	if !sawCast {
-		t.Error("expected a strive_cast event with rule 702.118a and amount 6")
+		t.Error("expected a strive_cast event with rule 601.2f and amount 6")
 	}
 
 	// Per-turn flag for "if a strive spell was cast this turn" predicates.
