@@ -5662,6 +5662,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveAssignsNoCombatDamageText(gs, src, raw) {
 		return true
 	}
+	// "each player other than its controller creates a token that's a
+	// copy of it" (Fractured Identity; residual_others_copy_token.go).
+	if resolveOthersCopyTokenText(gs, src, raw) {
+		return true
+	}
 	// "target creature can't be the target of spells or abilities your
 	// opponents control this turn" (residual_cant_be_targeted.go).
 	if resolveCantBeTargetedEOTText(gs, src, raw) {
