@@ -140,6 +140,7 @@ minus-beats-indestructible
 mirage-mirror
 mobilize
 monarch-draw
+moon-after-dryad
 morbid
 morph
 morph-dies
@@ -197,6 +198,7 @@ ring-turns
 rip-token
 rite
 saga-finish
+saga-moon
 sanctuary
 sanctuary-tapped
 save-the-board
