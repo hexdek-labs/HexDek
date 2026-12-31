@@ -1489,8 +1489,9 @@ func resolveActivatedAbility(gs *GameState, item *StackItem) {
 		ResolveEffect(gs, src, item.Effect)
 		// Later sentences of the same ability, split off by the parser
 		// as typed_spell_effect Statics (continuation_statics.go).
-		if item.Source != nil {
-			resolveContinuations(gs, item.Source, item.AbilityIdx)
+		// (A hand-activated ability — channel — has a synthetic source.)
+		if src != nil {
+			resolveContinuations(gs, src, item.AbilityIdx)
 		}
 		popPronounFrame(gs, frame)
 	}

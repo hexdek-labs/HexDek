@@ -21,7 +21,12 @@ import (
 // by last-known information. The search is free value for that player, so
 // they always take it.
 
-var reChainControllerBasicSearch = regexp.MustCompile(`^its controller may search their library for a basic land card, (?:reveal it, )?put (?:it|that card) (onto the battlefield tapped|onto the battlefield|into their hand), then shuffle$`)
+//
+// "That player may search their library for a land card with a basic land
+// type, ..." (Boseiju, Who Endures) is the same shape: that player is the
+// controller of the permanent just destroyed, and the land may be any land
+// with a basic land type (a Tropical Island qualifies).
+var reChainControllerBasicSearch = regexp.MustCompile(`^(?:its controller|that player) may search their library for (a basic land card|a land card with a basic land type), (?:reveal it, )?put (?:it|that card) (onto the battlefield tapped|onto the battlefield|into their hand), then shuffle$`)
 
 // chainControllerBasicSearchArgs reports whether a chain_controller_may
 // modification is the basic-land search shape.
@@ -47,17 +52,31 @@ func resolveChainControllerBasicSearch(gs *GameState, src *Permanent, e *gameast
 		return false
 	}
 	dest := "battlefield"
-	switch m[1] {
+	query := gameast.Filter{Base: "basic_land", Quantifier: "one"}
+	if m[1] == "a land card with a basic land type" {
+		query = gameast.Filter{Base: "land_with_basic_type", Quantifier: "one"}
+	}
+	switch m[2] {
 	case "onto the battlefield tapped":
 		dest = "battlefield_tapped"
 	case "into their hand":
 		dest = "hand"
 	}
 	ResolveTutorGeneric(gs, seat, &gameast.Tutor{
-		Query:        gameast.Filter{Base: "basic_land", Quantifier: "one"},
+		Query:        query,
 		Destination:  dest,
 		Count:        *gameast.NumInt(1),
 		ShuffleAfter: true,
 	})
 	return true
+}
+
+// resolveChainControllerBasicSearchText runs the search from a residual
+// sentence's text (a continuation the parser left unstructured).
+func resolveChainControllerBasicSearchText(gs *GameState, src *Permanent, raw string) bool {
+	if !reChainControllerBasicSearch.MatchString(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")) {
+		return false
+	}
+	return resolveChainControllerBasicSearch(gs, src, &gameast.ModificationEffect{ModKind: "chain_controller_may",
+		Args: []interface{}{strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")}})
 }

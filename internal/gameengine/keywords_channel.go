@@ -1,5 +1,14 @@
 package gameengine
 
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
+
 // keywords_channel.go — Channel (Kamigawa: Neon Dynasty 2022) ability word.
 // Channel is not a keyword with its own CR rule, but an ability word
 // (CR §207.2c). It represents hand-only activated abilities with discard-as-cost.
@@ -43,7 +52,86 @@ package gameengine
 // The parser emits "Channel —" preambles as a Keyword ability with name
 // "channel" on the card's AST.
 func HasChannel(card *Card) bool {
+	if _, idx := channelAbility(card); idx >= 0 {
+		return true
+	}
 	return cardHasKeywordByName(card, "channel")
+}
+
+// channelAbility is the card's "Channel — <cost>, Discard this card:
+// <effect>" activated ability: the exporter leaves its labelled cost in
+// Cost.Extra as "channel - {1}{g}" (the loader lifts the mana into
+// Cost.Mana).
+func channelAbility(card *Card) (*gameast.Activated, int) {
+	if card == nil || card.AST == nil {
+		return nil, -1
+	}
+	for i, ab := range card.AST.Abilities {
+		a, ok := ab.(*gameast.Activated)
+		if !ok {
+			continue
+		}
+		for _, e := range a.Cost.Extra {
+			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(e)), "channel - ") {
+				return a, i
+			}
+		}
+	}
+	return nil, -1
+}
+
+// reAbilityCostsLessEach: "This ability costs {1} less to activate for each
+// legendary creature you control" (the Kamigawa channel lands).
+var reAbilityCostsLessEach = regexp.MustCompile(`^this ability costs \{(\d+)\} less to activate for each (.+?)\.?$`)
+
+// ChannelManaCost is the mana seatIdx pays to channel card, after its own
+// "costs {N} less to activate for each ..." reduction (generic mana only,
+// CR 601.2f). ok is false when the card has no channel ability with a
+// structured cost.
+func ChannelManaCost(gs *GameState, seatIdx int, card *Card) (cost string, total int, ok bool) {
+	ab, idx := channelAbility(card)
+	if ab == nil || ab.Cost.Mana == nil {
+		return "", 0, false
+	}
+	pips := 0
+	generic := 0
+	colored := ""
+	for _, sym := range ab.Cost.Mana.Symbols {
+		switch {
+		case sym.Generic > 0:
+			generic += sym.Generic
+		case sym.Raw != "":
+			colored += strings.ToUpper(sym.Raw)
+			pips++
+		case len(sym.Color) == 1:
+			colored += "{" + sym.Color[0] + "}"
+			pips++
+		}
+	}
+	if gs != nil && seatIdx >= 0 && seatIdx < len(gs.Seats) {
+		src := &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner, Flags: map[string]int{}}
+		for j := idx + 1; j < len(card.AST.Abilities); j++ {
+			st, isStatic := card.AST.Abilities[j].(*gameast.Static)
+			if !isStatic {
+				break
+			}
+			m := reAbilityCostsLessEach.FindStringSubmatch(strings.ToLower(strings.TrimSpace(st.Raw)))
+			if m == nil {
+				continue
+			}
+			per, _ := strconv.Atoi(m[1])
+			if n, counted := evalCountPhrase(gs, src, m[2]); counted {
+				generic -= per * n
+			}
+		}
+	}
+	if generic < 0 {
+		generic = 0
+	}
+	if generic > 0 {
+		cost = fmt.Sprintf("{%d}", generic)
+	}
+	return cost + colored, generic + pips, true
 }
 
 // ---------------------------------------------------------------------------
@@ -114,8 +202,42 @@ func ActivateChannel(gs *GameState, seatIdx int, card *Card, channelCost int) er
 	if !inHand {
 		return &CastError{Reason: "card_not_in_hand"}
 	}
+	ab, abIdx := channelAbility(card)
+	costStr := ""
+	if ab != nil {
+		if c, n, ok := ChannelManaCost(gs, seatIdx, card); ok {
+			costStr, channelCost = c, n
+		}
+	}
 	if seat.ManaPool < channelCost {
 		return &CastError{Reason: "insufficient_mana_for_channel"}
+	}
+	// The printed effect resolves through the activated-ability path
+	// (CR 602.2); its targets are announced before costs are paid
+	// (CR 602.2b), and with none legal it can't be activated.
+	var announced []Target
+	if ab != nil && ab.Effect != nil {
+		probe := &StackItem{Card: card, Controller: seatIdx, Kind: "activated", Effect: ab.Effect, AbilityIdx: abIdx}
+		if f, eff, ok := announceSpellTargetSpec(probe); ok {
+			src := &Permanent{Card: card, Controller: seatIdx, Owner: card.Owner, Flags: map[string]int{}}
+			announced = AnnounceTargetsForEffect(gs, src, seatIdx, f, eff)
+			if len(announced) == 0 && effectTargets(eff) {
+				return &CastError{Reason: "no_legal_channel_target"}
+			}
+		}
+	}
+	// Coloured pips are paid with their colour (CR 107.4a).
+	if activationHasColoredPips(costStr) {
+		p := EnsureTypedPool(seat)
+		if !CanSupplyColoredPipsForCost(p, costStr) {
+			RerouteFloatFor(gs, seat, costStr)
+			p = EnsureTypedPool(seat)
+		}
+		paid, ok := printedManaPayment(*p, costStr, channelCost, "activated")
+		if !ok {
+			return &CastError{Reason: "insufficient_colored_mana"}
+		}
+		*p = paid
 	}
 	// Drannith Magistrate restricts cast-from-non-hand zones — Channel
 	// activates from hand, so it's NOT a Drannith violation. Skip the
@@ -157,6 +279,11 @@ func ActivateChannel(gs *GameState, seatIdx int, card *Card, channelCost int) er
 			"channel_activate": true,
 			"channel_cost":     channelCost,
 		},
+	}
+	if ab != nil && ab.Effect != nil {
+		item.Effect = ab.Effect
+		item.AbilityIdx = abIdx
+		item.Targets = announced
 	}
 	PushStackItem(gs, item)
 
