@@ -5628,6 +5628,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveAssignsNoCombatDamageText(gs, src, raw) {
 		return true
 	}
+	// "each player other than its controller creates a token that's a
+	// copy of it" (Fractured Identity; residual_others_copy_token.go).
+	if resolveOthersCopyTokenText(gs, src, raw) {
+		return true
+	}
 	// "choose target commander that entered this turn" — names the
 	// announced target for the rest of the ability (residual_choose_target.go).
 	if resolveChooseTargetText(gs, src, raw) {

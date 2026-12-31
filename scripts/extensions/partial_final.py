@@ -133,6 +133,15 @@ def _etb_trigger_stopper_text(m, raw):
                   args=(raw,)), raw=raw)
 
 
+# --- "each player other than its controller creates a token that's a copy
+# of it" (Fractured Identity): a spell sentence the engine reads as text.
+@_sp(r"^each (?:player|opponent) other than its controller creates a token "
+     r"that'?s a copy of it\s*$")
+def _others_copy_token(m, raw):
+    return Static(modification=Modification(kind="typed_spell_effect",
+                  args=(Modification(kind="parsed_effect_residual", args=(raw,)),)), raw=raw)
+
+
 # --- "wild shape - specialize {N}" / "rage beyond death - specialize"
 # Named ability prefix before specialize keyword.
 @_sp(r"^[a-z][\w\s'-]+-\s*specialize\b.*$")

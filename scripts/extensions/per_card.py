@@ -3315,11 +3315,6 @@ def spiderpunk_handler(card):
     return _ast(card["name"], _custom("spiderpunk"))
 
 
-def fractured_identity_handler(card):
-    """Fractured Identity (#4528) — Exile target nonland permanent. Each player other than its controller creates a """
-    return _ast(card["name"], _custom("fractured_identity"))
-
-
 def banquet_guests_handler(card):
     """Banquet Guests (#4544) — Affinity for Foods (This spell costs {1} less to cast for each Food you control."""
     return _ast(card["name"], _custom("banquet_guests"))
@@ -5515,7 +5510,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'Bumi, Unleashed': bumi_unleashed_handler,
     'Ruric Thar, the Unbowed': ruric_thar_the_unbowed_handler,
     'Spider-Punk': spiderpunk_handler,
-    'Fractured Identity': fractured_identity_handler,
     'Banquet Guests': banquet_guests_handler,
     'Cyber Conversion': cyber_conversion_handler,
     'Eriette of the Charmed Apple': eriette_of_the_charmed_apple_handler,
