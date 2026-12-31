@@ -179,26 +179,6 @@ func TestWrathOfGod_IndestructibleSurvives(t *testing.T) {
 	}
 }
 
-func TestBlasphemousAct_Deals13DamageToEachCreature(t *testing.T) {
-	gs := newGame(t, 2)
-	angel := addPerm(gs, 0, "Serra Angel", "creature")
-	angel.Card.BaseToughness = 4
-	elf := addPerm(gs, 1, "Llanowar Elves", "creature")
-	elf.Card.BaseToughness = 1
-
-	card := addCard(gs, 0, "Blasphemous Act", "sorcery")
-	item := &gameengine.StackItem{Controller: 0, Card: card}
-	gameengine.InvokeResolveHook(gs, item)
-
-	// Both should have 13 marked damage.
-	if angel.MarkedDamage != 13 {
-		t.Errorf("expected 13 damage on Serra Angel, got %d", angel.MarkedDamage)
-	}
-	if elf.MarkedDamage != 13 {
-		t.Errorf("expected 13 damage on Llanowar Elves, got %d", elf.MarkedDamage)
-	}
-}
-
 func TestFarewell_ExilesAllTypesAndGraveyards(t *testing.T) {
 	gs := newGame(t, 2)
 	addPerm(gs, 0, "Sol Ring", "artifact")
@@ -616,7 +596,7 @@ func TestBatch8_AllCardsRegistered(t *testing.T) {
 
 	boardWipes := []string{
 		"Wrath of God", "Damnation",
-		"Blasphemous Act", "Vanquish the Horde", "Farewell",
+		"Vanquish the Horde", "Farewell",
 		"Austere Command",
 	}
 	for _, name := range boardWipes {

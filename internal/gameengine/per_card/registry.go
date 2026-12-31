@@ -1363,7 +1363,6 @@ func registerDefaults() {
 	// Board wipes:
 	registerWrathOfGod(Global())
 	registerDamnation(Global())
-	registerBlasphemousAct(Global())
 	registerVanquishTheHorde(Global())
 	registerFarewell(Global())
 	registerAustereCommand(Global())
