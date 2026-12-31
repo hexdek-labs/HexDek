@@ -392,6 +392,8 @@
 701.38a	d33f94fa4415	Vote
 701.38b	e67ed4f40d8d	Vote
 701.39	c0d074f91e62	Bolster
+701.3a	429a0d4fcf8b	Attach
+701.3d	185be363755b	Attach
 701.4	adfa11858f2d	Behold
 701.40	60abb8dc54cb	Manifest
 701.40a	8b315e077884	Manifest

@@ -2885,6 +2885,19 @@ func resolveSacrifice(gs *GameState, src *Permanent, e *gameast.Sacrifice) {
 	// the source. Sacrifice the source directly here. Covers Pestilence,
 	// Pyrohemia, Withering Wisps, Task Mage Assembly, and any other card
 	// whose printed text says "sacrifice this <type>".
+	// "Sacrifice that permanent": the permanent the resolving trigger is
+	// about (Grafted Exoskeleton's "becomes unattached from a permanent").
+	if e.Query.Base == "that_permanent" {
+		if ref := resolvingTriggerEventPerm(gs); ref != nil {
+			wasOnField := permanentOnBattlefield(gs, ref)
+			if wasOnField {
+				chainRecordSacrificed(gs, ref)
+				SacrificePermanent(gs, ref, sourceName(src))
+			}
+			reportEffectOutcome(gs, wasOnField && !permanentOnBattlefield(gs, ref))
+			return
+		}
+	}
 	switch e.Query.Base {
 	case "self", "it", "this",
 		"that_creature", "that creature",

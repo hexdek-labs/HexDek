@@ -85,6 +85,7 @@ evoke
 evolve
 exalted
 exile-until
+exoskeleton
 extort
 extra-turn
 face-down

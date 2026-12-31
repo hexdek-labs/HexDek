@@ -348,7 +348,6 @@ var eventAliasTable = map[string][]string{
 	"you_exert_creature":  {"exert"},
 	"you_get_energy":      {"energy"},
 	"equipped_trigger":    {"equip"},
-	"equipment_attach_state_change": {"equip"},
 	"self_crews_vehicle":  {"crew"},
 	"class_becomes_level": {"class_level"},
 	"specialize_creature": {"specialize"},

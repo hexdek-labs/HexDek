@@ -530,6 +530,12 @@ func fireZoneChangeTriggers(gs *GameState, perm *Permanent, card *Card, fromZone
 	// battlefield->graveyard arrivals). nil-receiver no-op when off.
 	gs.Legality.ObserveZoneChange(gs, perm, card, fromZone, toZone)
 	fireWickedRoleLeaves(gs, perm, fromZone, toZone)
+	// An Equipment leaving the battlefield becomes unattached from what it
+	// equipped (CR 701.3d; equipment_unattached.go).
+	if perm != nil && fromZone == "battlefield" && toZone != "battlefield" && perm.AttachedTo != nil &&
+		perm.Card != nil && cardHasSubtype(perm.Card, "equipment") && permanentOnBattlefield(gs, perm.AttachedTo) {
+		fireBecomesUnattached(gs, perm, perm.AttachedTo)
+	}
 
 	// InstanceID Phase 6 — subsystem activation registry per
 	// docs/instanceid-system-v2-r60.md §9. Fired before the observer
