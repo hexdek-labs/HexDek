@@ -26,9 +26,41 @@ import (
 
 const grantedAbilitiesZone = "granted"
 
-// groupGrantPart reads a group_quoted_ability_grant static as a part.
+// attachedToSourceExtra: the recipient is the object the granting Aura or
+// Equipment is attached to.
+const attachedToSourceExtra = "attached_to_source"
+
+// attachedGrantKinds: "Enchanted <x> has \"<ability>\"" / "Equipped
+// creature has \"<ability>\"" (Chamber of Manipulation, Sorcerer's Wand,
+// Fishing Pole, ...): the recipient is the object the Aura or Equipment is
+// attached to. The exporter carries the parsed ability as the third arg.
+var attachedGrantKinds = map[string]bool{"aura_inline_ability": true, "equip_inline_ability": true}
+
+// groupGrantPart reads a group_quoted_ability_grant static (or an attached
+// inline grant) as a part.
 func groupGrantPart(st *gameast.Static) (borrowPart, bool) {
-	if st == nil || st.Condition != nil || st.Modification == nil || st.Modification.ModKind != "group_quoted_ability_grant" {
+	if st == nil || st.Condition != nil || st.Modification == nil {
+		return borrowPart{}, false
+	}
+	if attachedGrantKinds[st.Modification.ModKind] {
+		var abilities []gameast.Ability
+		for _, a := range st.Modification.Args {
+			// "~" in the quoted ability is the Aura / Equipment itself
+			// ("{T}, Sacrifice ~: ~ deals 2 damage", "{T}, unattach ~:
+			// ..."): the copy on the creature would read it as the
+			// creature, so such an ability is left alone.
+			if v, ok := a.(*gameast.Activated); ok && v != nil && v.Effect != nil && !effectProducesMana(v.Effect) &&
+				!strings.Contains(v.Raw, "~") {
+				abilities = append(abilities, v)
+			}
+		}
+		if len(abilities) == 0 {
+			return borrowPart{}, false
+		}
+		return borrowPart{zone: grantedAbilitiesZone, granted: abilities,
+			recipients: &gameast.Filter{Extra: []string{attachedToSourceExtra}}}, true
+	}
+	if st.Modification.ModKind != "group_quoted_ability_grant" {
 		return borrowPart{}, false
 	}
 	var abilities []gameast.Ability

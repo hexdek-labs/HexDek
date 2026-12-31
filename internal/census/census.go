@@ -77,6 +77,17 @@ type Clause struct {
 	Kind    string `json:"kind"`
 	Text    string `json:"text"`
 	Claimed bool   `json:"claimed"` // runtime text matcher claims it
+	// Granted: the clause sits in an activated ability a static grants
+	// to other objects (grantedActivatedKinds); the engine resolves it
+	// when that ability is activated, through the text matcher.
+	Granted bool `json:"granted,omitempty"`
+}
+
+// grantedActivatedKinds are the statics whose quoted activated abilities
+// the engine gives to the objects they name (gameengine
+// granted_group_activated.go).
+var grantedActivatedKinds = map[string]bool{
+	"group_quoted_ability_grant": true, "aura_inline_ability": true, "equip_inline_ability": true,
 }
 
 // AbilityReport is one non-clean ability of a card.
@@ -241,7 +252,7 @@ func Analyze(in Input) *Report {
 					if c.Kind == "parsed_effect_residual" || c.Kind == "untyped_effect" {
 						sawStrict = true
 					}
-					if (probeable(ab, spell) || continuation) && probedKinds[c.Kind] && probe(c.Text) {
+					if (probeable(ab, spell) || continuation || c.Granted) && probedKinds[c.Kind] && probe(c.Text) {
 						c.Claimed = true
 						cr.Status = worse(cr.Status, StatusTextMatched)
 					} else {
@@ -440,9 +451,41 @@ func abilityClauses(ab gameast.Ability) []Clause {
 		}
 	}
 	var out []Clause
-	walk(reflect.ValueOf(ab), func(kind string, args []interface{}, unknownText string, isUnknown bool) {
+	if st, ok := ab.(*gameast.Static); ok && st.Condition == nil && st.Modification != nil && grantedActivatedKinds[st.Modification.ModKind] {
+		// Mirrors the engine's reader: a group grant with a tail rider is
+		// not read, and an attached grant's ability naming "~" (the Aura
+		// or Equipment) stays off the creature.
+		rider := false
+		for _, a := range st.Modification.Args {
+			if _, ok := a.([]interface{}); ok {
+				rider = true
+			}
+		}
+		attached := st.Modification.ModKind != "group_quoted_ability_grant"
+		var rest []interface{}
+		for _, a := range st.Modification.Args {
+			if act, ok := a.(*gameast.Activated); ok && act != nil {
+				granted := !rider && !(attached && strings.Contains(act.Raw, "~"))
+				for _, c := range abilityClauses(act) {
+					c.Granted = granted
+					out = append(out, c)
+				}
+				continue
+			}
+			rest = append(rest, a)
+		}
+		walk(reflect.ValueOf(rest), clauseVisitor(&out))
+		return out
+	}
+	walk(reflect.ValueOf(ab), clauseVisitor(&out))
+	return out
+}
+
+// clauseVisitor appends the fallback clauses walk visits to out.
+func clauseVisitor(out *[]Clause) func(kind string, args []interface{}, unknownText string, isUnknown bool) {
+	return func(kind string, args []interface{}, unknownText string, isUnknown bool) {
 		if isUnknown {
-			out = append(out, Clause{Reason: ReasonUntyped, Kind: "unknown_effect", Text: unknownText})
+			*out = append(*out, Clause{Reason: ReasonUntyped, Kind: "unknown_effect", Text: unknownText})
 			return
 		}
 		if r, ok := residualModKinds[kind]; ok {
@@ -454,10 +497,9 @@ func abilityClauses(ab gameast.Ability) []Clause {
 					text = b
 				}
 			}
-			out = append(out, Clause{Reason: r, Kind: kind, Text: text})
+			*out = append(*out, Clause{Reason: r, Kind: kind, Text: text})
 		}
-	})
-	return out
+	}
 }
 
 func firstString(args []interface{}) string {
