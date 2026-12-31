@@ -1645,7 +1645,14 @@ func sba704_5s(gs *GameState) bool {
 			}
 			final, has := p.Counters["saga_final_chapter"]
 			if !has || final <= 0 {
-				continue // no tracked final-chapter; skip.
+				// A Saga that didn't enter through the ETB path (put onto
+				// the battlefield by a setup or an effect that skipped it)
+				// still has a final chapter number: the greatest chapter
+				// among its chapter abilities (CR 714.2d).
+				final = sagaChapterNumberFromAST(p.Card.AST)
+				if final <= 0 {
+					continue
+				}
 			}
 			lore := p.Counters["lore"]
 			if lore < final {
