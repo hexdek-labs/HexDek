@@ -39,6 +39,7 @@ func TapLandForColor(gs *GameState, seat *Seat, land *Permanent, color string) b
 		return false
 	}
 	land.Tapped = true
+	defer fireTapForManaTriggers(gs, land, color) // CR 605.1b triggered mana abilities
 	if addLandManaBundle(gs, seat, land, color) {
 		return true
 	}
@@ -111,6 +112,7 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 	}
 	land.Tapped = true
 	if addLandManaBundle(gs, seat, land, selected) {
+		fireTapForManaTriggers(gs, land, selected)
 		return true
 	}
 	n := 1
@@ -120,6 +122,8 @@ func TapLandForMana(gs *GameState, seat *Seat, land *Permanent, spell *Card) boo
 		n = chargeLandTapPain(gs, seat, land, selected)
 	}
 	AddMana(gs, seat, selected, n, land.Card.DisplayName())
+	// Triggered mana abilities (Wild Growth, Crypt Ghast; CR 605.1b).
+	fireTapForManaTriggers(gs, land, selected)
 	return true
 }
 

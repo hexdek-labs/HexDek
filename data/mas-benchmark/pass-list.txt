@@ -73,6 +73,7 @@ evoke
 evolve
 exalted
 exile-until
+extort
 extra-turn
 face-down
 fact-or-fiction
@@ -227,6 +228,7 @@ voidwalker
 ward
 ward-paid
 wheel
+wild-growth
 witness
 wrath-indestructible
 x-creature
