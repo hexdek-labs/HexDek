@@ -218,11 +218,10 @@ func countPermanentsBySubtypeNoun(gs *GameState, seat int, noun string) int {
 		if p == nil || p.Card == nil {
 			continue
 		}
-		for sub := range creatureSubtypesOf(p.Card) {
-			if sub == noun || pluralizeCreatureType(sub) == noun {
-				n++
-				break
-			}
+		// The shared subtype-noun test (count_phrase.go): layered
+		// subtypes, changelings, chosen types.
+		if permanentHasSubtypeNoun(gs, p, noun) {
+			n++
 		}
 	}
 	return n
