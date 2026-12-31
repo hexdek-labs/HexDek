@@ -35,6 +35,7 @@ clone-legend
 clone-mutated
 closet
 clue
+coffers
 collar-ballista
 commander-damage-21
 commander-damage-split
