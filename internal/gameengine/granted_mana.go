@@ -295,6 +295,9 @@ func landGrantedAmount(gs *GameState, land *Permanent, color string) int {
 			best = max(best, manaGrantAmount(mg.effect))
 		}
 	}
+	// The land's own "If you control ..., add {C}{C}{C} instead" (Urza's
+	// Tower; land_instead_mana.go).
+	best = max(best, landOwnInsteadAmount(gs, land, color))
 	return best
 }
 

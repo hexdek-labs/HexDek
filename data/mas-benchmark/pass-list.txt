@@ -166,6 +166,7 @@ narset-wheel
 necromancy
 necromancy-flash
 necropotence
+nexus-tower
 night-falls
 no-graveyard-no-death
 no-regenerate

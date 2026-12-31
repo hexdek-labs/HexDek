@@ -3132,6 +3132,7 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	// "Each land is a Forest in addition to its other land types" (tape
 	// r15); see granted_land_types.go.
 	registerGrantedLandTypes(gs, p)
+	registerEveryNonbasicLandType(gs, p)
 	// Generic AST-driven registration for anthems and keyword grants.
 	registerASTStaticEffects(gs, p)
 	// Size from the creature card its own ability exiled (Duplicant,
