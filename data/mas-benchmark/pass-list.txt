@@ -119,6 +119,7 @@ greaves-haste
 hand-size
 hand-size-limit
 helm
+henge
 hexproof
 homeward
 hostage
