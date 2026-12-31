@@ -216,7 +216,19 @@ var (
 	reInsteadLife    = regexp.MustCompile(`^(?:you|that player) gains? (\d+) life$`)
 	reInsteadDraw    = regexp.MustCompile(`^draw (\w+) cards?$`)
 	reInsteadCounter = regexp.MustCompile(`^put (\w+) (\+1/\+1) counters? on that creature$`)
+	// "search your library for a creature or land card, reveal it, put it
+	// into your hand, then shuffle" (Traverse the Ulvenwald, Infernal
+	// Tutor, Demonic Counsel): the body's tutor with another query.
+	reInsteadTutor = regexp.MustCompile(`^search your library for (?:an? |any )((?:[a-z ]+? )?)cards?(?:, reveal it)?, put (?:it|that card) into your hand, then shuffle$`)
 )
+
+// insteadTutorBases are the card kinds a tutor rider may name, as the
+// tutor filter spells them.
+var insteadTutorBases = map[string]string{
+	"": "card", "creature": "creature", "land": "land", "creature or land": "creature or land",
+	"artifact": "artifact", "enchantment": "enchantment", "instant or sorcery": "instant or sorcery",
+	"basic land": "basic land", "artifact or enchantment": "artifact or enchantment",
+}
 
 // insteadRiderClause strips the condition and the word "instead" from a raw
 // rider: "if <cond>, X instead" / "if <cond>, instead X" / "X instead if
@@ -324,6 +336,22 @@ func insteadNumericVariant(body gameast.Effect, text string) (main, repl gameast
 			if n, ok := insteadCount(m[1]); ok {
 				cp := *e
 				cp.Count = num(n)
+				return e, &cp
+			}
+		}
+	}
+	if m := reInsteadTutor.FindStringSubmatch(clause); m != nil {
+		kind := strings.TrimSpace(m[1])
+		if kind == "card" {
+			kind = ""
+		}
+		if base, known := insteadTutorBases[kind]; known {
+			if e, ok := pick(func(e gameast.Effect) bool {
+				t, ok := e.(*gameast.Tutor)
+				return ok && t.Destination == "hand"
+			}).(*gameast.Tutor); ok {
+				cp := *e
+				cp.Query = gameast.Filter{Base: base, Quantifier: "one"}
 				return e, &cp
 			}
 		}
