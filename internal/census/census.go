@@ -473,11 +473,13 @@ func abilityClauses(ab gameast.Ability) []Clause {
 				}
 				continue
 			}
-			// A group grant's triggered ability rides on the recipients
-			// too (refreshGrantedTriggers); an attached grant's stays text.
-			if trig, ok := a.(*gameast.Triggered); ok && trig != nil && !attached {
+			// A granted triggered ability rides on the recipients too
+			// (refreshGrantedTriggers), or for an attached grant's attack /
+			// combat damage / untap trigger is dispatched from its text.
+			if trig, ok := a.(*gameast.Triggered); ok && trig != nil {
+				granted := !rider && !(attached && strings.Contains(trig.Raw, "~"))
 				for _, c := range abilityClauses(trig) {
-					c.Granted = !rider
+					c.Granted = granted
 					out = append(out, c)
 				}
 				continue

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""aura_inline_ability / equip_inline_ability carry a quoted ACTIVATED
-ability parsed like a printed one as their third arg, so the engine can
-give it to the enchanted / equipped object (gameengine
+"""aura_inline_ability / equip_inline_ability carry a quoted activated or
+triggered ability parsed like a printed one as their third arg, so the
+engine can give it to the enchanted / equipped object (gameengine
 granted_group_activated.go). Other quoted shapes keep two args.
 
 Run: python3 -I scripts/test_inline_ability_args.py
@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mtg_ast import Activated, Static  # noqa: E402
+from mtg_ast import Activated, Static, Triggered  # noqa: E402
 import parser as P  # noqa: E402
 from parser import parse_card  # noqa: E402
 
@@ -39,11 +39,10 @@ args = inline("Heavy Arbalest", "Equipped creature doesn't untap during its cont
               "Equip {4}", "Artifact — Equipment")
 if not (args and len(args) == 3 and isinstance(args[2], Activated)):
     fails.append(f"Heavy Arbalest: {args!r}")
-args = inline("Clawing Torment", "Enchant artifact or creature\nAs long as enchanted permanent is a "
-              "creature, it gets -1/-1 and can't block.\nEnchanted permanent has \"At the beginning "
-              "of your upkeep, you lose 1 life.\"", "Enchantment — Aura")
-if args is not None and len(args) != 2:
-    fails.append(f"Clawing Torment (triggered) gained a third arg: {args!r}")
+args = inline("Sunbond", "Enchant creature\nEnchanted creature has \"Whenever you gain life, put "
+              "that many +1/+1 counters on this creature.\"", "Enchantment — Aura")
+if not (args and len(args) == 3 and isinstance(args[2], Triggered)):
+    fails.append(f"Sunbond (triggered): {args!r}")
 
 for f in fails:
     print("  FAIL", f)

@@ -48,7 +48,21 @@ func groupGrantPart(st *gameast.Static) (borrowPart, bool) {
 	}
 	if attachedGrantKinds[st.Modification.ModKind] {
 		var abilities []gameast.Ability
+		hasTriggered := false
 		for _, a := range st.Modification.Args {
+			// A granted triggered ability ("Enchanted creature has 'At
+			// the beginning of your upkeep, you lose 1 life.'", "...
+			// 'Whenever you gain life, put that many +1/+1 counters on
+			// this creature.'") rides on the creature too. The attack,
+			// combat-damage-to-a-player and becomes-untapped forms
+			// keep their own dispatch from the text
+			// (attached_granted_damage_trigger.go, granted_untap_trigger.go).
+			if v, ok := a.(*gameast.Triggered); ok && v != nil && v.Effect != nil && !attachedTriggerHasOwnDispatch(v) &&
+				!strings.Contains(v.Raw, "~") {
+				abilities = append(abilities, v)
+				hasTriggered = true
+				continue
+			}
 			// "~" in the quoted ability is the Aura / Equipment itself
 			// ("{T}, Sacrifice ~: ~ deals 2 damage", "{T}, unattach ~:
 			// ..."): the copy on the creature would read it as the
@@ -61,7 +75,7 @@ func groupGrantPart(st *gameast.Static) (borrowPart, bool) {
 		if len(abilities) == 0 {
 			return borrowPart{}, false
 		}
-		return borrowPart{zone: grantedAbilitiesZone, granted: abilities,
+		return borrowPart{zone: grantedAbilitiesZone, granted: abilities, hasTriggered: hasTriggered,
 			recipients: &gameast.Filter{Extra: []string{attachedToSourceExtra}}}, true
 	}
 	if st.Modification.ModKind != "group_quoted_ability_grant" {
@@ -184,4 +198,16 @@ func refreshGrantedTriggers(gs *GameState) {
 			}
 		}
 	}
+}
+
+// attachedTriggerHasOwnDispatch: the attached grants whose quoted trigger
+// is already dispatched from the Aura's text.
+func attachedTriggerHasOwnDispatch(t *gameast.Triggered) bool {
+	raw := strings.ToLower(strings.TrimSpace(t.Raw))
+	for _, p := range []string{grantedAttackPrefix, grantedCombatDamagePrefix, grantedUntapPrefix} {
+		if strings.HasPrefix(raw, strings.TrimPrefix(p, `"`)) {
+			return true
+		}
+	}
+	return false
 }
