@@ -51,6 +51,7 @@ curse
 deadly-dispute
 deathtouch-trample
 defense-grid-own-turn
+delirium
 delve
 discount-floor
 double-loyalty
