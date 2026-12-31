@@ -3135,6 +3135,9 @@ func RegisterContinuousEffectsForPermanent(gs *GameState, p *Permanent) {
 	registerGrantedLandTypes(gs, p)
 	// Generic AST-driven registration for anthems and keyword grants.
 	registerASTStaticEffects(gs, p)
+	// Size from the creature card its own ability exiled (Duplicant,
+	// Phyrexian Ingester; exiled_card_size.go).
+	registerExiledCardSize(gs, p)
 	// "[All|Other] creatures lose all abilities [and have base power and
 	// toughness N/N]" — Humility, Dress Down (group_lose_all_abilities.go).
 	registerGroupLoseAllAbilities(gs, p)

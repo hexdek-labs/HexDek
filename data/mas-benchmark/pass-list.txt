@@ -68,6 +68,7 @@ drain-loop
 drake
 drake-alone
 dryad-after-moon
+duplicant
 emblem
 end-the-turn
 entomb
