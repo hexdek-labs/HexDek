@@ -123,6 +123,16 @@ def _group_lose_all_abilities(m, raw):
                   args=(raw,)), raw=raw)
 
 
+# --- "<types> entering don't cause abilities [of permanents your opponents
+# control] to trigger" (Elesh Norn, Mother of Machines; Torpor Orb family).
+# The engine reads the text (etb_trigger_text.go).
+@_sp(r"^(?:permanents|creatures|artifacts and creatures) entering don'?t cause "
+     r"abilities(?: of permanents your opponents control)? to trigger\s*$")
+def _etb_trigger_stopper_text(m, raw):
+    return Static(modification=Modification(kind="parsed_tail",
+                  args=(raw,)), raw=raw)
+
+
 # --- "wild shape - specialize {N}" / "rage beyond death - specialize"
 # Named ability prefix before specialize keyword.
 @_sp(r"^[a-z][\w\s'-]+-\s*specialize\b.*$")

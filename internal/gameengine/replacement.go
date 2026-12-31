@@ -1309,6 +1309,9 @@ func RegisterReplacementsForPermanent(gs *GameState, p *Permanent) {
 	// "Creatures entering don't cause abilities to trigger" (Torpor Orb;
 	// etb_trigger_stopper.go).
 	registerETBTriggerStopper(gs, p)
+	// Enter-trigger doublers / stoppers read from their text
+	// (etb_trigger_text.go): Elesh Norn, Mother of Machines, ...
+	registerETBTriggerText(gs, p)
 	// "If you would draw a card[ ...], draw two cards instead"
 	// (draw_doubler_static.go).
 	registerDrawDoublers(gs, p)
