@@ -127,7 +127,11 @@ func landLostAbilitiesMana(gs *GameState, land *Permanent) (mask uint8, colorles
 		return 0, false, false
 	}
 	chars := GetEffectiveCharacteristics(gs, land)
-	if chars == nil || !chars.LostAllAbilities {
+	// A nonbasic land under Blood Moon / Magus of the Moon has lost its
+	// own abilities too (CR 305.7, 613.8a): it makes only the mana of the
+	// land types it has after the layers (a Mountain, or more when a newer
+	// effect such as Dryad of the Ilysian Grove adds types).
+	if chars == nil || !chars.LostAllAbilities && !landAbilityStrippedByMoon(gs, land) {
 		return 0, false, false
 	}
 	for _, st := range chars.Subtypes {

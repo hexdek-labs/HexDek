@@ -1659,6 +1659,12 @@ func sba704_5s(gs *GameState) bool {
 			if lore < final {
 				continue
 			}
+			// 714.4 applies to a Saga "with one or more chapter abilities":
+			// one that has lost its abilities (Urza's Saga under Blood Moon,
+			// a Humility'd Saga) stays.
+			if ch := GetEffectiveCharacteristics(gs, p); ch != nil && ch.LostAllAbilities || landAbilityStrippedByMoon(gs, p) {
+				continue
+			}
 			// R38: CR §704.5s clause "isn't the source of a chapter ability
 			// that has triggered but not yet left the stack."
 			if isSourceOfStackAbility(gs, p) {

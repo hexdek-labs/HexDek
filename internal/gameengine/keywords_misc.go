@@ -2346,6 +2346,11 @@ func TickSagaChapters(gs *GameState, activeSeat int) int {
 		if p.PhasedOut {
 			continue
 		}
+		// CR 714.3c: only a Saga "with one or more chapter abilities" gets
+		// the counter; Urza's Saga under Blood Moon has none.
+		if ch := GetEffectiveCharacteristics(gs, p); ch != nil && ch.LostAllAbilities || landAbilityStrippedByMoon(gs, p) {
+			continue
+		}
 		if p.Counters != nil {
 			final, has := p.Counters["saga_final_chapter"]
 			if has && final > 0 && p.Counters["lore"] >= final {
