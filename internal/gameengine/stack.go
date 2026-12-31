@@ -3426,15 +3426,21 @@ func ResolveStackTop(gs *GameState) {
 			}
 			MoveCard(gs, item.Card, owner, "stack", "library", "omen-resolve")
 			shuffleLibrary(gs, owner)
+			reason, rule := "omen_shuffle_into_library", "720.3d"
+			if b, _ := item.CostMeta["shuffle_self_text"].(bool); b {
+				// The card's own "shuffle ~ into its owner's library"
+				// (Black Sun's Zenith), not omen.
+				reason, rule = "card_text_shuffle_into_library", "608.2c"
+			}
 			gs.LogEvent(Event{
 				Kind:   "resolve",
 				Seat:   item.Controller,
 				Source: name,
 				Details: map[string]interface{}{
 					"to":        "library",
-					"reason":    "omen_shuffle_into_library",
+					"reason":    reason,
 					"cast_zone": item.CastZone,
-					"rule":      "720.3d",
+					"rule":      rule,
 					"stack_id":  item.ID,
 				},
 			})
