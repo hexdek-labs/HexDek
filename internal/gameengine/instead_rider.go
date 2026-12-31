@@ -39,6 +39,10 @@ type insteadRider struct {
 	// "If this spell was kicked, create five of those tokens instead"
 	// (Rite of Replication; cast_mode_r137.go).
 	castMode string
+	// tailArgs, when set, is an if_intervening_tail condition read by the
+	// shared tail evaluator ("If you control four or more creatures, that
+	// creature gets +4/+4 until end of turn instead" — For the Family).
+	tailArgs []interface{}
 }
 
 // spellInsteadRiders lists card's instead riders paired with the body each
@@ -68,14 +72,24 @@ func spellInsteadRiders(card *Card) []insteadRider {
 			if len(m.Args) < 2 || lastBody == nil {
 				continue
 			}
-			mode, ok := castModeConditionArg(m.Args[0])
+			mode, isMode := castModeConditionArg(m.Args[0])
 			text, _ := m.Args[1].(string)
-			if !ok {
+			main, repl := insteadTokenCountVariant(lastBody, text)
+			if repl == nil {
+				main, repl = insteadNumericVariant(lastBody, text)
+			}
+			if repl == nil {
 				continue
 			}
-			if main, repl := insteadTokenCountVariant(lastBody, text); repl != nil {
-				out = append(out, insteadRider{castMode: mode, main: main, repl: repl})
+			r := insteadRider{main: main, repl: repl}
+			if isMode {
+				r.castMode = mode
+			} else if _, _, isCount := controlsCountTailCondition(m.Args[0]); isCount {
+				r.tailArgs = m.Args
+			} else {
+				continue
 			}
+			out = append(out, r)
 		case "ability_word":
 			if len(m.Args) < 3 || lastBody == nil {
 				continue
@@ -117,6 +131,11 @@ func applyInsteadRiders(gs *GameState, item *StackItem, eff gameast.Effect) game
 	for _, r := range spellInsteadRiders(card) {
 		if r.castMode != "" {
 			if ok, known := castModeSatisfied(item, r.castMode); !ok || !known {
+				continue
+			}
+		} else if r.tailArgs != nil {
+			src := &Permanent{Card: card, Controller: seat, Owner: card.Owner, Flags: map[string]int{}}
+			if allow, decided := interveningTailAllows(gs, src, r.tailArgs); !allow || !decided {
 				continue
 			}
 		} else if !abilityWordConditionHolds(gs, seat, r.word) {
@@ -422,4 +441,70 @@ func insteadTokenCountVariant(body gameast.Effect, text string) (main, repl game
 	cp := *ct
 	cp.Count = gameast.NumberOrRef{IsInt: true, Int: n}
 	return ct, &cp
+}
+
+var reInsteadSelfTokenCopy = regexp.MustCompile(`^create a token that's a copy of (?:this creature|this permanent|~) instead\.?$`)
+
+// applyTriggerInsteadRider swaps a triggered ability's effect for the
+// "If <condition>, <effect> instead" sentence that follows it when the
+// condition holds as it resolves (CR 614.1a):
+//
+//	Scute Swarm  "Landfall — Whenever a land you control enters, create a
+//	              1/1 green Insect creature token. If you control six or
+//	              more lands, create a token that's a copy of this creature
+//	              instead."
+//
+// The condition is read by the shared if-tail evaluator; an undecidable
+// one leaves the ability as printed.
+func applyTriggerInsteadRider(gs *GameState, src *Permanent, trig *gameast.Triggered, eff gameast.Effect) gameast.Effect {
+	if gs == nil || src == nil || src.Card == nil || src.Card.AST == nil || trig == nil || eff == nil {
+		return eff
+	}
+	idx := abilityIndex(src.Card.AST, trig)
+	if idx < 0 || idx+1 >= len(src.Card.AST.Abilities) {
+		return eff
+	}
+	st, ok := src.Card.AST.Abilities[idx+1].(*gameast.Static)
+	if !ok || st.Modification == nil || st.Modification.ModKind != "if_intervening_tail" || st.Condition != nil ||
+		len(st.Modification.Args) < 2 {
+		return eff
+	}
+	text, _ := st.Modification.Args[1].(string)
+	text = strings.ToLower(strings.TrimSpace(text))
+	if !strings.HasSuffix(strings.TrimSuffix(text, "."), " instead") {
+		return eff
+	}
+	var main, repl gameast.Effect
+	switch {
+	case reInsteadSelfTokenCopy.MatchString(text):
+		main = eff
+		repl = &gameast.CopyPermanent{Target: gameast.Filter{Base: "self"}, AsToken: true}
+	default:
+		if m, r := insteadTokenCountVariant(eff, text); r != nil {
+			main, repl = m, r
+		} else if m, r := insteadNumericVariant(eff, text); r != nil {
+			main, repl = m, r
+		}
+	}
+	if repl == nil {
+		return eff
+	}
+	allow, decided := interveningTailAllows(gs, src, st.Modification.Args)
+	if !decided || !allow {
+		return eff
+	}
+	swapped, ok := replaceEffectNode(eff, main, repl)
+	if !ok {
+		return eff
+	}
+	gs.LogEvent(Event{
+		Kind:   "instead_rider",
+		Seat:   src.Controller,
+		Source: src.Card.DisplayName(),
+		Details: map[string]interface{}{
+			"trigger": true,
+			"rule":    "614.1a",
+		},
+	})
+	return swapped
 }

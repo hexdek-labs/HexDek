@@ -5571,6 +5571,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveResidualTutorToGraveyard(gs, src, strings.ToLower(strings.TrimSpace(raw))) {
 		return true
 	}
+	// "search your library for up to two Forest cards, put them onto the
+	// battlefield, then shuffle" (Skyshroud Claim; residual_library_search.go).
+	if resolveResidualLibrarySearch(gs, src, raw) {
+		return true
+	}
 	if resolveDrawThenSelfCounter(gs, src, raw) {
 		return true
 	}
