@@ -28,6 +28,8 @@ cascade
 chalice-kicker
 chalice-x
 changeling
+channel-burn
+channel-land
 chaos-warp
 check-land
 check-land-tapped

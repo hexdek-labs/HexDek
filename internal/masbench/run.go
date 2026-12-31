@@ -1410,6 +1410,9 @@ func (r *runner) activateFromHand(m *Move, card *gameengine.Card) error {
 	switch {
 	case strings.HasPrefix(lab, "channel"):
 		cost, costStr := keywordCost(card, "channel")
+		if c, n, ok := gameengine.ChannelManaCost(gs, m.Seat, card); ok {
+			cost, costStr = n, c
+		}
 		r.fundFor(m.Seat, costStr, &gameengine.Card{Name: card.DisplayName(), ManaCostString: costStr}, cost, func(g *gameengine.GameState) error {
 			return gameengine.ActivateChannel(g, m.Seat, findIn(g.Seats[m.Seat].Hand, card.DisplayName()), cost)
 		}, func(ev *gameengine.Event) bool { return ev.Kind == "channel_activate" })

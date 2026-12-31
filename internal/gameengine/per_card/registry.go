@@ -1343,8 +1343,6 @@ func registerDefaults() {
 	registerMoxOpal(Global())
 	registerGemstoneCaverns(Global())
 	registerBojukaBog(Global())
-	registerOtawara(Global())
-	registerBoseiju(Global())
 	registerRoguesPassage(Global())
 	registerReliquaryTower(Global())
 	registerAncientTomb(Global())

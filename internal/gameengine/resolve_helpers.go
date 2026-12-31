@@ -5574,6 +5574,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveDrawThenSelfCounter(gs, src, raw) {
 		return true
 	}
+	// "That player may search their library for a land card with a basic
+	// land type, ..." (Boseiju; chain_controller_basic_search.go).
+	if resolveChainControllerBasicSearchText(gs, src, raw) {
+		return true
+	}
 	// "this creature assigns no combat damage this turn"
 	// (assigns_no_combat_damage.go).
 	if resolveAssignsNoCombatDamageText(gs, src, raw) {

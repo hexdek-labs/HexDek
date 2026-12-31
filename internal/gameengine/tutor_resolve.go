@@ -333,6 +333,13 @@ func cardMatchesTutorFilter(c *Card, f gameast.Filter) bool {
 			return false
 		}
 
+	case "land_with_basic_type":
+		// "a land card with a basic land type" (Boseiju, Who Endures).
+		if !cardHasType(c, "land") || !(cardHasType(c, "plains") || cardHasType(c, "island") ||
+			cardHasType(c, "swamp") || cardHasType(c, "mountain") || cardHasType(c, "forest")) {
+			return false
+		}
+
 	case "nonbasic_land":
 		if !cardHasType(c, "land") || cardHasType(c, "basic") {
 			return false
