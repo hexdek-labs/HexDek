@@ -140,6 +140,12 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 		// Ice, Ojutai's Breath ...)
 		return &gameast.ModificationEffect{ModKind: "pronoun_stun"}
 	}
+	// "After this main phase, there is an additional combat phase followed
+	// by an additional main phase." (Relentless Assault, Seize the Day;
+	// extra_combat_sentence.go).
+	if eff := extraCombatSentenceEffect(st); eff != nil {
+		return eff
+	}
 	if len(m.Args) == 0 {
 		return nil
 	}

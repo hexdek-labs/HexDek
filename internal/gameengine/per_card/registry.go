@@ -1313,7 +1313,6 @@ func registerDefaults() {
 	registerSanguineBond(Global())
 	registerExquisiteBlood(Global())
 	registerTormentOfHailfire(Global())
-	registerAggravatedAssault(Global())
 	registerBumiUnleashed(Global())
 	registerPortRazer(Global())
 	registerStrionicResonator(Global())
