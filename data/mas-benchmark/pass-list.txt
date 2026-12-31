@@ -146,6 +146,7 @@ manifest-turns-up
 marauder
 maze
 mdfc-land
+mdfc-spell
 megamorph
 meren
 metalcraft
