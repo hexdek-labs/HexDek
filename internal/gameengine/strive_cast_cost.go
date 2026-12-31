@@ -5,7 +5,8 @@ import (
 )
 
 // strive_cast_cost.go — "Strive — This spell costs {1}{W} more to cast for
-// each target beyond the first." (CR 702.118a / 601.2f). The strive helpers
+// each target beyond the first." (strive is an ability word, CR 207.2c; the
+// surcharge is part of the total cost, CR 601.2f). The strive helpers
 // existed (keywords_strive.go) but the cast path never charged the extra
 // cost, so a strive spell with three targets cost the same as one.
 

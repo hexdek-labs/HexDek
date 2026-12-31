@@ -826,7 +826,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// for static cost modifiers (Thalia, Trinisphere, Helm of Awakening,
 	// medallions, etc.) and applies increases → reductions → minimums.
 	baseCost := CalculateTotalCost(gs, card, seatIdx)
-	// CR 702.118a: strive adds its cost for each target beyond the first
+	// CR 601.2f: strive adds its cost for each target beyond the first
 	// (strive_cast_cost.go).
 	strivePaid := striveSurcharge(card, targets)
 	baseCost += strivePaid
