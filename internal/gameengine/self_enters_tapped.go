@@ -24,6 +24,10 @@ import (
 // becomes_prepared path). Those are skipped so this handler never interferes
 // with prepared.
 func ApplySelfEntersTapped(gs *GameState, perm *Permanent) {
+	// Another permanent's "<these> enter tapped" (Authority of the
+	// Consuls) applies at the same entry chokepoint; see
+	// others_enter_tapped.go.
+	applyOthersEnterTapped(gs, perm)
 	if gs == nil || perm == nil || perm.Card == nil || perm.Card.AST == nil {
 		return
 	}
