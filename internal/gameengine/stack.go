@@ -4248,6 +4248,14 @@ func isPermanentSpell(c *Card) bool {
 	types := c.Types
 	if c.CastingBackFace && len(c.BackFaceTypes) > 0 {
 		types = c.BackFaceTypes
+	} else if c.FaceLayout == "modal_dfc" && len(c.Faces) == 2 && len(c.Faces[0].Types) > 0 {
+		// A modal DFC off the battlefield carries both faces' types
+		// ("Instant // Land"); cast front up, it is only its front face
+		// (CR 712.8f): Malakir Rebirth resolved as its land back face.
+		types = c.Faces[0].Types
+		if c.CastingBackFace {
+			types = c.Faces[1].Types
+		}
 	}
 	for _, t := range types {
 		switch strings.ToLower(t) {

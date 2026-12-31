@@ -5632,6 +5632,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveAuraLTBSacrifice(gs, src, raw) {
 		return true
 	}
+	// "Until end of turn, target creature ... gains 'When this creature
+	// dies, return it to the battlefield ...'" (residual_dies_return_grant.go).
+	if resolveDiesReturnGrant(gs, src, raw) {
+		return true
+	}
 	// "draw two cards, then proliferate" (residual_then_action.go).
 	if resolveResidualThenKeywordAction(gs, src, raw) {
 		return true
