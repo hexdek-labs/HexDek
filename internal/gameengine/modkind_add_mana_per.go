@@ -151,7 +151,7 @@ func addManaPerCount(gs *GameState, src *Permanent, seat int, basis string) (int
 
 	// "<type> you control" — permanents of the type the seat controls.
 	if t := strings.TrimSuffix(basis, " you control"); t != basis {
-		return CountPermanentsByType(gs, seat, t), true
+		return countPermanentsByTypeLayered(gs, seat, t), true
 	}
 
 	// "<type> on the battlefield" — permanents of the type game-wide.
@@ -209,4 +209,32 @@ func countPermanentsOfTypeGlobal(gs *GameState, typeStr string) int {
 		total += CountPermanentsByType(gs, i, typeStr)
 	}
 	return total
+}
+
+// countPermanentsByTypeLayered is CountPermanentsByType reading types after
+// the layers too: Urborg makes every land a Swamp, so Cabal Coffers counts
+// it. Only for resolution-time counts — a layer effect must not call it.
+func countPermanentsByTypeLayered(gs *GameState, seatIdx int, typeStr string) int {
+	parts := strings.Fields(strings.ToLower(strings.TrimSpace(typeStr)))
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil || len(parts) == 0 {
+		return 0
+	}
+	n := 0
+	for _, p := range gs.Seats[seatIdx].Battlefield {
+		if p == nil || p.Card == nil {
+			continue
+		}
+		ok := true
+		for _, want := range parts {
+			if !permanentHasTypeLower(p, want) && !permIsCreatureTypeByAbility(p, want) &&
+				!gs.HasTypeOf(p, want) && !gs.HasSubtypeOf(p, want) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			n++
+		}
+	}
+	return n
 }
