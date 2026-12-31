@@ -15,6 +15,7 @@ blink
 blink-token
 block-and-sacrifice
 blood-moon-urborg
+bloodghast
 bloom
 bog
 bog-basics
