@@ -1978,6 +1978,24 @@ func tryPlayLand(gs *gameengine.GameState, seatIdx int) bool {
 			lands = append(lands, c)
 		}
 	}
+	// Lands a permanent lets the seat play from the top of its library or
+	// its graveyard (Courser of Kruphix, Crucible of Worlds; CR 305.2).
+	var fromZone map[*gameengine.Card]*[]*gameengine.Card
+	if len(seat.Library) > 0 && gameengine.LandPlayableFromZone(gs, seatIdx, seat.Library[0], "library") {
+		fromZone = map[*gameengine.Card]*[]*gameengine.Card{seat.Library[0]: &seat.Library}
+		lands = append(lands, seat.Library[0])
+	}
+	if graveyardHasLand(seat) && gameengine.LandPlayZonePermission(gs, seatIdx, "graveyard") {
+		for _, c := range seat.Graveyard {
+			if c != nil && isLand(c) {
+				if fromZone == nil {
+					fromZone = map[*gameengine.Card]*[]*gameengine.Card{}
+				}
+				fromZone[c] = &seat.Graveyard
+				lands = append(lands, c)
+			}
+		}
+	}
 	if len(lands) == 0 {
 		return false
 	}
@@ -1988,7 +2006,19 @@ func tryPlayLand(gs *gameengine.GameState, seatIdx int) bool {
 	if chosen == nil {
 		return false
 	}
+	if from, ok := fromZone[chosen]; ok {
+		return putLandOntoBattlefieldFrom(gs, seatIdx, chosen, from)
+	}
 	return putLandOntoBattlefield(gs, seatIdx, chosen)
+}
+
+func graveyardHasLand(seat *gameengine.Seat) bool {
+	for _, c := range seat.Graveyard {
+		if c != nil && isLand(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // PlayLandFromHand plays card from seatIdx's hand as the seat's land drop
@@ -2007,6 +2037,28 @@ func PlayLandFromHand(gs *gameengine.GameState, seatIdx int, card *gameengine.Ca
 	return putLandOntoBattlefield(gs, seatIdx, card)
 }
 
+// PlayLandFromZone plays card as the seat's land for the turn from its
+// graveyard or the top of its library, when a permanent it controls allows
+// that (gameengine.LandPlayableFromZone; Crucible of Worlds, Courser of
+// Kruphix). The hand goes through PlayLandFromHand.
+func PlayLandFromZone(gs *gameengine.GameState, seatIdx int, card *gameengine.Card, zone string) bool {
+	if zone == "hand" || zone == "" {
+		return PlayLandFromHand(gs, seatIdx, card)
+	}
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || card == nil || !isLand(card) {
+		return false
+	}
+	if !gameengine.LandPlayableFromZone(gs, seatIdx, card, zone) || !canPlayAnotherLand(gs, seatIdx) {
+		return false
+	}
+	seat := gs.Seats[seatIdx]
+	from := &seat.Graveyard
+	if zone == "library" {
+		from = &seat.Library
+	}
+	return putLandOntoBattlefieldFrom(gs, seatIdx, card, from)
+}
+
 // SetLandsPlayedThisTurn sets how many lands the seat has played this turn,
 // for a harness that starts a game in the middle of a turn.
 func SetLandsPlayedThisTurn(gs *gameengine.GameState, seatIdx, n int) {
@@ -2023,8 +2075,14 @@ func SetLandsPlayedThisTurn(gs *gameengine.GameState, seatIdx, n int) {
 // putLandOntoBattlefield moves chosen from the seat's hand onto the
 // battlefield as its land play.
 func putLandOntoBattlefield(gs *gameengine.GameState, seatIdx int, chosen *gameengine.Card) bool {
+	return putLandOntoBattlefieldFrom(gs, seatIdx, chosen, &gs.Seats[seatIdx].Hand)
+}
+
+// putLandOntoBattlefieldFrom is putLandOntoBattlefield taking the card
+// from the given zone (hand, graveyard, library).
+func putLandOntoBattlefieldFrom(gs *gameengine.GameState, seatIdx int, chosen *gameengine.Card, from *[]*gameengine.Card) bool {
 	seat := gs.Seats[seatIdx]
-	if !removeCard(&seat.Hand, chosen) {
+	if !removeCard(from, chosen) {
 		return false
 	}
 

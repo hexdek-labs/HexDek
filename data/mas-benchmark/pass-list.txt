@@ -54,6 +54,7 @@ copter-crewed
 counter-order
 counters-cancel
 crop-rotation
+crucible
 culling-ritual
 curse
 cycling

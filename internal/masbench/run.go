@@ -1262,13 +1262,13 @@ func (r *runner) playLand(m *Move) error {
 	if card == nil {
 		return fmt.Errorf("land %q not found", m.Card)
 	}
-	if zone != "hand" {
+	if zone != "hand" && zone != "graveyard" && zone != "library" {
 		return gapf("playing a land from %s", zone)
 	}
 	if gs.Active != m.Seat || len(gs.Stack) > 0 || gs.Phase != "main" {
 		return fmt.Errorf("not this seat's main phase")
 	}
-	if !tournament.PlayLandFromHand(gs, m.Seat, card) {
+	if !tournament.PlayLandFromZone(gs, m.Seat, card, zone) {
 		return fmt.Errorf("land play refused")
 	}
 	return nil
