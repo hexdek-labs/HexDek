@@ -256,7 +256,11 @@ func CastFlashback(gs *GameState, seatIdx int, card *Card, flashbackCost int) (*
 			},
 		})
 	}
-	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card)
+	lifeX := chooseAdditionalCostLifeX(gs, seatIdx, card)
+	if lifeX > 0 {
+		chosenX = lifeX
+	}
+	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card, lifeX)
 	IncrementCastCount(gs, seatIdx)
 	RecordCast(gs, seatIdx, card, chosenX)
 	// Push onto the stack flagged for resolve-time exile.

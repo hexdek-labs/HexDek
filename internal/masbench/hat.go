@@ -311,6 +311,15 @@ func (h *scriptHat) ChooseX(gs *gameengine.GameState, seatIdx int, card *gameeng
 	return 0
 }
 
+// ChooseLifeX: the scripted x for "as an additional cost, pay X life"
+// (gameengine.LifeXChooser).
+func (h *scriptHat) ChooseLifeX(gs *gameengine.GameState, seatIdx int, card *gameengine.Card, maxLife int) int {
+	if m := h.r.cur; m != nil && m.Seat == seatIdx && m.X != nil {
+		return *m.X
+	}
+	return 0
+}
+
 var kickTimesRE = regexp.MustCompile(`kicked (once|twice|three times|(\d+) times)`)
 
 func (h *scriptHat) ChooseKickCount(gs *gameengine.GameState, seatIdx int, card *gameengine.Card, kickerCost, maxKicks int) int {
