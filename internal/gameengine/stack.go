@@ -3488,6 +3488,10 @@ func ResolveStackTop(gs *GameState) {
 				Target: owner,
 				Source: name,
 			})
+		} else if resolvingAdventure(item) {
+			// CR 715.3d — an Adventure is exiled as it resolves and its
+			// creature may be cast from there (adventure_half.go).
+			exileResolvedAdventure(gs, item)
 		} else if ShouldExileOnResolve(item) {
 			// Wave 2: flashback / aftermath / jump-start — exile
 			// instead of graveyard. NOT escape as of r96. Mayhem and

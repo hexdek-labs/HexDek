@@ -2040,6 +2040,10 @@ type Card struct {
 	// layout. Empty for every other card.
 	Faces      []CardFace
 	FaceLayout string
+	// AltFaceTypeLine is the type line of an Adventurer card's Adventure
+	// half ("instant — adventure"), lowercase; the card carries it only
+	// while that half is cast (CR 715.3b; adventure_half.go).
+	AltFaceTypeLine string
 	// ModalMergedAST is a modal DFC's merged two-face AST (FaceLayout
 	// "modal_dfc"), which the card carries everywhere but the battlefield;
 	// a permanent carries only its face-up face's AST (CR 712.8f).

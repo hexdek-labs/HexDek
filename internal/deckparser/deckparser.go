@@ -57,6 +57,10 @@ type CardMeta struct {
 	// Populated by SupplementWithOracleJSON.
 	Layout    string
 	FaceMetas []FaceMeta
+
+	// AltFaceTypeLine is an Adventurer / Omen card's other half's type
+	// line ("Instant — Adventure"), which mainFaceTypeLine trims off.
+	AltFaceTypeLine string
 }
 
 // FaceMeta is one face of a double-faced card as oracle-cards.json prints it.
@@ -115,10 +119,10 @@ type oracleFace struct {
 	TypeLine   string   `json:"type_line"`
 	OracleText string   `json:"oracle_text"`
 	Colors     []string `json:"colors"`
-	Power     string `json:"power"`
-	Toughness string `json:"toughness"`
-	Loyalty   string `json:"loyalty"`
-	Defense   string `json:"defense"`
+	Power      string   `json:"power"`
+	Toughness  string   `json:"toughness"`
+	Loyalty    string   `json:"loyalty"`
+	Defense    string   `json:"defense"`
 }
 
 // oracleCard mirrors the top-level Scryfall oracle-cards.json row.
@@ -336,15 +340,22 @@ func LoadMetaReader(r io.Reader) (*MetaDB, error) {
 		types := parseTypes(mainTL)
 		pw, _ := strconv.Atoi(row.Power)
 		tg, _ := strconv.Atoi(row.Toughness)
+		altTL := ""
+		if mainTL != row.TypeLine {
+			if i := strings.Index(row.TypeLine, " // "); i >= 0 {
+				altTL = strings.TrimSpace(row.TypeLine[i+len(" // "):])
+			}
+		}
 		meta := &CardMeta{
-			Name:      row.Name,
-			TypeLine:  mainTL,
-			Types:     types,
-			ManaCost:  row.ManaCost,
-			CMC:       int(row.CMC + 0.5),
-			Colors:    row.Colors,
-			Power:     pw,
-			Toughness: tg,
+			AltFaceTypeLine: altTL,
+			Name:            row.Name,
+			TypeLine:        mainTL,
+			Types:           types,
+			ManaCost:        row.ManaCost,
+			CMC:             int(row.CMC + 0.5),
+			Colors:          row.Colors,
+			Power:           pw,
+			Toughness:       tg,
 		}
 		db.byName[normalizeName(row.Name)] = meta
 	}
@@ -1636,6 +1647,7 @@ func buildCard(name string, corpus *astload.Corpus, meta *MetaDB) *gameengine.Ca
 		}
 		c.CMC = md.CMC
 		c.TypeLine = strings.ToLower(md.TypeLine)
+		c.AltFaceTypeLine = strings.ToLower(md.AltFaceTypeLine)
 		// r124 — THE ONE ASSIGNMENT THAT WAS MISSING.
 		// Card.ManaCostString's own doc comment says "the corpus loader
 		// populates this when available". It did not: every assignment in
