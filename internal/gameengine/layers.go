@@ -412,6 +412,15 @@ func BaseCharacteristics(p *Permanent) *Characteristics {
 	if c.Name == "" && p.Card.AST != nil {
 		c.Name = p.Card.AST.Name
 	}
+	// CR 712.8: a transforming double-faced permanent has only the
+	// characteristics of its face that's up, its name included. Card.Name
+	// keeps the full "Front // Back" oracle name — the card's identity
+	// (commander designation, per-card handler keys) — and the layer
+	// system reports the face-up name (Growing Rites of Itlimoc becomes
+	// Itlimoc, Cradle of the Sun).
+	if fn := transformedFaceName(p.Card); fn != "" {
+		c.Name = fn
+	}
 	// CR §718.3b — a prototyped permanent wears the prototype P/T as a
 	// copiable value (layer-1 base), composing under counters / anthems /
 	// set-P/T effects. A *Permanent is on the battlefield, where the overlay is

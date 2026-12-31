@@ -222,3 +222,16 @@ var transformOtherRE = regexp.MustCompile(`(?i)(?:whenever (?:a|an|another|one o
 func transformNamesAnotherObject(raw string) bool {
 	return raw != "" && transformOtherRE.MatchString(raw)
 }
+
+// transformedFaceName is the name of a transforming DFC's face that's up,
+// or "" for any other card.
+func transformedFaceName(c *Card) string {
+	if c == nil || !c.IsTransformingDFC() {
+		return ""
+	}
+	i := int(c.ActiveFace)
+	if i < 0 || i >= len(c.Faces) {
+		return ""
+	}
+	return c.Faces[i].Name
+}
