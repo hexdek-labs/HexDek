@@ -113,6 +113,16 @@ def _suspect_targets(m, raw):
                   args=(raw,)), raw=raw)
 
 
+# --- "[all|other] creatures [you control|your opponents control] lose all
+# abilities [and have base power and toughness N/N]" (Dress Down, Humility).
+# The engine registers the layer-6/7b effect from the text.
+@_sp(r"^(?:all |other )?creatures(?: you control| your opponents control)? "
+     r"lose all abilities(?: and have base power and toughness \d+/\d+)?\s*$")
+def _group_lose_all_abilities(m, raw):
+    return Static(modification=Modification(kind="parsed_tail",
+                  args=(raw,)), raw=raw)
+
+
 # --- "wild shape - specialize {N}" / "rage beyond death - specialize"
 # Named ability prefix before specialize keyword.
 @_sp(r"^[a-z][\w\s'-]+-\s*specialize\b.*$")

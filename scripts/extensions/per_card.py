@@ -2677,16 +2677,6 @@ def sigarda_font_blessings_handler(card):
     )
 
 
-def dress_down_handler(card):
-    return _ast(
-        card["name"],
-        Keyword(name="flash", raw="Flash"),
-        _custom_triggered("dress_down_etb_draw", "etb"),
-        _custom("dress_down_creatures_lose_all_abilities"),
-        _custom_triggered("dress_down_endstep_sac", "end_step"),
-    )
-
-
 def mob_rule_handler(card):
     return _ast(
         card["name"],
@@ -5449,7 +5439,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Zack Fair": zack_fair_handler,
     "Rite of the Raging Storm": rite_of_raging_storm_handler,
     "Sigarda, Font of Blessings": sigarda_font_blessings_handler,
-    "Dress Down": dress_down_handler,
     "Mob Rule": mob_rule_handler,
     "Animist's Awakening": animists_awakening_handler,
     "Necromantic Selection": necromantic_selection_handler,

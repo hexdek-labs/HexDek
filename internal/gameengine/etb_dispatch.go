@@ -412,6 +412,12 @@ func pushSelfETBTriggers(gs *GameState, perm *Permanent) bool {
 	if gs == nil || perm == nil || perm.Card == nil {
 		return true
 	}
+	// CR 603.6a, 603.10: an enters trigger is checked on the permanent as it is
+	// on the battlefield, continuous effects applied. Under "creatures lose
+	// all abilities" (Dress Down, Humility) it has no enters ability.
+	if gs.HasLostAllAbilities(perm) {
+		return true
+	}
 	if perm.Card.AST != nil {
 		for _, ab := range perm.Card.AST.Abilities {
 			trig, ok := ab.(*gameast.Triggered)
