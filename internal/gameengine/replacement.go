@@ -1303,6 +1303,9 @@ func RegisterReplacementsForPermanent(gs *GameState, p *Permanent) {
 	// "If one or more +1/+1 counters would be put on a creature [you
 	// control], twice that many ... instead" (counter_replacement_double.go).
 	registerCounterReplacementDouble(gs, p)
+	// "... that many plus one ... counters are put on it instead"
+	// (counter_replacement_plus_one.go).
+	registerCounterPlusOne(gs, p)
 	// "Creatures entering don't cause abilities to trigger" (Torpor Orb;
 	// etb_trigger_stopper.go).
 	registerETBTriggerStopper(gs, p)

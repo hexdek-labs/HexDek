@@ -3,6 +3,7 @@ package per_card
 import (
 	"testing"
 
+	"github.com/hexdek/hexdek/internal/gameast"
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
@@ -85,7 +86,10 @@ func TestStubsBatchF_NormanOsborn_ETBStampsUnblockable(t *testing.T) {
 func TestStubsBatchF_Caradora_PlusOneCounterReplacement(t *testing.T) {
 	gs := newGame(t, 2)
 	caradora := addPerm(gs, 0, "Caradora, Heart of Alacria", "creature", "legendary")
+	caradora.Card.AST = &gameast.CardAST{Name: caradora.Card.Name, Abilities: []gameast.Ability{&gameast.Static{
+		Raw: "if one or more +1/+1 counters would be put on a creature or vehicle you control, that many plus one +1/+1 counters are put on it instead"}}}
 	gameengine.InvokeETBHook(gs, caradora)
+	gameengine.RegisterReplacementsForPermanent(gs, caradora)
 	// Now fire a would_put_counter event for a friendly creature with
 	// 2 +1/+1 counters incoming.
 	bear := addPerm(gs, 0, "Bear", "creature")
