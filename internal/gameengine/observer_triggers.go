@@ -117,6 +117,9 @@ func fireObserverETBTriggers(gs *GameState, entering *Permanent) {
 	if gs == nil || entering == nil || entering.Card == nil {
 		return
 	}
+	// Graveyard cards that return themselves (Bloodghast; after the
+	// battlefield observers, graveyard_enter_triggers.go).
+	defer fireGraveyardEnterTriggers(gs, entering)
 
 	apnapOrder := APNAPOrder(gs)
 	for _, seatIdx := range apnapOrder {
