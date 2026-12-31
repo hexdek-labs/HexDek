@@ -4632,6 +4632,12 @@ func resolveRecurse(gs *GameState, src *Permanent, e *gameast.Recurse) {
 }
 
 func resolveShuffle(gs *GameState, src *Permanent, e *gameast.Shuffle) {
+	// "Shuffle Black Sun's Zenith into its owner's library." — the
+	// resolving instant or sorcery itself: it goes to its owner's library
+	// (shuffled) as it finishes resolving, instead of the graveyard.
+	if normalizeBase(e.Target.Base) == "self" && markResolvingSpellShuffled(gs, src) {
+		return
+	}
 	targets := PickTarget(gs, src, e.Target)
 	if len(targets) == 0 && src != nil {
 		targets = []Target{{Kind: TargetKindSeat, Seat: src.Controller}}
@@ -5239,6 +5245,28 @@ func markResolvingSpellExiled(gs *GameState, src *Permanent) bool {
 		it.CostMeta = map[string]interface{}{}
 	}
 	it.CostMeta["exile_on_resolve"] = true
+	return true
+}
+
+// markResolvingSpellShuffled flags the resolving instant/sorcery (src is
+// its resolution stand-in) to be shuffled into its owner's library when it
+// finishes resolving. False when src is not that spell.
+func markResolvingSpellShuffled(gs *GameState, src *Permanent) bool {
+	if gs == nil || src == nil || src.Card == nil || len(gs.resolvingItems) == 0 {
+		return false
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil || it.Card != src.Card || it.IsCopy || permanentOnBattlefield(gs, src) {
+		return false
+	}
+	if !cardHasType(it.Card, "instant") && !cardHasType(it.Card, "sorcery") {
+		return false
+	}
+	if it.CostMeta == nil {
+		it.CostMeta = map[string]interface{}{}
+	}
+	it.CostMeta["shuffle_into_library_on_resolve"] = true
+	it.CostMeta["shuffle_self_text"] = true
 	return true
 }
 
