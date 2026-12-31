@@ -1419,7 +1419,8 @@ func hasActivated(c *gameengine.Card) bool {
 }
 
 // activateFromHand takes the abilities a card has while in its owner's
-// hand: channel, cycling (and landcycling), suspend.
+// hand: channel, cycling (and landcycling), suspend, transmute, and
+// "exile this card from your hand" abilities.
 func (r *runner) activateFromHand(m *Move, card *gameengine.Card) error {
 	gs := r.gs
 	lab := strings.ToLower(m.Ability)
@@ -1460,6 +1461,18 @@ func (r *runner) activateFromHand(m *Move, card *gameengine.Card) error {
 		}
 		gameengine.SuspendCard(gs, m.Seat, card, n)
 		return nil
+	case strings.HasPrefix(lab, "transmute"):
+		err := gameengine.ActivateTransmute(gs, m.Seat, card)
+		if err == nil {
+			r.settle()
+		}
+		return err
+	case gameengine.HasHandExileAbility(card):
+		err := gameengine.ActivateHandExileAbility(gs, m.Seat, card)
+		if err == nil {
+			r.settle()
+		}
+		return err
 	}
 	return gapf("activating %q from hand", m.Ability)
 }

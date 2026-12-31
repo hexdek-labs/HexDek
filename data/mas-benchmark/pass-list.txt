@@ -196,6 +196,7 @@ skullclamp
 sol-ring
 spark-double
 sphinx
+spirit-guide
 split-attack
 split-second
 steal-from-graveyard
@@ -219,6 +220,7 @@ tithe-wheel
 top
 tower-identity
 transform
+transmute
 trigger-doubler
 trigger-stopper
 trinisphere-free
