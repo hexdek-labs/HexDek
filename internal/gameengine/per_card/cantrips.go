@@ -35,17 +35,12 @@ func brainstormResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	s := gs.Seats[seat]
 
 	// Draw 3 cards.
-	drawn := 0
-	for i := 0; i < 3; i++ {
-		if len(s.Library) > 0 {
-			card := s.Library[0]
-			gameengine.MoveCard(gs, card, seat, "library", "hand", "draw")
-			drawn++
-		}
-	}
+	// The canonical draw (draw replacements such as Laboratory Maniac,
+	// draw triggers, the draw count; DrawN).
+	drawn := gameengine.DrawN(gs, seat, 3, cantripSource(item))
 
 	gs.LogEvent(gameengine.Event{
-		Kind:   "draw",
+		Kind:   "draw_summary",
 		Seat:   seat,
 		Target: seat,
 		Source: "Brainstorm",
@@ -101,7 +96,6 @@ func ponderResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	s := gs.Seats[seat]
 
 	// Look at top 3 and reorder. Scry is a reasonable proxy: Hat decides
 	// which stay on top (in order) and which go to bottom.
@@ -110,17 +104,9 @@ func ponderResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	gameengine.Scry(gs, seat, 3)
 
 	// Draw a card.
-	if len(s.Library) > 0 {
-		card := s.Library[0]
-		gameengine.MoveCard(gs, card, seat, "library", "hand", "draw")
-		gs.LogEvent(gameengine.Event{
-			Kind:   "draw",
-			Seat:   seat,
-			Target: seat,
-			Source: "Ponder",
-			Amount: 1,
-		})
-	}
+	// The canonical draw: an empty library still "draws" so draw
+	// replacements (Laboratory Maniac) and draw triggers see it (DrawN).
+	gameengine.DrawN(gs, seat, 1, cantripSource(item))
 
 	emit(gs, slug, "Ponder", map[string]interface{}{
 		"seat": seat,
@@ -146,23 +132,14 @@ func preordainResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	s := gs.Seats[seat]
 
 	// Scry 2.
 	gameengine.Scry(gs, seat, 2)
 
 	// Draw a card.
-	if len(s.Library) > 0 {
-		card := s.Library[0]
-		gameengine.MoveCard(gs, card, seat, "library", "hand", "draw")
-		gs.LogEvent(gameengine.Event{
-			Kind:   "draw",
-			Seat:   seat,
-			Target: seat,
-			Source: "Preordain",
-			Amount: 1,
-		})
-	}
+	// The canonical draw: an empty library still "draws" so draw
+	// replacements (Laboratory Maniac) and draw triggers see it (DrawN).
+	gameengine.DrawN(gs, seat, 1, cantripSource(item))
 
 	emit(gs, slug, "Preordain", map[string]interface{}{
 		"seat": seat,
@@ -190,7 +167,6 @@ func gitaxianProbeResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	s := gs.Seats[seat]
 
 	// Look at target opponent's hand. MVP: log-only reveal (we don't
 	// expose hidden information to the Hat yet).
@@ -210,17 +186,9 @@ func gitaxianProbeResolve(gs *gameengine.GameState, item *gameengine.StackItem) 
 	}
 
 	// Draw a card.
-	if len(s.Library) > 0 {
-		card := s.Library[0]
-		gameengine.MoveCard(gs, card, seat, "library", "hand", "draw")
-		gs.LogEvent(gameengine.Event{
-			Kind:   "draw",
-			Seat:   seat,
-			Target: seat,
-			Source: "Gitaxian Probe",
-			Amount: 1,
-		})
-	}
+	// The canonical draw: an empty library still "draws" so draw
+	// replacements (Laboratory Maniac) and draw triggers see it (DrawN).
+	gameengine.DrawN(gs, seat, 1, cantripSource(item))
 
 	emit(gs, slug, "Gitaxian Probe", map[string]interface{}{
 		"seat":        seat,
@@ -247,23 +215,14 @@ func optResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	s := gs.Seats[seat]
 
 	// Scry 1.
 	gameengine.Scry(gs, seat, 1)
 
 	// Draw a card.
-	if len(s.Library) > 0 {
-		card := s.Library[0]
-		gameengine.MoveCard(gs, card, seat, "library", "hand", "draw")
-		gs.LogEvent(gameengine.Event{
-			Kind:   "draw",
-			Seat:   seat,
-			Target: seat,
-			Source: "Opt",
-			Amount: 1,
-		})
-	}
+	// The canonical draw: an empty library still "draws" so draw
+	// replacements (Laboratory Maniac) and draw triggers see it (DrawN).
+	gameengine.DrawN(gs, seat, 1, cantripSource(item))
 
 	emit(gs, slug, "Opt", map[string]interface{}{
 		"seat": seat,
@@ -291,26 +250,25 @@ func considerResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 	if seat < 0 || seat >= len(gs.Seats) {
 		return
 	}
-	s := gs.Seats[seat]
 
 	// Surveil 1 (look at top, may put into graveyard).
 	gameengine.Surveil(gs, seat, 1)
 
 	// Draw a card.
-	if len(s.Library) > 0 {
-		card := s.Library[0]
-		gameengine.MoveCard(gs, card, seat, "library", "hand", "draw")
-		gs.LogEvent(gameengine.Event{
-			Kind:   "draw",
-			Seat:   seat,
-			Target: seat,
-			Source: "Consider",
-			Amount: 1,
-		})
-	}
+	// The canonical draw: an empty library still "draws" so draw
+	// replacements (Laboratory Maniac) and draw triggers see it (DrawN).
+	gameengine.DrawN(gs, seat, 1, cantripSource(item))
 
 	emit(gs, slug, "Consider", map[string]interface{}{
 		"seat": seat,
 	})
 }
 
+
+// cantripSource is the resolving spell as a transient source for the draw.
+func cantripSource(item *gameengine.StackItem) *gameengine.Permanent {
+	if item == nil || item.Card == nil {
+		return nil
+	}
+	return &gameengine.Permanent{Card: item.Card, Controller: item.Controller, Owner: item.Card.Owner, Flags: map[string]int{}}
+}
