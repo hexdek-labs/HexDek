@@ -736,6 +736,7 @@
 702.52a	b713686ec71c	Dredge
 702.52b	3f77058d9ac1	Dredge
 702.53	c130bb69571f	Transmute
+702.53a	3f79e98becf1	Transmute
 702.54	00b89e0172cd	Bloodthirst
 702.55	daec3c5af595	Haunt
 702.56	c78f8bc59bf6	Replicate
