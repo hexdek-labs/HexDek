@@ -95,3 +95,70 @@ func resolveChooseColor(gs *GameState, src *Permanent) {
 		},
 	})
 }
+
+// ColorChooser is an optional Hat extension: name a colour for an effect
+// that says "the color of your choice" as it resolves (Mother of Runes'
+// "protection from the color of your choice"). Returns a WUBRG letter;
+// anything else falls back to the default.
+type ColorChooser interface {
+	ChooseColor(gs *GameState, seatIdx int, source *Card, reason string) string
+}
+
+var colorWordOf = map[string]string{"W": "white", "U": "blue", "B": "black", "R": "red", "G": "green"}
+
+// chooseProtectionColor picks the colour a protection grant names for
+// target: the Hat's choice when it has one, else the colour of an
+// opponent's spell or ability on the stack aimed at target (what the grant
+// is usually answering), else the colour opponents' permanents show most.
+func chooseProtectionColor(gs *GameState, seatIdx int, source *Card, target *Permanent) string {
+	if gs != nil && seatIdx >= 0 && seatIdx < len(gs.Seats) && gs.Seats[seatIdx] != nil {
+		if h, ok := gs.Seats[seatIdx].Hat.(ColorChooser); ok {
+			if c := strings.ToUpper(strings.TrimSpace(h.ChooseColor(gs, seatIdx, source, "protection"))); colorWordOf[c] != "" {
+				return c
+			}
+		}
+	}
+	if gs == nil {
+		return "W"
+	}
+	for i := len(gs.Stack) - 1; i >= 0; i-- {
+		it := gs.Stack[i]
+		if it == nil || it.Controller == seatIdx || it.Card == nil {
+			continue
+		}
+		aimed := false
+		for _, t := range it.Targets {
+			if t.Kind == TargetKindPermanent && t.Permanent == target {
+				aimed = true
+			}
+		}
+		if !aimed {
+			continue
+		}
+		for _, l := range []string{"W", "U", "B", "R", "G"} {
+			if CardHasColor(it.Card, l) {
+				return l
+			}
+		}
+	}
+	counts := map[string]int{}
+	for _, opp := range gs.Opponents(seatIdx) {
+		for _, p := range gs.Seats[opp].Battlefield {
+			if p == nil || p.Card == nil {
+				continue
+			}
+			for _, l := range []string{"W", "U", "B", "R", "G"} {
+				if CardHasColor(p.Card, l) {
+					counts[l]++
+				}
+			}
+		}
+	}
+	best, n := "W", 0
+	for _, l := range []string{"W", "U", "B", "R", "G"} {
+		if counts[l] > n {
+			best, n = l, counts[l]
+		}
+	}
+	return best
+}

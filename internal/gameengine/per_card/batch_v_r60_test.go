@@ -57,54 +57,6 @@ func TestHeroicIntervention_GrantsHexproofAndIndestructibleToAllOwnPerms(t *test
 }
 
 // -----------------------------------------------------------------------------
-// Mother of Runes
-// -----------------------------------------------------------------------------
-
-func TestMotherOfRunes_GrantsProtectionFromMostCommonOppColor(t *testing.T) {
-	gs := newGame(t, 2)
-	mom := addPerm(gs, 0, "Mother of Runes", "creature")
-	mom.SummoningSick = false
-	mom.Card.BasePower = 1
-	mom.Card.BaseToughness = 1
-	target := addPerm(gs, 0, "Big Creature", "creature")
-	target.Card.BasePower = 5
-
-	// Opp has 2 blue creatures.
-	c1 := addPerm(gs, 1, "Snapcaster", "creature", "pip:U")
-	c2 := addPerm(gs, 1, "Counterspell Goblin", "creature", "pip:U")
-	_ = c1
-	_ = c2
-
-	gameengine.InvokeActivatedHook(gs, mom, 0, nil)
-
-	if !mom.Tapped {
-		t.Errorf("Mom should be tapped")
-	}
-	if !hasGrants(target, "protection") {
-		t.Errorf("target should have 'protection' grant, got %v", target.GrantedAbilities)
-	}
-	if target.Flags["protection_from_U"] != 1 {
-		t.Errorf("target should have protection_from_U set (opp board is mono-blue), flags=%v", target.Flags)
-	}
-}
-
-func TestMotherOfRunes_SummoningSickFails(t *testing.T) {
-	gs := newGame(t, 2)
-	mom := addPerm(gs, 0, "Mother of Runes", "creature")
-	mom.SummoningSick = true
-	addPerm(gs, 0, "Target", "creature")
-
-	gameengine.InvokeActivatedHook(gs, mom, 0, nil)
-
-	if mom.Tapped {
-		t.Errorf("summoning-sick Mom should not be tappable")
-	}
-	if hasEvent(gs, "per_card_failed") < 1 {
-		t.Errorf("expected per_card_failed on summoning sick")
-	}
-}
-
-// -----------------------------------------------------------------------------
 // Selfless Spirit
 // -----------------------------------------------------------------------------
 

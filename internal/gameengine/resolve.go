@@ -3920,7 +3920,18 @@ func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility)
 		if t.Kind != TargetKindPermanent || t.Permanent == nil {
 			continue
 		}
-		t.Permanent.GrantedAbilities = append(t.Permanent.GrantedAbilities, e.AbilityName)
+		ability := e.AbilityName
+		// "protection from the color of your choice" (Mother of Runes,
+		// Giver of Runes): the colour is named as the ability resolves.
+		if low := strings.ToLower(ability); strings.Contains(low, "the color of your choice") {
+			var card *Card
+			if src != nil {
+				card = src.Card
+			}
+			color := chooseProtectionColor(gs, controllerSeat(src), card, t.Permanent)
+			ability = strings.Replace(low, "the color of your choice", colorWordOf[color], 1)
+		}
+		t.Permanent.GrantedAbilities = append(t.Permanent.GrantedAbilities, ability)
 		// A granted keyword changes what the layer-aware keyword query
 		// (gs.HasKeywordOf, which combat reads) answers; without this the
 		// cached characteristics kept answering "no double strike" after
@@ -3931,7 +3942,7 @@ func resolveGrantAbility(gs *GameState, src *Permanent, e *gameast.GrantAbility)
 			Source: sourceName(src),
 			Details: map[string]interface{}{
 				"target_card": t.Permanent.Card.DisplayName(),
-				"ability":     e.AbilityName,
+				"ability":     ability,
 				"duration":    e.Duration,
 			},
 		})

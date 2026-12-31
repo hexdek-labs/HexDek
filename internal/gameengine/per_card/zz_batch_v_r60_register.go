@@ -25,7 +25,6 @@ func RegisterBatchVR60(r *Registry) {
 		return
 	}
 	registerHeroicIntervention(r)
-	registerMotherOfRunes(r)
 	registerSelflessSpirit(r)
 	registerTamiyosSafekeeping(r)
 }
