@@ -72,6 +72,10 @@ type Input struct {
 	// StaticProbe reports whether a permanent's fallback static with this
 	// text is registered as a continuous effect (nil = never).
 	StaticProbe func(string) bool
+	// TailContinues reports whether the engine reads an if_intervening_tail
+	// Static as a later sentence of the ability before it
+	// (gameengine.IfTailContinues).
+	TailContinues func(*gameast.Static) bool
 }
 
 // Clause is one fallback node inside an ability.
@@ -239,7 +243,8 @@ func Analyze(in Input) *Report {
 			case *gameast.Triggered, *gameast.Activated:
 				inRun = true
 			case *gameast.Static:
-				if a.Modification != nil && (a.Modification.ModKind == "typed_spell_effect" || isClashWinTail(a)) {
+				if a.Modification != nil && (a.Modification.ModKind == "typed_spell_effect" || isClashWinTail(a) ||
+					(in.TailContinues != nil && in.TailContinues(a))) {
 					continuation = inRun
 				} else {
 					inRun = false

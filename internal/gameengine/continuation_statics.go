@@ -118,6 +118,13 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 					continue
 				}
 			}
+			// "If you control an Angel, you gain 5 life" (Scroll of
+			// Avacyn): a condition answered from the board
+			// (if_tail_decidable.go).
+			if eff := abilityIfTailEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 			// "Its controller may search their library for a basic land
 			// card ..." (Ghost Quarter; chain_controller_basic_search.go).
 			if st.Modification != nil && st.Condition == nil &&
