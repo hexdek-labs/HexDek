@@ -230,6 +230,7 @@ uprising-trample
 urborg-alone
 valakut
 victimize
+vitality
 voidwalker
 ward
 ward-paid
