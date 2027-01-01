@@ -147,6 +147,7 @@ light-out
 living-death
 magecraft-copies
 mana-creature
+mana-drain
 mana-vault
 manifest-turns-up
 marauder

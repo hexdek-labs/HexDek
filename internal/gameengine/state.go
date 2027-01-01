@@ -901,6 +901,7 @@ type DelayedTrigger struct {
 	//   - "your_next_upkeep"   fires at controller's next upkeep
 	//   - "end_of_combat"      fires at end of combat step
 	//   - "your_next_turn"     fires at controller's next untap
+	//   - "your_next_main_phase" fires at the beginning of controller's next main phase
 	//   - "on_event"           fires when ConditionFn returns true (event-based)
 	TriggerAt string
 
@@ -913,6 +914,10 @@ type DelayedTrigger struct {
 	// CreatedTurn is the turn number on which the delayed trigger was
 	// registered. Used to detect "next" (i.e. strictly later) semantics.
 	CreatedTurn int
+
+	// CreatedStep is the step it was registered in ("your next main
+	// phase" registered before your postcombat main fires there).
+	CreatedStep string
 
 	// SourceTimestamp is the §613 timestamp of the source effect at
 	// registration time. Used for fire-ordering (§603.7).
@@ -1023,6 +1028,7 @@ func (gs *GameState) RegisterDelayedTrigger(dt *DelayedTrigger) *DelayedTrigger 
 	}
 	if dt.CreatedTurn == 0 {
 		dt.CreatedTurn = gs.Turn
+		dt.CreatedStep = gs.Step
 	}
 	gs.DelayedTriggers = append(gs.DelayedTriggers, dt)
 	gs.LogEvent(Event{
