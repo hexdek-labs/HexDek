@@ -29,9 +29,16 @@ var chainControllerKinds = map[string]bool{
 	"chain_controller_creates":  true,
 	"chain_controller_verb":     true,
 	"chain_controller_loses_var": true,
+	"chain_that_player_loses":    true,
+	"chain_that_player_draws":    true,
 }
 
 var reChainControllerSubject = regexp.MustCompile(`^(?:its controller|that (?:creature|permanent|card|spell)'s controller) (.+)$`)
+
+// reThatPlayerSubject: "that player <does ...>" (Blizzard Specter's "that
+// player returns a permanent they control to its owner's hand", Crosstown
+// Courier's "that player mills that many cards").
+var reThatPlayerSubject = regexp.MustCompile(`^that player ([a-z]+s) (.+)$`)
 
 // chainControllerVerbs turns the third-person verb into the imperative the
 // residual reader takes for "you".
@@ -39,6 +46,46 @@ var chainControllerVerbs = map[string]string{
 	"creates": "create", "draws": "draw", "discards": "discard", "mills": "mill",
 	"reveals": "reveal", "exiles": "exile", "scries": "scry", "surveils": "surveil",
 	"loses": "you lose", "gains": "you gain", "shuffles": "shuffle",
+	"sacrifices": "sacrifice", "returns": "return",
+}
+
+// thatPlayerSeat is the player "that player" names: the resolving
+// trigger's event player, else the player the ability targeted.
+func thatPlayerSeat(gs *GameState) (int, bool) {
+	if seat, ok := thatPlayerEventSeat(gs); ok {
+		return seat, true
+	}
+	for _, t := range gs.announcedTargets {
+		if t.Kind == TargetKindSeat && t.Seat >= 0 && t.Seat < len(gs.Seats) && gs.Seats[t.Seat] != nil && !gs.Seats[t.Seat].Lost {
+			return t.Seat, true
+		}
+	}
+	return -1, false
+}
+
+// resolveThatPlayerText does "that player <verb> ..." for that player.
+func resolveThatPlayerText(gs *GameState, src *Permanent, raw string) bool {
+	low := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
+	m := reThatPlayerSubject.FindStringSubmatch(low)
+	if gs == nil || m == nil {
+		return false
+	}
+	imp, ok := chainControllerVerbs[m[1]]
+	if !ok {
+		return false
+	}
+	seat, ok := thatPlayerSeat(gs)
+	if !ok {
+		return false
+	}
+	// "their" / "they" in the rest are that player's, which is "your" /
+	// "you" for the player doing it.
+	rest := strings.NewReplacer(" their ", " your ", " they ", " you ").Replace(" " + m[2] + " ")
+	proxy := &Permanent{Controller: seat, Owner: seat, Flags: map[string]int{}, Counters: map[string]int{}}
+	if src != nil {
+		proxy.Card = src.Card
+	}
+	return resolveResidualByText(gs, proxy, imp+" "+strings.TrimSpace(rest))
 }
 
 // chainReferentSeat is the controller of the object "its" names.

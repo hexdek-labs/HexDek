@@ -55,6 +55,11 @@ func ProbeResidualText(raw string) (claimed bool) {
 			}
 		}
 	}
+	// As a triggered ability that recorded its event's player (seat 1) and
+	// amount (2) resolving: "that player" and "that many" have a referent,
+	// as they do when such a sentence resolves in a game.
+	gs.resolvingItems = append(gs.resolvingItems, &StackItem{Controller: 0, Source: src, Card: src.Card,
+		HasEventCtx: true, EventSeat: 1, EventAmount: 2})
 	return resolveResidualByText(gs, src, raw)
 }
 
