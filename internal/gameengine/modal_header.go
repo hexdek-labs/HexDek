@@ -20,9 +20,10 @@ import (
 // nothing.
 //
 // The resolver finds its own header in the source's AST, collects the
-// modes, and executes the first N whose leading effect has something to
-// act on (an opposing spell to counter, a legal target), in printed order
-// — the same greedy policy as the text modal handler (modal_handler_r63.go).
+// modes, and asks the controller which to run (ModeSetChooser) among the
+// modes whose leading effect has something to act on (an opposing spell
+// to counter, a legal target); "up to N" may choose none. The chosen
+// modes run in printed order.
 
 type abilityMode struct {
 	effects []gameast.Effect
@@ -151,22 +152,43 @@ func resolveModalHeader(gs *GameState, src *Permanent, e *gameast.ModificationEf
 		return false
 	}
 	pick := 1
+	upTo := false
 	if len(e.Args) > 0 {
+		if s, ok := e.Args[0].(string); ok && strings.EqualFold(s, "up_to") {
+			upTo = true
+		}
 		if n, ok := asIntLayer(e.Args[len(e.Args)-1]); ok && n > 0 {
 			pick = n
 		} else if s, ok := e.Args[len(e.Args)-1].(string); ok && strings.EqualFold(s, "x") {
 			pick = gs.Flags["x"]
 		}
 	}
+	// The controller chooses the modes (CR 700.2b) through the mode-set
+	// decision (mode_set_choice.go): exactly pick of the modes with
+	// something to act on, or any number up to pick for "choose up to".
+	req := ModeSetRequest{Card: src.Card, Modes: make([]gameast.Effect, len(modes)), Min: pick, Max: pick}
+	if upTo {
+		req.Min = 0
+	}
+	for i, m := range modes {
+		switch len(m.effects) {
+		case 0:
+		case 1:
+			req.Modes[i] = m.effects[0]
+		default:
+			req.Modes[i] = &gameast.Sequence{Items: m.effects}
+		}
+		if modeApplicable(gs, src, m) {
+			req.Legal = append(req.Legal, i)
+		}
+	}
+	chosen := chooseModeSet(gs, controllerSeat(src), req)
 	executed := 0
-	for _, m := range modes {
-		if executed >= pick || gs.CheckEnd() {
+	for _, i := range chosen {
+		if gs.CheckEnd() {
 			break
 		}
-		if !modeApplicable(gs, src, m) {
-			continue
-		}
-		for _, eff := range m.effects {
+		for _, eff := range modes[i].effects {
 			ResolveEffect(gs, src, eff)
 		}
 		executed++
@@ -178,6 +200,8 @@ func resolveModalHeader(gs *GameState, src *Permanent, e *gameast.ModificationEf
 		Details: map[string]interface{}{
 			"modes":    len(modes),
 			"pick":     pick,
+			"up_to":    upTo,
+			"chosen":   chosen,
 			"executed": executed,
 		},
 	})
