@@ -72,8 +72,28 @@ func resolvePumpPronoun(gs *GameState, src *Permanent, low string) bool {
 	return true
 }
 
+var reThatPlayerBouncesOwn = regexp.MustCompile(`^(?:they|that player) returns? a permanent they control to its owner's hand$`)
+
 func resolveEventObjectActionResidual(gs *GameState, src *Permanent, raw string) bool {
 	low := strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), ". ")
+	// "they return a permanent they control to its owner's hand"
+	// (Umbilicus): the event player chooses one of their own.
+	if reThatPlayerBouncesOwn.MatchString(low) {
+		seat, ok := thatPlayerEventSeat(gs)
+		if !ok {
+			return false
+		}
+		var mine []*Permanent
+		for _, p := range gs.Seats[seat].Battlefield {
+			if p != nil && !p.PhasedOut {
+				mine = append(mine, p)
+			}
+		}
+		if v := ChooseForcedSacrifice(gs, seat, mine, sourceName(src)); v != nil {
+			BouncePermanent(gs, v, src, "hand")
+		}
+		return true
+	}
 	if resolvePumpPronoun(gs, src, low) {
 		return true
 	}

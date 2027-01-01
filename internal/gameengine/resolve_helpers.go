@@ -2008,7 +2008,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	case "conditional_static", "additional_cost", "cast_trigger_tail",
 		"activation_restriction", "face_down_copy_effect",
 		"self_calculated_pt", "aura_buff", "this_spell_colored_cost_reduce",
-		"replacement_static", "aura_buff_grant", "for_each_rider",
+		"replacement_static", "aura_buff_grant",
 		"mana_restriction", "equip_buff_grant",
 		"copy_retarget", "aura_grant",
 		"type_add_still", "etb_tapped_unless", "colored_cost_reduce",
@@ -2025,6 +2025,18 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		"during_turn_self_static", "fetch_land_tail",
 		"reanimate_that_card_tail", "stun_target",
 		"mana_retention", "opp_choice_card_pick":
+		gs.LogEvent(Event{
+			Kind:   e.ModKind,
+			Seat:   controllerSeat(src),
+			Source: sourceName(src),
+		})
+
+	case "for_each_rider":
+		// "For each creature, its controller sacrifices it unless they pay
+		// X life" (for_each_unless_rider.go); other riders stay logged.
+		if len(e.Args) >= 2 && resolveForEachUnlessRider(gs, src, modArgString(e.Args, 0), modArgString(e.Args, 1)) {
+			break
+		}
 		gs.LogEvent(Event{
 			Kind:   e.ModKind,
 			Seat:   controllerSeat(src),
@@ -4315,6 +4327,11 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				}
 			}
 			if onStack && !es.Countered {
+				// "counter it unless that player pays {3}" (Nether Void):
+				// the caster decides (counter_unless_trigger.go).
+				if paid, handled := offerCounterAbilityUnless(gs, src, modArgString(e.Args, 0), es); handled && paid {
+					break
+				}
 				es.Countered = true
 				gs.LogEvent(Event{
 					Kind:   "counter_spell",
