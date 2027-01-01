@@ -155,6 +155,7 @@ func decodeCardLine(line []byte) (*gameast.CardAST, []string, error) {
 	postProcessDrawColorDamage(card)
 	postProcessDamageEqualTail(card)
 	postProcessStatQualifiers(card)
+	postProcessModalMassRiders(card)
 	postProcessCounterSpellManaValue(card)
 	postProcessCopyExceptTypes(card)
 	if hasPlaceholderAbility(card) {
