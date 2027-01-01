@@ -1861,6 +1861,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			},
 		})
 
+	case protectionFromScopeKind:
+		ok := resolveProtectionFromScope(gs, src, e)
+		reportEffectOutcome(gs, ok)
+		if !ok {
+			resolveModificationGap(gs, src, e)
+		}
 	case typeChangeSubjectKind:
 		ok := resolveTypeChangeSubject(gs, src, e)
 		reportEffectOutcome(gs, ok)
