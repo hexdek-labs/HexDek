@@ -73,6 +73,7 @@ func chooseChoiceIndices(gs *GameState, seatIdx int, src *Permanent, e *gameast.
 	if pick > len(legal) {
 		pick = len(legal)
 	}
+	legal = preferWorthModes(gs, seatIdx, card, e.Options, legal, pick)
 	var chosen []int
 	if seatIdx >= 0 && seatIdx < len(gs.Seats) && gs.Seats[seatIdx] != nil && gs.Seats[seatIdx].Hat != nil {
 		hat := gs.Seats[seatIdx].Hat
@@ -189,6 +190,6 @@ func resolveLockedChoice(gs *GameState, src *Permanent, e *gameast.Choice, chose
 				Details: map[string]interface{}{"via": "modal_choice", "target_card": counterTarget.Card.DisplayName()}})
 			continue
 		}
-		ResolveEffect(gs, src, e.Options[i])
+		resolveModeOption(gs, src, e.Options[i])
 	}
 }

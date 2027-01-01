@@ -189,7 +189,7 @@ func resolveModalHeader(gs *GameState, src *Permanent, e *gameast.ModificationEf
 			break
 		}
 		for _, eff := range modes[i].effects {
-			ResolveEffect(gs, src, eff)
+			resolveModeOption(gs, src, eff)
 		}
 		executed++
 	}

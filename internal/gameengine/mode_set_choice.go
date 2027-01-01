@@ -293,6 +293,53 @@ func resolveOrMoreChoice(gs *GameState, src *Permanent, e *gameast.Choice) {
 		Details: map[string]interface{}{"modes": chosen, "rule": "700.2b"},
 	})
 	for _, i := range chosen {
-		ResolveEffect(gs, src, e.Options[i])
+		resolveModeOption(gs, src, e.Options[i])
 	}
+}
+
+// resolveModeOption resolves one chosen mode. A mode the exporter kept only
+// as text (UnknownEffect) runs through the text-mode executor the modal
+// text path uses (modal_handler_r63.go), so moving a modal spell from a
+// text body to a Choice doesn't drop the modes that executor handles.
+//
+// A mode the exporter labelled but left as text (untyped_effect,
+// targeted_effect, put_effect, destroy_effect, ...) tries the same text
+// executor first and falls back to its ModKind resolver when the executor
+// does nothing.
+func resolveModeOption(gs *GameState, src *Permanent, opt gameast.Effect) {
+	if u, ok := opt.(*gameast.UnknownEffect); ok && u != nil && strings.TrimSpace(u.RawText) != "" {
+		executeModeText(gs, src, u.RawText)
+		return
+	}
+	if me, ok := opt.(*gameast.ModificationEffect); ok && me != nil && textModeKinds[me.ModKind] {
+		if raw := strings.TrimSpace(modArgString(me.Args, 0)); raw != "" && executeModeText(gs, src, raw) {
+			return
+		}
+	}
+	ResolveEffect(gs, src, opt)
+}
+
+// textModeKinds are the exporter's labels for a clause it kept as text.
+var textModeKinds = map[string]bool{
+	"untyped_effect": true, "targeted_effect": true, "put_effect": true,
+	"return_effect": true, "exile_effect": true, "destroy_effect": true,
+	"choose_effect": true, "tap_untap_effect": true, "draw_discard_effect": true,
+	"damage_effect": true, "until_duration_effect": true, "optional_effect": true,
+	"remove_effect": true, "search_effect": true,
+}
+
+// preferWorthModes narrows legal to the modes ModeWorthChoosing accepts
+// when at least pick of them are, so a fixed "choose one/two" spell isn't
+// pointed at its caster's own board while a better mode exists.
+func preferWorthModes(gs *GameState, seatIdx int, card *Card, opts []gameast.Effect, legal []int, pick int) []int {
+	var worth []int
+	for _, i := range legal {
+		if i >= 0 && i < len(opts) && ModeWorthChoosing(gs, seatIdx, card, opts[i]) {
+			worth = append(worth, i)
+		}
+	}
+	if len(worth) >= pick && len(worth) > 0 {
+		return worth
+	}
+	return legal
 }
