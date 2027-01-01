@@ -27,6 +27,9 @@ const typeChangeSubjectKind = "type_change_subject"
 
 var basicLandTypes = map[string]string{"plains": "W", "island": "U", "swamp": "B", "mountain": "R", "forest": "G"}
 
+// basicLandOrder is basicLandTypes in a fixed order (map iteration is not).
+var basicLandOrder = []string{"plains", "island", "swamp", "mountain", "forest"}
+
 var colorWordLetter = map[string]string{"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 
 func typeChangeArg(args []interface{}, key string) string {
@@ -143,16 +146,16 @@ func resolveTypeChangeSubject(gs *GameState, src *Permanent, e *gameast.Modifica
 		if target.Controller != seat {
 			// An opponent's land: a type whose color its controller needs least.
 			pick = ChooseColorForSeat(gs, target.Controller, "")
-			for t, l := range basicLandTypes {
-				if l != pick {
+			for _, t := range basicLandOrder {
+				if basicLandTypes[t] != pick {
 					land = t
 					break
 				}
 			}
 		}
 		if land == "" {
-			for t, l := range basicLandTypes {
-				if l == pick {
+			for _, t := range basicLandOrder {
+				if basicLandTypes[t] == pick {
 					land = t
 				}
 			}
@@ -168,6 +171,20 @@ func resolveTypeChangeSubject(gs *GameState, src *Permanent, e *gameast.Modifica
 			return false
 		}
 		sub := land
+		if typeChangeAddition(src, to) {
+			// "... becomes an Island in addition to its other types": the
+			// type is added; nothing is lost (CR 305.7 is for set effects).
+			reg(LayerType, "land_type_add", func(c *Characteristics) {
+				for _, s := range c.Subtypes {
+					if strings.EqualFold(s, sub) {
+						return
+					}
+				}
+				c.Subtypes = append(c.Subtypes, sub)
+			})
+			gs.InvalidateCharacteristicsCache()
+			return true
+		}
 		reg(LayerType, "land_type", func(c *Characteristics) {
 			var keep []string
 			for _, s := range c.Subtypes {
@@ -209,4 +226,39 @@ func resolveTypeChangeSubject(gs *GameState, src *Permanent, e *gameast.Modifica
 	})
 	gs.InvalidateCharacteristicsCache()
 	return true
+}
+
+// typeChangeAddition: the printed sentence adds the type ("in addition to
+// its other types") instead of setting it.
+func typeChangeAddition(src *Permanent, to string) bool {
+	if src == nil || src.Card == nil || src.Card.AST == nil {
+		return false
+	}
+	for _, ab := range src.Card.AST.Abilities {
+		raw := strings.ToLower(abilityRaw(ab))
+		if strings.Contains(raw, "becomes") && strings.Contains(raw, to) {
+			return strings.Contains(raw, "in addition to its other types")
+		}
+	}
+	return false
+}
+
+// resolveBecomeBasicLand: become_basic_land [["subj", S], ["type", T]]
+// ("target land becomes an Island until end of turn" — Kavu Recluse,
+// Dreamwinder, Floodchaser; Sealock Monster's "in addition to its other
+// types"): the land-type arm of type_change_subject.
+func resolveBecomeBasicLand(gs *GameState, src *Permanent, e *gameast.ModificationEffect) bool {
+	if e == nil {
+		return false
+	}
+	t := typeChangeArg(e.Args, "type")
+	if basicLandTypes[t] == "" {
+		return false
+	}
+	art := "a "
+	if strings.IndexByte("aeiou", t[0]) >= 0 {
+		art = "an "
+	}
+	return resolveTypeChangeSubject(gs, src, &gameast.ModificationEffect{ModKind: typeChangeSubjectKind, Args: []interface{}{
+		[]interface{}{"subj", typeChangeArg(e.Args, "subj")}, []interface{}{"to", art + t}}})
 }
