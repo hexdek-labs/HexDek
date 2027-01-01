@@ -33,7 +33,8 @@ import (
 var (
 	reEnchantedControllerRemnant = regexp.MustCompile(`^enchanted (?:creature|land|enchantment|artifact|permanent)'s controller, (.+)$`)
 	reThatPlayerMayPay           = regexp.MustCompile(`^(?:that player|they) may pay \{(\d+)\}$`)
-	reUnlessThatPlayerPays       = regexp.MustCompile(`^(that player .+?|(?:you )?draw a card) unless (?:they|that player) pays? \{(\d+|x)\}(,? where x is (?:this creature's power|its mana value))?$`)
+	reUnlessPays                 = regexp.MustCompile(`^(.+?) unless (they|that player|that opponent|target opponent|any player|that creature's controller|its controller) pays? (.+)$`)
+	reUnlessCost                 = regexp.MustCompile(`^(?:\{(\d+|x)\}(?: or (\d+) life)?|(\d+) life)(,? where x is (?:this creature's power|its mana value))?$`)
 )
 
 // thatPlayerMayPayAmount matches "that player may pay {N}".
@@ -124,35 +125,119 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 		reportEffectOutcome(gs, paid)
 		return true
 	}
-	m := reUnlessThatPlayerPays.FindStringSubmatch(low)
+	m := reUnlessPays.FindStringSubmatch(low)
 	if m == nil {
 		return false
 	}
-	payer, ok := thatPlayerEventSeat(gs)
-	if !ok {
+	body, who, costText := strings.TrimSpace(m[1]), m[2], m[3]
+	cm := reUnlessCost.FindStringSubmatch(costText)
+	if cm == nil {
 		return false
 	}
-	var n int
+	offer := UnlessPayOffer{Source: sourceName(src), SourceSeat: controllerSeat(src), Stake: StakeEffect, Effect: body}
 	switch {
-	case m[2] == "x" && strings.HasSuffix(m[3], "its mana value") && auraX >= 0:
+	case cm[3] != "":
+		offer.Life, _ = strconv.Atoi(cm[3])
+	case cm[1] == "x" && strings.HasSuffix(cm[4], "its mana value") && auraX >= 0:
 		// "{X}, where X is its mana value" (Soul Tithe): the enchanted
 		// permanent's.
-		n = auraX
-	case m[2] == "x" && m[3] != "" && strings.Contains(m[3], "power"):
+		offer.Amount = auraX
+	case cm[1] == "x" && strings.Contains(cm[4], "power"):
 		// "{X}, where X is this creature's power" (Esper Sentinel).
-		n = max(src.Power(), 0)
-	case m[2] == "x":
-		return false
-	default:
-		var err error
-		if n, err = strconv.Atoi(m[2]); err != nil {
+		offer.Amount = max(src.Power(), 0)
+	case cm[1] == "x":
+		// "{X}" with no definition: the resolving spell's X (Soul Strings).
+		sp := currentResolvingSpell(gs, src)
+		if sp == nil {
 			return false
 		}
+		offer.Amount = sp.ChosenX
+	default:
+		offer.Amount, _ = strconv.Atoi(cm[1])
+		if cm[2] != "" {
+			// "{1} or 1 life" (Erosion): either pays.
+			offer.Life, _ = strconv.Atoi(cm[2])
+			offer.EitherCost = true
+		}
 	}
-	body := strings.TrimSpace(m[1])
-	if OfferUnlessPayment(gs, payer, UnlessPayOffer{
-		Source: sourceName(src), SourceSeat: controllerSeat(src), Amount: n, Stake: StakeEffect, Effect: body,
-	}) {
+	// "that creature's controller loses 2 life unless they pay {2}"
+	// (Death Charmer), "you gain 2 life unless that creature's controller
+	// pays {2}" (Soul Charmer), "this aura deals 3 damage to that
+	// creature's controller unless that player pays {3}" (Seizures),
+	// "return target creature to its owner's hand unless its controller
+	// pays {1}" (Erratic Portal, Crystal Shard): the payer is the
+	// controller of the trigger's event creature or the ability's target,
+	// bound as "that player".
+	if who == "that creature's controller" || who == "its controller" || strings.Contains(body, "that creature's controller") {
+		obj := unlessCreatureObject(gs, src)
+		if obj == nil || !bindResolvingEventObject(gs, obj.Controller, obj) {
+			return false
+		}
+		body = strings.ReplaceAll(body, "that creature's controller", "that player")
+		who = "that creature's controller"
+	}
+	var payers []int
+	switch who {
+	case "that creature's controller":
+		seat, ok := thatPlayerEventSeat(gs)
+		if !ok {
+			return false
+		}
+		payers = []int{seat}
+	case "they", "that player":
+		// "target player discards their hand unless they pay 7 life"
+		// (Tyrannize): the caster targets the opponent least able to pay,
+		// who is then "that player".
+		if rest, ok := strings.CutPrefix(body, "target player "); ok {
+			seat, ok := unlessTargetOpponent(gs, controllerSeat(src), offer)
+			if !ok || !bindResolvingEventObject(gs, seat, nil) {
+				return false
+			}
+			body = "that player " + rest
+		}
+		// The effect must be the event player's (or act on the event
+		// object an Aura trigger bound); "that creature's controller
+		// ... unless they pay" names another player.
+		auraBound := auraX >= 0
+		if !auraBound && !strings.HasPrefix(body, "that player ") && body != "draw a card" && body != "you draw a card" {
+			return false
+		}
+		seat, ok := thatPlayerEventSeat(gs)
+		if !ok {
+			return false
+		}
+		payers = []int{seat}
+	case "that opponent":
+		// "put that card onto the battlefield under your control unless
+		// that opponent pays 3 life" (Prince of Thralls).
+		seat, ok := thatPlayerEventSeat(gs)
+		if !ok || seat == controllerSeat(src) {
+			return false
+		}
+		payers = []int{seat}
+	case "target opponent":
+		// "return it to your hand unless target opponent pays 3 life"
+		// (Athreos): the controller targets the opponent least able to
+		// pay.
+		seat, ok := unlessTargetOpponent(gs, controllerSeat(src), offer)
+		if !ok {
+			return false
+		}
+		payers = []int{seat}
+	case "any player":
+		// "unless any player pays {2}" (Wild Might, Rhystic Shield,
+		// Soul Strings, Aether Rift): each other player in turn order
+		// may pay; the first who does stops it.
+		payers = otherPlayersInTurnOrder(gs, controllerSeat(src))
+	}
+	paid := false
+	for _, seat := range payers {
+		if OfferUnlessPayment(gs, seat, offer) {
+			paid = true
+			break
+		}
+	}
+	if paid {
 		return true
 	}
 	if !resolveResidualByText(gs, src, body) {
@@ -167,6 +252,63 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 		})
 	}
 	return true
+}
+
+// unlessCreatureObject is "that creature" of an unless sentence: the
+// resolving trigger's event object, else the resolving ability's or
+// spell's first permanent target.
+func unlessCreatureObject(gs *GameState, src *Permanent) *Permanent {
+	if p := resolvingTriggerEventPerm(gs); p != nil {
+		return p
+	}
+	if len(gs.resolvingItems) == 0 {
+		return nil
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil {
+		return nil
+	}
+	for _, t := range it.Targets {
+		if t.Kind == TargetKindPermanent && t.Permanent != nil {
+			return t.Permanent
+		}
+	}
+	// "Whenever enchanted creature becomes tapped, ... that creature's
+	// controller" (Seizures).
+	if src != nil && src.AttachedTo != nil {
+		return src.AttachedTo
+	}
+	return nil
+}
+
+// otherPlayersInTurnOrder lists the living players after seat in turn
+// order (seat itself excluded).
+func otherPlayersInTurnOrder(gs *GameState, seat int) []int {
+	var out []int
+	n := len(gs.Seats)
+	for i := 1; i < n; i++ {
+		s := (seat + i + n) % n
+		if gs.Seats[s] != nil && !gs.Seats[s].Lost {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// unlessTargetOpponent picks the opponent a controller targets with
+// "unless target opponent pays": one who can't pay if any, else the one
+// with the least life.
+func unlessTargetOpponent(gs *GameState, controller int, offer UnlessPayOffer) (int, bool) {
+	best, bestLife := -1, 0
+	for _, s := range otherPlayersInTurnOrder(gs, controller) {
+		if !unlessOfferAffordable(gs, s, offer) {
+			return s, true
+		}
+		if best < 0 || gs.Seats[s].Life < bestLife {
+			best, bestLife = s, gs.Seats[s].Life
+		}
+	}
+	return best, best >= 0
 }
 
 var reStakeLifeN = regexp.MustCompile(`(?:loses?|deals?) (\d+) (?:life|damage)`)

@@ -100,7 +100,33 @@ func parseMandatoryCostOption(s string) (mandatoryCostOption, bool) {
 	if m := mandatoryExileGYRE.FindStringSubmatch(s); m != nil {
 		return mandatoryCostOption{kind: "exile_graveyard", types: []string{strings.TrimSpace(m[2])}, n: 1}, true
 	}
+	// "tap an untapped creature you control" (Collective Effort's escalate):
+	// the tap_untapped_cost.go reader; tapping for a cost is not {T}, so a
+	// summoning-sick creature can pay it.
+	if c, ok := parseTapUntappedCost(s); ok && !c.other {
+		return mandatoryCostOption{kind: "tap_untapped", types: []string{c.phrase}, n: c.n}, true
+	}
 	return mandatoryCostOption{}, false
+}
+
+// tapCostCandidates: seat's untapped permanents matching a tap_untapped
+// option's noun phrase.
+func tapCostCandidates(gs *GameState, seat *Seat, opt mandatoryCostOption) []*Permanent {
+	if len(opt.types) == 0 {
+		return nil
+	}
+	pred, ok := tapUntappedCost{n: opt.n, phrase: opt.types[0]}.predicate(gs, nil)
+	if !ok {
+		return nil
+	}
+	var out []*Permanent
+	for _, p := range seat.Battlefield {
+		if p != nil && !p.Tapped && !p.PhasedOut && pred(p) {
+			out = append(out, p)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return gs.PowerOf(out[i]) < gs.PowerOf(out[j]) })
+	return out
 }
 
 var mandatoryCostVerbRE = regexp.MustCompile(`^(sacrifice|discard|pay|exile) `)
@@ -276,6 +302,8 @@ func canPayOption(gs *GameState, seat *Seat, spell *Card, opt mandatoryCostOptio
 		return true
 	case "exile_graveyard":
 		return len(exileGraveyardCandidates(seat, opt)) >= opt.n
+	case "tap_untapped":
+		return len(tapCostCandidates(gs, seat, opt)) >= opt.n
 	}
 	return false
 }
@@ -351,48 +379,11 @@ func payMandatoryAdditionalCosts(gs *GameState, seatIdx int, card *Card, lifeX i
 		if opt == nil {
 			return meta, false
 		}
-		switch opt.kind {
-		case "sacrifice":
-			for i := 0; i < opt.n; i++ {
-				victim := chooseSacrifice(gs, seat, sacCandidates(gs, seat, *opt))
-				if victim == nil {
-					return meta, false
-				}
-				cmc := victim.Card.CMC
-				power := gs.PowerOf(victim)
-				if !sacrificePermanentImpl(gs, victim, nil, "additional_cost") {
-					return meta, false
-				}
-				if _, seen := meta["sacrificed_perm"]; !seen {
-					meta["sacrificed_perm"] = victim
-					meta["sac_cmc"] = cmc
-					meta["sacrificed_power"] = power
-				}
-			}
-		case "discard", "discard_random":
-			final, ok := payDiscardCost(gs, seatIdx, card, opt.n, opt.kind == "discard_random")
-			if !ok {
-				return meta, false
-			}
-			meta["discarded_count"] = len(final)
-		case "pay_life":
-			LoseLife(gs, seatIdx, opt.n, card.DisplayName())
-			meta["life_paid"] = opt.n
-		case "pay_life_x":
-			if lifeX > 0 {
-				LoseLife(gs, seatIdx, lifeX, card.DisplayName())
-			}
-			meta["life_paid"] = lifeX
-			opt = &mandatoryCostOption{kind: opt.kind, n: lifeX}
-		case "exile_graveyard":
-			cands := exileGraveyardCandidates(seat, *opt)
-			if len(cands) < opt.n {
-				return meta, false
-			}
-			for _, x := range cands[:opt.n] {
-				MoveCard(gs, x, seatIdx, "graveyard", "exile", "additional_cost")
-			}
+		paid, ok := payCostOption(gs, seatIdx, card, *opt, lifeX, meta)
+		if !ok {
+			return meta, false
 		}
+		opt = &paid
 		gs.LogEvent(Event{
 			Kind:   "additional_cost_paid",
 			Seat:   seatIdx,
@@ -518,4 +509,61 @@ func payDiscardCost(gs *GameState, seatIdx int, card *Card, n int, random bool) 
 		DiscardCard(gs, d, seatIdx)
 	}
 	return final, true
+}
+
+// payCostOption pays one non-mana cost option (sacrifice, discard, life,
+// exile from graveyard, tap untapped permanents) for card, recording what
+// was paid in meta. It returns the option as paid (pay X life carries the
+// X) and false when it could not be paid.
+func payCostOption(gs *GameState, seatIdx int, card *Card, opt mandatoryCostOption, lifeX int, meta map[string]interface{}) (mandatoryCostOption, bool) {
+	seat := gs.Seats[seatIdx]
+	switch opt.kind {
+	case "sacrifice":
+		for i := 0; i < opt.n; i++ {
+			victim := chooseSacrifice(gs, seat, sacCandidates(gs, seat, opt))
+			if victim == nil {
+				return opt, false
+			}
+			cmc := victim.Card.CMC
+			power := gs.PowerOf(victim)
+			if !sacrificePermanentImpl(gs, victim, nil, "additional_cost") {
+				return opt, false
+			}
+			if _, seen := meta["sacrificed_perm"]; !seen {
+				meta["sacrificed_perm"] = victim
+				meta["sac_cmc"] = cmc
+				meta["sacrificed_power"] = power
+			}
+		}
+	case "discard", "discard_random":
+		final, ok := payDiscardCost(gs, seatIdx, card, opt.n, opt.kind == "discard_random")
+		if !ok {
+			return opt, false
+		}
+		meta["discarded_count"] = len(final)
+	case "pay_life":
+		LoseLife(gs, seatIdx, opt.n, card.DisplayName())
+		meta["life_paid"] = opt.n
+	case "pay_life_x":
+		if lifeX > 0 {
+			LoseLife(gs, seatIdx, lifeX, card.DisplayName())
+		}
+		meta["life_paid"] = lifeX
+		opt = mandatoryCostOption{kind: opt.kind, n: lifeX}
+	case "exile_graveyard":
+		cands := exileGraveyardCandidates(seat, opt)
+		if len(cands) < opt.n {
+			return opt, false
+		}
+		for _, x := range cands[:opt.n] {
+			MoveCard(gs, x, seatIdx, "graveyard", "exile", "additional_cost")
+		}
+	case "tap_untapped":
+		cands := tapCostCandidates(gs, seat, opt)
+		if len(cands) < opt.n {
+			return opt, false
+		}
+		payTapUntappedCost(gs, seatIdx, &Permanent{Card: card, Controller: seatIdx, Owner: seatIdx}, cands[:opt.n])
+	}
+	return opt, true
 }

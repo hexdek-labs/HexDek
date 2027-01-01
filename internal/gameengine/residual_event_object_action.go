@@ -2,6 +2,7 @@ package gameengine
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -19,12 +20,63 @@ import (
 // text is left alone.
 
 var (
-	reEventObjTap = regexp.MustCompile(`^(?:you )?(tap|untap) (?:the|that) (?:creature|land|permanent|artifact|enchantment)$`)
-	reEventObjSac = regexp.MustCompile(`^that player sacrifices (?:it|that (?:creature|land|permanent|artifact|enchantment))$`)
+	reEventObjTap  = regexp.MustCompile(`^(?:you )?(tap|untap) (?:the|that) (?:creature|land|permanent|artifact|enchantment)$`)
+	reEventObjSac  = regexp.MustCompile(`^that player sacrifices (?:it|that (?:creature|land|permanent|artifact|enchantment))$`)
+	reEventObjPump = regexp.MustCompile(`^(that creature|they) gets? (?:an )?(?:additional )?\+(\d+)/\+(\d+) until end of turn$`)
 )
+
+// pumpUntilEOT gives p +pow/+tough until end of turn.
+func pumpUntilEOT(gs *GameState, src, p *Permanent, pow, tough int) {
+	p.Modifications = append(p.Modifications, Modification{Power: pow, Toughness: tough, Duration: "until_end_of_turn", Timestamp: gs.NextTimestamp()})
+	gs.LogEvent(Event{Kind: "buff", Source: sourceName(src), Amount: pow,
+		Details: map[string]interface{}{"target_card": p.Card.DisplayName(), "power": pow, "toughness": tough, "duration": "until_end_of_turn"}})
+	gs.InvalidateCharacteristicsCache()
+}
+
+// resolvePumpPronoun: "that creature gets an additional +4/+4 until end of
+// turn" (Wild Might: the spell's target) and "they get an additional
+// +0/+2 until end of turn" (Rhystic Shield: the creatures its controller
+// controls, the "they" of the sentence before).
+func resolvePumpPronoun(gs *GameState, src *Permanent, low string) bool {
+	m := reEventObjPump.FindStringSubmatch(low)
+	if m == nil {
+		return false
+	}
+	pow, _ := strconv.Atoi(m[2])
+	tough, _ := strconv.Atoi(m[3])
+	if m[1] == "they" {
+		seat := controllerSeat(src)
+		if seat < 0 || seat >= len(gs.Seats) || currentResolvingSpell(gs, src) == nil {
+			return false
+		}
+		for _, p := range gs.Seats[seat].Battlefield {
+			if p != nil && p.IsCreature() && !p.PhasedOut {
+				pumpUntilEOT(gs, src, p, pow, tough)
+			}
+		}
+		return true
+	}
+	target := resolvingTriggerEventPerm(gs)
+	if sp := currentResolvingSpell(gs, src); target == nil && sp != nil {
+		for _, t := range sp.Targets {
+			if t.Kind == TargetKindPermanent && t.Permanent != nil {
+				target = t.Permanent
+				break
+			}
+		}
+	}
+	if target == nil || !permanentOnBattlefield(gs, target) {
+		return false
+	}
+	pumpUntilEOT(gs, src, target, pow, tough)
+	return true
+}
 
 func resolveEventObjectActionResidual(gs *GameState, src *Permanent, raw string) bool {
 	low := strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), ". ")
+	if resolvePumpPronoun(gs, src, low) {
+		return true
+	}
 	// "<sentence> and you tap that creature" (Mind Whip).
 	if i := strings.LastIndex(low, " and you "); i > 0 && reEventObjTap.MatchString(low[i+len(" and "):]) {
 		if resolvingTriggerEventPerm(gs) == nil {

@@ -903,6 +903,9 @@ func GetZoneCastGrant(gs *GameState, card *Card) *ZoneCastPermission {
 	// "Cast spells from the top of your library" follows the top card
 	// (top_of_library_cast.go).
 	topOfLibraryGrant(gs, card)
+	// "You may cast this card from your graveyard [as long as ...]"
+	// (self_graveyard_cast.go).
+	selfGraveyardGrant(gs, card)
 	if gs.ZoneCastGrants == nil {
 		return nil
 	}

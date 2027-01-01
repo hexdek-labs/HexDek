@@ -411,7 +411,7 @@ func resolveChoice(gs *GameState, src *Permanent, e *gameast.Choice) {
 			// Resolve in printed order per CR §608.2g.
 			sort.Ints(chosenOriginalIdx)
 			for _, idx := range chosenOriginalIdx {
-				ResolveEffect(gs, src, e.Options[idx])
+				resolveModeOption(gs, src, e.Options[idx])
 			}
 			return
 		}
@@ -419,7 +419,7 @@ func resolveChoice(gs *GameState, src *Permanent, e *gameast.Choice) {
 
 	// Fallback: resolve the first N options in order.
 	for i := 0; i < pick; i++ {
-		ResolveEffect(gs, src, e.Options[i])
+		resolveModeOption(gs, src, e.Options[i])
 	}
 }
 

@@ -54,6 +54,9 @@ type runner struct {
 	reservePidx int
 
 	board *Board
+	// attackDefender is the scripted defender of each declared attacker
+	// of the current attack move.
+	attackDefender map[*gameengine.Permanent]string
 	src   *CardSource
 	gs    *gameengine.GameState
 	ids   map[string]*gameengine.Permanent

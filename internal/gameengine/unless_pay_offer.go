@@ -54,6 +54,38 @@ type UnlessPayOffer struct {
 	// Effect is the printed effect text for StakeEffect /
 	// StakeForgoBenefit ("" when unknown).
 	Effect string
+	// Life is life asked for ("unless they pay 7 life"), paid along with
+	// Amount — or instead of it when EitherCost ("{1} or 1 life").
+	Life       int
+	EitherCost bool
+}
+
+// unlessLifeAffordable: CR 119.4 — life can be paid only when the life
+// total is at least the payment.
+func unlessLifeAffordable(gs *GameState, seatIdx, life int) bool {
+	if life <= 0 {
+		return true
+	}
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return false
+	}
+	return gs.Seats[seatIdx].Life >= life
+}
+
+// unlessOfferAffordable reports whether seat can pay the whole offer.
+func unlessOfferAffordable(gs *GameState, seatIdx int, offer UnlessPayOffer) bool {
+	if offer.EitherCost {
+		return UnlessPayAffordable(gs, seatIdx, offer.Amount) || unlessLifeAffordable(gs, seatIdx, offer.Life)
+	}
+	return UnlessPayAffordable(gs, seatIdx, offer.Amount) && unlessLifeAffordable(gs, seatIdx, offer.Life)
+}
+
+// unlessOfferFree: nothing is asked.
+func unlessOfferFree(offer UnlessPayOffer) bool {
+	if offer.EitherCost {
+		return offer.Amount <= 0 || offer.Life <= 0
+	}
+	return offer.Amount <= 0 && offer.Life <= 0
 }
 
 // UnlessPayer is the optional Hat decision for an UnlessPayOffer. Every
@@ -105,14 +137,23 @@ func unlessStakeValue(offer UnlessPayOffer) int {
 // opponent's extra card is worth about two mana, so Rhystic Study's {1} is
 // paid and Mystic Remora's {4} is not; a Treasure about one, so Smothering
 // Tithe's {2} is not).
+//
+// Life counts as half a mana a point, and is never paid below 10.
 func DefaultUnlessPayDecision(gs *GameState, seatIdx int, offer UnlessPayOffer) bool {
-	if offer.Amount <= 0 {
+	if unlessOfferFree(offer) {
 		return true
 	}
-	if !UnlessPayAffordable(gs, seatIdx, offer.Amount) {
+	if !unlessOfferAffordable(gs, seatIdx, offer) {
 		return false
 	}
-	return offer.Amount <= unlessStakeValue(offer)
+	value := unlessStakeValue(offer)
+	manaOK := offer.Amount <= value && UnlessPayAffordable(gs, seatIdx, offer.Amount)
+	lifeOK := offer.Life <= 0 || (unlessLifeAffordable(gs, seatIdx, offer.Life) &&
+		gs.Seats[seatIdx].Life-offer.Life >= 10 && (offer.Life+1)/2 <= value)
+	if offer.EitherCost {
+		return manaOK || (offer.Life > 0 && lifeOK)
+	}
+	return manaOK && lifeOK
 }
 
 // OfferUnlessPayment asks payerSeat whether to pay offer.Amount and, when
@@ -128,7 +169,8 @@ func OfferUnlessPayment(gs *GameState, payerSeat int, offer UnlessPayOffer) bool
 
 func offerUnlessPayment(gs *GameState, payerSeat int, offer UnlessPayOffer) bool {
 	offer.Amount = max(offer.Amount, 0)
-	if offer.Amount == 0 {
+	offer.Life = max(offer.Life, 0)
+	if unlessOfferFree(offer) {
 		return true
 	}
 	if gs == nil || payerSeat < 0 || payerSeat >= len(gs.Seats) {
@@ -138,7 +180,7 @@ func offerUnlessPayment(gs *GameState, payerSeat int, offer UnlessPayOffer) bool
 	if seat == nil || seat.Lost {
 		return false
 	}
-	affordable := UnlessPayAffordable(gs, payerSeat, offer.Amount)
+	affordable := unlessOfferAffordable(gs, payerSeat, offer)
 	wants := false
 	if affordable {
 		if p, ok := seat.Hat.(UnlessPayer); ok && p != nil {
@@ -149,15 +191,7 @@ func offerUnlessPayment(gs *GameState, payerSeat int, offer UnlessPayOffer) bool
 	}
 	paid := false
 	if wants {
-		if seat.ManaPool >= offer.Amount {
-			paid = PayGenericCost(gs, seat, offer.Amount, "ability", "unless_cost", offer.Source)
-		}
-		if !paid {
-			paid = FundAndPayGenericCost(gs, seat, offer.Amount, "unless_cost", offer.Source)
-		}
-		if paid {
-			gs.Legality.NoteManaSpend(payerSeat, offer.Amount) // aux payment, not a spell cost
-		}
+		paid = payUnlessOffer(gs, payerSeat, offer)
 	}
 	gs.LogEvent(Event{
 		Kind:   "unless_pay_choice",
@@ -167,12 +201,56 @@ func offerUnlessPayment(gs *GameState, payerSeat int, offer UnlessPayOffer) bool
 		Amount: offer.Amount,
 		Details: map[string]interface{}{
 			"stake":      string(offer.Stake),
+			"life":       offer.Life,
 			"affordable": affordable,
 			"chose_pay":  wants,
 			"paid":       paid,
 		},
 	})
 	return paid
+}
+
+// payUnlessOffer pays an accepted offer: the mana from floating mana then
+// untapped sources, and the life (CR 119.4: paying life is losing it).
+// An either-cost pays mana when it can, otherwise life.
+func payUnlessOffer(gs *GameState, payerSeat int, offer UnlessPayOffer) bool {
+	seat := gs.Seats[payerSeat]
+	payMana := func() bool {
+		if offer.Amount <= 0 {
+			return true
+		}
+		ok := false
+		if seat.ManaPool >= offer.Amount {
+			ok = PayGenericCost(gs, seat, offer.Amount, "ability", "unless_cost", offer.Source)
+		}
+		if !ok {
+			ok = FundAndPayGenericCost(gs, seat, offer.Amount, "unless_cost", offer.Source)
+		}
+		if ok {
+			gs.Legality.NoteManaSpend(payerSeat, offer.Amount) // aux payment, not a spell cost
+		}
+		return ok
+	}
+	payLife := func() bool {
+		if offer.Life <= 0 {
+			return true
+		}
+		if !unlessLifeAffordable(gs, payerSeat, offer.Life) {
+			return false
+		}
+		LoseLife(gs, payerSeat, offer.Life, offer.Source)
+		return true
+	}
+	if offer.EitherCost {
+		if offer.Amount > 0 && UnlessPayAffordable(gs, payerSeat, offer.Amount) && payMana() {
+			return true
+		}
+		return offer.Life > 0 && payLife()
+	}
+	if offer.Life > 0 && !unlessLifeAffordable(gs, payerSeat, offer.Life) {
+		return false
+	}
+	return payMana() && payLife()
 }
 
 // resolvingItemSource names the card whose spell or ability is resolving

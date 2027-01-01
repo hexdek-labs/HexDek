@@ -53,8 +53,22 @@ func (h *scriptHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, legal
 		return nil
 	}
 	var out []*gameengine.Permanent
+	h.r.attackDefender = map[*gameengine.Permanent]string{}
+	used := map[*gameengine.Permanent]bool{}
 	for _, a := range m.Attackers {
 		p := h.r.permFor(a.ID)
+		// "name:X" repeated in one attack names that many different
+		// permanents called X (Kiki-Jiki's copies of Zealous Conscripts):
+		// each entry takes the next legal one not yet declared.
+		if name, ok := strings.CutPrefix(a.ID, "name:"); ok {
+			p = nil
+			for _, l := range legal {
+				if l != nil && l.Card != nil && !used[l] && strings.EqualFold(l.Card.DisplayName(), name) {
+					p = l
+					break
+				}
+			}
+		}
 		if p == nil {
 			h.note("attacker %q not found", a.ID)
 			continue
@@ -66,9 +80,11 @@ func (h *scriptHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, legal
 				break
 			}
 		}
-		if !ok {
+		if !ok || used[p] {
 			continue
 		}
+		used[p] = true
+		h.r.attackDefender[p] = a.Defender
 		out = append(out, p)
 	}
 	return out
@@ -76,6 +92,14 @@ func (h *scriptHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, legal
 
 func (h *scriptHat) ChooseAttackTarget(gs *gameengine.GameState, seatIdx int, attacker *gameengine.Permanent, legal []int) int {
 	m := h.r.attack
+	if d, ok := h.r.attackDefender[attacker]; ok && strings.HasPrefix(d, "seat:") {
+		n, _ := strconv.Atoi(strings.TrimPrefix(d, "seat:"))
+		for _, l := range legal {
+			if l == n {
+				return n
+			}
+		}
+	}
 	if m != nil {
 		for _, a := range m.Attackers {
 			if h.r.permFor(a.ID) != attacker {
@@ -248,6 +272,11 @@ func nameIn(name, phrase string) bool {
 		return true
 	}
 	if i := strings.Index(n, " // "); i > 0 && strings.Contains(phrase, n[:i]) {
+		return true
+	}
+	// A legendary card is often called by the part before its comma
+	// ("untap Kiki-Jiki" for Kiki-Jiki, Mirror Breaker).
+	if i := strings.Index(n, ", "); i >= 4 && strings.Contains(phrase, n[:i]) {
 		return true
 	}
 	return false
@@ -514,6 +543,15 @@ func (h *scriptHat) ChooseSacrifice(gs *gameengine.GameState, seatIdx int, sourc
 			}
 		}
 	}
+	// A bare choice that is exactly a candidate's name ("Gravecrawler" on
+	// a Phyrexian Altar activation).
+	for _, w := range h.r.choiceWords(seatIdx) {
+		for _, c := range candidates {
+			if c != nil && c.Card != nil && strings.EqualFold(strings.TrimSpace(w), c.Card.DisplayName()) {
+				return c
+			}
+		}
+	}
 	if len(candidates) > 0 {
 		return candidates[0]
 	}
@@ -530,6 +568,9 @@ func (h *scriptHat) ShouldPayWard(gs *gameengine.GameState, seatIdx int, item *g
 // engine's default (gameengine.UnlessPayer).
 func (h *scriptHat) ChooseUnlessPay(gs *gameengine.GameState, seatIdx int, offer gameengine.UnlessPayOffer) bool {
 	keys := []string{fmt.Sprintf("pay {%d}", offer.Amount)}
+	if offer.Life > 0 {
+		keys = append(keys, fmt.Sprintf("pay %d life", offer.Life))
+	}
 	if offer.Source != "" {
 		keys = append(keys, "pay for "+strings.ToLower(offer.Source))
 	}
