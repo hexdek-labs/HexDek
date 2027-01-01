@@ -227,6 +227,7 @@ ring-protects
 ring-turns
 rip-token
 rite
+role
 saga-finish
 saga-moon
 sanctuary
