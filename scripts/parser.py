@@ -1336,7 +1336,11 @@ def _choose_modal(m):
                 "one or both": "1+", "one or more": "1+", "two or more": "2+",
                 "any number": "any"}
     pick = pick_map.get(pick_text, 1)
-    or_more = "or" in pick_text and "more" in pick_text or "or both" in pick_text
+    # "choose any number —" (Rankle, Master of Pranks) chooses one or more
+    # modes like "choose one or more"; it used to read as "choose one".
+    if pick_text == "any number":
+        pick = "1+"
+    or_more = "or" in pick_text and "more" in pick_text or "or both" in pick_text or pick_text == "any number"
     body = m.group(2)
     # Split bullet/semicolon options
     options = re.split(r"\s*[•·]\s*|\s*;\s*", body)
@@ -1475,6 +1479,11 @@ def _is_accepted_half(effect, raw: str) -> bool:
     return not _is_bare_unknown_wrapper(effect, raw)
 
 
+_MODAL_LINE_RE = re.compile(
+    r"^choose (?:one|two|three|one or both|one or more|two or more|any number)\b[^•]*?[-—]\s*[•·]",
+    re.I)
+
+
 def _trial_and_split(text: str) -> Optional[Effect]:
     """Attempt to split `text` on " and " with subject inheritance.
 
@@ -1483,6 +1492,13 @@ def _trial_and_split(text: str) -> Optional[Effect]:
     """
     lowered = text.lower()
     if " and " not in lowered:
+        return None
+    # A modal line ("choose one — • A ; • B and C") is one Choice: an " and "
+    # inside its last mode belongs to that mode. Splitting here cut "and you
+    # gain 2 life" out of Collective Brutality's third mode (and Dread
+    # Presence's, Retreat to Hagra's ...) into an effect that happened
+    # whichever mode was chosen.
+    if _MODAL_LINE_RE.match(text):
         return None
 
     # Candidate split positions — every occurrence of ' and ' (word-boundary
