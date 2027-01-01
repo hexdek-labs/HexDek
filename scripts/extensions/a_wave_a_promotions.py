@@ -1947,7 +1947,17 @@ def _ph_broad_conditional(m):
 # --- "a spell/creature/..., <effect>" trigger tails ---
 @_phr(r"^(?:a|an) (?:spell|creature|artifact|enchantment|land|instant|sorcery|nontoken|permanent|planeswalker|aura|equipment)[^,]*?,\s+.+$")
 def _ph_spell_trigger_tail(m):
+    # "Whenever you cast a spell, choose up to one —" (Hullbreaker Horror):
+    # the tail is a modal header whose bulleted modes follow as their own
+    # lines; export it as the modal_header_typed the engine resolves.
+    hm = _MODAL_HEADER_TAIL.match(m.group(0).split(",", 1)[1].strip())
+    if hm:
+        n = {"one": 1, "two": 2, "three": 3}[hm.group(2)]
+        return Modification(kind="modal_header_typed", args=(("up_to", n) if hm.group(1) else (n,)))
     return Modification(kind="cast_trigger_tail", args=(m.group(0),))
+
+
+_MODAL_HEADER_TAIL = re.compile(r"^choose (up to )?(one|two|three)\s*[-\u2014]?\s*$", re.I)
 
 
 # --- "his spell, <effect>" and "this card, <effect>" trigger tails ---

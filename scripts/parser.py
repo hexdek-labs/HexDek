@@ -1479,6 +1479,12 @@ def _is_accepted_half(effect, raw: str) -> bool:
     return not _is_bare_unknown_wrapper(effect, raw)
 
 
+_MODAL_PT_QUALIFIER_RE = re.compile(
+    r"(?:greatest|least) (?:power|toughness|mana value)"
+    r"|(?:power|toughness|mana value) x or (?:greater|less)"
+    r"|(?:power|toughness|mana value) (?:less than|greater than|equal to)",
+    re.I)
+
 _MODAL_LINE_RE = re.compile(
     r"^choose (?:one|two|three|one or both|one or more|two or more|any number)\b[^•]*?[-—]\s*[•·]",
     re.I)
@@ -2902,6 +2908,24 @@ def parse_ability(text: str) -> Optional[object]:
     a = parse_activated(text)
     if a:
         return a
+    # 3b. A bare modal line ("choose one — • A ; • B") is a spell body the
+    # modal rule reads as a Choice. The static catch-alls would take it first
+    # (a "named ability" prefix, inline_modal_with_bullets) and keep only its
+    # text, so the engine never saw the modes as a choice (Rain of Rust,
+    # Tooth and Nail, the Charms and Commands).
+    # A mode the grammar reads as a mass effect (destroy/exile/... all or
+    # each) keeps the text path: it drops qualifiers on those shapes often
+    # enough (Solar Tide's "destroy all creatures with power 2 or less" read
+    # as "destroy all creatures") that a wrong Choice is far worse than text
+    # (the _HIGH_IMPACT_MASS policy below).
+    # So does a mode with a power / toughness / mana value qualifier the
+    # loader can't restore ("the greatest power", "mana value X or less");
+    # "target/all/each <noun> with <stat> N or greater/less" is written back
+    # by astload's stat_qualifiers pass.
+    if _MODAL_LINE_RE.match(text) and not _MODAL_PT_QUALIFIER_RE.search(text):
+        e = parse_effect(text)
+        if isinstance(e, Choice) and not _has_high_impact_node(e):
+            return Static(modification=Modification(kind=_spell_effect_kind(e), args=(e,)), raw=text)
     # 4. Static (known patterns)
     s = parse_static(text)
     if s:
