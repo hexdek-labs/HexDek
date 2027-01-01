@@ -1861,6 +1861,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			},
 		})
 
+	case protectionFromScopeKind:
+		ok := resolveProtectionFromScope(gs, src, e)
+		reportEffectOutcome(gs, ok)
+		if !ok {
+			resolveModificationGap(gs, src, e)
+		}
 	case typeChangeSubjectKind:
 		ok := resolveTypeChangeSubject(gs, src, e)
 		reportEffectOutcome(gs, ok)
@@ -5885,6 +5891,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// "that player sacrifices a <filter> of their choice" (Defiler of
 	// Souls; residual_that_player_sacrifices.go).
 	if resolveThatPlayerSacrificesResidual(gs, src, raw) {
+		return true
+	}
+	// "target opponent reveals their hand. you choose a <kind> card from
+	// it. that player discards that card" (residual_reveal_hand_discard.go).
+	if resolveRevealHandDiscardResidual(gs, src, raw) {
 		return true
 	}
 	// "sacrifice / discard any number of ..." — the player chooses how

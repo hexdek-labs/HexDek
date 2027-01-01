@@ -216,6 +216,9 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 	}
 	switch m.ModKind {
 	case "typed_spell_effect", "spell_effect":
+		if eff := textSpellSentence(st); eff != nil {
+			return eff // "~ deals 2 damage divided as you choose ..." (stack.go)
+		}
 		switch a := m.Args[0].(type) {
 		case gameast.Effect:
 			if a == nil {
