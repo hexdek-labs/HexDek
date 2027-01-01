@@ -101,6 +101,8 @@ pact-to-live
 play-the-ring
 protection-wasted
 reanimate-1-finish
+rem-bolt-the-walker
+rem-bolt-what-dies
 rem-bounce-the-counters
 rem-bounce-the-token
 rem-ring-takes-elspeth
