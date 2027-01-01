@@ -514,6 +514,15 @@ func (h *scriptHat) ChooseSacrifice(gs *gameengine.GameState, seatIdx int, sourc
 			}
 		}
 	}
+	// A bare choice that is exactly a candidate's name ("Gravecrawler" on
+	// a Phyrexian Altar activation).
+	for _, w := range h.r.choiceWords(seatIdx) {
+		for _, c := range candidates {
+			if c != nil && c.Card != nil && strings.EqualFold(strings.TrimSpace(w), c.Card.DisplayName()) {
+				return c
+			}
+		}
+	}
 	if len(candidates) > 0 {
 		return candidates[0]
 	}
