@@ -1,6 +1,10 @@
 package gameengine
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/hexdek/hexdek/internal/gameast"
+)
 
 // keywords_batch4.go — Newer set keywords + remaining triggers.
 // Batch 4: Saddle, Offspring, Impending, Spree, Boast, Extort
@@ -455,154 +459,85 @@ func putDevourCounters(gs *GameState, perm *Permanent, counters int) {
 	gs.InvalidateCharacteristicsCache()
 }
 
-// ApplyDevour sacrifices creatures and places +1/+1 counters on perm.
-// n is the devour multiplier (Devour 1, Devour 2, etc.). Per CR §702.82,
-// "you MAY sacrifice any number of creatures." The AI heuristic sacrifices
-// up to 2 creatures, keeping at least 1 creature alive on the battlefield.
+// ApplyDevour is ApplyDevourTyped for creatures (Devour N).
 func ApplyDevour(gs *GameState, perm *Permanent, n int) {
-	if gs == nil || perm == nil || n <= 0 {
-		return
-	}
-	seatIdx := perm.Controller
-	if seatIdx < 0 || seatIdx >= len(gs.Seats) {
-		return
-	}
-
-	// Collect creatures eligible for sacrifice (everything except perm itself).
-	var candidates []*Permanent
-	for _, p := range gs.Seats[seatIdx].Battlefield {
-		if p == nil || p == perm || !p.IsCreature() {
-			continue
-		}
-		candidates = append(candidates, p)
-	}
-
-	if len(candidates) == 0 {
-		gs.LogEvent(Event{
-			Kind:   "devour",
-			Seat:   seatIdx,
-			Source: perm.Card.DisplayName(),
-			Amount: 0,
-			Details: map[string]interface{}{
-				"devour_n":   n,
-				"sacrificed": 0,
-				"rule":       "702.82",
-			},
-		})
-		return
-	}
-
-	// AI heuristic: sacrifice up to 2 creatures, but keep at least 1 alive.
-	maxSacrifice := 2
-	if maxSacrifice > len(candidates) {
-		maxSacrifice = len(candidates)
-	}
-	// Keep at least 1 creature on the battlefield (besides perm itself).
-	if maxSacrifice >= len(candidates) && len(candidates) > 0 {
-		maxSacrifice = len(candidates) - 1
-	}
-	if maxSacrifice < 0 {
-		maxSacrifice = 0
-	}
-
-	victims := candidates[:maxSacrifice]
-	for _, v := range victims {
-		SacrificePermanent(gs, v, "devour")
-	}
-
-	counters := len(victims) * n
-	putDevourCounters(gs, perm, counters)
-
-	gs.LogEvent(Event{
-		Kind:   "devour",
-		Seat:   seatIdx,
-		Source: perm.Card.DisplayName(),
-		Amount: counters,
-		Details: map[string]interface{}{
-			"devour_n":   n,
-			"sacrificed": len(victims),
-			"rule":       "702.82",
-		},
-	})
+	ApplyDevourTyped(gs, perm, n, "creature")
 }
 
-// ApplyDevourTyped is the generalized devour that accepts a material type.
-// Famished Worldsire uses "Devour land 3" — sacrifices lands instead of
-// creatures. The materialType parameter is "creature", "land", "artifact", etc.
+// ApplyDevourTyped: "As this enters, you may sacrifice any number of
+// <material>. It enters with N +1/+1 counters on it for each permanent
+// sacrificed this way" (CR 702.82; "Devour land 3": Famished Worldsire).
+// The controller chooses how many (amount_choice.go).
 func ApplyDevourTyped(gs *GameState, perm *Permanent, n int, materialType string) {
 	if gs == nil || perm == nil || n <= 0 {
 		return
 	}
 	seatIdx := perm.Controller
-	if seatIdx < 0 || seatIdx >= len(gs.Seats) {
+	if seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
 		return
 	}
-	matType := strings.ToLower(materialType)
-
+	matType := strings.ToLower(strings.TrimSpace(materialType))
+	if matType == "" {
+		matType = "creature"
+	}
 	var candidates []*Permanent
 	for _, p := range gs.Seats[seatIdx].Battlefield {
-		if p == nil || p == perm {
+		if p == nil || p == perm || p.PhasedOut || p.Card == nil {
 			continue
 		}
-		if matType == "creature" && !p.IsCreature() {
-			continue
-		}
-		if matType == "land" && !p.IsLand() {
-			continue
-		}
-		if matType == "artifact" && (p.Card == nil || !strings.Contains(strings.ToLower(strings.Join(p.Card.Types, " ")), "artifact")) {
+		if !gs.HasTypeOf(p, matType) {
 			continue
 		}
 		candidates = append(candidates, p)
 	}
-
-	if len(candidates) == 0 {
-		gs.LogEvent(Event{
-			Kind: "devour", Seat: seatIdx, Source: perm.Card.DisplayName(),
-			Amount: 0,
-			Details: map[string]interface{}{
-				"devour_n": n, "material": materialType, "sacrificed": 0, "rule": "702.82",
-			},
-		})
-		return
-	}
-
-	// For lands, sacrifice more aggressively (lands are replaceable via draws).
-	maxSac := len(candidates)
-	if matType == "creature" {
-		maxSac = 2
-		if maxSac > len(candidates) {
-			maxSac = len(candidates)
-		}
-		if maxSac >= len(candidates) && len(candidates) > 0 {
-			maxSac = len(candidates) - 1
-		}
-	} else if matType == "land" {
-		// Keep at least 2 lands.
-		keep := 2
-		if maxSac > len(candidates)-keep {
-			maxSac = len(candidates) - keep
+	sortSacrificeCandidates(gs, candidates)
+	k := chooseAmount(gs, seatIdx, AmountRequest{Card: perm.Card, Kind: "sacrifice", Max: len(candidates), Per: "counters", Permanents: candidates})
+	sacrificed := 0
+	for _, v := range candidates[:k] {
+		if sacrificePermanentImpl(gs, v, perm, "devour_"+matType) {
+			sacrificed++
 		}
 	}
-	if maxSac < 0 {
-		maxSac = 0
-	}
-
-	victims := candidates[:maxSac]
-	for _, v := range victims {
-		SacrificePermanent(gs, v, "devour_"+matType)
-	}
-
-	counters := len(victims) * n
+	counters := sacrificed * n
 	putDevourCounters(gs, perm, counters)
-
 	gs.LogEvent(Event{
 		Kind: "devour", Seat: seatIdx, Source: perm.Card.DisplayName(),
 		Amount: counters,
 		Details: map[string]interface{}{
-			"devour_n": n, "material": materialType, "sacrificed": len(victims), "rule": "702.82",
+			"devour_n": n, "material": matType, "sacrificed": sacrificed, "rule": "702.82",
 		},
 	})
+}
+
+// ApplyDevourKeywordETB runs a permanent's printed devour as it enters
+// ("Devour 2", "Devour artifact 1"). ApplyDevour had no caller, so no
+// devour creature ever devoured.
+func ApplyDevourKeywordETB(gs *GameState, perm *Permanent) {
+	if gs == nil || perm == nil || perm.Card == nil || perm.Card.AST == nil {
+		return
+	}
+	for _, ab := range perm.Card.AST.Abilities {
+		kw, ok := ab.(*gameast.Keyword)
+		if !ok {
+			continue
+		}
+		name := strings.ToLower(strings.TrimSpace(kw.Name))
+		if name != "devour" && !strings.HasPrefix(name, "devour ") {
+			continue
+		}
+		n := 0
+		for _, arg := range kw.Args {
+			if c, ok := keywordCostFromArg(arg); ok {
+				n = c
+				break
+			}
+		}
+		if n <= 0 {
+			return // "devour X" and unreadable arguments are not modelled
+		}
+		ApplyDevourTyped(gs, perm, n, strings.TrimSpace(strings.TrimPrefix(name, "devour")))
+		return
+	}
 }
 
 // ---------------------------------------------------------------------------

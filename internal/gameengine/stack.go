@@ -1068,6 +1068,21 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		return &CastError{Reason: "cannot_pay_additional_cost"}
 	}
 
+	// "As an additional cost to cast this spell, [you may] sacrifice /
+	// exile any number of ... This spell costs {N} less for each ...":
+	// the caster chooses how many now; the reduction comes off the generic
+	// cost (any_number_additional_cost.go).
+	anyNumber, anyNumberSaved := 0, 0
+	anyCost, hasAnyCost := anyNumberAdditionalCost(card)
+	if hasAnyCost && len(altCostMeta) == 0 {
+		generic := baseCost - pipCount(card.ManaCostString)
+		if generic < 0 {
+			generic = 0
+		}
+		anyNumber, anyNumberSaved = chooseAnyNumberCost(gs, seatIdx, card, anyCost, generic, baseCost, EnsureTypedPool(seat).Total())
+		baseCost -= anyNumberSaved
+	}
+
 	// CR 702.172 — Spree: choose one or more modes, each adding its cost
 	// (spree.go). No affordable mode with something to do: can't be cast.
 	var spreeChosen []int
@@ -1188,6 +1203,14 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		PayConvoke(gs, seatIdx, card, convokeSaved)
 	}
 	addCostMeta, _ := payMandatoryAdditionalCosts(gs, seatIdx, card, lifeX)
+	if hasAnyCost && anyNumber > 0 {
+		payAnyNumberCost(gs, seatIdx, card, anyCost, anyNumber)
+		if addCostMeta == nil {
+			addCostMeta = map[string]interface{}{}
+		}
+		addCostMeta[costMetaAnyNumberPaid] = anyNumber
+		addCostMeta[costMetaAnyNumberSaved] = anyNumberSaved
+	}
 
 	// CR §702.33 — cast-time optional additional cost (kicker / multikicker).
 	// AFTER the base + X cost is settled, the caster may choose to pay the
@@ -3938,6 +3961,9 @@ func resolvePermanentSpellETB(gs *GameState, item *StackItem) *Permanent {
 	// CR 702.43a — Modular N: enters with N +1/+1 counters. Cast path;
 	// FirePermanentETBTriggers covers the other entries.
 	ApplyModularKeywordETB(gs, perm)
+	// CR 702.82 — Devour N (amount_choice.go). Cast path;
+	// FirePermanentETBTriggers covers the other entries.
+	ApplyDevourKeywordETB(gs, perm)
 	// CR §702.38 — Amplify. Enter with amplifyN +1/+1 counters for each hand
 	// card sharing a creature type (doubler-routed). Cast path; the non-cast
 	// FirePermanentETBTriggers covers the other entries. ApplyAmplify had no
