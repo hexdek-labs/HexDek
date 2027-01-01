@@ -6323,6 +6323,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// "<subject> becomes a 4/4 Elemental creature with haste until end of
+	// turn" (residual_animate_text.go).
+	if resolveAnimateText(gs, src, raw) {
+		return true
+	}
 	// "that player <does ...>" (chain_controller_clause.go): last, so the
 	// readers above keep the shapes they already read.
 	if resolveThatPlayerText(gs, src, raw) {
