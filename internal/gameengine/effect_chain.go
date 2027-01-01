@@ -164,6 +164,15 @@ func chainChosenAmount(gs *GameState) (int, bool) {
 	if ch := currentChain(gs); ch != nil && ch.hasChosenAmount {
 		return ch.chosenAmount, true
 	}
+	// ... or the number paid for an "any number" additional cost as the
+	// resolving spell was cast (any_number_additional_cost.go).
+	if gs != nil && len(gs.resolvingItems) > 0 {
+		if it := gs.resolvingItems[len(gs.resolvingItems)-1]; it != nil && it.CostMeta != nil {
+			if n, ok := it.CostMeta[costMetaAnyNumberPaid].(int); ok {
+				return n, true
+			}
+		}
+	}
 	return 0, false
 }
 

@@ -18,9 +18,11 @@ import (
 // creature. A mode's bullet text pairs with its Choice option when the
 // counts agree, and a rider is written only to a mode carrying exactly one
 // such filter. (Power / toughness / mana value riders are
-// stat_qualifiers.go.)
+// stat_qualifiers.go.) A compound subject ("artifacts and enchantments",
+// "each creature and each planeswalker", "non-Dragon creatures") is fixed
+// the same way (applyMassBase).
 
-var modalMassPhraseRE = regexp.MustCompile(`\b(?:all|each) ([a-z ,'/-]+?)(?:\.|$| to their owners?'? hands?)`)
+var modalMassPhraseRE = regexp.MustCompile(`\b(?:all|each) ([a-z0-9 ,'/-]+?)(?:\.|$| to their owners?'? hands?)`)
 
 func postProcessModalMassRiders(card *gameast.CardAST) {
 	if card == nil {
@@ -65,9 +67,70 @@ func modalMassRiders(eff gameast.Effect, raw string) {
 	}
 }
 
+// massCompoundTypes are the card types a compound mass subject lists.
+var massCompoundTypes = map[string]string{
+	"creature": "creature", "creatures": "creature",
+	"planeswalker": "planeswalker", "planeswalkers": "planeswalker",
+	"artifact": "artifact", "artifacts": "artifact",
+	"enchantment": "enchantment", "enchantments": "enchantment",
+	"battle": "battle", "battles": "battle",
+	"land": "land", "lands": "land",
+}
+
+var reMassSubtypeCreatures = regexp.MustCompile(`^([a-z]+) creatures?$`)
+
+var reMassNonType = regexp.MustCompile(`^non-?([a-z]+) (creatures?|permanents?|artifacts?)$`)
+
+// applyMassBase fixes the subject itself: a list of types ("artifacts and
+// enchantments", "creature and each planeswalker", "creature,
+// planeswalker, and battle" — the export keeps the first) becomes "<t> or
+// <t>", and "non-Dragon creatures" (exported with base "non") becomes base
+// creature with the "non-dragon" extra the matcher reads; "Dragon creatures"
+// (exported with base "dragon") becomes base creature of that type.
+func applyMassBase(f *gameast.Filter, phrase string) {
+	p := strings.TrimRight(phrase, " ;")
+	// A plural type base ("planeswalkers": Blood on the Snow) is singular
+	// to the matcher.
+	if t, ok := massCompoundTypes[strings.ToLower(strings.TrimSpace(f.Base))]; ok {
+		f.Base = t
+	}
+	if m := reMassNonType.FindStringSubmatch(p); m != nil && strings.EqualFold(strings.TrimSpace(f.Base), "non") {
+		f.Base = massCompoundTypes[m[2]]
+		if f.Base == "" {
+			f.Base = strings.TrimSuffix(m[2], "s")
+		}
+		addExtra(f, "non-"+m[1])
+		return
+	}
+	if m := reMassSubtypeCreatures.FindStringSubmatch(p); m != nil && strings.EqualFold(strings.TrimSpace(f.Base), m[1]) {
+		if _, isType := massCompoundTypes[m[1]]; !isType {
+			f.Base = "creature"
+			f.CreatureTypes = append(f.CreatureTypes, m[1])
+			return
+		}
+	}
+	words := strings.Fields(strings.NewReplacer(",", " ", " and each ", " and ", " and/or ", " and ").Replace(" " + p + " "))
+	var types []string
+	for _, w := range words {
+		if w == "and" || w == "each" || w == "or" {
+			continue
+		}
+		t, ok := massCompoundTypes[w]
+		if !ok {
+			return // some other word: not a plain list of types
+		}
+		types = append(types, t)
+	}
+	if len(types) < 2 || !strings.EqualFold(strings.TrimSpace(f.Base), types[0]) {
+		return
+	}
+	f.Base = strings.Join(types, " or ")
+}
+
 // applyMassRider writes the riders of phrase ("creature you don't
 // control", "creature with flying", "nontoken creatures") onto f.
 func applyMassRider(f *gameast.Filter, phrase string) {
+	applyMassBase(f, phrase)
 	p := strings.TrimRight(phrase, " ;")
 	switch {
 	case strings.HasSuffix(p, " you don't control"), strings.HasSuffix(p, " your opponents control"):

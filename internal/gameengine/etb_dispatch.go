@@ -175,6 +175,9 @@ func FirePermanentETBTriggers(gs *GameState, perm *Permanent) {
 		ApplyGraft(gs, perm)
 		// CR 702.43a — Modular N: enters with N +1/+1 counters.
 		ApplyModularKeywordETB(gs, perm)
+		// CR 702.82 — Devour N: the controller may sacrifice any number
+		// of creatures as it enters (amount_choice.go).
+		ApplyDevourKeywordETB(gs, perm)
 		// CR §702.38 — Amplify. Enter with amplifyN +1/+1 counters for each
 		// hand card sharing a creature type (doubler-routed). ApplyAmplify had
 		// no caller — amplify was inert.
