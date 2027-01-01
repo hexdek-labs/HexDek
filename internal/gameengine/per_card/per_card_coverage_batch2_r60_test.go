@@ -351,36 +351,6 @@ func TestPerCardCoverageBatch2_Anowon_DoesNotMillOnNonRogueDamage(t *testing.T) 
 }
 
 // ---------------------------------------------------------------------------
-// Archangel of Tithes — ETB stamps deterrent flags, LTB clears them
-// ---------------------------------------------------------------------------
-
-func TestPerCardCoverageBatch2_ArchangelOfTithes_ETBStampsTaxFlags(t *testing.T) {
-	gs := newGame(t, 2)
-	angel := addPerm(gs, 0, "Archangel of Tithes", "creature", "angel")
-
-	gameengine.InvokeETBHook(gs, angel)
-
-	if angel.Flags["tax_attack"] != 1 || angel.Flags["tax_block_when_attacking"] != 1 {
-		t.Errorf("expected tax flags stamped on ETB, got %v", angel.Flags)
-	}
-}
-
-func TestPerCardCoverageBatch2_ArchangelOfTithes_LTBClearsTaxFlags(t *testing.T) {
-	gs := newGame(t, 2)
-	angel := addPerm(gs, 0, "Archangel of Tithes", "creature", "angel")
-	gameengine.InvokeETBHook(gs, angel)
-
-	gameengine.FireCardTrigger(gs, "permanent_ltb", map[string]interface{}{
-		"perm": angel,
-	})
-
-	if angel.Flags["tax_attack"] != 0 || angel.Flags["tax_block_when_attacking"] != 0 {
-		t.Errorf("LTB should clear tax flags, got %v", angel.Flags)
-	}
-}
-
-
-// ---------------------------------------------------------------------------
 // Adeline, Resplendent Cathar — per-opponent Human token on attack
 // ---------------------------------------------------------------------------
 

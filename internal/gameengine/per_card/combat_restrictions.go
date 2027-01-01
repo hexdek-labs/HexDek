@@ -6,40 +6,10 @@ import (
 
 // Batch #17 — Combat restriction permanents.
 //
-// These cards modify how combat works by restricting attackers/blockers
-// or imposing costs to attack. They stamp flags on ETB that the engine
-// reads during DeclareAttackers.
-
-// ---------------------------------------------------------------------------
-// Propaganda / Ghostly Prison / Windborn Muse / Baird, Steward of Argive
-//
-// "Creatures can't attack you unless their controller pays {2} for each
-// creature they control that's attacking you."
-// Implementation: flag on gs.Flags["propaganda_seat_N"] — combat.go
-// checks this and deducts mana per attacker. If can't pay, attacker is
-// removed from the declared list.
-// ---------------------------------------------------------------------------
-
-func registerPropaganda(r *Registry) {
-	r.OnETB("Propaganda", propagandaETB)
-	r.OnETB("Ghostly Prison", propagandaETB)
-	r.OnETB("Windborn Muse", propagandaETB)
-	r.OnETB("Baird, Steward of Argive", propagandaETB)
-}
-
-func propagandaETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
-	if gs == nil || perm == nil {
-		return
-	}
-	if gs.Flags == nil {
-		gs.Flags = map[string]int{}
-	}
-	gs.Flags["propaganda_seat_"+itoa(perm.Controller)] = 1
-	emit(gs, "propaganda_etb", perm.Card.DisplayName(), map[string]interface{}{
-		"seat":   perm.Controller,
-		"effect": "attack_tax_2_per_creature",
-	})
-}
+// These cards modify how combat works by restricting attackers/blockers.
+// They stamp flags on ETB that the engine reads during DeclareAttackers.
+// (Attack taxes such as Propaganda are read off the printed text by the
+// engine: attack_tax_printed.go.)
 
 // ---------------------------------------------------------------------------
 // Silent Arbiter
@@ -87,6 +57,5 @@ func init() {
 }
 
 func registerCombatRestrictions(r *Registry) {
-	registerPropaganda(r)
 	registerSilentArbiter(r)
 }
