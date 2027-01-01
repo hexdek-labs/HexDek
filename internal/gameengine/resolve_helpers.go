@@ -5617,7 +5617,6 @@ var (
 	// when the card leaves exile, e.g. on cast resolution).
 	reResPlayAsLongAsExiled = regexp.MustCompile(`(?i)^you may (?:play|cast) (?:that card|it|those cards|them|this card) for as long as it remains exiled`)
 	reResExilePlay          = regexp.MustCompile(`(?i)^play exiled cards? until end of turn`)
-	reResExtraLand          = regexp.MustCompile(`(?i)^(?:you may play an )?extra land`)
 	reResRegenerate         = regexp.MustCompile(`(?i)^regenerate (?:target |that |this )?creature`)
 	reResAddManaColor       = regexp.MustCompile(`(?i)^(?:add(?:_two_of)?|that player adds) (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)?(?: mana of)? any (?:one )?(?:color|type)`)
 	reResGainControl        = regexp.MustCompile(`(?i)^gain control of `)
@@ -5628,7 +5627,6 @@ var (
 	reResFight              = regexp.MustCompile(`(?i)^target creature you control fights target creature`)
 	reResSkipTurn           = regexp.MustCompile(`(?i)^skip (?:your )?next turn`)
 	reResChangeTgt          = regexp.MustCompile(`(?i)^(?:change target|you may choose new targets?)`)
-	reResExileSelf          = regexp.MustCompile(`(?i)^exile ~(?:,? then return (?:it|~) to the battlefield| with (?:three|two|\d+) time counters? on it)`)
 	reResTreasure           = regexp.MustCompile(`(?i)^you create (?:a|(\d+)) treasure tokens?`)
 	reResBolster            = regexp.MustCompile(`(?i)^bolster (\d+)`)
 	reResUntapTarget        = regexp.MustCompile(`(?i)^untap (?:another target|target|this|that|enchanted)`)
@@ -5643,9 +5641,7 @@ var (
 	reResOppLoseHalf        = regexp.MustCompile(`(?i)^that player loses half (?:their|his or her) life`)
 	reResDamageToSelf       = regexp.MustCompile(`(?i)^target creature deals damage (?:to itself|equal to its power)`)
 	reResOppDiscard         = regexp.MustCompile(`(?i)^target opponent (?:discards|exiles) (?:a card|(\d+) cards?) (?:from|at random)`)
-	reResReturnFromGY       = regexp.MustCompile(`(?i)^(?:return|put) (?:target |that |a )?card (?:from (?:your|a|target player'?s?) graveyard|in your graveyard) (?:on (?:the )?(?:top|bottom) of|to|into) (?:your|its owner'?s?|their) (?:library|hand)`)
 	reResOppCreatureNeg     = regexp.MustCompile(`(?i)^creatures your opponents control get -(\d+)/-(\d+)`)
-	reResLoseLifeForX       = regexp.MustCompile(`(?i)^you lose (\d+) life for each`)
 )
 
 func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
@@ -6040,11 +6036,6 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
-	if reResExtraLand.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "extra_land_drop", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
 	if reResRegenerate.MatchString(raw) {
 		if src != nil {
 			GrantRegenerationShield(gs, src)
@@ -6135,16 +6126,6 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveChooseNewTargetsText(gs, src, raw) {
 		return true
 	}
-	if reResChangeTgt.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "change_target_unhandled", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
-	if reResExileSelf.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "exile_self_suspend", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
 	if m := reResTreasure.FindStringSubmatch(raw); m != nil {
 		n := 1
 		if m[1] != "" {
@@ -6290,31 +6271,8 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
-	if reResDamageToSelf.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "damage_to_self", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
 	if reResOppDiscard.MatchString(raw) {
 		ResolveEffect(gs, src, &gameast.Discard{Count: *gameast.NumInt(1)})
-		return true
-	}
-
-	if reResReturnFromGY.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "return_from_gy", Seat: seat, Source: sourceName(src)})
-		return true
-	}
-
-	if m := reResOppCreatureNeg.FindStringSubmatch(raw); m != nil {
-		p, _ := strconv.Atoi(m[1])
-		t, _ := strconv.Atoi(m[2])
-		gs.LogEvent(Event{Kind: "mass_debuff", Seat: seat, Source: sourceName(src),
-			Details: map[string]interface{}{"power": -p, "toughness": -t}})
-		return true
-	}
-
-	if reResLoseLifeForX.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "lose_life_per", Seat: seat, Source: sourceName(src)})
 		return true
 	}
 
