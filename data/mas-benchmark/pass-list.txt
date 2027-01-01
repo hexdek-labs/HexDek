@@ -131,6 +131,7 @@ hostage
 howling-mine
 howling-mine-tapped
 hushbringer
+identity
 imprisoned
 infect-kills
 inkshield

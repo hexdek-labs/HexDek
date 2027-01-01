@@ -33,4 +33,5 @@ ho-unsummon-attacker
 ho-venom-block
 ho-vigor-opponent
 ho-vigor-tokens
+ho-vines-fizzle
 ho-yavimaya-forest
