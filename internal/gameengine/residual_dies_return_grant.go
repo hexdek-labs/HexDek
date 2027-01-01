@@ -12,12 +12,14 @@ import (
 // +2/+0 and gains 'When this creature dies, return it to the battlefield
 // tapped under its owner's control.'" (Supernatural Stamina), "Until end
 // of turn, that creature gains '...'" after "Choose target creature"
-// (Malakir Rebirth), Feign Death, Undying Malice. The whole sentence was
+// (Malakir Rebirth), Feign Death, Undying Malice; "target creature you
+// control gains '... , then create a Wicked Role token attached to it'"
+// (Not Dead After All). The whole sentence was
 // residual text nothing ran. The quoted dies trigger is granted until end
 // of turn (GrantTempAbilities) and resolves through the shared "return it
 // to the battlefield" reader.
 
-var reDiesReturnGrant = regexp.MustCompile(`^until end of turn, (target creature|that creature) (?:gets \+(\d+)/\+(\d+) and )?gains "when this creature dies, (return it to the battlefield(?: tapped)? under its owner's control(?: with a [a-z+/0-9]+ counter on it)?)\.?"$`)
+var reDiesReturnGrant = regexp.MustCompile(`^until end of turn, (target creature(?: you control)?|that creature) (?:gets \+(\d+)/\+(\d+) and )?gains "when this creature dies, (return it to the battlefield(?: tapped)? under its owner's control(?: with a [a-z+/0-9]+ counter on it)?(?:, then create an? [a-z]+ role token attached to it)?)\.?"$`)
 
 func resolveDiesReturnGrant(gs *GameState, src *Permanent, raw string) bool {
 	m := reDiesReturnGrant.FindStringSubmatch(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), "."))
@@ -29,7 +31,8 @@ func resolveDiesReturnGrant(gs *GameState, src *Permanent, raw string) bool {
 		p = chainReferentPermanent(gs)
 	}
 	if p == nil {
-		for _, t := range PickTarget(gs, src, gameast.Filter{Base: "creature", Quantifier: "one", Targeted: true}) {
+		f := gameast.Filter{Base: "creature", Quantifier: "one", Targeted: true, YouControl: strings.HasSuffix(m[1], "you control")}
+		for _, t := range PickTarget(gs, src, f) {
 			if t.Kind == TargetKindPermanent && t.Permanent != nil {
 				p = t.Permanent
 				break

@@ -1917,7 +1917,17 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 		if !ok || m == nil || m.ModKind == "" || !promotableSpellBodyKind(m.ModKind) {
 			continue
 		}
-		return spellBodyWithSentences(card.AST, i, gateSpentClause(&gameast.ModificationEffect{ModKind: m.ModKind, Args: m.Args}, s.Raw))
+		args := m.Args
+		// The exporter files "until eot ally buff" as the residual of
+		// "Until end of turn, target creature you control gains ..." (Not
+		// Dead After All, Water Wings, Strength of Will); no reader knows
+		// the label, and the static's raw text holds the sentence. (Other
+		// labels, such as "discover:x", are keys readers match, so they
+		// are left alone.)
+		if m.ModKind == "parsed_effect_residual" && strings.EqualFold(modArgString(m.Args, 0), "until eot ally buff") && s.Raw != "" {
+			args = []interface{}{s.Raw}
+		}
+		return spellBodyWithSentences(card.AST, i, gateSpentClause(&gameast.ModificationEffect{ModKind: m.ModKind, Args: args}, s.Raw))
 	}
 	return bareStaticSpellBodyEffect(card)
 }
