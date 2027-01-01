@@ -2276,6 +2276,10 @@ type Permanent struct {
 
 	// MarkedDamage: damage on the creature this turn (wiped at end of turn).
 	MarkedDamage int
+	// DamagedBy: the sources that dealt damage to this permanent this turn
+	// (damaged_by.go), wiped with marked damage at cleanup. "Whenever a
+	// creature dealt damage by this creature this turn dies" reads it.
+	DamagedBy map[*Permanent]bool
 
 	// Flags: open-ended runtime flags ("cannot_be_countered", "hexproof",
 	// "prevented"). Resolvers write here.

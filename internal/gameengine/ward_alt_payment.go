@@ -455,6 +455,7 @@ func ApplyWardCostDamage(gs *GameState, source *Permanent, targetPerm *Permanent
 			return false, map[string]interface{}{"reason": "damage_prevented"}
 		}
 		targetPerm.MarkedDamage += modified
+		noteDamagedBy(targetPerm, source, modified)
 		gs.LogEvent(Event{
 			Kind:   "damage",
 			Seat:   source.Controller,

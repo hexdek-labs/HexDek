@@ -110,6 +110,14 @@ func (gs *GameState) CloneForRollout(rng *rand.Rand) *GameState {
 		if orig.AttachedTo != nil {
 			cp.AttachedTo = permMap[orig.AttachedTo]
 		}
+		if len(orig.DamagedBy) > 0 {
+			cp.DamagedBy = make(map[*Permanent]bool, len(orig.DamagedBy))
+			for src := range orig.DamagedBy {
+				if m, ok := permMap[src]; ok {
+					cp.DamagedBy[m] = true
+				}
+			}
+		}
 	}
 
 	// Phase 4: clone seats.
