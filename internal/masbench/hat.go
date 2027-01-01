@@ -568,6 +568,9 @@ func (h *scriptHat) ShouldPayWard(gs *gameengine.GameState, seatIdx int, item *g
 // engine's default (gameengine.UnlessPayer).
 func (h *scriptHat) ChooseUnlessPay(gs *gameengine.GameState, seatIdx int, offer gameengine.UnlessPayOffer) bool {
 	keys := []string{fmt.Sprintf("pay {%d}", offer.Amount)}
+	if offer.Life > 0 {
+		keys = append(keys, fmt.Sprintf("pay %d life", offer.Life))
+	}
 	if offer.Source != "" {
 		keys = append(keys, "pay for "+strings.ToLower(offer.Source))
 	}
