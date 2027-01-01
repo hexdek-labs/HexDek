@@ -1847,7 +1847,13 @@ func collectSpellEffect(card *Card) gameast.Effect {
 	}
 	// A spell that is only keyword actions ("Manifest the top card of your
 	// library."; spell_body_sentences.go).
-	return keywordOnlySpellBody(card.AST)
+	if eff := keywordOnlySpellBody(card.AST); eff != nil {
+		return eff
+	}
+	// A spell whose whole text exported as one placeholder resolves its
+	// printed sentences (placeholder_oracle_text.go). A per_card resolve
+	// handler, when there is one, still replaces the body.
+	return placeholderSpellBody(card)
 }
 
 // typedSpellBodyEffect pulls the typed Effect out of an instant/sorcery whose

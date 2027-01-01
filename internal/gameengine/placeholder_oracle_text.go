@@ -156,3 +156,51 @@ func withPlaceholderManaEffects(c *Card) []gameast.Ability {
 	}
 	return out
 }
+
+// placeholderSpellBody: the body of an instant or sorcery whose abilities
+// are only placeholders (Vines of Vastwood): each printed sentence, keyword
+// lines skipped, resolves through the residual reader in order. Nil when
+// the card has any real ability or no printed text.
+func placeholderSpellBody(c *Card) gameast.Effect {
+	if c == nil || c.AST == nil || c.AST.OracleText == "" || (!cardHasType(c, "instant") && !cardHasType(c, "sorcery")) {
+		return nil
+	}
+	for _, ab := range c.AST.Abilities {
+		switch v := ab.(type) {
+		case *gameast.Keyword:
+		case *gameast.Static:
+			if !placeholderAbilityText(v.Raw) {
+				return nil
+			}
+		default:
+			return nil
+		}
+	}
+	var items []gameast.Effect
+	for _, line := range oracleTextLines(c) {
+		line = strings.TrimSpace(reReminderText.ReplaceAllString(line, ""))
+		if line == "" || placeholderKeywordLine(line) {
+			continue
+		}
+		for _, sent := range strings.Split(line, ". ") {
+			if sent = strings.TrimSuffix(strings.TrimSpace(sent), "."); sent != "" {
+				items = append(items, &gameast.ModificationEffect{ModKind: "parsed_effect_residual", Args: []interface{}{sent}})
+			}
+		}
+	}
+	switch len(items) {
+	case 0:
+		return nil
+	case 1:
+		return items[0]
+	}
+	return &gameast.Sequence{Items: items}
+}
+
+var rePlaceholderKeywordLine = regexp.MustCompile(`^(?i)(kicker|multikicker|flash|buyback|flashback|entwine|splice onto [a-z]+|replicate|overload|cycling|convoke|delve|affinity for [a-z]+|split second|storm|cascade|retrace|rebound)\b[^.]*$`)
+
+// placeholderKeywordLine: a printed keyword line ("Kicker {G}"), which is
+// a casting option, not part of the spell's effect.
+func placeholderKeywordLine(line string) bool {
+	return rePlaceholderKeywordLine.MatchString(strings.TrimSpace(line))
+}
