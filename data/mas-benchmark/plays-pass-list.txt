@@ -12,6 +12,7 @@ atk-lethal-in-the-air
 atk-player-not-walker
 atk-split
 atk-tapped-blockers
+atk-the-one-without-blockers
 atk-trample-lethal
 atk-trample-over-elves
 atk-with-first-strike
@@ -41,6 +42,7 @@ clamp-the-token
 counter-the-sweeper
 counter-the-win
 drain-1-finish
+finale-1-finish
 force-at-one-life
 force-the-oracle
 free-attack
