@@ -32,7 +32,7 @@ import (
 
 var (
 	reEnchantedControllerRemnant = regexp.MustCompile(`^enchanted (?:creature|land|enchantment|artifact|permanent)'s controller, (.+)$`)
-	reThatPlayerMayPay           = regexp.MustCompile(`^(?:that player|they) may pay (?:\{(\d+)\}|(\d+) life)$`)
+	reThatPlayerMayPay           = regexp.MustCompile(`^(?:that player|they) may pay (?:((?:\{[0-9wubrgc]\})+)|(\d+) life)(?: or (\d+) life)?$`)
 	reUnlessPays                 = regexp.MustCompile(`^(.+?) unless (they|that player|that opponent|target opponent|any player|that creature's controller|its controller) pays? (.+)$`)
 	reUnlessCost                 = regexp.MustCompile(`^(?:\{(\d+|x)\}(?: or (\d+) life)?|(\d+) life)(,? where x is (?:this creature's power|its mana value))?$`)
 )
@@ -40,21 +40,31 @@ var (
 // thatPlayerMayPayAmount matches "that player may pay {N}" (mana) or
 // "that player may pay N life" (life).
 func thatPlayerMayPayAmount(raw string) (int, bool) {
-	mana, life, ok := thatPlayerMayPayCost(raw)
-	return mana + life, ok
+	o, ok := thatPlayerMayPayOffer(raw)
+	return o.Amount + o.Life, ok
 }
 
-func thatPlayerMayPayCost(raw string) (mana, life int, ok bool) {
+// thatPlayerMayPayOffer reads "that player may pay {2}", "... {R}{R} or 2
+// life" (Emberwilde Djinn), "... 2 life" into an offer's cost.
+func thatPlayerMayPayOffer(raw string) (UnlessPayOffer, bool) {
 	m := reThatPlayerMayPay.FindStringSubmatch(normalizeUnlessRaw(raw))
 	if m == nil {
-		return 0, 0, false
+		return UnlessPayOffer{}, false
 	}
+	var o UnlessPayOffer
 	if m[2] != "" {
-		n, err := strconv.Atoi(m[2])
-		return 0, n, err == nil
+		o.Life, _ = strconv.Atoi(m[2])
+		return o, true
 	}
-	n, err := strconv.Atoi(m[1])
-	return n, 0, err == nil
+	o.Amount = cmcFromManaCostString(m[1])
+	if activationHasColoredPips(m[1]) {
+		o.ManaCost = strings.ToUpper(m[1])
+	}
+	if m[3] != "" {
+		o.Life, _ = strconv.Atoi(m[3])
+		o.EitherCost = true
+	}
+	return o, true
 }
 
 func normalizeUnlessRaw(raw string) string {
@@ -119,12 +129,18 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 	if ep := resolvingTriggerEventPerm(gs); ep != nil && ep == src.AttachedTo {
 		auraX = ep.ManaValue()
 	}
-	if mana, life, ok := thatPlayerMayPayCost(low); ok {
+	// "may choose any number of tapped ... creatures ... and pay {N} for
+	// each" (Mudslide; unless_pay_per_creature.go).
+	if resolvePayPerTappedCreature(gs, src, low) {
+		return true
+	}
+	if cost, ok := thatPlayerMayPayOffer(low); ok {
 		payer, ok := thatPlayerEventSeat(gs)
 		if !ok {
 			return false
 		}
-		offer := UnlessPayOffer{Source: sourceName(src), SourceSeat: controllerSeat(src), Amount: mana, Life: life, Stake: StakeEffect}
+		offer := cost
+		offer.Source, offer.SourceSeat, offer.Stake = sourceName(src), controllerSeat(src), StakeEffect
 		if affirm, body, ok := mayPayTail(src); ok {
 			offer.Effect = body
 			if affirm {
