@@ -33,11 +33,17 @@ func counterUnlessRun(t *testing.T, name string, x, oppMana int) (gs *GameState,
 	victim = &Card{Name: "Victim Bear", Owner: 2, Types: []string{"creature"}, BasePower: 2, BaseToughness: 2, CMC: 2}
 	gs.Stack = append(gs.Stack, &StackItem{ID: 1, Controller: 2, Card: victim})
 	gs.Seats[2].ManaPool = oppMana
+	if counterUnlessSeatHat != nil {
+		gs.Seats[2].Hat = counterUnlessSeatHat
+	}
 	spell := &Card{Name: name, AST: ast, Owner: 0, Types: []string{"instant"}, CMC: 2}
 	gs.Stack = append(gs.Stack, &StackItem{ID: 2, Controller: 0, Card: spell, ChosenX: x, Effect: collectSpellEffect(spell)})
 	DrainStack(gs)
 	return gs, victim
 }
+
+// counterUnlessSeatHat, when set, is the victim controller's Hat.
+var counterUnlessSeatHat Hat
 
 func victimResolved(gs *GameState, victim *Card) bool {
 	for _, p := range gs.Seats[2].Battlefield {

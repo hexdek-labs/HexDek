@@ -108,7 +108,7 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 	// An amount of 0 ("pays {X}" with X = 0, Spell Rupture with no
 	// creatures) is always paid: the spell is not countered.
 	if unlessN >= 0 {
-		if unlessN == 0 || tryPayUnlessCost(gs, target.Controller, unlessN) {
+		if unlessN == 0 || tryPayUnlessCost(gs, target, unlessN) {
 			gs.LogEvent(Event{
 				Kind:   "counter_spell_paid",
 				Seat:   target.Controller,
@@ -146,7 +146,7 @@ func resolveCounterSpellGenericN(gs *GameState, casterSeat int, cs *gameast.Coun
 			chainRecordUnlessPaid(gs, true)
 			return false
 		}
-		if unlessCost > 0 && tryPayUnlessCost(gs, target.Controller, unlessCost) {
+		if unlessCost > 0 && tryPayUnlessCost(gs, target, unlessCost) {
 			// Target's controller paid the cost.
 			gs.LogEvent(Event{
 				Kind:   "counter_spell_paid",
@@ -485,30 +485,25 @@ func CounterCanTarget(counter gameast.Effect, target *StackItem) bool {
 	return matchesCounterFilter(target, cs.Target)
 }
 
-// tryPayUnlessCost lets the target's controller pay an "unless its
-// controller pays {N}" cost, as a player could: from floating mana first,
-// then by tapping their own untapped mana sources (FundAndPayGenericCost,
-// the same lazy tapping instant-speed responses use). Policy: always pay
-// when able (saving your spell is almost always right). It taps nothing
-// and reports false when the seat can't cover N. Bounded: one funding
-// pass over the seat's permanents, no priority round.
-func tryPayUnlessCost(gs *GameState, controllerSeat int, amount int) bool {
+// tryPayUnlessCost offers the target's controller an "unless its
+// controller pays {N}" cost (unless_pay_offer.go): their Hat decides, and
+// the engine pays from floating mana and then their untapped sources. It
+// reports whether the cost was paid; the caller records the result.
+func tryPayUnlessCost(gs *GameState, target *StackItem, amount int) bool {
 	if amount <= 0 {
 		return true
 	}
-	if gs == nil || controllerSeat < 0 || controllerSeat >= len(gs.Seats) {
+	if target == nil {
 		return false
 	}
-	seat := gs.Seats[controllerSeat]
-	if seat == nil || seat.Lost {
-		return false
-	}
-	if seat.ManaPool >= amount {
-		seat.ManaPool -= amount
-		SyncManaAfterSpend(seat)
-		return true
-	}
-	return FundAndPayGenericCost(gs, seat, amount, "counter_unless", "unless_cost")
+	src, srcSeat := resolvingItemSource(gs)
+	return offerUnlessPayment(gs, target.Controller, UnlessPayOffer{
+		Source:     src,
+		SourceSeat: srcSeat,
+		Amount:     amount,
+		Stake:      StakeCounterSpell,
+		Spell:      target,
+	})
 }
 
 var counterUnlessPerEachRE = regexp.MustCompile(`unless its controller pays \{(\d+)\} for each ([^.;,]+)`)
@@ -545,12 +540,15 @@ func counterUnlessXAmount(gs *GameState, src *Permanent, e *gameast.CounterSpell
 	return n, true
 }
 
-// PayCounterUnlessCost lets the controller of a spell targeted by "counter
-// target spell unless its controller pays {N}" pay N when able (the same
-// always-pay-if-able policy as the AST path above). It reports whether
-// the cost was paid — the spell is then not countered.
+// PayCounterUnlessCost offers the controller of a spell targeted by
+// "counter target spell unless its controller pays {N}" the payment (the
+// same decision as the AST path above). It reports whether the cost was
+// paid — the spell is then not countered.
 func PayCounterUnlessCost(gs *GameState, seat, amount int, target *StackItem) bool {
-	if amount <= 0 || !tryPayUnlessCost(gs, seat, amount) {
+	if target == nil || target.Controller != seat {
+		return false
+	}
+	if amount <= 0 || !tryPayUnlessCost(gs, target, amount) {
 		return false
 	}
 	gs.LogEvent(Event{

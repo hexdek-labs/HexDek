@@ -519,6 +519,28 @@ func (h *scriptHat) ShouldPayWard(gs *gameengine.GameState, seatIdx int, item *g
 	return yes
 }
 
+// ChooseUnlessPay answers "pay for <card>: yes/no" (or "pay two mana" /
+// "pay {2}") from the script; with no word for it the seat takes the
+// engine's default (gameengine.UnlessPayer).
+func (h *scriptHat) ChooseUnlessPay(gs *gameengine.GameState, seatIdx int, offer gameengine.UnlessPayOffer) bool {
+	keys := []string{fmt.Sprintf("pay {%d}", offer.Amount)}
+	if offer.Source != "" {
+		keys = append(keys, "pay for "+strings.ToLower(offer.Source))
+	}
+	if w, ok := unlessAmountWords[offer.Amount]; ok {
+		keys = append(keys, "pay "+w+" mana")
+	}
+	if yes, ok := h.answer(keys...); ok {
+		h.note("unless pay %d for %s: %v (scripted)", offer.Amount, offer.Source, yes)
+		return yes
+	}
+	return gameengine.DefaultUnlessPayDecision(gs, seatIdx, offer)
+}
+
+var unlessAmountWords = map[int]string{1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+var _ gameengine.UnlessPayer = (*scriptHat)(nil)
+
 func (h *scriptHat) ChooseEntryLifePayment(gs *gameengine.GameState, seatIdx int, perm *gameengine.Permanent, cost int) bool {
 	yes, _ := h.answer(fmt.Sprintf("pay %d life", cost), "pay 2 life", "life")
 	return yes
