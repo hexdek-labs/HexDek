@@ -30,12 +30,10 @@ func fathomMageCounterPlaced(gs *gameengine.GameState, perm *gameengine.Permanen
 		if gameengine.SeatHasLeftGame(gs, controller) {
 			return
 		}
-		seat := gs.Seats[controller]
-		if chooser, ok := seat.Hat.(gameengine.OptionalDrawChooser); ok {
-			if !chooser.ChooseOptionalDraw(gs, controller, source.Card) {
-				return
-			}
-		} else if len(seat.Library) == 0 {
+		if len(gs.Seats[controller].Library) == 0 {
+			return
+		}
+		if !gameengine.OfferOptionalAction(gs, controller, gameengine.OptionalActionOffer{Source: source.Card.DisplayName(), Kind: "draw"}) {
 			return
 		}
 		gameengine.DrawN(gs, controller, 1, source)
