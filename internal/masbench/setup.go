@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameengine"
+	"github.com/hexdek/hexdek/internal/hat"
 	"github.com/hexdek/hexdek/internal/tournament"
 )
 
@@ -262,6 +263,11 @@ func (r *runner) setupGame() error {
 	for i := range gs.Seats {
 		h := &scriptHat{r: r, seat: i}
 		gs.Seats[i].Hat = h
+	}
+	// A decision board's deciding seat is played by HexDek's own player
+	// (its default Yggdrasil, no noise so a board repeats itself).
+	if d := b.Decides; d != nil && *d >= 0 && *d < len(gs.Seats) {
+		gs.Seats[*d].Hat = hat.NewYggdrasilHatWithNoise(nil, 50, 0)
 	}
 	gs.InvalidateCharacteristicsCache()
 	return nil

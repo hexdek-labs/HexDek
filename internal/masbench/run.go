@@ -516,6 +516,7 @@ func (r *runner) mainPhase(n int) bool {
 	if n == 1 {
 		gs.Phase, gs.Step = "main", "precombat_main"
 		r.runMoves("main1")
+		r.deciderMain(true)
 		return gs.CheckEnd()
 	}
 	gameengine.DrainAllPools(gs, gs.Phase, gs.Step)
@@ -525,7 +526,20 @@ func (r *runner) mainPhase(n int) bool {
 	gameengine.FireCardTrigger(gs, "postcombat_main_controller", map[string]interface{}{"active_seat": gs.Active})
 	r.settle()
 	r.runMoves("main2")
+	r.deciderMain(false)
 	return gs.CheckEnd()
+}
+
+// deciderMain lets a decision board's deciding seat play its own main
+// phase with its own player, the way the tournament runner does.
+func (r *runner) deciderMain(precombat bool) {
+	gs := r.gs
+	d := r.board.Decides
+	if d == nil || gs.Active != *d || gs.CheckEnd() {
+		return
+	}
+	tournament.RunMainPhase(gs, *d, precombat)
+	r.settle()
 }
 
 // combat runs the combat phase (and any additional ones) through the
