@@ -157,6 +157,9 @@ func executeModeText(gs *GameState, src *Permanent, mode string) bool {
 	// Counter target spell — counter the topmost opposing spell on the stack.
 	if reModeCounter.MatchString(low) {
 		if top := topCounterableSpell(gs, seat); top != nil {
+			if modalCounterPaid(gs, src, mode, top) {
+				return true
+			}
 			top.Countered = true
 			gs.LogEvent(Event{Kind: "counter", Seat: seat, Source: sourceName(src),
 				Details: map[string]interface{}{"via": "modal"}})

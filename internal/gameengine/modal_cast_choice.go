@@ -317,6 +317,9 @@ func executeLockedMode(gs *GameState, src *Permanent, mode string, target *Stack
 			Details: map[string]interface{}{"mode": mode, "rule": "608.2b"}})
 		return false
 	}
+	if modalCounterPaid(gs, src, mode, target) {
+		return true
+	}
 	target.Countered = true
 	gs.LogEvent(Event{Kind: "counter", Seat: controllerSeat(src), Source: sourceName(src),
 		Details: map[string]interface{}{"via": "modal", "target_card": target.Card.DisplayName()}})

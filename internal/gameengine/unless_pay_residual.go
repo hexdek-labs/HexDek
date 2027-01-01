@@ -32,19 +32,29 @@ import (
 
 var (
 	reEnchantedControllerRemnant = regexp.MustCompile(`^enchanted (?:creature|land|enchantment|artifact|permanent)'s controller, (.+)$`)
-	reThatPlayerMayPay           = regexp.MustCompile(`^(?:that player|they) may pay \{(\d+)\}$`)
+	reThatPlayerMayPay           = regexp.MustCompile(`^(?:that player|they) may pay (?:\{(\d+)\}|(\d+) life)$`)
 	reUnlessPays                 = regexp.MustCompile(`^(.+?) unless (they|that player|that opponent|target opponent|any player|that creature's controller|its controller) pays? (.+)$`)
 	reUnlessCost                 = regexp.MustCompile(`^(?:\{(\d+|x)\}(?: or (\d+) life)?|(\d+) life)(,? where x is (?:this creature's power|its mana value))?$`)
 )
 
-// thatPlayerMayPayAmount matches "that player may pay {N}".
+// thatPlayerMayPayAmount matches "that player may pay {N}" (mana) or
+// "that player may pay N life" (life).
 func thatPlayerMayPayAmount(raw string) (int, bool) {
+	mana, life, ok := thatPlayerMayPayCost(raw)
+	return mana + life, ok
+}
+
+func thatPlayerMayPayCost(raw string) (mana, life int, ok bool) {
 	m := reThatPlayerMayPay.FindStringSubmatch(normalizeUnlessRaw(raw))
 	if m == nil {
-		return 0, false
+		return 0, 0, false
+	}
+	if m[2] != "" {
+		n, err := strconv.Atoi(m[2])
+		return 0, n, err == nil
 	}
 	n, err := strconv.Atoi(m[1])
-	return n, err == nil
+	return n, 0, err == nil
 }
 
 func normalizeUnlessRaw(raw string) string {
@@ -54,7 +64,7 @@ func normalizeUnlessRaw(raw string) string {
 // thatPlayerMayPayReports: a residual "that player may pay {N}" reports
 // to the next sentence's "if the player does / doesn't" gate.
 func thatPlayerMayPayReports(e *gameast.ModificationEffect) bool {
-	if e == nil || (e.ModKind != "parsed_effect_residual" && e.ModKind != "untyped_effect") {
+	if e == nil || (e.ModKind != "parsed_effect_residual" && e.ModKind != "untyped_effect" && e.ModKind != "parsed_tail") {
 		return false
 	}
 	raw := normalizeUnlessRaw(modArgString(e.Args, 0))
@@ -109,12 +119,12 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 	if ep := resolvingTriggerEventPerm(gs); ep != nil && ep == src.AttachedTo {
 		auraX = ep.ManaValue()
 	}
-	if n, ok := thatPlayerMayPayAmount(low); ok {
+	if mana, life, ok := thatPlayerMayPayCost(low); ok {
 		payer, ok := thatPlayerEventSeat(gs)
 		if !ok {
 			return false
 		}
-		offer := UnlessPayOffer{Source: sourceName(src), SourceSeat: controllerSeat(src), Amount: n, Stake: StakeEffect}
+		offer := UnlessPayOffer{Source: sourceName(src), SourceSeat: controllerSeat(src), Amount: mana, Life: life, Stake: StakeEffect}
 		if affirm, body, ok := mayPayTail(src); ok {
 			offer.Effect = body
 			if affirm {

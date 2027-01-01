@@ -1969,6 +1969,10 @@ var bareStaticSpellBodies = map[string]bool{
 	// "Until end of turn, creatures you control gain trample and get
 	// +X/+X ..." (Overwhelming Stampede; spell_typed_have_eot.go).
 	"typed_you_control_have": true,
+	// "For each creature, its controller sacrifices it unless they pay X
+	// life" (Killing Wave, Fade Away, Cleansing; for_each_unless_rider.go).
+	// An unrecognised rider logs and does nothing, as before.
+	"for_each_rider": true,
 }
 
 // bareStaticSpellBodyEffect builds the spell body from allowlisted bare
