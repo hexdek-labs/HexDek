@@ -3098,6 +3098,9 @@ type StackItem struct {
 	// triggeringStackID identifies the resolution that caused a trigger to
 	// queue. The triggering item may have left the stack before this one is pushed.
 	triggeringStackID int
+	// targetedASTFired: its "becomes the target" printed triggers were
+	// pushed (targeted_ast_triggers.go).
+	targetedASTFired bool
 
 	// Trigger is the AST Triggered node a triggered-ability item came
 	// from (nil for spells, activations and per_card triggers). Used to

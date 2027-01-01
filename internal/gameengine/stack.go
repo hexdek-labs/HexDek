@@ -257,6 +257,7 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	}
 	if announcementComplete {
 		queueAnnouncedCrime(gs, item)
+		fireTargetedASTTriggers(gs, item)
 	}
 	return item
 }
@@ -1465,6 +1466,9 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	}
 	queueAnnouncedCrime(gs, item)
 	fireTargetedBySpell(gs, seatIdx, card, item.Targets)
+	// "Whenever this creature becomes the target of a spell ..." printed
+	// triggers (targeted_ast_triggers.go).
+	fireTargetedASTTriggers(gs, item)
 	// "Spells your opponents cast that target this creature cost an
 	// additional 3 life to cast" (Terror of the Peaks; targeting_life_tax.go).
 	payTargetingLifeTax(gs, seatIdx, item)
@@ -1971,8 +1975,18 @@ var bareStaticSpellBodies = map[string]bool{
 // Static Modifications, in printed order. Returns nil when there are none.
 func bareStaticSpellBodyEffect(card *Card) gameast.Effect {
 	var items []gameast.Effect
+	leading := true // only ability-word sentences before any other sentence
 	for _, ab := range card.AST.Abilities {
 		s, ok := ab.(*gameast.Static)
+		if ok && s.Modification != nil && leading {
+			if body, ok := AbilityWordSpellBodyText(s); ok {
+				items = append(items, &gameast.ModificationEffect{ModKind: "parsed_tail", Args: []interface{}{body}})
+				continue
+			}
+		}
+		if _, kw := ab.(*gameast.Keyword); !kw {
+			leading = false
+		}
 		if !ok || s.Modification == nil || !bareStaticSpellBodies[s.Modification.ModKind] {
 			continue
 		}
@@ -4802,7 +4816,6 @@ func cardTargetInGraveyard(gs *GameState, controller int, f gameast.Filter) bool
 // targets just the same (tape r12 g1102 #1257: a rebound Distortion
 // Strike on King of the Oathbreakers did not phase it out).
 func fireTargetedBySpell(gs *GameState, seatIdx int, card *Card, targets []Target) {
-	fireSelfBecomesTargetForAll(gs, targets)
 	for _, t := range targets {
 		if t.Kind == TargetKindPermanent && t.Permanent != nil {
 			FireCardTrigger(gs, "permanent_targeted_by_spell", map[string]interface{}{
