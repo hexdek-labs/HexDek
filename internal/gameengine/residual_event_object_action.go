@@ -74,7 +74,7 @@ func resolvePumpPronoun(gs *GameState, src *Permanent, low string) bool {
 
 var (
 	reDiedCardToHand = regexp.MustCompile(`^return (?:it|that card) to (?:your|its owner's) hand$`)
-	reDiedCardSteal  = regexp.MustCompile(`^(?:put|return) (?:it|that card) onto the battlefield under your control$`)
+	reDiedCardSteal  = regexp.MustCompile(`^(?:put|return) (?:it|that card) (?:onto|to) the battlefield under your control$`)
 )
 
 // resolveDiedCardAction: "return it to your hand" (Athreos) and "put that

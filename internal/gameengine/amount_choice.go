@@ -31,6 +31,9 @@ type AmountRequest struct {
 	// Useful is the most that still does anything (Plunge into Darkness
 	// looks at that many cards: past a handful, more is waste). 0 = Max.
 	Useful int
+	// Need is how many units the spell needs before its controller can
+	// afford it (a "costs {2} less for each" additional cost). 0 = none.
+	Need int
 	// Per names what each unit buys: "draw", "life", "damage", "mana",
 	// "counters", "replace" (a land for a land), or "" when unknown.
 	Per string
@@ -84,6 +87,8 @@ func chooseAmount(gs *GameState, seatIdx int, req AmountRequest) int {
 //     never under 8);
 //   - sacrifice: the tokens among the candidates, or every candidate when
 //     each is replaced by another ("replace": Scapeshift's lands);
+//   - a cost reducer ("mana"): what the spell needs to be affordable, plus
+//     the tokens / graveyard cards that cost nothing to give up;
 //   - discard: for a rummage ("draw"), the land cards beyond the first
 //     while four or more lands are in play; otherwise none.
 func DefaultAmount(gs *GameState, seatIdx int, req AmountRequest) int {
@@ -102,7 +107,29 @@ func DefaultAmount(gs *GameState, seatIdx int, req AmountRequest) int {
 		if req.Useful > 0 && n > req.Useful {
 			n = req.Useful
 		}
-	case "sacrifice":
+	case "sacrifice", "exile", "exile_graveyard":
+		if req.Per == "mana" {
+			// A cost reducer: what the spell needs to be affordable, plus
+			// whatever is free to give up (tokens; graveyard cards).
+			free := 0
+			for _, p := range req.Permanents {
+				if p != nil && p.IsToken() {
+					free++
+				}
+			}
+			if req.Kind == "exile_graveyard" {
+				free = len(req.Cards)
+			}
+			n = req.Need
+			if free > n {
+				n = free
+			}
+			break
+		}
+		if req.Kind != "sacrifice" {
+			n = 0
+			break
+		}
 		if req.Per == "replace" {
 			n = len(req.Permanents)
 			break

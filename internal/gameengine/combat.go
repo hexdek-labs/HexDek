@@ -2924,6 +2924,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 		if keywordActive(gs, src, "lifelink") {
 			gainCombatLifelink(gs, src, amount)
 		}
+		noteDamagedBy(target, src, amount)
 		fireCombatDamageTriggers(gs, src, amount, "creature", target.Controller, target)
 		return
 	}
@@ -2933,6 +2934,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 	if HasWither(gs, src) {
 		ApplyWitherDamageToCreature(gs, src, target, amount)
 		gs.InvalidateCharacteristicsCache() // -1/-1 counters change P/T
+		noteDamagedBy(target, src, amount)
 		if keywordActive(gs, src, "lifelink") {
 			gainCombatLifelink(gs, src, amount)
 		}
@@ -2940,6 +2942,7 @@ func applyCombatDamageToCreature(gs *GameState, src *Permanent, amount int, targ
 		return
 	}
 	target.MarkedDamage += amount
+	noteDamagedBy(target, src, amount)
 	if keywordActive(gs, src, "deathtouch") && amount > 0 {
 		// CR §702.2b — any nonzero damage from a deathtouch source is lethal;
 		// the §704.5h SBA (sba704_5h) destroys the creature via this flag,

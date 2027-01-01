@@ -40,14 +40,18 @@ type graveyardActor struct {
 	powSet   bool
 	gyOwner  string // "your graveyard" / "an opponent's graveyard"
 	notSelf  bool   // "other than ~"
+	// damagedBy: "dealt damage by <this creature | ~ | equipped creature |
+	// enchanted creature> this turn" (damaged_by.go).
+	damagedBy string
 }
 
 var (
-	reGYActorHead  = regexp.MustCompile(`^(?:whenever|when) (a|an|another) (.+?) (dies|is put into (a|your|an opponent's|any|a player's) graveyard)(?: from (?:the battlefield|play))?$`)
-	reGYWithKw     = regexp.MustCompile(` with (flying|defender|shadow|first strike|deathtouch|trample|haste|lifelink|vigilance|reach|menace)$`)
-	reGYWithTough  = regexp.MustCompile(` with toughness (\d+) or greater$`)
-	reGYWithPower  = regexp.MustCompile(` with power (\d+) or less$`)
-	gyColorLetters = map[string]string{"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+	reGYActorHead     = regexp.MustCompile(`^(?:whenever|when) (a|an|another) (.+?) (dies|is put into (a|your|an opponent's|any|a player's) graveyard)(?: from (?:the battlefield|play))?$`)
+	reGYDealtDamageBy = regexp.MustCompile(` dealt damage by ((?:this creature|equipped creature|enchanted creature|~(?: [a-z]+)?|[a-z]+)) this turn`)
+	reGYWithKw        = regexp.MustCompile(` with (flying|defender|shadow|first strike|deathtouch|trample|haste|lifelink|vigilance|reach|menace)$`)
+	reGYWithTough     = regexp.MustCompile(` with toughness (\d+) or greater$`)
+	reGYWithPower     = regexp.MustCompile(` with power (\d+) or less$`)
+	gyColorLetters    = map[string]string{"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 )
 
 func parseGraveyardActor(raw string) (graveyardActor, bool) {
@@ -65,6 +69,10 @@ func parseGraveyardActor(raw string) (graveyardActor, bool) {
 		a.gyOwner = "opponent"
 	}
 	d := " " + m[2]
+	if mm := reGYDealtDamageBy.FindStringSubmatch(d); mm != nil {
+		a.damagedBy = mm[1]
+		d = strings.Replace(d, mm[0], "", 1)
+	}
 	for _, bad := range []string{" dealt damage", " chosen type", " blocking", " greatest", " this turn", " named", " counter"} {
 		if strings.Contains(d, bad) {
 			return graveyardActor{}, false
@@ -261,6 +269,15 @@ func graveyardActorMatches(gs *GameState, a graveyardActor, observer, dying *Per
 	}
 	if a.powSet && dying.Power() > a.pow {
 		return false
+	}
+	if a.damagedBy != "" {
+		if a.damagedBy != "equipped creature" && a.damagedBy != "enchanted creature" && !damagedBySelfWord(observer, a.damagedBy) {
+			return false
+		}
+		src := damagedBySource(observer, a.damagedBy)
+		if src == nil || !dying.DamagedBy[src] {
+			return false
+		}
 	}
 	return true
 }

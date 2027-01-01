@@ -15,8 +15,19 @@ func newDevourGame(t *testing.T) *GameState {
 	t.Helper()
 	gs := NewGameState(2, rand.New(rand.NewSource(82)), nil)
 	gs.Active = 0
+	// The devourer's controller chooses to sacrifice two (the amount
+	// decision, amount_choice.go); these tests pin what follows.
+	gs.Seats[0].Hat = &fixedAmountHat{n: 2}
 	return gs
 }
+
+// fixedAmountHat answers every "how many" decision with n.
+type fixedAmountHat struct {
+	GreedyHatStub
+	n int
+}
+
+func (h *fixedAmountHat) ChooseAmount(_ *GameState, _ int, _ AmountRequest) int { return h.n }
 
 func devourCreature(gs *GameState, seat int, name string) *Permanent {
 	return addKWCombatBattlefield(gs, seat, name, 1, 1, "creature")
@@ -40,7 +51,7 @@ func TestDevour_CountersPerCreatureSacrificed(t *testing.T) {
 	devourCreature(gs, 0, "Fodder2")
 	devourCreature(gs, 0, "Fodder3")
 
-	ApplyDevour(gs, mycoloth, 3) // heuristic sacrifices 2 → 2 * 3 = 6 counters
+	ApplyDevour(gs, mycoloth, 3) // sacrifices 2 → 2 * 3 = 6 counters
 
 	if mycoloth.Counters["+1/+1"] != 6 {
 		t.Errorf("(b) devour 3 with 2 sacrificed should give 6 counters, got %d", mycoloth.Counters["+1/+1"])

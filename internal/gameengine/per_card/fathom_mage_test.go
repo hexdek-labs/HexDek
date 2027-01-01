@@ -60,7 +60,7 @@ type fathomMageChoiceHat struct {
 	mode int
 }
 
-func (h *fathomMageChoiceHat) ChooseOptionalDraw(*gameengine.GameState, int, *gameengine.Card) bool {
+func (h *fathomMageChoiceHat) ChooseOptionalAction(*gameengine.GameState, int, gameengine.OptionalActionOffer) bool {
 	return h.mode == 0
 }
 

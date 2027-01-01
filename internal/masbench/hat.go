@@ -634,10 +634,17 @@ func (h *scriptHat) ChooseExert(gs *gameengine.GameState, seatIdx int, attacker 
 	return ok && yes
 }
 
-func (h *scriptHat) ChooseOptionalDraw(gs *gameengine.GameState, seat int, source *gameengine.Card) bool {
-	yes, ok := h.answer("draw")
-	return ok && yes
+// ChooseOptionalAction answers "<kind>: yes/no" (e.g. "draw: no",
+// "sacrifice: yes") from the script; otherwise the engine default
+// (gameengine.OptionalActionChooser).
+func (h *scriptHat) ChooseOptionalAction(gs *gameengine.GameState, seat int, offer gameengine.OptionalActionOffer) bool {
+	if yes, ok := h.answer(offer.Kind); ok {
+		return yes
+	}
+	return gameengine.DefaultOptionalActionDecision(gs, seat, offer)
 }
+
+var _ gameengine.OptionalActionChooser = (*scriptHat)(nil)
 
 func (h *scriptHat) ChooseDamageDistribution(gs *gameengine.GameState, seatIdx int, targets []gameengine.Target, total int) []int {
 	out := make([]int, len(targets))

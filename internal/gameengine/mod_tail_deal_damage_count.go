@@ -64,6 +64,7 @@ func resolveDealDamageEqualCount(gs *GameState, src *Permanent, raw string) bool
 		}
 		if n > 0 {
 			victim.MarkedDamage += n
+			noteDamagedBy(victim, src, n)
 			StateBasedActions(gs)
 		}
 		gs.LogEvent(Event{
