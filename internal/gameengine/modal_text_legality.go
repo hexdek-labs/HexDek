@@ -2,6 +2,7 @@ package gameengine
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -13,7 +14,7 @@ import (
 // counted unknown wording as useful and then topped the choice up with
 // any remaining mode.
 
-var reModeGraveyardReturn = regexp.MustCompile(`^return (?:up to one )?target ([a-z ]+?) cards? from your graveyard\b`)
+var reModeGraveyardReturn = regexp.MustCompile(`^return (?:up to one )?target ([a-z ]+?) cards?(?: with mana value (\d+) or (less|greater))? from your graveyard\b`)
 
 var reModeTargetPermanent = regexp.MustCompile(`^(?:destroy|exile|tap|untap) target ([a-z ]+?)(?:[.,;]| with | you | an | that |$)`)
 
@@ -36,8 +37,20 @@ func modalModeLegalAtCast(gs *GameState, seatIdx int, mode string) bool {
 				words = append(words, strings.TrimSuffix(w, "s"))
 			}
 		}
+		mvOK := func(c *Card) bool { return true }
+		if m[2] != "" {
+			// "with mana value 2 or less" (Silverquill Command).
+			n, _ := strconv.Atoi(m[2])
+			less := m[3] == "less"
+			mvOK = func(c *Card) bool {
+				if less {
+					return ManaCostOf(c) <= n
+				}
+				return ManaCostOf(c) >= n
+			}
+		}
 		for _, c := range gs.Seats[seatIdx].Graveyard {
-			if c == nil || len(words) == 0 {
+			if c == nil || len(words) == 0 || !mvOK(c) {
 				continue
 			}
 			hits := 0
