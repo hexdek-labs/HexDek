@@ -64,6 +64,8 @@ func main() {
 		in.TailContinues = gameengine.IfTailContinues
 		in.InsteadRiders = gameengine.InsteadRiderTexts
 		in.SpellBodies = gameengine.AbilityWordSpellBodies
+		in.EffectKindUnread = gameengine.EffectKindUnread
+		in.SpellWithoutBody = gameengine.SpellWithoutBody
 	}
 	rep := census.Analyze(in)
 

@@ -25,6 +25,43 @@ func ProbeResidualText(raw string) (claimed bool) {
 			claimed = false
 		}
 	}()
+	gs, src := probeBoard()
+	return resolveResidualByText(gs, src, raw)
+}
+
+func probeCard(seat int, typ string) *Card {
+	return &Card{Name: "Probe " + typ, Owner: seat, Types: []string{typ}, BasePower: 2, BaseToughness: 2}
+}
+
+// ProbeStaticText reports whether a permanent's fallback (parsed_tail)
+// static with this text makes the engine register a continuous effect:
+// the census asks it the way it asks ProbeResidualText of effect clauses.
+// A throwaway 4-seat game, a creature carrying only that static; never
+// called during a game.
+func ProbeStaticText(raw string) (ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			ok = false
+		}
+	}()
+	gs := NewGameState(4, rand.New(rand.NewSource(1)), nil)
+	card := probeCard(0, "creature")
+	card.AST = &gameast.CardAST{Name: card.Name, Abilities: []gameast.Ability{&gameast.Static{
+		Modification: &gameast.Modification{ModKind: "parsed_tail", Args: []interface{}{raw}},
+		Raw:          raw,
+	}}}
+	src := &Permanent{Card: card, Controller: 0, Owner: 0, Timestamp: gs.NextTimestamp(), Counters: map[string]int{}, Flags: map[string]int{}}
+	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, src)
+	before := len(gs.ContinuousEffects)
+	RegisterContinuousEffectsForPermanent(gs, src)
+	return len(gs.ContinuousEffects) > before
+}
+
+// probeBoard is the throwaway 4-seat board the census probes resolve on:
+// each seat has a creature, a Forest and an artifact, five cards in hand,
+// library and graveyard, and a resolving trigger that recorded seat 1 and
+// amount 2 as its event.
+func probeBoard() (*GameState, *Permanent) {
 	gs := NewGameState(4, rand.New(rand.NewSource(1)), nil)
 	gs.Phase, gs.Step = "precombat_main", "main"
 	var src *Permanent
@@ -60,33 +97,5 @@ func ProbeResidualText(raw string) (claimed bool) {
 	// as they do when such a sentence resolves in a game.
 	gs.resolvingItems = append(gs.resolvingItems, &StackItem{Controller: 0, Source: src, Card: src.Card,
 		HasEventCtx: true, EventSeat: 1, EventAmount: 2})
-	return resolveResidualByText(gs, src, raw)
-}
-
-func probeCard(seat int, typ string) *Card {
-	return &Card{Name: "Probe " + typ, Owner: seat, Types: []string{typ}, BasePower: 2, BaseToughness: 2}
-}
-
-// ProbeStaticText reports whether a permanent's fallback (parsed_tail)
-// static with this text makes the engine register a continuous effect:
-// the census asks it the way it asks ProbeResidualText of effect clauses.
-// A throwaway 4-seat game, a creature carrying only that static; never
-// called during a game.
-func ProbeStaticText(raw string) (ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			ok = false
-		}
-	}()
-	gs := NewGameState(4, rand.New(rand.NewSource(1)), nil)
-	card := probeCard(0, "creature")
-	card.AST = &gameast.CardAST{Name: card.Name, Abilities: []gameast.Ability{&gameast.Static{
-		Modification: &gameast.Modification{ModKind: "parsed_tail", Args: []interface{}{raw}},
-		Raw:          raw,
-	}}}
-	src := &Permanent{Card: card, Controller: 0, Owner: 0, Timestamp: gs.NextTimestamp(), Counters: map[string]int{}, Flags: map[string]int{}}
-	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, src)
-	before := len(gs.ContinuousEffects)
-	RegisterContinuousEffectsForPermanent(gs, src)
-	return len(gs.ContinuousEffects) > before
+	return gs, src
 }

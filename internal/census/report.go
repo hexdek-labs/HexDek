@@ -59,6 +59,8 @@ func WriteMarkdown(w io.Writer, rep *Report, topClusters, topPhrases int) {
 		{"  - placeholder with NO handler (does nothing)", h.PlaceholderWithoutHandler},
 		{"- unresolved clause (residual/untyped unclaimed, or dropped text)", h.Unresolved},
 		{"  - cards with dropped text (parse_errors: in no ability)", h.DroppedTextCards},
+		{"  - cards with a typed effect kind the engine has no reader for", h.UnreadKindCards},
+		{"  - instants/sorceries with no spell body", h.NoSpellBodyCards},
 		{"Handler over an unresolved/placeholder ability", h.HandlerOverUnresolved},
 		{"Cards with any residual node", h.ResidualCards},
 		{"Cards with any untyped node", h.UntypedCards},

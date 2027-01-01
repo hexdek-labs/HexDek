@@ -49,6 +49,10 @@ const (
 	ReasonPlaceholder = "placeholder"
 	ReasonResidual    = "residual"
 	ReasonUntyped     = "untyped"
+	// ReasonUnread: a typed node the engine has no reader for (an effect
+	// kind that falls to the unhandled default, or an instant/sorcery with
+	// no spell body).
+	ReasonUnread = "unread"
 )
 
 // Row is the per-card metadata the census needs that the CardAST does not
@@ -82,6 +86,12 @@ type Input struct {
 	// SpellBodies lists the ability-word sentences the engine resolves by
 	// text as a spell's body (gameengine.AbilityWordSpellBodies).
 	SpellBodies func(*gameast.CardAST) []string
+	// EffectKindUnread reports an effect kind with no engine reader
+	// (gameengine.EffectKindUnread).
+	EffectKindUnread func(card *gameast.CardAST, kind string, args []interface{}) bool
+	// SpellWithoutBody reports an instant/sorcery the engine resolves doing
+	// nothing (gameengine.SpellWithoutBody).
+	SpellWithoutBody func(*gameast.CardAST) bool
 }
 
 // Clause is one fallback node inside an ability.
@@ -169,6 +179,10 @@ type Headline struct {
 	StrictResidualCards int `json:"cards_with_residual_or_untyped_effect"`
 	// DroppedTextCards: cards with parse_errors (text in no ability).
 	DroppedTextCards int `json:"cards_with_dropped_text"`
+	// UnreadKindCards: cards with a typed effect kind the engine has no
+	// reader for; NoSpellBodyCards: instants/sorceries with no spell body.
+	UnreadKindCards  int `json:"cards_with_unread_kind"`
+	NoSpellBodyCards int `json:"spells_without_body"`
 }
 
 // Report is the full census.
@@ -253,7 +267,22 @@ func Analyze(in Input) *Report {
 				spellBodies[b] = true
 			}
 		}
-		var sawResidual, sawUntyped, sawCustom, sawStrict bool
+		var sawResidual, sawUntyped, sawCustom, sawStrict, sawUnread bool
+		if spell && in.SpellWithoutBody != nil && in.SpellWithoutBody(card) {
+			h.NoSpellBodyCards++
+			cr.Status = worse(cr.Status, StatusUnresolved)
+			cr.Dropped = append(cr.Dropped, "no spell body")
+			key := "no_body\x00instant or sorcery with no spell body"
+			pa := phrases[key]
+			if pa == nil {
+				pa = &phAcc{family: "no_body", cards: map[string]bool{}}
+				phrases[key] = pa
+			}
+			pa.cards[card.Name] = true
+			if len(pa.examples) < 5 {
+				pa.examples = append(pa.examples, card.Name)
+			}
+		}
 		// inRun: the previous abilities are a trigger or activation
 		// followed only by typed_spell_effect statics, so a
 		// typed_spell_effect static here is a later sentence of that
@@ -282,6 +311,15 @@ func Analyze(in Input) *Report {
 			}
 			acc.cards[card.Name] = true
 			clauses := abilityClauses(ab)
+			if in.EffectKindUnread != nil {
+				for _, ek := range effectPositionKinds(ab, spell) {
+					k := ek.kind
+					if _, isRes := residualModKinds[k]; !isRes && k != "custom" && in.EffectKindUnread(card, k, ek.args) {
+						clauses = append(clauses, Clause{Reason: ReasonUnread, Kind: k, Text: "unread kind " + k})
+						sawUnread = true
+					}
+				}
+			}
 			// An ability-word sentence on an instant or sorcery is a spell
 			// sentence the engine reads as text (gameengine
 			// spell_ability_word_body.go).
@@ -305,7 +343,7 @@ func Analyze(in Input) *Report {
 				default:
 					if c.Reason == ReasonResidual {
 						sawResidual = true
-					} else {
+					} else if c.Reason != ReasonUnread {
 						sawUntyped = true
 					}
 					if c.Kind == "parsed_effect_residual" || c.Kind == "untyped_effect" {
@@ -368,6 +406,9 @@ func Analyze(in Input) *Report {
 					}
 				}
 			}
+		}
+		if sawUnread {
+			h.UnreadKindCards++
 		}
 		if sawResidual {
 			h.ResidualCards++
@@ -797,3 +838,65 @@ func isClashWinTail(st *gameast.Static) bool {
 	flag, _ := cond.Args[0].(string)
 	return flag == "you_win"
 }
+
+// effectPositionKinds lists the effect-position Modification kinds of ab: the
+// effect of a trigger or activation, and for a spell the body a
+// typed_spell_effect / spell_effect static wraps.
+type effectNode struct {
+	kind string
+	args []interface{}
+}
+
+func effectPositionKinds(ab gameast.Ability, spell bool) []effectNode {
+	var out []effectNode
+	visit := func(kind string, args []interface{}, _ string, isUnknown bool) {
+		if !isUnknown && kind != "" {
+			out = append(out, effectNode{kind, args})
+		}
+	}
+	switch a := ab.(type) {
+	case *gameast.Triggered:
+		walkEffectsTop(a.Effect, visit)
+	case *gameast.Activated:
+		walkEffectsTop(a.Effect, visit)
+	case *gameast.Static:
+		if spell && a.Modification != nil && (a.Modification.ModKind == "typed_spell_effect" || a.Modification.ModKind == "spell_effect") &&
+			len(a.Modification.Args) > 0 {
+			if m, ok := a.Modification.Args[0].(*gameast.Modification); ok && m != nil {
+				out = append(out, effectNode{m.ModKind, m.Args})
+			} else if e, ok := a.Modification.Args[0].(gameast.Effect); ok {
+				walkEffectsTop(e, visit)
+			}
+		}
+	}
+	return out
+}
+
+// walkEffectsTop visits the ModificationEffect nodes of an effect tree
+// (through Sequence / Choice / Optional / Conditional), not the
+// Modifications nested inside their arguments.
+func walkEffectsTop(e gameast.Effect, visit func(kind string, args []interface{}, unknownText string, isUnknown bool)) {
+	switch x := e.(type) {
+	case nil:
+	case *gameast.ModificationEffect:
+		if x != nil {
+			visit(x.ModKind, x.Args, "", false)
+		}
+	case *gameast.Sequence:
+		if x != nil {
+			for _, it := range x.Items {
+				walkEffectsTop(it, visit)
+			}
+		}
+	case *gameast.Optional_:
+		if x != nil {
+			walkEffectsTop(x.Body, visit)
+		}
+	case *gameast.Conditional:
+		if x != nil {
+			walkEffectsTop(x.Body, visit)
+			walkEffectsTop(x.ElseBody, visit)
+		}
+	}
+}
+
