@@ -571,6 +571,7 @@ func ScanExpiredDurations(gs *GameState, phase, step string) {
 					})
 				}
 				p.MarkedDamage = 0
+				p.DamagedBy = nil
 				// §701.19a — unused regeneration shields wear off at end of
 				// turn ("the next time … would be destroyed THIS TURN").
 				if p.Flags != nil && p.Flags["regeneration_shield"] != 0 {

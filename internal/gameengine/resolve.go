@@ -1479,6 +1479,7 @@ func applyDamage(gs *GameState, src *Permanent, t Target, amount int) (dealt int
 		} else {
 			t.Permanent.MarkedDamage += modified
 		}
+		noteDamagedBy(t.Permanent, src, modified)
 		dealt = modified
 		gs.LogEvent(Event{
 			Kind:   "damage",
@@ -4470,6 +4471,12 @@ func resolveReanimate(gs *GameState, src *Permanent, e *gameast.Reanimate) {
 	// "Return it to the battlefield" in a dies trigger (Enduring cycle;
 	// reanimate_self_dies.go).
 	if resolveReanimateThatThing(gs, src, e) {
+		return
+	}
+	// "return that card to the battlefield under your control" in a death
+	// observer (Scythe of the Wretched, Soul Collector, Dread Slaver): the
+	// card the trigger saw die (damaged_by.go).
+	if resolveReanimateEventCard(gs, src, e) {
 		return
 	}
 	// "Return this card from your graveyard to the battlefield" (Bloodghast,
