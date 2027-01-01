@@ -3486,28 +3486,7 @@ func propagandaTaxFor(gs *GameState, defendingSeat int) int {
 	}
 	tax := attackTaxUntilNextTurn(gs, defendingSeat)
 	for _, p := range seat.Battlefield {
-		if p == nil || p.Card == nil {
-			continue
-		}
-		switch p.Card.DisplayName() {
-		case "Propaganda", "Ghostly Prison", "Windborn Muse",
-			"Baird, Steward of Argive", "Norn's Annex":
-			tax += 2
-		case "Sphere of Safety":
-			// Sphere taxes per enchantment the controller has.
-			enchCount := 0
-			for _, q := range seat.Battlefield {
-				if q != nil && q.Card != nil {
-					for _, t := range q.Card.Types {
-						if t == "enchantment" {
-							enchCount++
-							break
-						}
-					}
-				}
-			}
-			tax += enchCount
-		}
+		tax += printedAttackTax(gs, p)
 	}
 	return tax
 }

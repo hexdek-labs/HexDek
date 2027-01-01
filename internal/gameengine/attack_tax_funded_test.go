@@ -2,7 +2,11 @@ package gameengine
 
 import (
 	"math/rand"
+	"strings"
 	"testing"
+
+	"github.com/hexdek/hexdek/internal/astload"
+	"github.com/hexdek/hexdek/internal/gameast"
 )
 
 // Propaganda's attack tax was paid only from floating mana, so an attacker
@@ -14,7 +18,8 @@ func attackTaxGame(t *testing.T, taxer string) (*GameState, *Permanent, []*Perma
 	gs := NewGameState(4, rand.New(rand.NewSource(508)), nil)
 	gs.Active, gs.Phase, gs.Step = 0, "combat", "declare_attackers"
 	gs.Seats[2].Lost, gs.Seats[3].Lost = true, true // seat 1 is the only defender
-	addBattlefield(gs, 1, taxer, 0, 0, "enchantment")
+	tp := addBattlefield(gs, 1, taxer, 0, 0, "enchantment")
+	tp.Card.AST = attackTaxAST(t, taxer)
 	wurm := addBattlefield(gs, 0, "Craw Wurm", 6, 4, "creature")
 	var lands []*Permanent
 	for i := 0; i < 2; i++ {
@@ -63,3 +68,55 @@ func removePerm(list []*Permanent, p *Permanent) []*Permanent {
 	}
 	return out
 }
+
+func attackTaxAST(t *testing.T, name string) *gameast.CardAST {
+	t.Helper()
+	c, err := astload.LoadReader(strings.NewReader(strings.TrimSpace(attackTaxRows)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ast, ok := c.Get(name)
+	if !ok {
+		t.Fatalf("no row for %s", name)
+	}
+	return ast
+}
+
+// The tax is read off each card's printed sentence (attack_tax_printed.go):
+// Baird charges {1} (the name table charged {2}), Archangel of Tithes {1}
+// only while untapped (it charged nothing), Sphere of Safety {1} per
+// enchantment. 4 seats; verbatim live rows.
+func TestAttackTax_PrintedAmounts(t *testing.T) {
+	cases := []struct {
+		name   string
+		tapped bool
+		extra  int // extra enchantments seat 1 controls
+		want   int
+	}{
+		{"Propaganda", false, 0, 2},
+		{"Baird, Steward of Argive", false, 0, 1},
+		{"Archangel of Tithes", false, 0, 1},
+		{"Archangel of Tithes", true, 0, 0},
+		{"Sphere of Safety", false, 2, 3},
+	}
+	for _, tc := range cases {
+		gs := NewGameState(4, rand.New(rand.NewSource(509)), nil)
+		p := addBattlefield(gs, 1, tc.name, 1, 1, "enchantment")
+		p.Card.AST = attackTaxAST(t, tc.name)
+		p.Tapped = tc.tapped
+		for i := 0; i < tc.extra; i++ {
+			addBattlefield(gs, 1, "Some Enchantment", 0, 0, "enchantment")
+		}
+		if got := propagandaTaxFor(gs, 1); got != tc.want {
+			t.Errorf("%s (tapped=%v): tax %d, want %d", tc.name, tc.tapped, got, tc.want)
+		}
+	}
+}
+
+const attackTaxRows = `
+{"name": "Baird, Steward of Argive", "oracle_text": "Vigilance\nCreatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures.", "type_line": "Legendary Creature — Human Soldier", "mana_cost": "{2}{W}{W}", "cmc": 4.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Baird, Steward of Argive", "abilities": [{"__ast_type__": "Keyword", "name": "vigilance", "args": [], "raw": "vigilance"}, {"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "parsed_tail", "args": ["creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures"], "layer": null}, "raw": "creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+{"name": "Sphere of Safety", "oracle_text": "Creatures can't attack you or planeswalkers you control unless their controller pays {X} for each of those creatures, where X is the number of enchantments you control.", "type_line": "Enchantment", "mana_cost": "{4}{W}", "cmc": 5.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Sphere of Safety", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "parsed_tail", "args": ["creatures can't attack you or planeswalkers you control unless their controller pays {x} for each of those creatures, where x is the number of enchantments you control"], "layer": null}, "raw": "creatures can't attack you or planeswalkers you control unless their controller pays {x} for each of those creatures, where x is the number of enchantments you control"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+{"name": "Ghostly Prison", "oracle_text": "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.", "type_line": "Enchantment", "mana_cost": "{2}{W}", "cmc": 3.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Ghostly Prison", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "parsed_tail", "args": ["creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you"], "layer": null}, "raw": "creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+{"name": "Propaganda", "oracle_text": "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.", "type_line": "Enchantment", "mana_cost": "{2}{U}", "cmc": 3.0, "colors": ["U"], "ast": {"__ast_type__": "CardAST", "name": "Propaganda", "abilities": [{"__ast_type__": "Static", "condition": null, "modification": {"__ast_type__": "Modification", "kind": "parsed_tail", "args": ["creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you"], "layer": null}, "raw": "creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+{"name": "Archangel of Tithes", "oracle_text": "Flying\nAs long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures.\nAs long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures.", "type_line": "Creature — Angel", "mana_cost": "{1}{W}{W}{W}", "cmc": 4.0, "colors": ["W"], "ast": {"__ast_type__": "CardAST", "name": "Archangel of Tithes", "abilities": [{"__ast_type__": "Keyword", "name": "flying", "args": [], "raw": "flying"}, {"__ast_type__": "Static", "condition": {"__ast_type__": "Condition", "kind": "conditional", "args": ["as long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures"]}, "modification": {"__ast_type__": "Modification", "kind": "conditional_static", "args": ["as long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures"], "layer": null}, "raw": "as long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures"}, {"__ast_type__": "Static", "condition": {"__ast_type__": "Condition", "kind": "conditional", "args": ["as long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures"]}, "modification": {"__ast_type__": "Modification", "kind": "conditional_static", "args": ["as long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures"], "layer": null}, "raw": "as long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures"}], "parse_errors": [], "fully_parsed": true, "morph_cost": null, "disguise_cost": null, "manifest_token": false, "has_morph": false, "has_megamorph": false, "has_disguise": false, "faces": []}}
+`
