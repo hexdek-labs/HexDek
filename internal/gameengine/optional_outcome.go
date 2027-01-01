@@ -40,8 +40,10 @@ func resolveOptional(gs *GameState, src *Permanent, e *gameast.Optional_) {
 	// "You may": the controller decides (optional_action.go). A declined
 	// action did not happen, for the "if you do" after it.
 	if seat := controllerSeat(src); seat >= 0 {
+		reward := gs.pendingOptionalReward
+		gs.pendingOptionalReward = nil
 		if !OfferOptionalAction(gs, seat, OptionalActionOffer{
-			Source: sourceName(src), Kind: optionalActionKind(e.Body), Effect: e.Body,
+			Source: sourceName(src), Kind: optionalActionKind(e.Body), Effect: e.Body, Reward: reward, Src: src,
 		}) {
 			if priorActionReportingKind(e) {
 				reportEffectOutcome(gs, false)

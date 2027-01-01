@@ -113,6 +113,10 @@ type GameState struct {
 	// the battlefield at the last refresh (granted_group_activated.go).
 	grantedTriggersActive bool
 
+	// pendingOptionalReward: the "if you do" effect after the Optional_
+	// about to resolve in a Sequence (optional_action.go).
+	pendingOptionalReward gameast.Effect
+
 	// EventPolicy selects the EventLog retention policy (consolidation
 	// step 3 — replaces the RetainEvents bool + lastEvent single-slot
 	// dual path whose silent-drop split caused the goldilocks 1,795

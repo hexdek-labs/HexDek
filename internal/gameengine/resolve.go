@@ -278,7 +278,18 @@ func resolveSequence(gs *GameState, src *Permanent, e *gameast.Sequence) {
 			}
 		}()
 	}
-	for _, item := range foldTutorPutDestination(e.Items) {
+	items := foldTutorPutDestination(e.Items)
+	for idx, item := range items {
+		// "You may <action>. If you do, <reward>": the optional action's
+		// chooser weighs the reward (optional_action.go).
+		if gs != nil {
+			gs.pendingOptionalReward = nil
+			if _, isOpt := item.(*gameast.Optional_); isOpt && idx+1 < len(items) && isDidPriorActionGate(items[idx+1]) {
+				if c, ok := items[idx+1].(*gameast.Conditional); ok {
+					gs.pendingOptionalReward = c.Body
+				}
+			}
+		}
 		// "If you do, X and Y": the exporter emits the gate around X and
 		// Y as the next sibling (Kalastria Highborn: "target player loses
 		// 2 life and you gain 2 life"). Every corpus did_prior_action gate
