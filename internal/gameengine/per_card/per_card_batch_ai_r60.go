@@ -206,12 +206,11 @@ func hostageTakerETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	owner := target.Owner
 	tgtCard := target.Card
 
-	// Detach the target from the battlefield first — ExileLinked moves
-	// the Card to owner's exile, but the Permanent wrapper needs to be
-	// removed from the battlefield slice separately.
-	removePermanent(gs, target)
-	gs.UnregisterReplacementsForPermanent(target)
-	gameengine.ExileLinked(gs, perm, tgtCard, owner, "battlefield")
+	// Canonical exit + link (CR 610.3b: nothing happens if the Hostage
+	// Taker has already left).
+	if !gameengine.ExileLinkedPermanent(gs, perm, target) {
+		return
+	}
 
 	// Free-cast grant for the Hostage Taker's controller. SpendAnyColor
 	// is the printed "you may spend mana as though it were any color"

@@ -118,6 +118,14 @@ func fireTapForManaTriggers(gs *GameState, tapped *Permanent, produced string) {
 					!strings.EqualFold(tr.Trigger.Event, "tapped_for_mana") {
 					continue
 				}
+				// "Whenever you tap this land for mana, target opponent
+				// creates ..." (Forbidden Orchard): not a mana ability, so
+				// it goes on the stack. Read from the printed line when the
+				// ability is a placeholder.
+				if q == tapped && effectIsPlaceholder(tr.Effect) && selfTapTriggerLine(q.Card, tr) {
+					PushTriggeredAbility(gs, q, tr.Effect)
+					continue
+				}
 				t, ok := parseTapManaTrigger(tr.Raw)
 				if !ok {
 					continue
@@ -178,4 +186,22 @@ func fireSelfTappedForMana(gs *GameState, p *Permanent) {
 			PushTriggeredAbilityNode(gs, p, tr)
 		}
 	}
+}
+
+var reSelfTapForMana = regexp.MustCompile(`^whenever you tap (?:this (?:land|artifact|creature|permanent)|~) for mana, `)
+
+// selfTapTriggerLine: the placeholder trigger's printed line is "Whenever
+// you tap this land for mana, ...".
+func selfTapTriggerLine(c *Card, tr *gameast.Triggered) bool {
+	if c == nil || c.AST == nil {
+		return false
+	}
+	for i, ab := range c.AST.Abilities {
+		if ab != tr {
+			continue
+		}
+		line, ok := placeholderAbilityLine(c, i)
+		return ok && reSelfTapForMana.MatchString(strings.ToLower(line))
+	}
+	return false
 }

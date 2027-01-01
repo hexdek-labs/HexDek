@@ -56,7 +56,7 @@ func registerETBTriggerText(gs *GameState, p *Permanent) {
 		return
 	}
 	k := 0
-	for _, line := range strings.Split(p.Card.AST.OracleText, "\n") {
+	for _, line := range oracleTextLines(p.Card) {
 		if k >= len(placeholders) {
 			break
 		}

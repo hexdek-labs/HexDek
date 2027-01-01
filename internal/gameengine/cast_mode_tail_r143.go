@@ -116,6 +116,14 @@ func interveningTailAllows(gs *GameState, src *Permanent, args []interface{}) (a
 		}
 		return countControlledByType(gs, src.Controller, typ) > 0, true
 	}
+	// "If you control a Wizard / another Hero, ..." (if_tail_decidable.go).
+	if noun, another, ok := controlsNounTailCondition(args[0]); ok {
+		return controlsNounTailAllows(gs, src, noun, another), true
+	}
+	// A condition written as text the engine evaluates.
+	if c, ok := textTailCondition(args[0]); ok {
+		return evalCondition(gs, src, c), true
+	}
 	// "If you control six or more lands, ..." (Scute Swarm): a plain
 	// card-type count; any other noun is left undecided.
 	if n, typ, ok := controlsCountTailCondition(args[0]); ok {
