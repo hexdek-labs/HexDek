@@ -3269,6 +3269,13 @@ _HIGH_IMPACT_MASS = frozenset({
 _HIGH_IMPACT_ALWAYS = frozenset({"ExtraTurn", "WinGame", "LoseGame", "SetLife"})
 
 
+_MASS_LIST_TYPES = {
+    "creature": "creature", "creatures": "creature", "planeswalker": "planeswalker",
+    "planeswalkers": "planeswalker", "artifact": "artifact", "artifacts": "artifact",
+    "enchantment": "enchantment", "enchantments": "enchantment", "battle": "battle",
+    "battles": "battle", "land": "land", "lands": "land",
+}
+
 _MASS_STAT_RIDER = re.compile(r" with (?:power|toughness|mana value) \d+ or (?:greater|less)$")
 
 
@@ -3315,6 +3322,23 @@ def _mass_phrase_ok(phrase, f, loader_riders=False) -> bool:
     if p.startswith("nontoken ") and (f.nontoken or loader_riders):
         p = p[len("nontoken "):]
     base = (f.base or "").lower()
+    if loader_riders and base.endswith("s") and base in _MASS_LIST_TYPES:
+        base = _MASS_LIST_TYPES[base]  # astload singularizes a plural type base
+    if loader_riders:
+        # astload's modal_mass_riders.go rewrites a list of types ("artifacts
+        # and enchantments", "creature and each planeswalker") whose first is
+        # the base, and "non-<type> creatures" exported with base "non".
+        m = re.match(r"^non-?([a-z]+) (creatures?|permanents?|artifacts?)$", p)
+        if m and base == "non":
+            return True
+        # "Dragon creatures" exported with base "dragon" becomes base
+        # creature of that creature type.
+        m = re.match(r"^([a-z]+) creatures?$", p)
+        if m and base == m.group(1) and base not in _MASS_LIST_TYPES:
+            return True
+        words = [w for w in re.split(r"[ ,]+", p) if w and w not in ("and", "each", "or", "and/or")]
+        if len(words) >= 2 and all(w in _MASS_LIST_TYPES for w in words) and _MASS_LIST_TYPES[words[0]] == base:
+            return True
     # A plural base ("planeswalkers") is a parse the engine's matcher
     # doesn't read.
     if not base or base.endswith("s"):
@@ -3366,7 +3390,8 @@ def _mass_modes_faithful(text, choice) -> bool:
     for mode, nodes in zip(modes, nodes_per_mode):
         if not nodes:
             continue
-        phrases = re.findall(r"\b(?:all|each) (.+?)(?=$| and each )", mode.lower())
+        # Same phrase reading as astload's modal_mass_riders.go.
+        phrases = re.findall(r"\b(?:all|each) ([a-z0-9 ,'/-]+?)(?:\.|$| to their owners?'? hands?)", mode.lower())
         if len(phrases) != len(nodes) or any(f is None for f in nodes):
             return False
         for ph, f in zip(phrases, nodes):

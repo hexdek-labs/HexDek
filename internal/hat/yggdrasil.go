@@ -25,6 +25,14 @@ var _ gameengine.Hat = (*YggdrasilHat)(nil)
 
 // YggdrasilHat implements gameengine.Hat.
 type YggdrasilHat struct {
+	// lethalAttackSeatP1 is 1 + the seat this combat's all-in lethal
+	// attack goes at (0: none); set by ChooseAttackers, read by
+	// ChooseAttackTarget.
+	lethalAttackSeatP1 int
+	// lethalPlan assigns this combat's attackers to the players they kill
+	// together when several players have no untapped creature.
+	lethalPlan map[*gameengine.Permanent]int
+
 	mothmanLibraryReturns sylvanLibraryReturns
 
 	Evaluator  *GameStateEvaluator
@@ -6261,6 +6269,11 @@ func (h *YggdrasilHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, le
 	// old over-optimistic "all evasive power connects" / over-pessimistic
 	// "subtract every blocker's toughness" approximations (r61 item #6).
 	lethalTarget := lethalAttackTarget(gs, seatIdx, legal)
+	h.lethalAttackSeatP1 = lethalTarget + 1
+	h.lethalPlan = nil
+	if lethalTarget >= 0 {
+		h.lethalPlan = planLethalAttacks(gs, seatIdx, legal)
+	}
 	if lethalTarget >= 0 {
 		h.logf("%s LETHAL DETECTED on seat %d — sending everything",
 			roundTag(gs, seatIdx), lethalTarget)
@@ -6632,7 +6645,136 @@ func (h *YggdrasilHat) ChooseAttackTarget(gs *gameengine.GameState, seatIdx int,
 	if len(legalDefenders) == 1 {
 		return legalDefenders[0]
 	}
-	return h.bestTarget(gs, seatIdx, attacker, legalDefenders)
+	// ChooseAttackers found a lethal swing at one player and sent
+	// everything; the attackers go at that player. Each was aimed by the
+	// per-attacker scoring instead, which spread them and left the player
+	// alive (MAS full games: missed_kill, e.g. 14 power into an open seat
+	// at 14 life, 6 sent).
+	// With several players open to a kill (atk-split: two players on 6
+	// life, one Craw Wurm each), the plan splits the attackers.
+	if d, ok := h.lethalPlan[attacker]; ok && containsSeat(legalDefenders, d) {
+		return d
+	}
+	if l := h.lethalAttackSeatP1 - 1; l >= 0 && containsSeat(legalDefenders, l) {
+		return l
+	}
+	t := h.bestTarget(gs, seatIdx, attacker, legalDefenders)
+	// The attacker was kept because some opponent cannot block it to
+	// death (canSwingProfitably), but the target choice did not ask: it
+	// went at a player whose untapped creature kills it and survives
+	// (MAS full games: bad_attack, an attacker lost for no damage and no
+	// kill). Send it where it is safe, unless it wants to be blocked
+	// (death payoff, sac fuel) or the attack is the all-in lethal swing.
+	if safe := h.safeDefenders(gs, seatIdx, attacker, legalDefenders); len(safe) > 0 && !containsSeat(safe, t) {
+		if len(safe) == 1 {
+			return safe[0]
+		}
+		return h.bestTarget(gs, seatIdx, attacker, safe)
+	}
+	return t
+}
+
+// safeDefenders are the legal defenders that cannot block attacker to
+// death; nil when the rule does not apply (an all-in lethal attack, an
+// attacker that wants to be blocked, or no defender is safe).
+func (h *YggdrasilHat) safeDefenders(gs *gameengine.GameState, seatIdx int, attacker *gameengine.Permanent, legal []int) []int {
+	if attacker == nil || attacker.Card == nil || h.lethalAttackSeatP1 > 0 {
+		return nil
+	}
+	if hasDeathPayoffValue(attacker.Card) || hasSacFuelValue(gs, seatIdx, attacker) {
+		return nil
+	}
+	var safe []int
+	for _, d := range legal {
+		if d >= 0 && d < len(gs.Seats) && canSwingProfitably(gs, attacker, []*gameengine.Seat{gs.Seats[d]}) {
+			safe = append(safe, d)
+		}
+	}
+	return safe
+}
+
+// planLethalAttacks assigns attackers to opponents with no untapped
+// creature, lowest life first: the smallest attacker that kills alone, or
+// the biggest ones until their damage reaches the player's life. It stops
+// at the first player the remaining attackers cannot kill; nil when it
+// kills no one.
+func planLethalAttacks(gs *gameengine.GameState, seatIdx int, legal []*gameengine.Permanent) map[*gameengine.Permanent]int {
+	type atk struct {
+		p   *gameengine.Permanent
+		dmg int
+	}
+	var pool []atk
+	for _, p := range legal {
+		if p == nil {
+			continue
+		}
+		d := gs.PowerOf(p)
+		if p.HasKeyword("double strike") || p.HasKeyword("double_strike") {
+			d *= 2
+		}
+		if d > 0 {
+			pool = append(pool, atk{p, d})
+		}
+	}
+	var victims []int
+	for i, s := range gs.Seats {
+		if i == seatIdx || s == nil || s.Lost || s.LeftGame || s.Life <= 0 {
+			continue
+		}
+		open := true
+		for _, b := range s.Battlefield {
+			if b != nil && b.IsCreature() && !b.Tapped {
+				open = false
+				break
+			}
+		}
+		if open {
+			victims = append(victims, i)
+		}
+	}
+	sort.SliceStable(victims, func(a, b int) bool { return gs.Seats[victims[a]].Life < gs.Seats[victims[b]].Life })
+	sort.SliceStable(pool, func(a, b int) bool { return pool[a].dmg < pool[b].dmg })
+	plan := map[*gameengine.Permanent]int{}
+	for _, v := range victims {
+		life := gs.Seats[v].Life
+		pick := -1
+		for i, a := range pool {
+			if a.dmg >= life {
+				pick = i
+				break
+			}
+		}
+		if pick >= 0 {
+			plan[pool[pick].p] = v
+			pool = append(pool[:pick], pool[pick+1:]...)
+			continue
+		}
+		sum, n := 0, 0
+		for i := len(pool) - 1; i >= 0 && sum < life; i-- {
+			sum += pool[i].dmg
+			n++
+		}
+		if sum < life {
+			break
+		}
+		for _, a := range pool[len(pool)-n:] {
+			plan[a.p] = v
+		}
+		pool = pool[:len(pool)-n]
+	}
+	if len(plan) == 0 {
+		return nil
+	}
+	return plan
+}
+
+func containsSeat(seats []int, s int) bool {
+	for _, x := range seats {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 // simulateBlockerTrade resolves a single attacker-vs-blocker trade
