@@ -1395,6 +1395,9 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		markCreatureCounterTargets(item)
 	}
 	PushStackItem(gs, item)
+	// "When this creature becomes the target of a spell or ability"
+	// (becomes_target_self.go).
+	fireSelfBecomesTargetForAll(gs, item.Targets)
 	if counterTargetsAnnounced {
 		for _, target := range item.Targets {
 			fireAnnouncedTargetedTrigger(gs, seatIdx, target)

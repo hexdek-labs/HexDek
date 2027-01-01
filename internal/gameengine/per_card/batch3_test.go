@@ -653,31 +653,13 @@ func TestPhantasmalImage_CopiesTargetCreature(t *testing.T) {
 		t.Errorf("Image should copy Llanowar Elves' card name, got %q", image.Card.DisplayName())
 	}
 	// Sac rider flag set.
-	if image.Flags["phantasmal_sac_on_target"] != 1 {
+	if image.Flags[gameengine.FlagSacrificeWhenTargeted] != 1 {
 		t.Errorf("Image should have sac-on-target rider set")
 	}
 }
 
-func TestPhantasmalImage_SacOnTargeted(t *testing.T) {
-	gs := newGame(t, 2)
-	addPerm(gs, 0, "Llanowar Elves", "creature")
-	image := addPerm(gs, 0, "Phantasmal Image", "creature")
-	gameengine.InvokeETBHook(gs, image)
-
-	// Call the sac-on-target checker (what a targeting primitive would
-	// do when image becomes the target). Note: after the copy, image's
-	// Card.DisplayName() is "Llanowar Elves", so FireCardTrigger won't
-	// resolve to Phantasmal Image's handler via name lookup. The flag-
-	// scan helper handles this correctly.
-	PhantasmalImageCheckTargeted(gs, image)
-
-	// Image should have been sacrificed.
-	for _, p := range gs.Seats[0].Battlefield {
-		if p == image {
-			t.Errorf("Image should have been sacrificed when targeted")
-		}
-	}
-}
+// The sacrifice itself is engine behavior now (becomes_target_self.go;
+// becomes_target_self_test.go covers Phantasmal Image's copy).
 
 // -----------------------------------------------------------------------------
 // Registry smoke test: all batch #3 cards registered

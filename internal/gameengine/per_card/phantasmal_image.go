@@ -30,17 +30,9 @@ import (
 //     downstream targeting code can consult.
 func registerPhantasmalImage(r *Registry) {
 	r.OnETB("Phantasmal Image", phantasmalImageETB)
-	// The "became_target" trigger is name-keyed by the handler registry,
-	// but AFTER Image copies another creature, its Card.DisplayName() is
-	// the COPIED name — so the registry wouldn't find Phantasmal Image's
-	// handler. We work around by registering the handler under the
-	// copied-name ALSO (at copy time), AND by scanning via the
-	// phantasmal_sac_on_target flag in the dispatch helper. The second
-	// path is registered below as a global handler keyed on a sentinel
-	// name; the integration is via explicit calls to
-	// PhantasmalImageCheckTargeted which any targeting primitive can
-	// call at target-assignment time.
-	r.OnTrigger("Phantasmal Image", "became_target", phantasmalImageOnTargeted)
+	// The copy's "When this creature becomes the target of a spell or
+	// ability, sacrifice it" is the engine flag FlagSacrificeWhenTargeted
+	// (becomes_target_self.go), read by pointer, not by name.
 }
 
 func phantasmalImageETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
@@ -57,7 +49,7 @@ func phantasmalImageETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	if perm.Flags == nil {
 		perm.Flags = map[string]int{}
 	}
-	perm.Flags["phantasmal_sac_on_target"] = 1
+	perm.Flags[gameengine.FlagSacrificeWhenTargeted] = 1
 
 	// Determine copy target.
 	var target *gameengine.Permanent
@@ -145,8 +137,6 @@ func phantasmalImageETB(gs *gameengine.GameState, perm *gameengine.Permanent) {
 		"copied":     target.Card.DisplayName(),
 		"sac_rider":  1,
 	})
-	emitPartial(gs, slug, "Phantasmal Image",
-		"sac_on_target_trigger_is_name_keyed_and_wont_match_after_copy_callers_must_invoke_PhantasmalImageCheckTargeted_at_target_time")
 	// Fire the ETB cascade on the copy. The copied card's per_card
 	// ETB handler (if any) fires as if Image had entered under that
 	// name. This is CRITICAL for Dockside clones — Image-as-Dockside
@@ -215,55 +205,4 @@ func fireETBOnCopy(gs *gameengine.GameState, perm *gameengine.Permanent) {
 	// (CR 707.5): a Clone of Grave Titan makes two Zombies. Skipped by
 	// the engine when a per_card handler above owns that ETB.
 	gameengine.PushCopiedSelfETBTriggers(gs, perm)
-}
-
-func phantasmalImageOnTargeted(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "phantasmal_image_sac_on_target"
-	if gs == nil || perm == nil {
-		return
-	}
-	if perm.Flags == nil || perm.Flags["phantasmal_sac_on_target"] != 1 {
-		return
-	}
-	// "When this creature becomes the target" — confirm this is the
-	// target permanent. ctx["target_perm"] identifies the targeted one.
-	if v, ok := ctx["target_perm"].(*gameengine.Permanent); ok {
-		if v != perm {
-			return
-		}
-	}
-	// Sacrifice it.
-	gameengine.SacrificePermanent(gs, perm, "phantasmal_image_targeted")
-	emit(gs, slug, "Phantasmal Image", map[string]interface{}{
-		"seat":   perm.Controller,
-		"reason": "became_target_of_spell_or_ability",
-	})
-}
-
-// PhantasmalImageCheckTargeted is the scan-by-flag entry point that
-// ANY targeting primitive in the engine can call when a permanent
-// becomes the target of a spell or ability. It walks every battlefield
-// permanent (in case the targeted permanent is Image under a different
-// copied name), and sacrifices any that has the
-// phantasmal_sac_on_target flag set AND matches the targeted Permanent
-// pointer.
-//
-// The reason we can't rely solely on the per-card trigger dispatcher:
-// after Image copies another creature, its Card.DisplayName() returns
-// the COPIED name (e.g. "Llanowar Elves"), so the registry's name-
-// keyed lookup misses the Phantasmal Image handler.
-func PhantasmalImageCheckTargeted(gs *gameengine.GameState, targeted *gameengine.Permanent) {
-	if gs == nil || targeted == nil {
-		return
-	}
-	if targeted.Flags == nil || targeted.Flags["phantasmal_sac_on_target"] != 1 {
-		return
-	}
-	// Sacrifice the targeted permanent.
-	gameengine.SacrificePermanent(gs, targeted, "phantasmal_image_targeted")
-	emit(gs, "phantasmal_image_sac_on_target", "Phantasmal Image", map[string]interface{}{
-		"seat":       targeted.Controller,
-		"reason":     "became_target_of_spell_or_ability",
-		"via":        "flag_scan",
-	})
 }
