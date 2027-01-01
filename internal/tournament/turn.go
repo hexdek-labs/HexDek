@@ -981,11 +981,12 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 	// CR §305.2 — play up to the land-drop allowance (base 1 + extra land
 	// drops). Loop so Exploration/Azusa/Dryad/Gitrog extra drops are
 	// honored; stop as soon as the hat declines or has no land to play.
-	if precombat {
-		for canPlayAnotherLand(gs, seatIdx) {
-			if !tryPlayLand(gs, seatIdx) {
-				break
-			}
+	// Both main phases: a land drawn after the first one (The One Ring,
+	// a cantrip, a combat trigger) is still played this turn (MAS full
+	// games: "no_land", a turn ended with a playable land in hand).
+	for canPlayAnotherLand(gs, seatIdx) {
+		if !tryPlayLand(gs, seatIdx) {
+			break
 		}
 	}
 
@@ -1226,6 +1227,22 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 	// --- Equipment equip loop ---
 	// Attach unequipped equipment to the best creature on the battlefield.
 	tryEquipAll(gs, seatIdx)
+
+	// A land drawn by this phase's own spells or abilities: play it while
+	// a land drop is left, then take the phase's casts again with the
+	// extra mana. Each pass uses a land drop, so this ends.
+	if seatCanAct(seat) && !gs.CheckEnd() && canPlayAnotherLand(gs, seatIdx) && handHasLand(seat) && tryPlayLand(gs, seatIdx) {
+		runMainPhase(gs, seatIdx, false)
+	}
+}
+
+func handHasLand(seat *gameengine.Seat) bool {
+	for _, c := range seat.Hand {
+		if c != nil && isLand(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // tryEquipAll scans the seat's battlefield for unattached equipment and
