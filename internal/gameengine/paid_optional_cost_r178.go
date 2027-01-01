@@ -187,6 +187,18 @@ func payOptionalManaCost(gs *GameState, src *Permanent, seat *Seat, costText str
 		return false, false
 	}
 
+	// The player decides, and a yes taps mana sources as needed
+	// (optional_cost_offer.go).
+	offer := OptionalCostOffer{Source: sourceName(src), Cost: strings.ToUpper(printed), ManaValue: c.CMC() + len(hybrids)}
+	if !chooseOptionalCost(gs, seat.Idx, offer) {
+		logOptionalCostDeclined(gs, src, offer)
+		return true, false
+	}
+	if seat.ManaPool < offer.ManaValue || (len(hybrids) == 0 && !CanSupplyColoredPipsForCost(EnsureTypedPool(seat), strings.ToUpper(costText))) {
+		fundCost := strings.ToUpper(costText)
+		FundManaForCost(gs, seat, fundCost, offer.ManaValue, nil)
+	}
+
 	p := EnsureTypedPool(seat)
 	// Atomicity by snapshot-and-restore. Per-pip pre-checks are NOT
 	// sufficient: for {1}{u} against a lone blue, CanPayColored("U",1)
@@ -291,5 +303,12 @@ func logOptionalCostPaid(gs *GameState, src *Permanent, cost string, amount int)
 			"cost": cost,
 			"rule": "601.2b",
 		},
+	})
+}
+
+func logOptionalCostDeclined(gs *GameState, src *Permanent, offer OptionalCostOffer) {
+	gs.LogEvent(Event{
+		Kind: "optional_cost_declined", Seat: controllerSeat(src), Source: offer.Source, Amount: offer.ManaValue,
+		Details: map[string]interface{}{"cost": offer.Cost},
 	})
 }

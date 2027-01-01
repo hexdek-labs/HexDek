@@ -459,6 +459,7 @@
 702.102	f36561bf7961	Fuse
 702.103	ec56a28c166f	Bestow
 702.103a	cac62d64719f	Bestow
+702.103b	86dae61069ac	Bestow
 702.103e	bc63d851c213	Bestow
 702.104	107aff7fc14b	Tribute
 702.104a	fd9e765a4f13	Tribute

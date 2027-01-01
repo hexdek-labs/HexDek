@@ -432,10 +432,22 @@ func resolveConditional(gs *GameState, src *Permanent, e *gameast.Conditional) {
 	// any other optional-cost kind, leaving the historical fail-closed
 	// behavior untouched.
 	if e.Condition != nil && e.Condition.Kind == "paid_optional_cost" {
-		if handled, took := resolvePaidOptionalCost(gs, src, e.Condition); handled {
+		// "you may pay {1}{G} if this permanent is attached to a creature
+		// you control. If you do, ... that creature" (Springheart
+		// Nantuko; paid_cost_attached.go).
+		cond, body, attachedOK := splitPaidCostAttachedClause(gs, src, e.Condition, e.Body)
+		if !attachedOK {
+			if e.ElseBody != nil {
+				ResolveEffect(gs, src, e.ElseBody)
+			} else {
+				reportEffectOutcome(gs, false)
+			}
+			return
+		}
+		if handled, took := resolvePaidOptionalCost(gs, src, cond); handled {
 			if took {
-				if e.Body != nil {
-					ResolveEffect(gs, src, e.Body)
+				if body != nil {
+					ResolveEffect(gs, src, body)
 				}
 			} else if e.ElseBody != nil {
 				ResolveEffect(gs, src, e.ElseBody)

@@ -1031,6 +1031,11 @@ func TestBestow_CastAsAura(t *testing.T) {
 			Name: "Boon Satyr",
 			Abilities: []gameast.Ability{
 				&gameast.Keyword{Name: "bestow", Args: []interface{}{float64(5)}},
+				// "Enchanted creature gets +4/+2." — the bonus comes from
+				// this static (CR 702.103b), not from the card's P/T.
+				&gameast.Static{Modification: &gameast.Modification{ModKind: "aura_buff",
+					Args: []interface{}{float64(4), float64(2), gameast.Filter{Base: "enchanted_creature", Quantifier: "one"}}},
+					Raw: "enchanted creature gets +4/+2"},
 			},
 		},
 	}
@@ -1055,12 +1060,12 @@ func TestBestow_CastAsAura(t *testing.T) {
 		}
 	}
 
-	// Target should have +4/+2 from bestow.
-	if target.Power() != 6 {
-		t.Errorf("target should have power 6 (2+4), got %d", target.Power())
+	// Target should have +4/+2 from the Aura's static.
+	if gs.PowerOf(target) != 6 {
+		t.Errorf("target should have power 6 (2+4), got %d", gs.PowerOf(target))
 	}
-	if target.Toughness() != 4 {
-		t.Errorf("target should have toughness 4 (2+2), got %d", target.Toughness())
+	if gs.ToughnessOf(target) != 4 {
+		t.Errorf("target should have toughness 4 (2+2), got %d", gs.ToughnessOf(target))
 	}
 
 	if p0CountEvents(gs, "bestow") != 1 {

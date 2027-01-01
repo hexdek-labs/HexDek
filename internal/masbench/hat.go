@@ -543,6 +543,23 @@ func (h *scriptHat) ChooseUnlessPay(gs *gameengine.GameState, seatIdx int, offer
 	return gameengine.DefaultUnlessPayDecision(gs, seatIdx, offer)
 }
 
+// ChooseOptionalPayment answers "pay for <card>: yes/no" (or "pay {1}{G}")
+// for the seat's own optional mana payment; with no word for it the seat
+// takes the engine default (gameengine.OptionalCostPayer).
+func (h *scriptHat) ChooseOptionalPayment(gs *gameengine.GameState, seatIdx int, offer gameengine.OptionalCostOffer) bool {
+	keys := []string{"pay " + strings.ToLower(offer.Cost)}
+	if offer.Source != "" {
+		keys = append(keys, "pay for "+strings.ToLower(offer.Source))
+	}
+	if yes, ok := h.answer(keys...); ok {
+		h.note("optional cost %s for %s: %v (scripted)", offer.Cost, offer.Source, yes)
+		return yes
+	}
+	return gameengine.DefaultOptionalCostDecision(gs, seatIdx, offer)
+}
+
+var _ gameengine.OptionalCostPayer = (*scriptHat)(nil)
+
 var unlessAmountWords = map[int]string{1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
 var _ gameengine.UnlessPayer = (*scriptHat)(nil)
