@@ -674,6 +674,14 @@ func zmExileClause(gs *GameState, src *Permanent, s string) bool {
 
 	body := strings.TrimPrefix(s, "exile ")
 
+	// "exile all opponents' graveyards" (Kaya's Guile), "exile each
+	// opponent's graveyard", "exile all graveyards", "exile target
+	// player's graveyard": every card in those graveyards, through
+	// MoveCard.
+	if seats, ok := zmWholeGraveyardSeats(gs, src, body); ok {
+		return zmMoveFromGraveyards(gs, src, zmSubject{All: true}, seats, "exile", "residual_exile_graveyard")
+	}
+
 	// "exile <subject> from your graveyard" — graveyard exit, MoveCard.
 	if head, ok := strings.CutSuffix(body, " from your graveyard"); ok {
 		sub, parsed := zmParseSubject(head, true)
@@ -782,4 +790,33 @@ func zmMillThenRecur(gs *GameState, src *Permanent, s string) bool {
 		recurred = zmReanimateN(gs, src, sub, m[3] == "the battlefield tapped")
 	}
 	return milled || recurred
+}
+
+// zmWholeGraveyardSeats reads "all opponents' graveyards" / "each
+// opponent's graveyard" / "all graveyards" / "each player's graveyard" /
+// "target player's graveyard" / "target opponent's graveyard" / "your
+// graveyard" into the seats whose whole graveyard the clause names. A
+// targeted player is the opponent with the most cards in their graveyard.
+func zmWholeGraveyardSeats(gs *GameState, src *Permanent, body string) ([]int, bool) {
+	ctrl := src.Controller
+	switch body {
+	case "all opponents' graveyards", "each opponent's graveyard":
+		return gs.Opponents(ctrl), true
+	case "all graveyards", "each player's graveyard":
+		return APNAPOrder(gs), true
+	case "your graveyard":
+		return []int{ctrl}, true
+	case "target player's graveyard", "target opponent's graveyard":
+		best, most := -1, -1
+		for _, o := range gs.Opponents(ctrl) {
+			if n := len(gs.Seats[o].Graveyard); n > most {
+				best, most = o, n
+			}
+		}
+		if best < 0 {
+			return nil, false
+		}
+		return []int{best}, true
+	}
+	return nil, false
 }

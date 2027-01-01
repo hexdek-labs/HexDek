@@ -18,6 +18,12 @@ import (
 
 var reResThatPlayerSacrifices = regexp.MustCompile(`^that player sacrifices (?:a|an) (.+?) of their choice\.?$`)
 
+// reResGroupSacrifices is the edict said of a group: "each opponent
+// sacrifices a creature of their choice" (Kaya's Guile's mode), "each
+// player sacrifices a land". Each of those players chooses and sacrifices
+// one (CR 701.21a).
+var reResGroupSacrifices = regexp.MustCompile(`^each (opponent|player) sacrifices (?:a|an) (.+?)(?: of their choice)?\.?$`)
+
 var sacNouns = map[string]bool{"creature": true, "land": true, "artifact": true, "enchantment": true, "planeswalker": true, "permanent": true}
 
 // sacFilterFromPhrase turns "monocolored creature", "non-elf creature",
@@ -97,7 +103,25 @@ func sacFilterFromPhrase(gs *GameState, phrase string) (func(*Permanent) bool, b
 }
 
 func resolveThatPlayerSacrificesResidual(gs *GameState, src *Permanent, raw string) bool {
-	m := reResThatPlayerSacrifices.FindStringSubmatch(strings.ToLower(strings.TrimSpace(raw)))
+	low := strings.ToLower(strings.TrimSpace(raw))
+	if g := reResGroupSacrifices.FindStringSubmatch(low); g != nil && gs != nil {
+		match, ok := sacFilterFromPhrase(gs, g[2])
+		if !ok {
+			return false
+		}
+		seats := gs.Opponents(controllerSeat(src))
+		if g[1] == "player" {
+			seats = APNAPOrder(gs)
+		}
+		for _, seat := range seats {
+			if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil || gs.Seats[seat].Lost {
+				continue
+			}
+			forcedSacrifice(gs, src, seat, match)
+		}
+		return true
+	}
+	m := reResThatPlayerSacrifices.FindStringSubmatch(low)
 	if m == nil || gs == nil {
 		return false
 	}
@@ -112,6 +136,13 @@ func resolveThatPlayerSacrificesResidual(gs *GameState, src *Permanent, raw stri
 	if seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil || gs.Seats[seat].Lost {
 		return true
 	}
+	forcedSacrifice(gs, src, seat, match)
+	return true
+}
+
+// forcedSacrifice has seat choose and sacrifice one of its permanents
+// matching match (ChooseForcedSacrifice).
+func forcedSacrifice(gs *GameState, src *Permanent, seat int, match func(*Permanent) bool) {
 	var cands []*Permanent
 	for _, q := range gs.Seats[seat].Battlefield {
 		if match(q) {
@@ -121,5 +152,4 @@ func resolveThatPlayerSacrificesResidual(gs *GameState, src *Permanent, raw stri
 	if v := ChooseForcedSacrifice(gs, seat, cands, sourceName(src)); v != nil {
 		SacrificePermanent(gs, v, sourceName(src))
 	}
-	return true
 }
