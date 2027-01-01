@@ -228,6 +228,11 @@ TRIGGER_PATTERNS: list[tuple[re.Pattern, str, str]] = [
      "tap_opp_creature", "self"),
     (re.compile(r"^whenever you tap (?:a|an|another) ([^,.]+?) for mana\b", re.I),
      "tap_for_mana", "self"),
+    # "Whenever you tap this land for mana, target opponent creates a 1/1
+    # Spirit" (Forbidden Orchard), "... this creature for mana, it deals 1
+    # damage to each opponent" (Zhur-Taa Druid): the permanent itself.
+    (re.compile(rf"^whenever you tap {_SELF} for mana\b", re.I),
+     "self_tapped_for_mana", "self"),
 
     # ------------------------------------------------------------------
     # Becomes-tapped triggers (self + actor). Actor form must come before
@@ -414,6 +419,7 @@ if __name__ == "__main__":
         "whenever an artifact enters, you may untap this creature.",
         # GY-from-anywhere
         "whenever a card is put into your graveyard from anywhere, you may return it to your hand.",
+        "whenever you tap this land for mana, target opponent creates a 1/1 colorless spirit creature token.",
         "when a card is put into your graveyard from anywhere, sacrifice this enchantment.",
     ]
 
