@@ -72,10 +72,55 @@ func resolvePumpPronoun(gs *GameState, src *Permanent, low string) bool {
 	return true
 }
 
+var (
+	reDiedCardToHand = regexp.MustCompile(`^return (?:it|that card) to (?:your|its owner's) hand$`)
+	reDiedCardSteal  = regexp.MustCompile(`^(?:put|return) (?:it|that card) onto the battlefield under your control$`)
+)
+
+// resolveDiedCardAction: "return it to your hand" (Athreos) and "put that
+// card onto the battlefield under your control" (Prince of Thralls) on the
+// card a death / to-graveyard trigger saw, while it is still in its
+// owner's graveyard.
+func resolveDiedCardAction(gs *GameState, src *Permanent, low string) bool {
+	toHand := reDiedCardToHand.MatchString(low)
+	steal := reDiedCardSteal.MatchString(low)
+	if !toHand && !steal {
+		return false
+	}
+	obj := resolvingTriggerEventObject(gs)
+	if obj == nil || obj.Card == nil || permanentOnBattlefield(gs, obj) {
+		return false
+	}
+	c := obj.Card
+	owner := c.Owner
+	if owner < 0 || owner >= len(gs.Seats) {
+		return false
+	}
+	inGY := false
+	for _, g := range gs.Seats[owner].Graveyard {
+		if g == c {
+			inGY = true
+			break
+		}
+	}
+	if !inGY {
+		return true // it left the graveyard: nothing to do
+	}
+	if toHand {
+		MoveCard(gs, c, owner, "graveyard", "hand", sourceName(src))
+		return true
+	}
+	ReanimateCardUnderControl(gs, c, owner, controllerSeat(src), false, sourceName(src))
+	return true
+}
+
 var reThatPlayerBouncesOwn = regexp.MustCompile(`^(?:they|that player) returns? a permanent they control to its owner's hand$`)
 
 func resolveEventObjectActionResidual(gs *GameState, src *Permanent, raw string) bool {
 	low := strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), ". ")
+	if resolveDiedCardAction(gs, src, low) {
+		return true
+	}
 	// "they return a permanent they control to its owner's hand"
 	// (Umbilicus): the event player chooses one of their own.
 	if reThatPlayerBouncesOwn.MatchString(low) {

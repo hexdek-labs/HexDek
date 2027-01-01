@@ -1072,6 +1072,27 @@ func fireObserverZoneChangeTriggers(gs *GameState, dyingPerm *Permanent, dyingCa
 				if isDiesGroupTrigger(trig) {
 					continue
 				}
+				// The wordings deathSpecFromRaw refuses, and "is put into a
+				// graveyard from the battlefield" observers, are read by the
+				// actor grammar (graveyard_actor.go): Athreos, Prince of
+				// Thralls, Teysa, Soulcatcher, Kothophed ...
+				gyActorEvent := isObserverDeathEvent(trigEvent) || EventEquals(trigEvent, "put_into_graveyard")
+				if trig.Trigger.Actor == nil && gyActorEvent && fromZone == "battlefield" && toZone == "graveyard" {
+					if _, known := deathSpecFromRaw(trig.Raw); !known || !isObserverDeathEvent(trigEvent) {
+						if a, ok := parseGraveyardActor(trig.Raw); ok && graveyardActorMatches(gs, a, observer, dyingPerm) &&
+							!PerCardOwnsTrigger(observer.Card.DisplayName(), "creature_dies", "dies") {
+							withTriggerEventObject(gs, dyingPerm, func() {
+								PushTriggeredAbilityNode(gs, observer, trig)
+							})
+							if gs.CheckEnd() {
+								return
+							}
+						}
+						if isObserverDeathEvent(trigEvent) {
+							continue
+						}
+					}
+				}
 				if trig.Trigger.Actor == nil && isObserverDeathEvent(trigEvent) &&
 					fromZone == "battlefield" && toZone == "graveyard" {
 					if !observerDeathMatchesByRaw(trig, observer, dyingPerm) {
