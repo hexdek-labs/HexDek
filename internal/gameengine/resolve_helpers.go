@@ -702,15 +702,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// choose optimally.
 	// -----------------------------------------------------------------
 	case "pay_any_amount_life":
-		paid := 0
-		seat := controllerSeat(src)
-		if seat >= 0 && seat < len(gs.Seats) {
-			paid = gs.Seats[seat].Life / 2
-			if paid < 0 {
-				paid = 0
-			}
-			LoseLife(gs, seat, paid, sourceName(src))
-		}
+		// The player chooses how much (amount_choice.go); a following
+		// "that many" reads it.
+		payAnyAmountOfLife(gs, src)
 
 	// -----------------------------------------------------------------
 	// May play exiled card free / may cast copy free — permission
@@ -2360,6 +2354,16 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		count := 0
 		filter := strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0)))
 		counted := false
+		if n, ok := chainChosenAmount(gs); ok && (strings.HasSuffix(filter, " sacrificed this way") || strings.HasSuffix(filter, " discarded this way")) {
+			// "draw a card for each permanent sacrificed this way"
+			// (Reprocess): the number chosen by the clause before it.
+			for i := 0; i < n && seat >= 0 && seat < len(gs.Seats); i++ {
+				if _, ok := gs.drawOne(seat); !ok {
+					break
+				}
+			}
+			break
+		}
 		if seat >= 0 && seat < len(gs.Seats) {
 			count, counted = countPerFilter(gs, src, seat, filter)
 			for i := 0; i < count; i++ {
@@ -3974,6 +3978,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 	// Exile effect resolver.
 	// -----------------------------------------------------------------
 	case "exile_effect":
+		// "Exile the rest" names the cards a "look at ... put one into
+		// your hand" left (residual_any_number.go); it never means "exile
+		// some permanent".
+		if strings.EqualFold(strings.TrimRight(strings.TrimSpace(modArgString(e.Args, 0)), "."), "exile the rest") {
+			exileLookRest(gs, src)
+			break
+		}
 		ResolveEffect(gs, src, &gameast.Exile{})
 		gs.LogEvent(Event{
 			Kind:   "exile_effect",
@@ -4549,11 +4560,7 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 				lifePaid = 1
 			}
 		} else if e.ModKind == "pay_any_amount" {
-			if seat >= 0 && seat < len(gs.Seats) && gs.Seats[seat].Life > 1 {
-				LoseLife(gs, seat, 1, sourceName(src))
-				gs.Seats[seat].Turn.LifePaid++
-				lifePaid = 1
-			}
+			lifePaid = payAnyAmountOfLife(gs, src)
 		}
 		// pay_cost_effect is generic — no auto-pay for simulation.
 		gs.LogEvent(Event{
@@ -4901,6 +4908,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		})
 
 	case "sac_it_at_eoc", "sacrifice_effect":
+		// "Sacrifice any number of creatures. You gain 3 life for each
+		// creature sacrificed this way" (Plunge into Darkness): the player
+		// chooses how many (residual_any_number.go).
+		if e.ModKind == "sacrifice_effect" && resolveAnyNumberResidual(gs, src, modArgString(e.Args, 0)) {
+			break
+		}
 		ResolveEffect(gs, src, &gameast.Sacrifice{})
 		gs.LogEvent(Event{
 			Kind:   "sacrifice",
@@ -5866,6 +5879,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// "that player sacrifices a <filter> of their choice" (Defiler of
 	// Souls; residual_that_player_sacrifices.go).
 	if resolveThatPlayerSacrificesResidual(gs, src, raw) {
+		return true
+	}
+	// "sacrifice / discard any number of ..." — the player chooses how
+	// many (residual_any_number.go).
+	if resolveAnyNumberResidual(gs, src, raw) {
 		return true
 	}
 	if resolveSacrificeLandsSearchResidual(gs, src, raw) {

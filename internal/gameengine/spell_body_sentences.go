@@ -53,7 +53,7 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 				items = append(items, eff)
 			}
 		case *gameast.Static:
-			if a.Modification != nil && a.Modification.ModKind == "if_intervening_tail" {
+			if a.Modification != nil && (a.Modification.ModKind == "if_intervening_tail" || leadingResidualSentence(a)) {
 				if eff := spellSentenceEffect(a); eff != nil {
 					items = append(items, eff)
 				}
@@ -300,4 +300,18 @@ func spellHasModes(ast *gameast.CardAST) bool {
 		}
 	}
 	return false
+}
+
+// leadingResidualSentence: a spell sentence printed before the first typed
+// body that the exporter kept as a residual ("Sacrifice any number of
+// permanents. You gain 2 life for each permanent sacrificed this way" —
+// Renounce; the typed second sentence used to resolve alone, with nothing
+// sacrificed).
+func leadingResidualSentence(st *gameast.Static) bool {
+	m := st.Modification
+	if m == nil || (m.ModKind != "typed_spell_effect" && m.ModKind != "spell_effect") || len(m.Args) == 0 {
+		return false
+	}
+	inner, ok := m.Args[0].(*gameast.Modification)
+	return ok && inner != nil && inner.ModKind != "" && promotableSpellBodyKind(inner.ModKind)
 }

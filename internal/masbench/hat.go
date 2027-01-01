@@ -25,6 +25,7 @@ type scriptHat struct {
 var (
 	_ gameengine.Hat            = (*scriptHat)(nil)
 	_ gameengine.ModeSetChooser = (*scriptHat)(nil)
+	_ gameengine.AmountChooser  = (*scriptHat)(nil)
 )
 
 func (h *scriptHat) note(format string, args ...interface{}) {
@@ -357,6 +358,21 @@ func (h *scriptHat) ChooseModeSet(gs *gameengine.GameState, seatIdx int, req gam
 		want = 1
 	}
 	return gameengine.LargestAllowedModeSet(req, req.Legal, want)
+}
+
+// ChooseAmount ("pay any amount of life", "sacrifice any number of"): the
+// number the script names ("amount: 3"), otherwise the minimum, so nothing
+// optional is paid.
+func (h *scriptHat) ChooseAmount(gs *gameengine.GameState, seatIdx int, req gameengine.AmountRequest) int {
+	for _, w := range h.r.choiceWords(seatIdx) {
+		lw := strings.ToLower(strings.TrimSpace(w))
+		if rest, ok := strings.CutPrefix(lw, "amount:"); ok {
+			if n, err := strconv.Atoi(strings.TrimSpace(rest)); err == nil {
+				return n
+			}
+		}
+	}
+	return req.Min
 }
 
 func (h *scriptHat) ShouldRedirectCommanderZone(gs *gameengine.GameState, seatIdx int, commander *gameengine.Card, to string) bool {
