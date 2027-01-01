@@ -65,7 +65,7 @@ func TestChoiceCastModes_MysticConfluenceChoosesAtCast(t *testing.T) {
 func TestChoiceCastModes_ResolutionRunsTheCastChoice(t *testing.T) {
 	gs, card, oppSpell := confluenceSetup(t)
 	item := &StackItem{Controller: 0, Card: card, Effect: collectSpellEffect(card)}
-	stampChoiceCastModes(gs, 0, card, item)
+	stampChoiceCastModes(gs, 0, card, item, nil)
 	node, _ := item.CostMeta[costMetaChoiceNode].(*gameast.Choice)
 	if node == nil {
 		t.Fatal("no cast-time choice recorded")

@@ -1296,6 +1296,11 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
+	// CR 700.2a / 702.120a — a "choose one or more" spell chooses how many
+	// modes now and pays escalate for each beyond the first
+	// (mode_set_cast.go).
+	modeSet := castModeSet(gs, seatIdx, card, eff)
+
 	if cost > 0 {
 		details := map[string]interface{}{
 			"reason": "cast",
@@ -1409,7 +1414,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	stampModalCastChoice(gs, seatIdx, card, item)
 	// The same for a Choice-bodied modal spell (Mystic Confluence;
 	// choice_cast_modes.go).
-	stampChoiceCastModes(gs, seatIdx, card, item)
+	stampChoiceCastModes(gs, seatIdx, card, item, modeSet)
 	pushStackItem(gs, item, false)
 	if counterTargetsAnnounced {
 		for _, target := range item.Targets {

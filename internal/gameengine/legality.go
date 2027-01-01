@@ -786,6 +786,10 @@ func checkLegalityCostPaid(gs *GameState, obs *LegalityObservation) []LegalityVi
 				if sc, ok := cm["spree_cost"].(int); ok {
 					expected += sc
 				}
+				// Escalate: each mode beyond the first (CR 702.120a).
+				if mc, ok := cm["mode_extra_cost"].(int); ok {
+					expected += mc
+				}
 				// Strive: per target beyond the first (CR 601.2f).
 				if sc, ok := cm["strive_cost"].(int); ok {
 					expected += sc
