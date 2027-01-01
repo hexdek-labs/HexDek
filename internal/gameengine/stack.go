@@ -1991,6 +1991,14 @@ func bareStaticSpellBodyEffect(card *Card) gameast.Effect {
 		if _, kw := ab.(*gameast.Keyword); !kw {
 			leading = false
 		}
+		// "If you have less life than an opponent, you gain 6 life." as a
+		// spell's sentence (Timely Reinforcements, Gift of Estates): a
+		// condition the engine answers, with a body that is not a way to
+		// cast the spell.
+		if ok && spellIfSentence(s) {
+			items = append(items, &gameast.ModificationEffect{ModKind: s.Modification.ModKind, Args: s.Modification.Args})
+			continue
+		}
 		if !ok || s.Modification == nil || !bareStaticSpellBodies[s.Modification.ModKind] {
 			continue
 		}
@@ -4828,4 +4836,22 @@ func fireTargetedBySpell(gs *GameState, seatIdx int, card *Card, targets []Targe
 			})
 		}
 	}
+}
+
+// spellIfSentence: an if_intervening_tail static that is a sentence of the
+// spell body: its condition is one the engine answers for a spell, and its
+// body is not an alternative cost or casting permission ("you may pay {W}
+// rather than pay this spell's mana cost", "you may cast it without paying
+// its mana cost") or an "instead" rider (instead_rider.go).
+func spellIfSentence(s *gameast.Static) bool {
+	if s == nil || s.Condition != nil || s.Modification == nil || s.Modification.ModKind != "if_intervening_tail" || len(s.Modification.Args) < 2 {
+		return false
+	}
+	body, _ := s.Modification.Args[1].(string)
+	lb := strings.ToLower(body)
+	if lb == "" || strings.Contains(lb, "mana cost") || strings.Contains(lb, "instead") || strings.Contains(lb, "cast this spell") ||
+		strings.Contains(lb, "cast it") || strings.Contains(lb, "split second") {
+		return false
+	}
+	return spellTailEvaluable(s.Modification.Args[0]) || boardTailDecidable(s.Modification.Args[0])
 }
