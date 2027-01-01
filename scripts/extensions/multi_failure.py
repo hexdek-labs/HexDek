@@ -70,7 +70,7 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 from mtg_ast import (  # noqa: E402
-    Modification, Static, UnknownEffect,
+    Keyword, Modification, Static, UnknownEffect,
 )
 
 
@@ -297,6 +297,14 @@ def _jump_self(m, raw):
 def _escalate_nonmana(m, raw):
     return Static(modification=Modification(
         kind="keyword_escalate_nonmana"), raw=raw)
+
+
+# --- "escalate-tap an untapped creature you control" (Collective Effort):
+#     the escalate keyword with its cost as the argument, the shape the
+#     engine's escalate reader and the old per-card stub use.
+@_sp(r"^escalate[\-–—](tap an untapped [a-z ]+? you control)\s*$")
+def _escalate_tap(m, raw):
+    return Keyword(name="escalate", args=(m.group(1),), raw=raw)
 
 
 # --- "negamorph {cost}" / "spirit of the X - equip {N}" - orphan named

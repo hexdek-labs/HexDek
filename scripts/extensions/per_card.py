@@ -2683,17 +2683,6 @@ def necromantic_selection_handler(card):
     )
 
 
-def collective_effort_handler(card):
-    return _ast(
-        card["name"],
-        Keyword(name="escalate", args=("Tap an untapped creature you control",),
-                raw="Escalate—Tap an untapped creature you control"),
-        _custom("collective_effort_destroy_creature_4plus"),
-        _custom("collective_effort_destroy_enchantment"),
-        _custom("collective_effort_plus1_counters_player_creatures"),
-    )
-
-
 def skullwinder_handler(card):
     return _ast(
         card["name"],
@@ -5390,7 +5379,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Mob Rule": mob_rule_handler,
     "Animist's Awakening": animists_awakening_handler,
     "Necromantic Selection": necromantic_selection_handler,
-    "Collective Effort": collective_effort_handler,
     "Skullwinder": skullwinder_handler,
     "White Sun's Zenith": white_suns_zenith_handler,
     "The Necrobloom": the_necrobloom_handler,
