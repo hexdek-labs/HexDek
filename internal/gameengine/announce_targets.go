@@ -41,6 +41,7 @@ package gameengine
 import (
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
 )
@@ -278,9 +279,18 @@ func announceUntapTarget(gs *GameState, src *Permanent, controller int, f gameas
 // announceIntentHarmful reports whether eff is one of the effects whose
 // resolution picks its target with harmful intent.
 func announceIntentHarmful(eff gameast.Effect) bool {
-	switch eff.(type) {
+	switch e := eff.(type) {
 	case *gameast.Destroy, *gameast.Exile, *gameast.Damage, *gameast.Bounce:
 		return true
+	case *gameast.ModificationEffect:
+		// A residual sentence that starts with a removal verb ("return
+		// target creature to its owner's hand unless ...": Erratic Portal).
+		t := strings.ToLower(strings.TrimSpace(modArgString(e.Args, 0)))
+		for _, v := range []string{"return target", "destroy target", "exile target", "tap target"} {
+			if strings.HasPrefix(t, v) {
+				return true
+			}
+		}
 	}
 	return false
 }

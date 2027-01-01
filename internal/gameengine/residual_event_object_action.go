@@ -114,11 +114,71 @@ func resolveDiedCardAction(gs *GameState, src *Permanent, low string) bool {
 	return true
 }
 
+var reLifeEqualSpellMV = regexp.MustCompile(`^(that player|you) (loses?|gains?) life equal to (?:that|the) spell's mana value$`)
+
+// resolveLifeEqualSpellMV: "that player loses life equal to that spell's
+// mana value" (The Frightful Four) — the cast trigger's spell.
+func resolveLifeEqualSpellMV(gs *GameState, src *Permanent, low string) bool {
+	m := reLifeEqualSpellMV.FindStringSubmatch(low)
+	if m == nil {
+		return false
+	}
+	sp := resolvingTriggerEventSpell(gs)
+	if sp == nil {
+		return false
+	}
+	seat := controllerSeat(src)
+	if m[1] == "that player" {
+		s, ok := thatPlayerEventSeat(gs)
+		if !ok {
+			return false
+		}
+		seat = s
+	}
+	n := stackItemManaValue(sp)
+	if n <= 0 {
+		return true
+	}
+	if strings.HasPrefix(m[2], "lose") {
+		LoseLife(gs, seat, n, sourceName(src))
+	} else {
+		GainLife(gs, seat, n, sourceName(src))
+	}
+	return true
+}
+
+var reTheyGainControlOfThis = regexp.MustCompile(`^(?:they|that player) gains? control of (?:this creature|this permanent|this artifact|~)$`)
+
+// resolveTheyGainControlOfThis: "If the player does, they gain control of
+// this creature" (Emberwilde Djinn).
+func resolveTheyGainControlOfThis(gs *GameState, src *Permanent, low string) bool {
+	if !reTheyGainControlOfThis.MatchString(low) {
+		return false
+	}
+	seat, ok := thatPlayerEventSeat(gs)
+	if !ok || src == nil || !permanentOnBattlefield(gs, src) {
+		return false
+	}
+	if src.Controller != seat {
+		old := src.Controller
+		ApplyControlChange(gs, src, seat)
+		gs.LogEvent(Event{Kind: "gain_control", Seat: seat, Target: old, Source: sourceName(src),
+			Details: map[string]interface{}{"target_card": src.Card.DisplayName()}})
+	}
+	return true
+}
+
 var reThatPlayerBouncesOwn = regexp.MustCompile(`^(?:they|that player) returns? a permanent they control to its owner's hand$`)
 
 func resolveEventObjectActionResidual(gs *GameState, src *Permanent, raw string) bool {
 	low := strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), ". ")
 	if resolveDiedCardAction(gs, src, low) {
+		return true
+	}
+	if resolveLifeEqualSpellMV(gs, src, low) {
+		return true
+	}
+	if resolveTheyGainControlOfThis(gs, src, low) {
 		return true
 	}
 	// "they return a permanent they control to its owner's hand"

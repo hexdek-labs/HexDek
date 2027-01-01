@@ -587,6 +587,9 @@ func (h *scriptHat) ChooseUnlessPay(gs *gameengine.GameState, seatIdx int, offer
 	if offer.Life > 0 {
 		keys = append(keys, fmt.Sprintf("pay %d life", offer.Life))
 	}
+	if offer.ManaCost != "" {
+		keys = append(keys, "pay "+strings.ToLower(offer.ManaCost))
+	}
 	if offer.Source != "" {
 		keys = append(keys, "pay for "+strings.ToLower(offer.Source))
 	}
