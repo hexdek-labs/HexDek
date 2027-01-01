@@ -162,3 +162,31 @@ func TestAnalyzeStaticProbe(t *testing.T) {
 		t.Errorf("StaticProbe asked %d times, want 2", asked)
 	}
 }
+
+// A card whose exporter left text in no ability (parse_errors) is not
+// fully compiled, even when every ability it has is typed (Political
+// Triumph's fourth-counter trigger, Kid Loki's hexproof line).
+func TestAnalyzeCountsDroppedText(t *testing.T) {
+	cards := []*gameast.CardAST{
+		{Name: "Typed But Short", Abilities: []gameast.Ability{&gameast.Keyword{Name: "flying"}},
+			ParseErrors: []string{"each creature you control that you've put one or more +1/+1 counters on this turn has hexproof"}},
+		{Name: "Clean Bear", Abilities: []gameast.Ability{&gameast.Keyword{Name: "trample"}}},
+	}
+	rows := map[string]Row{}
+	for _, c := range cards {
+		rows[c.Name] = Row{Name: c.Name, TypeLine: "Creature — Bear"}
+	}
+	rep := Analyze(Input{Cards: cards, Rows: rows, Normalize: strings.ToLower})
+	for _, c := range rep.Cards {
+		want := StatusClean
+		if c.Name == "Typed But Short" {
+			want = StatusUnresolved
+		}
+		if c.Status != want {
+			t.Errorf("%s: status %q, want %q", c.Name, c.Status, want)
+		}
+	}
+	if rep.Headline.DroppedTextCards != 1 || rep.Headline.Unresolved != 1 || rep.Headline.Clean != 1 {
+		t.Errorf("headline %+v", rep.Headline)
+	}
+}

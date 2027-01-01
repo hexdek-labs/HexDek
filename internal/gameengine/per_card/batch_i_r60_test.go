@@ -7,114 +7,8 @@ import (
 )
 
 // -----------------------------------------------------------------------------
-// Batch I (R60) — tests for 5 new handlers
+// Batch I (R60) — tests for 4 new handlers
 // -----------------------------------------------------------------------------
-
-// -----------------------------------------------------------------------------
-// Esper Sentinel
-// -----------------------------------------------------------------------------
-
-func TestEsperSentinel_FirstNoncreatureSpellOpponentDraws(t *testing.T) {
-	gs := newGame(t, 2)
-	sentinel := addPerm(gs, 0, "Esper Sentinel", "creature", "artifact")
-	sentinel.Card.BasePower = 1
-	sentinel.Card.BaseToughness = 1
-	gs.Seats[1].ManaPool = 0
-	addLibrary(gs, 0, "A", "B", "C")
-
-	// Record a noncreature cast for seat 1 so seat.Turn.Casts has it.
-	gs.Seats[1].Turn.Casts = append(gs.Seats[1].Turn.Casts, gameengine.CastRecord{
-		CardName: "Ponder",
-		Types:    []string{"sorcery"},
-	})
-
-	gameengine.FireCardTrigger(gs, "noncreature_spell_cast", map[string]interface{}{
-		"caster_seat": 1,
-		"spell_name":  "Ponder",
-		"is_creature": false,
-	})
-
-	if len(gs.Seats[0].Hand) != 1 {
-		t.Errorf("expected Sentinel controller to draw when opponent can't pay {1}, hand=%d",
-			len(gs.Seats[0].Hand))
-	}
-}
-
-func TestEsperSentinel_OpponentPaysTax(t *testing.T) {
-	gs := newGame(t, 2)
-	sentinel := addPerm(gs, 0, "Esper Sentinel", "creature", "artifact")
-	sentinel.Card.BasePower = 1
-	sentinel.Card.BaseToughness = 1
-	gs.Seats[1].ManaPool = 3 // can afford
-	addLibrary(gs, 0, "A", "B", "C")
-
-	gs.Seats[1].Turn.Casts = append(gs.Seats[1].Turn.Casts, gameengine.CastRecord{
-		CardName: "Ponder",
-		Types:    []string{"sorcery"},
-	})
-
-	gameengine.FireCardTrigger(gs, "noncreature_spell_cast", map[string]interface{}{
-		"caster_seat": 1,
-		"spell_name":  "Ponder",
-		"is_creature": false,
-	})
-
-	if gs.Seats[1].ManaPool != 2 {
-		t.Errorf("expected opponent to pay {1}, mana now %d", gs.Seats[1].ManaPool)
-	}
-	if len(gs.Seats[0].Hand) != 0 {
-		t.Errorf("Sentinel should NOT draw when opponent paid, hand=%d", len(gs.Seats[0].Hand))
-	}
-}
-
-func TestEsperSentinel_OnlyFirstNoncreatureFires(t *testing.T) {
-	gs := newGame(t, 2)
-	sentinel := addPerm(gs, 0, "Esper Sentinel", "creature", "artifact")
-	sentinel.Card.BasePower = 1
-	sentinel.Card.BaseToughness = 1
-	gs.Seats[1].ManaPool = 0
-	addLibrary(gs, 0, "A", "B", "C")
-
-	// Record TWO prior noncreature casts already this turn — second cast
-	// should not fire Sentinel.
-	gs.Seats[1].Turn.Casts = []gameengine.CastRecord{
-		{CardName: "Ponder", Types: []string{"sorcery"}},
-		{CardName: "Brainstorm", Types: []string{"instant"}},
-	}
-
-	gameengine.FireCardTrigger(gs, "noncreature_spell_cast", map[string]interface{}{
-		"caster_seat": 1,
-		"spell_name":  "Brainstorm",
-		"is_creature": false,
-	})
-
-	if len(gs.Seats[0].Hand) != 0 {
-		t.Errorf("Sentinel should not fire on second noncreature cast, hand=%d",
-			len(gs.Seats[0].Hand))
-	}
-}
-
-func TestEsperSentinel_OwnCastsIgnored(t *testing.T) {
-	gs := newGame(t, 2)
-	sentinel := addPerm(gs, 0, "Esper Sentinel", "creature", "artifact")
-	sentinel.Card.BasePower = 1
-	sentinel.Card.BaseToughness = 1
-	addLibrary(gs, 0, "A", "B", "C")
-
-	gs.Seats[0].Turn.Casts = append(gs.Seats[0].Turn.Casts, gameengine.CastRecord{
-		CardName: "Ponder", Types: []string{"sorcery"},
-	})
-
-	gameengine.FireCardTrigger(gs, "noncreature_spell_cast", map[string]interface{}{
-		"caster_seat": 0,
-		"spell_name":  "Ponder",
-		"is_creature": false,
-	})
-
-	if len(gs.Seats[0].Hand) != 0 {
-		t.Errorf("Sentinel should never fire on own casts, hand=%d", len(gs.Seats[0].Hand))
-	}
-}
 
 // -----------------------------------------------------------------------------
 // Up the Beanstalk
@@ -491,9 +385,6 @@ func TestTroubleInPairs_AttackTriggerFiresOnce(t *testing.T) {
 // -----------------------------------------------------------------------------
 
 func TestBatchIR60_AllRegistered(t *testing.T) {
-	if !HasTrigger("Esper Sentinel", "noncreature_spell_cast") {
-		t.Errorf("Esper Sentinel trigger not registered")
-	}
 	if !HasETB("Up the Beanstalk") {
 		t.Errorf("Up the Beanstalk ETB not registered")
 	}

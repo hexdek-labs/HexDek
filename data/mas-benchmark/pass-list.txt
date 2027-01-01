@@ -82,6 +82,7 @@ drain-loop
 drake
 drake-alone
 drana
+dress-down
 dryad-after-moon
 duplicant
 emblem
@@ -131,6 +132,7 @@ hostage
 howling-mine
 howling-mine-tapped
 hushbringer
+identity
 imprisoned
 infect-kills
 inkshield
@@ -197,6 +199,7 @@ passage-untaps
 path
 peaks-damage
 persist-once
+phantasmal-image
 phase-out
 phyrexian-mana
 pierce
@@ -244,6 +247,7 @@ sphinx
 spirit-guide
 split-attack
 split-second
+station
 steal-from-graveyard
 stolen-comes-back
 stolen-then-gone

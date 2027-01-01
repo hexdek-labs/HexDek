@@ -18,6 +18,8 @@ import (
 //	Aether Barrier      "that player sacrifices a permanent of their choice
 //	                     unless they pay {1}."
 //	Isolation Cell      "that player loses 2 life unless they pay {2}."
+//	Esper Sentinel      "draw a card unless that player pays {X}, where X
+//	                     is this creature's power."
 //
 // "That player" / "they" is the trigger's event player (the drawer, the
 // caster, the controller of the creature that entered). The "may pay"
@@ -30,7 +32,7 @@ import (
 
 var (
 	reThatPlayerMayPay     = regexp.MustCompile(`^(?:that player|they) may pay \{(\d+)\}$`)
-	reUnlessThatPlayerPays = regexp.MustCompile(`^(that player .+?) unless (?:they|that player) pays? \{(\d+)\}$`)
+	reUnlessThatPlayerPays = regexp.MustCompile(`^(that player .+?|(?:you )?draw a card) unless (?:they|that player) pays? \{(\d+|x)\}(,? where x is this creature's power)?$`)
 )
 
 // thatPlayerMayPayAmount matches "that player may pay {N}".
@@ -114,9 +116,18 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 	if !ok {
 		return false
 	}
-	n, err := strconv.Atoi(m[2])
-	if err != nil {
+	var n int
+	switch {
+	case m[2] == "x" && m[3] != "":
+		// "{X}, where X is this creature's power" (Esper Sentinel).
+		n = max(src.Power(), 0)
+	case m[2] == "x":
 		return false
+	default:
+		var err error
+		if n, err = strconv.Atoi(m[2]); err != nil {
+			return false
+		}
 	}
 	body := strings.TrimSpace(m[1])
 	if OfferUnlessPayment(gs, payer, UnlessPayOffer{

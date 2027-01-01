@@ -177,14 +177,14 @@ func ActivateStation(gs *GameState, seatIdx int, ship *Permanent, contributor *P
 	if _, ok := StationThreshold(ship.Card); !ok {
 		return &CastError{Reason: "no_station_ability"}
 	}
-	if !IsSpacecraft(ship) {
-		return &CastError{Reason: "not_spacecraft"}
-	}
+	// CR 702.184a: station is an ability of the permanent that has it,
+	// Spacecraft or not (the Planet lands: Evendo, Waking Haven). The
+	// Spacecraft-only gate refused every Planet's station.
 	if contributor.Tapped {
 		return &CastError{Reason: "contributor_tapped"}
 	}
-	// CR §702.184a — must be an artifact or creature.
-	if !contributor.IsCreature() && !cardHasType(contributor.Card, "artifact") {
+	// CR 702.184a — "Tap another untapped creature you control".
+	if !gs.IsCreatureOf(contributor) || contributor == ship {
 		return &CastError{Reason: "contributor_wrong_type"}
 	}
 	// Summoning sickness: creatures used to station follow the same rule

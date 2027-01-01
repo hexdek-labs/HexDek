@@ -37,6 +37,7 @@ func esperLegalityFixture(t *testing.T) (*gameengine.GameState, *gameengine.Lega
 		Owner:      1,
 	}
 	gs.Seats[1].Battlefield = append(gs.Seats[1].Battlefield, sentinel)
+	giveUnlessPayAST(t, sentinel)
 
 	// Seat 0 casts a noncreature spell for 3 with 5 in pool — the
 	// Martyr's Cause shape (enchantment, CMC 3, pool 5).
@@ -59,6 +60,7 @@ func TestEsperSentinel_TaxedCast_NoCostPaidViolation(t *testing.T) {
 	if err := gameengine.CastSpell(gs, 0, spell, nil); err != nil {
 		t.Fatalf("CastSpell failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 
 	// The tax must have actually been paid: 5 - 3 (spell) - 1 (Sentinel
 	// tax, greedily paid) = 1.

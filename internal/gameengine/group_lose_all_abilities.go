@@ -25,12 +25,13 @@ func registerGroupLoseAllAbilities(gs *GameState, p *Permanent) {
 	if gs == nil || p == nil || p.Card == nil || p.Card.AST == nil {
 		return
 	}
-	for _, ab := range p.Card.AST.Abilities {
+	for i, ab := range p.Card.AST.Abilities {
 		st, ok := ab.(*gameast.Static)
 		if !ok || st.Condition != nil {
 			continue
 		}
-		m := reGroupLoseAll.FindStringSubmatch(strings.ToLower(strings.TrimSpace(st.Raw)))
+		// A placeholder static reads its printed line (Dress Down).
+		m := reGroupLoseAll.FindStringSubmatch(strings.ToLower(strings.TrimSpace(abilityTextOrPrinted(p.Card, i, st.Raw))))
 		if m == nil {
 			continue
 		}

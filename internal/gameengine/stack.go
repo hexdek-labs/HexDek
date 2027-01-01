@@ -1848,7 +1848,13 @@ func collectSpellEffect(card *Card) gameast.Effect {
 	}
 	// A spell that is only keyword actions ("Manifest the top card of your
 	// library."; spell_body_sentences.go).
-	return keywordOnlySpellBody(card.AST)
+	if eff := keywordOnlySpellBody(card.AST); eff != nil {
+		return eff
+	}
+	// A spell whose whole text exported as one placeholder resolves its
+	// printed sentences (placeholder_oracle_text.go). A per_card resolve
+	// handler, when there is one, still replaces the body.
+	return placeholderSpellBody(card)
 }
 
 // typedSpellBodyEffect pulls the typed Effect out of an instant/sorcery whose
@@ -4796,6 +4802,7 @@ func cardTargetInGraveyard(gs *GameState, controller int, f gameast.Filter) bool
 // targets just the same (tape r12 g1102 #1257: a rebound Distortion
 // Strike on King of the Oathbreakers did not phase it out).
 func fireTargetedBySpell(gs *GameState, seatIdx int, card *Card, targets []Target) {
+	fireSelfBecomesTargetForAll(gs, targets)
 	for _, t := range targets {
 		if t.Kind == TargetKindPermanent && t.Permanent != nil {
 			FireCardTrigger(gs, "permanent_targeted_by_spell", map[string]interface{}{
