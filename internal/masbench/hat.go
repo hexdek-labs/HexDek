@@ -304,7 +304,8 @@ func (h *scriptHat) ChooseMode(gs *gameengine.GameState, seatIdx int, modes []ga
 
 // ChooseModeSet ("choose one or more", escalate): the modes the script
 // names ("modes: 1, 3", printed order counted from 1); otherwise the
-// fewest allowed, first legal first, so nothing optional is bought.
+// fewest allowed (one for "choose up to N"), first legal first, so nothing
+// optional is bought.
 func (h *scriptHat) ChooseModeSet(gs *gameengine.GameState, seatIdx int, req gameengine.ModeSetRequest) []int {
 	for _, w := range h.r.choiceWords(seatIdx) {
 		lw := strings.ToLower(strings.TrimSpace(w))
@@ -321,7 +322,12 @@ func (h *scriptHat) ChooseModeSet(gs *gameengine.GameState, seatIdx int, req gam
 			return picks
 		}
 	}
-	return gameengine.LargestAllowedModeSet(req, req.Legal, req.Min)
+	// "Choose up to N": one mode, as the engine did before the decision.
+	want := req.Min
+	if want == 0 {
+		want = 1
+	}
+	return gameengine.LargestAllowedModeSet(req, req.Legal, want)
 }
 
 func (h *scriptHat) ShouldRedirectCommanderZone(gs *gameengine.GameState, seatIdx int, commander *gameengine.Card, to string) bool {

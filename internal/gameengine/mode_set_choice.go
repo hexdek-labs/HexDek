@@ -36,7 +36,8 @@ type ModeSetRequest struct {
 	// Legal holds the indices (printed order) of the modes that can be
 	// chosen now.
 	Legal []int
-	// Min and Max bound the number of modes.
+	// Min and Max bound the number of modes. Min is 0 for "choose up to
+	// N" (an empty choice is then valid).
 	Min, Max int
 	// ExtraCost names what choosing more costs: "escalate", "entwine" or
 	// "" when the extra modes are free.
@@ -64,7 +65,7 @@ type ModeSetChooser interface {
 
 // ModeWorthChoosing reports whether mode eff has something useful to do
 // for seatIdx now: its required targets exist, and a harmful targeted
-// mode (destroy, exile, damage, bounce, a -N/-N) has a target that is not
+// mode (destroy, exile, damage, bounce, tap, a -N/-N) has a target that is not
 // seatIdx's own permanent. Shared by the simple player policies so an
 // extra mode is never bought only to hit the caster's own board.
 func ModeWorthChoosing(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) bool {
@@ -93,6 +94,9 @@ func ModeWorthChoosing(gs *GameState, seatIdx int, card *Card, eff gameast.Effec
 // harmfulModeFilter returns the single-target filter of a harmful mode.
 func harmfulModeFilter(eff gameast.Effect) (gameast.Filter, bool) {
 	var f gameast.Filter
+	if seq, ok := eff.(*gameast.Sequence); ok && len(seq.Items) > 0 {
+		eff = seq.Items[0] // a mode's leading effect names its target
+	}
 	switch e := eff.(type) {
 	case *gameast.Destroy:
 		f = e.Target
@@ -101,6 +105,8 @@ func harmfulModeFilter(eff gameast.Effect) (gameast.Filter, bool) {
 	case *gameast.Damage:
 		f = e.Target
 	case *gameast.Bounce:
+		f = e.Target
+	case *gameast.TapEffect:
 		f = e.Target
 	case *gameast.Buff:
 		if e.Power >= 0 && e.Toughness >= 0 {
@@ -149,8 +155,8 @@ func isTextMode(eff gameast.Effect) bool {
 
 // LargestAllowedModeSet takes modes from prefs (most wanted first) and
 // returns the largest prefix, no shorter than req.Min and no longer than
-// want (when at least req.Min), whose size req allows. Returns nil when
-// no size is allowed.
+// want (when at least req.Min), whose size req allows: an empty, non-nil
+// slice when that size is 0. Returns nil when no size is allowed.
 func LargestAllowedModeSet(req ModeSetRequest, prefs []int, want int) []int {
 	if want < req.Min {
 		want = req.Min
@@ -158,9 +164,9 @@ func LargestAllowedModeSet(req ModeSetRequest, prefs []int, want int) []int {
 	if want > len(prefs) {
 		want = len(prefs)
 	}
-	for n := want; n >= req.Min && n >= 1; n-- {
+	for n := want; n >= req.Min; n-- {
 		if req.CanChoose(n) {
-			out := append([]int(nil), prefs[:n]...)
+			out := append([]int{}, prefs[:n]...)
 			sort.Ints(out)
 			return out
 		}
@@ -177,8 +183,8 @@ func chooseModeSet(gs *GameState, seatIdx int, req ModeSetRequest) []int {
 	if req.Max > len(req.Legal) {
 		req.Max = len(req.Legal)
 	}
-	if req.Min < 1 {
-		req.Min = 1
+	if req.Min < 0 {
+		req.Min = 0
 	}
 	if len(req.Legal) == 0 || req.Min > req.Max {
 		if len(req.Legal) > 0 && req.Min > len(req.Legal) {
@@ -196,6 +202,12 @@ func chooseModeSet(gs *GameState, seatIdx int, req ModeSetRequest) []int {
 			return got
 		}
 	}
+	// Without the decision: the minimum, and one mode for "up to N" (the
+	// pre-mode-set greedy behaviour took the first applicable mode).
+	target := req.Min
+	if target == 0 {
+		target = 1
+	}
 	var chosen []int
 	if h != nil {
 		remaining := make([]gameast.Effect, 0, len(req.Legal))
@@ -203,7 +215,7 @@ func chooseModeSet(gs *GameState, seatIdx int, req ModeSetRequest) []int {
 		for _, i := range req.Legal {
 			remaining = append(remaining, req.Modes[i])
 		}
-		for len(chosen) < req.Min && len(remaining) > 0 {
+		for len(chosen) < target && len(remaining) > 0 {
 			local := h.ChooseMode(gs, seatIdx, remaining)
 			if local < 0 || local >= len(remaining) {
 				break
@@ -213,21 +225,21 @@ func chooseModeSet(gs *GameState, seatIdx int, req ModeSetRequest) []int {
 			remainingIdx = append(remainingIdx[:local], remainingIdx[local+1:]...)
 		}
 	}
-	if got := validModeSet(req, chosen); got != nil {
+	if got := validModeSet(req, chosen); got != nil && len(got) == target {
 		return got
 	}
-	return LargestAllowedModeSet(req, req.Legal, req.Min)
+	return LargestAllowedModeSet(req, req.Legal, target)
 }
 
-// validModeSet returns picks sorted and de-duplicated when every pick is
-// legal and req allows their count; otherwise nil.
+// validModeSet returns picks sorted (non-nil, possibly empty) when every
+// pick is legal and distinct and req allows their count; otherwise nil.
 func validModeSet(req ModeSetRequest, picks []int) []int {
 	legal := map[int]bool{}
 	for _, i := range req.Legal {
 		legal[i] = true
 	}
 	seen := map[int]bool{}
-	var out []int
+	out := []int{}
 	for _, i := range picks {
 		if !legal[i] || seen[i] {
 			return nil
