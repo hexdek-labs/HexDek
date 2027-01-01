@@ -1753,7 +1753,6 @@ func registerDefaults() {
 	// (Helga), owner-bounce-on-death w/ pay-3-life (Athreos), first
 	// life-loss-per-opponent-turn growth + draw (Valgavoth).
 	registerHelgaSkittishSeer(Global())
-	registerAthreosGodOfPassage(Global())
 	registerValgavothHarrowerOfSouls(Global())
 
 	// Batch #30 — high-deck-count commanders missing handlers:
