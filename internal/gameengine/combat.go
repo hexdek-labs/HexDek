@@ -2790,6 +2790,7 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 			gs.Seats[src.Controller].Flags = map[string]int{}
 		}
 		gs.Seats[src.Controller].Flags["creature_dealt_combat_damage_to_player"]++
+		noteCombatDamageToPlayer(gs, src, seatIdx)
 
 		// §702.74 — Prowl needs to know which specific cards dealt
 		// combat damage to a player this turn so it can compare
