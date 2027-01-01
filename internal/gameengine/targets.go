@@ -1180,6 +1180,12 @@ func matchesPermanentBase(f gameast.Filter, p *Permanent) bool {
 			if !p.HasKeyword("flying") {
 				return false
 			}
+		case "without_flying":
+			// "each creature without flying" (astload
+			// modal_mass_riders.go; Hurly-Burly).
+			if p.HasKeyword("flying") {
+				return false
+			}
 		default:
 			// "target creature with a +1/+1 counter on it" (Urdnan).
 			if kind, ok := strings.CutPrefix(exLow, "with_counter:"); ok {

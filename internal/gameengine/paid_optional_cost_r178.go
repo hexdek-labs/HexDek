@@ -87,6 +87,16 @@ func payOptionalCost(gs *GameState, src *Permanent, name string) (handled, took 
 		logOptionalCostPaid(gs, src, cost, n)
 		return true, true
 
+	case cost == "pay any amount of life":
+		// Necrodominance: "you may pay any amount of life. If you do,
+		// draw that many cards" — the amount is the player's choice
+		// (amount_choice.go); paying 0 is not doing it.
+		if n := payAnyAmountOfLife(gs, src); n > 0 {
+			logOptionalCostPaid(gs, src, cost, n)
+			return true, true
+		}
+		return true, false
+
 	case cost == "discard your hand":
 		if len(seat.Hand) == 0 {
 			return true, false

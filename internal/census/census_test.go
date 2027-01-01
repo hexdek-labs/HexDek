@@ -190,3 +190,35 @@ func TestAnalyzeCountsDroppedText(t *testing.T) {
 		t.Errorf("headline %+v", rep.Headline)
 	}
 }
+
+// A typed effect kind the engine has no reader for, and an instant with no
+// spell body, are not fully compiled (the census asks the engine through
+// EffectKindUnread / SpellWithoutBody).
+func TestAnalyzeCountsUnreadKindsAndBodilessSpells(t *testing.T) {
+	cards := []*gameast.CardAST{
+		{Name: "Unread Trigger", Abilities: []gameast.Ability{&gameast.Triggered{
+			Trigger: gameast.Trigger{Event: "etb"}, Effect: &gameast.ModificationEffect{ModKind: "never_read"}}}},
+		{Name: "Read Trigger", Abilities: []gameast.Ability{&gameast.Triggered{
+			Trigger: gameast.Trigger{Event: "etb"}, Effect: &gameast.ModificationEffect{ModKind: "read_fine"}}}},
+		{Name: "Bodiless Instant", Abilities: []gameast.Ability{&gameast.Static{
+			Modification: &gameast.Modification{ModKind: "protection_from_scope"}}}},
+	}
+	rows := map[string]Row{
+		"Unread Trigger":   {Name: "Unread Trigger", TypeLine: "Creature — Bear"},
+		"Read Trigger":     {Name: "Read Trigger", TypeLine: "Creature — Bear"},
+		"Bodiless Instant": {Name: "Bodiless Instant", TypeLine: "Instant"},
+	}
+	rep := Analyze(Input{Cards: cards, Rows: rows, Normalize: strings.ToLower,
+		EffectKindUnread: func(_ *gameast.CardAST, kind string, _ []interface{}) bool { return kind == "never_read" },
+		SpellWithoutBody: func(c *gameast.CardAST) bool { return c.Name == "Bodiless Instant" },
+	})
+	want := map[string]string{"Unread Trigger": StatusUnresolved, "Read Trigger": StatusClean, "Bodiless Instant": StatusUnresolved}
+	for _, c := range rep.Cards {
+		if c.Status != want[c.Name] {
+			t.Errorf("%s: status %q, want %q", c.Name, c.Status, want[c.Name])
+		}
+	}
+	if rep.Headline.UnreadKindCards != 1 || rep.Headline.NoSpellBodyCards != 1 {
+		t.Errorf("headline %+v", rep.Headline)
+	}
+}

@@ -2,6 +2,7 @@ package astload
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hexdek/hexdek/internal/gameast"
@@ -28,6 +29,9 @@ import (
 //	                                           same resolution
 //	damage_dealt_this_way  args=()             total damage dealt earlier in
 //	                                           the same resolution
+//	chosen_amount          args=(per)          per × the number chosen for an
+//	                                           "any number" clause earlier in
+//	                                           the same resolution
 //	object_stat            args=(stat, whose)  power / toughness / mana_value
 //	                                           of: self, the sacrificed
 //	                                           object, the target, or the
@@ -50,7 +54,11 @@ var (
 	varLifeLostRE        = regexp.MustCompile(`equal to the (?:total )?life lost this way`)
 	varDamageDealtRE     = regexp.MustCompile(`equal to the damage dealt this way`)
 	varThatMuchRE        = regexp.MustCompile(`\bthat (?:much|many)\b`)
-	varPlusOrTimesStats  = regexp.MustCompile(`equal to (?:twice|half|the total|that creature's power plus)`)
+	// "you gain 2 life for each permanent sacrificed this way" (Renounce):
+	// per unit of the number chosen for an "any number" clause earlier in
+	// the resolution (the engine's amount decision).
+	varPerChosenRE      = regexp.MustCompile(`\b(\d+|a|an|one|two|three) [a-z/+0-9 ]*?for each [a-z ]+? (?:sacrificed|discarded) this way`)
+	varPlusOrTimesStats = regexp.MustCompile(`equal to (?:twice|half|the total|that creature's power plus)`)
 )
 
 // varAmountScaling returns the ScalingAmount that "var" stands for in raw,
@@ -77,6 +85,21 @@ func varAmountScaling(raw string, selfTrigger bool) *gameast.ScalingAmount {
 			whose = "referent_or_self"
 		}
 		return &gameast.ScalingAmount{ScalingKind: "object_stat", Args: []interface{}{stat, whose}}
+	}
+	if m := varPerChosenRE.FindStringSubmatch(raw); m != nil {
+		mult := 1
+		switch m[1] {
+		case "a", "an", "one":
+		case "two":
+			mult = 2
+		case "three":
+			mult = 3
+		default:
+			if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+				mult = n
+			}
+		}
+		return &gameast.ScalingAmount{ScalingKind: "chosen_amount", Args: []interface{}{mult}}
 	}
 	if varLifeLostRE.MatchString(raw) {
 		return &gameast.ScalingAmount{ScalingKind: "life_lost_this_way"}

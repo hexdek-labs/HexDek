@@ -3974,14 +3974,6 @@ def boneyard_parley_handler(card):
     )
 
 
-def plunge_into_darkness_handler(card):
-    """Plunge into Darkness (#12157) — Choose one — • Sacrifice any number of creatures. You gain 3 life for each creat"""
-    return _ast(
-        card["name"],
-        _custom("plunge_into_darkness"),
-    )
-
-
 def drachnyen_handler(card):
     """Drach'Nyen (#12162) — Echo of the First Murder — When Drach'Nyen enters, exile up to one target creatu"""
     return _ast(
@@ -5572,7 +5564,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'Acorn Harvest': acorn_harvest_handler,
     'Turn to Mist': turn_to_mist_handler,
     'Boneyard Parley': boneyard_parley_handler,
-    'Plunge into Darkness': plunge_into_darkness_handler,
     "Drach'Nyen": drachnyen_handler,
     'Endless Whispers': endless_whispers_handler,
     'Seal of the Guildpact': seal_of_the_guildpact_handler,

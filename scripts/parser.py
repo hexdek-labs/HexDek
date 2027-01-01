@@ -1479,6 +1479,10 @@ def _is_accepted_half(effect, raw: str) -> bool:
     return not _is_bare_unknown_wrapper(effect, raw)
 
 
+# "sacrifices a creature with the greatest power / mana value among ..."
+# is carried by astload (sacrifice_greatest.go).
+_SAC_GREATEST_RE = re.compile(r"sacrifices? an? [a-z ]*?with the greatest (?:power|mana value)", re.I)
+
 _MODAL_PT_QUALIFIER_RE = re.compile(
     r"(?:greatest|least) (?:power|toughness|mana value)"
     r"|(?:power|toughness|mana value) x or (?:greater|less)"
@@ -2914,17 +2918,19 @@ def parse_ability(text: str) -> Optional[object]:
     # text, so the engine never saw the modes as a choice (Rain of Rust,
     # Tooth and Nail, the Charms and Commands).
     # A mode the grammar reads as a mass effect (destroy/exile/... all or
-    # each) keeps the text path: it drops qualifiers on those shapes often
-    # enough (Solar Tide's "destroy all creatures with power 2 or less" read
-    # as "destroy all creatures") that a wrong Choice is far worse than text
-    # (the _HIGH_IMPACT_MASS policy below).
+    # each) keeps the text path unless its filter carries every rider the
+    # mode prints (_mass_modes_faithful): the grammar drops riders on those
+    # shapes ("each creature with flying" read as "each creature", "all
+    # non-Dragon creatures" as base "non"), and a wrong Choice is far worse
+    # than text (the _HIGH_IMPACT_MASS policy below). A stat rider ("with
+    # power 2 or less": Solar Tide) is written back by astload.
     # So does a mode with a power / toughness / mana value qualifier the
     # loader can't restore ("the greatest power", "mana value X or less");
     # "target/all/each <noun> with <stat> N or greater/less" is written back
     # by astload's stat_qualifiers pass.
-    if _MODAL_LINE_RE.match(text) and not _MODAL_PT_QUALIFIER_RE.search(text):
+    if _MODAL_LINE_RE.match(text) and not _MODAL_PT_QUALIFIER_RE.search(_SAC_GREATEST_RE.sub("", text)):
         e = parse_effect(text)
-        if isinstance(e, Choice) and not _has_high_impact_node(e):
+        if isinstance(e, Choice) and _mass_modes_faithful(text, e):
             return Static(modification=Modification(kind=_spell_effect_kind(e), args=(e,)), raw=text)
     # 4. Static (known patterns)
     s = parse_static(text)
@@ -3261,6 +3267,112 @@ _HIGH_IMPACT_MASS = frozenset({
     "Damage", "CopyPermanent",
 })
 _HIGH_IMPACT_ALWAYS = frozenset({"ExtraTurn", "WinGame", "LoseGame", "SetLife"})
+
+
+_MASS_STAT_RIDER = re.compile(r" with (?:power|toughness|mana value) \d+ or (?:greater|less)$")
+
+
+def _mass_nodes(node, out):
+    if dataclasses.is_dataclass(node) and not isinstance(node, type):
+        kind = type(node).__name__
+        if kind in _HIGH_IMPACT_ALWAYS:
+            out.append(None)
+        if kind in _HIGH_IMPACT_MASS:
+            for f in ("target", "query"):
+                tgt = getattr(node, f, None)
+                if getattr(tgt, "quantifier", None) in ("all", "each"):
+                    out.append(tgt)
+        for f in dataclasses.fields(node):
+            _mass_nodes(getattr(node, f.name), out)
+    elif isinstance(node, (list, tuple)):
+        for x in node:
+            _mass_nodes(x, out)
+
+
+def _mass_phrase_ok(phrase, f, loader_riders=False) -> bool:
+    """phrase is what follows "all"/"each" in a mode; f the parsed filter.
+    True when f says everything phrase says. With loader_riders (the mode
+    has a single mass node), the riders astload's modal_mass_riders.go
+    writes back ("you control", "your opponents control", "you don't
+    control", "with/without flying", "nontoken") count as carried."""
+    p = phrase.strip().rstrip(".")
+    for tail in (" to their owners' hands", " to their owner's hand"):
+        if p.endswith(tail):
+            p = p[: -len(tail)]
+    p = _MASS_STAT_RIDER.sub("", p)  # astload stat_qualifiers writes it back
+    for suffix, carried in ((" you control", f.you_control), (" your opponents control", f.opponent_controls),
+                            (" you don't control", f.opponent_controls)):
+        if p.endswith(suffix) and (carried or loader_riders):
+            p = p[: -len(suffix)]
+            break
+    for suffix in (" without flying", " with flying"):
+        if p.endswith(suffix) and loader_riders:
+            p = p[: -len(suffix)]
+            break
+    for word in ("tapped", "untapped"):
+        if word in (f.extra or ()) and p.startswith(word + " "):
+            p = p[len(word) + 1:]
+    if p.startswith("nontoken ") and (f.nontoken or loader_riders):
+        p = p[len("nontoken "):]
+    base = (f.base or "").lower()
+    # A plural base ("planeswalkers") is a parse the engine's matcher
+    # doesn't read.
+    if not base or base.endswith("s"):
+        return False
+    return p in (base, base + "s", base + "es")
+
+
+def _mode_actor_faithful(mode, opt) -> bool:
+    """A mode whose player is someone else ("target opponent sacrifices",
+    "exile target player's graveyard") must not parse as the caster doing
+    it, or as exiling a player."""
+    bad = []
+
+    def walk(node):
+        if dataclasses.is_dataclass(node) and not isinstance(node, type):
+            kind = type(node).__name__
+            if kind == "Sacrifice" and getattr(node, "actor", "") in ("controller", "self", ""):
+                if re.match(r"^(?:target|each) (?:opponent|player)s? sacrifices?\b", mode) or \
+                        re.match(r"^(?:target|each) (?:opponent|player)", mode) and " sacrifices " in mode:
+                    bad.append(node)
+            if kind in ("Exile", "Destroy") and getattr(getattr(node, "target", None), "base", "") in ("player", "opponent"):
+                bad.append(node)
+            for f in dataclasses.fields(node):
+                walk(getattr(node, f.name))
+        elif isinstance(node, (list, tuple)):
+            for x in node:
+                walk(x)
+    walk(opt)
+    return not bad
+
+
+def _mass_modes_faithful(text, choice) -> bool:
+    """Every high-impact mass node in choice's modes has a filter carrying
+    all of the rider its mode's text prints."""
+    nodes_per_mode = []
+    for opt in choice.options:
+        out = []
+        _mass_nodes(opt, out)
+        nodes_per_mode.append(out)
+    body = re.split(r"\s*[-—]\s*", text, maxsplit=1)
+    if len(body) < 2:
+        return False
+    modes = [m.strip().rstrip(".") for m in re.split(r"\s*[•·]\s*|\s*;\s*", body[1]) if m.strip().rstrip(".")]
+    if len(modes) != len(choice.options):
+        return False
+    for mode, opt in zip(modes, choice.options):
+        if not _mode_actor_faithful(mode.lower(), opt):
+            return False
+    for mode, nodes in zip(modes, nodes_per_mode):
+        if not nodes:
+            continue
+        phrases = re.findall(r"\b(?:all|each) (.+?)(?=$| and each )", mode.lower())
+        if len(phrases) != len(nodes) or any(f is None for f in nodes):
+            return False
+        for ph, f in zip(phrases, nodes):
+            if not _mass_phrase_ok(ph, f, loader_riders=len(nodes) == 1):
+                return False
+    return True
 
 
 def _has_high_impact_node(node) -> bool:

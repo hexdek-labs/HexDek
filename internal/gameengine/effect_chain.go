@@ -34,6 +34,15 @@ type effectChain struct {
 	damageDealt   int
 	lastAmount    int
 	hasLastAmount bool
+	// chosenAmount is the number a player chose for "any number" / "any
+	// amount" earlier in this resolution (amount_choice.go), read by a
+	// following "var" amount or "for each ... this way".
+	chosenAmount    int
+	hasChosenAmount bool
+	// lookRest are the cards a "look at that many cards ... put one of
+	// those cards into your hand" left on top of the library, for a
+	// following "exile the rest".
+	lookRest []*Card
 	// counteredSeat is seat+1 of the controller of the spell this
 	// resolution countered ("Its controller creates two Treasure tokens"),
 	// 0 when nothing was countered.
@@ -140,6 +149,24 @@ func chainSetAmount(gs *GameState, n int) {
 	}
 }
 
+// chainSetChosenAmount records the number a player chose for an "any
+// number" / "any amount" clause; a following "that much" reads it too.
+func chainSetChosenAmount(gs *GameState, n int) {
+	if ch := currentChain(gs); ch != nil {
+		ch.lastAmount, ch.hasLastAmount = n, true
+		ch.chosenAmount, ch.hasChosenAmount = n, true
+	}
+}
+
+// chainChosenAmount is the number chosen for an "any number" clause
+// earlier in this resolution.
+func chainChosenAmount(gs *GameState) (int, bool) {
+	if ch := currentChain(gs); ch != nil && ch.hasChosenAmount {
+		return ch.chosenAmount, true
+	}
+	return 0, false
+}
+
 // evalChainScaling evaluates the #1290 scaling kinds. ok=false means the
 // kind is not one of them.
 func evalChainScaling(gs *GameState, src *Permanent, sa *gameast.ScalingAmount) (int, bool) {
@@ -157,6 +184,21 @@ func evalChainScaling(gs *GameState, src *Permanent, sa *gameast.ScalingAmount) 
 			return ch.lifeLost, true
 		}
 		return 0, true
+	case "chosen_amount":
+		// "you gain 2 life for each permanent sacrificed this way": per ×
+		// the number chosen for the "any number" clause before it
+		// (amount_choice.go; astload var_amounts.go).
+		n, _ := chainChosenAmount(gs)
+		per := 1
+		if len(sa.Args) > 0 {
+			switch v := sa.Args[0].(type) {
+			case int:
+				per = v
+			case float64:
+				per = int(v)
+			}
+		}
+		return n * per, true
 	case "damage_dealt_this_way":
 		if ch := currentChain(gs); ch != nil {
 			return ch.damageDealt, true
