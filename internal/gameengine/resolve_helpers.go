@@ -5836,6 +5836,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveSacrificeLandsSearchResidual(gs, src, raw) {
 		return true
 	}
+	// "that player may pay {2}" / "that player loses 2 life unless they
+	// pay {2}": the event player decides (unless_pay_residual.go).
+	if resolveUnlessPayResidual(gs, src, raw) {
+		return true
+	}
 	// "if that player has no cards in hand, they lose 2 life"
 	// (residual_that_player_step_if.go).
 	// "~ deals 4 damage to that player unless they control a commander"

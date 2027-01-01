@@ -29,50 +29,7 @@ import (
 //     addition, if the remora has drawn < 1 card this turn, pay (we'd
 //     rather keep it up for at least one draw). Otherwise sacrifice.
 func registerMysticRemora(r *Registry) {
-	r.OnTrigger("Mystic Remora", "noncreature_spell_cast", mysticRemoraOnCast)
 	r.OnTrigger("Mystic Remora", "upkeep_controller", mysticRemoraUpkeep)
-}
-
-func mysticRemoraOnCast(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "mystic_remora"
-	if gs == nil || perm == nil {
-		return
-	}
-	caster, _ := ctx["caster_seat"].(int)
-	if caster == perm.Controller {
-		return // opponent-only trigger
-	}
-	opp := gs.Seats[caster]
-	if opp == nil {
-		return
-	}
-	// Greedy: pay {4} if affordable. cEDH usually DOESN'T pay Remora
-	// (4 mana is a lot) but the engine default matches Rhystic's
-	// policy until Hat-driven decisions land.
-	if opp.ManaPool >= 4 {
-		opp.ManaPool -= 4
-		gameengine.SyncManaAfterSpend(opp)
-		gs.Legality.NoteManaSpend(caster, 4) // aux payment, not spell cost
-		gs.LogEvent(gameengine.Event{
-			Kind:   "pay_mana",
-			Seat:   caster,
-			Source: perm.Card.DisplayName(),
-			Amount: 4,
-			Details: map[string]interface{}{
-				"reason": "mystic_remora_tax",
-			},
-		})
-		emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-			"caster_seat": caster,
-			"paid_tax":    true,
-		})
-		return
-	}
-	drawOne(gs, perm.Controller, perm.Card.DisplayName())
-	emit(gs, slug, perm.Card.DisplayName(), map[string]interface{}{
-		"caster_seat": caster,
-		"paid_tax":    false,
-	})
 }
 
 // mysticRemoraUpkeep implements the cumulative upkeep trigger

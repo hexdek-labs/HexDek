@@ -161,7 +161,7 @@ func TestPerCardTaxPayment_KeepsPoolsInSync(t *testing.T) {
 	gs := newGame(t, 2)
 	gs.Active = 0
 	gs.Phase = "main"
-	addPerm(gs, 1, "Rhystic Study", "enchantment")
+	giveUnlessPayAST(t, addPerm(gs, 1, "Rhystic Study", "enchantment"))
 	addLibrary(gs, 1, "R1")
 
 	spell := &gameengine.Card{
@@ -175,6 +175,7 @@ func TestPerCardTaxPayment_KeepsPoolsInSync(t *testing.T) {
 	if err := gameengine.CastSpell(gs, 0, spell, nil); err != nil {
 		t.Fatalf("CastSpell failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 	if gs.Seats[0].ManaPool != 0 {
 		t.Errorf("scalar pool = %d, want 0", gs.Seats[0].ManaPool)
 	}

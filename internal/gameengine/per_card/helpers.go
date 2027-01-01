@@ -657,3 +657,15 @@ func firstToken(ps []*gameengine.Permanent) *gameengine.Permanent {
 	}
 	return ps[0]
 }
+
+// drawOne resolves a single draw instruction and returns the first card
+// actually drawn, if any.
+func drawOne(gs *gameengine.GameState, seat int, source string) *gameengine.Card {
+	defer gameengine.EndTriggerBatch(gs, gameengine.BeginTriggerBatch(gs))
+	src := &gameengine.Permanent{Card: &gameengine.Card{Name: source}, Controller: seat}
+	cards := gameengine.DrawCards(gs, seat, 1, src)
+	if len(cards) == 0 {
+		return nil
+	}
+	return cards[0]
+}

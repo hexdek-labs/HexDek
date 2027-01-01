@@ -167,6 +167,10 @@ func priorActionReportingKind(item gameast.Effect) bool {
 		//   return_effect -> ResolveEffect(&gameast.Bounce{})
 		// Both are 1 corpus node each. Every other Modification kind is
 		// excluded — see the census for why each one is unreportable.
+		if thatPlayerMayPayReports(e) {
+			// "that player may pay {N}" (unless_pay_residual.go).
+			return true
+		}
 		if untypedOptionalCostReports(e) {
 			// "<trigger remnant>, you may pay <cost>" (untyped_optional_cost.go).
 			return true
