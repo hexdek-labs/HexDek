@@ -44,7 +44,7 @@ func TestRhysticTaxThenZeroCostCast_NoStrayManaNo601Flag(t *testing.T) {
 	gs.Seed = 4820043
 	gs.Legality = gameengine.NewLegalityValidator(gs.Seed)
 
-	addPerm(gs, 1, "Rhystic Study", "enchantment")
+	giveUnlessPayAST(t, addPerm(gs, 1, "Rhystic Study", "enchantment"))
 	addLibrary(gs, 1, "R1", "R2")
 
 	spell := &gameengine.Card{
@@ -57,6 +57,7 @@ func TestRhysticTaxThenZeroCostCast_NoStrayManaNo601Flag(t *testing.T) {
 	if err := gameengine.CastSpell(gs, 0, spell, nil); err != nil {
 		t.Fatalf("taxed cast failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 	assertPoolsInSync(t, gs, 0, "after Rhystic-taxed cast")
 	if gs.Seats[0].ManaPool != 1 {
 		t.Fatalf("want 1 spare after {2}+{1} from 4, got %d", gs.Seats[0].ManaPool)
@@ -73,6 +74,7 @@ func TestRhysticTaxThenZeroCostCast_NoStrayManaNo601Flag(t *testing.T) {
 	if err := gameengine.CastSpell(gs, 0, knights, nil); err != nil {
 		t.Fatalf("zero-cost cast failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 	assertPoolsInSync(t, gs, 0, "after zero-cost cast")
 	taxes := 0
 	for _, ev := range gs.EventLog {

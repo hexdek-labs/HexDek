@@ -311,6 +311,9 @@ var eventAliasTable = map[string][]string{
 	"draw_event":        {"card_drawn"},
 	"ordinal_draw":      {"card_drawn"},
 	"opp_draw_card":     {"card_drawn"},
+	// "Whenever a player draws a card, ..." (Phyrexian Tyranny, Spiteful
+	// Visions).
+	"player_draw_card": {"card_drawn"},
 	"opp_draws_ordinal": {"card_drawn"},
 	"draw":              {"card_drawn"},
 	"opponent_draws":    {"card_drawn"},

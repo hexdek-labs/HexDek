@@ -64,7 +64,7 @@ func TestIntegration_ThoracleViaETBHookInCastSpell(t *testing.T) {
 func TestIntegration_RhysticStudyFiresOnOpponentCast(t *testing.T) {
 	gs := newGame(t, 2)
 	// Seat 0 controls Rhystic Study.
-	addPerm(gs, 0, "Rhystic Study", "enchantment")
+	giveUnlessPayAST(t, addPerm(gs, 0, "Rhystic Study", "enchantment"))
 	// Library has a card we can draw.
 	addLibrary(gs, 0, "Brainstorm")
 	// Seat 1 casts a noncreature spell. We give them zero mana so they
@@ -77,6 +77,7 @@ func TestIntegration_RhysticStudyFiresOnOpponentCast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opponent CastSpell failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 
 	// Rhystic controller should have drawn one card.
 	if len(gs.Seats[0].Hand) != 1 {

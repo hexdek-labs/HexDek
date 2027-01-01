@@ -28,6 +28,14 @@ const (
 	StakeCounterSpell UnlessPayStake = "counter_spell"
 	// StakeOpponentDraws — the asking card's controller draws a card.
 	StakeOpponentDraws UnlessPayStake = "opponent_draws"
+	// StakeEffect — the printed effect in Effect happens to them (or for
+	// the asking player): "that player loses 2 life", "you create a
+	// Treasure token".
+	StakeEffect UnlessPayStake = "effect"
+	// StakeForgoBenefit — paying gets the payer the effect in Effect
+	// ("they may pay {1}. If they do, they draw a card"); not paying
+	// forgoes it.
+	StakeForgoBenefit UnlessPayStake = "forgo_benefit"
 )
 
 // UnlessPayOffer is one "unless that player pays" choice.
@@ -43,6 +51,9 @@ type UnlessPayOffer struct {
 	// Spell is the payer's spell or ability at risk for
 	// StakeCounterSpell (nil otherwise).
 	Spell *StackItem
+	// Effect is the printed effect text for StakeEffect /
+	// StakeForgoBenefit ("" when unknown).
+	Effect string
 }
 
 // UnlessPayer is the optional Hat decision for an UnlessPayOffer. Every
@@ -83,6 +94,8 @@ func unlessStakeValue(offer UnlessPayOffer) int {
 		return 1 << 20
 	case StakeOpponentDraws:
 		return 2
+	case StakeEffect, StakeForgoBenefit:
+		return stakeEffectValue(offer.Effect)
 	}
 	return 0
 }
@@ -90,7 +103,8 @@ func unlessStakeValue(offer UnlessPayOffer) int {
 // DefaultUnlessPayDecision is the baseline answer: pay when affordable and
 // the stake is worth at least the mana (a countered spell always is; an
 // opponent's extra card is worth about two mana, so Rhystic Study's {1} is
-// paid and Mystic Remora's {4} is not).
+// paid and Mystic Remora's {4} is not; a Treasure about one, so Smothering
+// Tithe's {2} is not).
 func DefaultUnlessPayDecision(gs *GameState, seatIdx int, offer UnlessPayOffer) bool {
 	if offer.Amount <= 0 {
 		return true

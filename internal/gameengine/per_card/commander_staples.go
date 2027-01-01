@@ -16,7 +16,6 @@ import (
 //   - Sol Ring (fast mana)
 //   - Mana Vault (fast mana + upkeep tax)
 //   - Dark Ritual (BBB ritual)
-//   - Smothering Tithe (tax draw trigger)
 //   - Windfall (wheel)
 //   - Wheel of Fortune (wheel)
 //   - Entomb (graveyard tutor)
@@ -193,59 +192,6 @@ func darkRitualResolve(gs *gameengine.GameState, item *gameengine.StackItem) {
 		"seat":     seat,
 		"added":    3,
 		"new_pool": s.ManaPool,
-	})
-}
-
-// ---------------------------------------------------------------------------
-// Smothering Tithe
-//
-// Oracle text:
-//   Whenever an opponent draws a card, that player may pay {2}. If the
-//   player doesn't, you create a Treasure token.
-//
-// 3W enchantment. One of the most impactful white cards in Commander.
-// In practice, opponents almost never pay the 2 tax — they'd rather
-// give the Tithe controller a Treasure than lose 2 mana.
-//
-// Implementation: trigger on opponent_draw. AI policy: opponents never
-// pay the tax (correct for cEDH where tempo > treasure denial).
-// ---------------------------------------------------------------------------
-
-func registerSmotheringTithe(r *Registry) {
-	r.OnTrigger("Smothering Tithe", "card_drawn", smotheringTitheTrigger)
-}
-
-func smotheringTitheTrigger(gs *gameengine.GameState, perm *gameengine.Permanent, ctx map[string]interface{}) {
-	const slug = "smothering_tithe_treasure"
-	if gs == nil || perm == nil {
-		return
-	}
-	// Determine who drew. In the engine's draw observer pattern,
-	// ctx["drawer_seat"] holds the seat that drew.
-	drawerSeat, ok := ctx["drawer_seat"].(int)
-	if !ok {
-		return
-	}
-	// Only triggers when an OPPONENT draws.
-	if drawerSeat == perm.Controller {
-		return
-	}
-	// AI policy: opponent doesn't pay {2}. Create a Treasure for the
-	// Tithe controller.
-	gameengine.CreateTreasureToken(gs, perm.Controller)
-	gs.LogEvent(gameengine.Event{
-		Kind:   "create_token",
-		Seat:   perm.Controller,
-		Source: "Smothering Tithe",
-		Details: map[string]interface{}{
-			"token":       "Treasure Token",
-			"reason":      "smothering_tithe_opponent_drew",
-			"drawer_seat": drawerSeat,
-		},
-	})
-	emit(gs, slug, "Smothering Tithe", map[string]interface{}{
-		"controller":  perm.Controller,
-		"drawer_seat": drawerSeat,
 	})
 }
 

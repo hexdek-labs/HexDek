@@ -57,11 +57,10 @@ func countTokens(gs *gameengine.GameState, seat int, name string) int {
 
 func TestWave1b_SmotheringTithe_ExactlyOneTreasurePerDraw(t *testing.T) {
 	gs := wave1bGame(2)
-	wave1bPerm(gs, 1, "Smothering Tithe", "enchantment")
+	giveUnlessPayAST(t, wave1bPerm(gs, 1, "Smothering Tithe", "enchantment"))
 
-	gameengine.FireCardTrigger(gs, "card_drawn", map[string]interface{}{
-		"seat": 0, "drawer_seat": 0, "card": "Filler", "source": "draw",
-	})
+	gameengine.DrawCards(gs, 0, 1, nil)
+	gameengine.DrainStack(gs)
 	if got := countTokens(gs, 1, "Treasure Token"); got != 1 {
 		t.Fatalf("Smothering Tithe should mint exactly 1 Treasure per opponent draw, got %d (pre-r62: 2 via dual registration)", got)
 	}

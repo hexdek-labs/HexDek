@@ -24,7 +24,7 @@ func TestRhysticStudy_TaxChargedExactlyOnce(t *testing.T) {
 	gs.Seed = 555
 	gs.Legality = gameengine.NewLegalityValidator(gs.Seed)
 
-	addPerm(gs, 1, "Rhystic Study", "enchantment")
+	giveUnlessPayAST(t, addPerm(gs, 1, "Rhystic Study", "enchantment"))
 	addLibrary(gs, 1, "R1", "R2")
 
 	spell := &gameengine.Card{
@@ -38,6 +38,7 @@ func TestRhysticStudy_TaxChargedExactlyOnce(t *testing.T) {
 	if err := gameengine.CastSpell(gs, 0, spell, nil); err != nil {
 		t.Fatalf("CastSpell failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 
 	taxes := 0
 	for _, ev := range gs.EventLog {
@@ -68,7 +69,8 @@ func TestMysticRemora_TaxChargedExactlyOnce(t *testing.T) {
 	gs.Seed = 555
 	gs.Legality = gameengine.NewLegalityValidator(gs.Seed)
 
-	addPerm(gs, 1, "Mystic Remora", "enchantment")
+	gs.Seats[0].Hat = &unlessAnswerHat{pay: true} // {4} for a card: the default declines
+	giveUnlessPayAST(t, addPerm(gs, 1, "Mystic Remora", "enchantment"))
 	addLibrary(gs, 1, "R1", "R2")
 
 	// Noncreature spell; pool = spell {2} + ONE Remora tax {4}. The old
@@ -85,6 +87,7 @@ func TestMysticRemora_TaxChargedExactlyOnce(t *testing.T) {
 	if err := gameengine.CastSpell(gs, 0, spell, nil); err != nil {
 		t.Fatalf("CastSpell failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 
 	taxes := 0
 	for _, ev := range gs.EventLog {
