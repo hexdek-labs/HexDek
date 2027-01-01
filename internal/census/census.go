@@ -76,6 +76,9 @@ type Input struct {
 	// Static as a later sentence of the ability before it
 	// (gameengine.IfTailContinues).
 	TailContinues func(*gameast.Static) bool
+	// SpellBodies lists the ability-word sentences the engine resolves by
+	// text as a spell's body (gameengine.AbilityWordSpellBodies).
+	SpellBodies func(*gameast.CardAST) []string
 }
 
 // Clause is one fallback node inside an ability.
@@ -231,6 +234,12 @@ func Analyze(in Input) *Report {
 			}
 		}
 		spell := isSpellType(row.TypeLine)
+		spellBodies := map[string]bool{}
+		if spell && in.SpellBodies != nil {
+			for _, b := range in.SpellBodies(card) {
+				spellBodies[b] = true
+			}
+		}
 		var sawResidual, sawUntyped, sawCustom, sawStrict bool
 		// inRun: the previous abilities are a trigger or activation
 		// followed only by typed_spell_effect statics, so a
@@ -260,6 +269,15 @@ func Analyze(in Input) *Report {
 			}
 			acc.cards[card.Name] = true
 			clauses := abilityClauses(ab)
+			// An ability-word sentence on an instant or sorcery is a spell
+			// sentence the engine reads as text (gameengine
+			// spell_ability_word_body.go).
+			if st, ok := ab.(*gameast.Static); ok && spell && in.SpellBodies != nil && st.Modification != nil &&
+				st.Modification.ModKind == "ability_word" && len(st.Modification.Args) >= 3 {
+				if body, _ := st.Modification.Args[2].(string); spellBodies[strings.TrimSpace(body)] {
+					clauses = append(clauses, Clause{Reason: ReasonResidual, Kind: "parsed_tail", Text: strings.TrimSpace(body)})
+				}
+			}
 			if len(clauses) == 0 {
 				continue
 			}

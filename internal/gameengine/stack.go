@@ -1955,8 +1955,18 @@ var bareStaticSpellBodies = map[string]bool{
 // Static Modifications, in printed order. Returns nil when there are none.
 func bareStaticSpellBodyEffect(card *Card) gameast.Effect {
 	var items []gameast.Effect
+	leading := true // only ability-word sentences before any other sentence
 	for _, ab := range card.AST.Abilities {
 		s, ok := ab.(*gameast.Static)
+		if ok && s.Modification != nil && leading {
+			if body, ok := AbilityWordSpellBodyText(s); ok {
+				items = append(items, &gameast.ModificationEffect{ModKind: "parsed_tail", Args: []interface{}{body}})
+				continue
+			}
+		}
+		if _, kw := ab.(*gameast.Keyword); !kw {
+			leading = false
+		}
 		if !ok || s.Modification == nil || !bareStaticSpellBodies[s.Modification.ModKind] {
 			continue
 		}

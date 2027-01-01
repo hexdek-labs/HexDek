@@ -70,6 +70,12 @@ func parseSelfCalcSpec(phrase string) (selfCalcSpec, bool) {
 // parseSelfCalcCount maps a recognized count phrase to a counter func.
 func parseSelfCalcCount(p string) (func(gs *GameState, src *Permanent) int, bool) {
 	switch {
+	case strings.Contains(p, "basic land type") && strings.Contains(p, "among lands you control"):
+		// Domain: the basic land types among the controller's lands.
+		return func(gs *GameState, src *Permanent) int {
+			return domainCount(gs, controllerSeat(src))
+		}, true
+
 	case strings.Contains(p, "total mana value of other permanents you control"),
 		strings.Contains(p, "total mana value of permanents you control"):
 		// Summon: Bahamut's Mega Flare.
@@ -368,5 +374,23 @@ func selfCalcSmallNumber(w string) int {
 		return 3
 	}
 	n, _ := strconv.Atoi(w)
+	return n
+}
+
+// domainCount is the number of basic land types among the lands seat
+// controls (domain, CR 207.2c ability word; CR 205.3i basic land types).
+func domainCount(gs *GameState, seat int) int {
+	if gs == nil || seat < 0 || seat >= len(gs.Seats) || gs.Seats[seat] == nil {
+		return 0
+	}
+	n := 0
+	for _, t := range []string{"plains", "island", "swamp", "mountain", "forest"} {
+		for _, p := range gs.Seats[seat].Battlefield {
+			if p != nil && !p.PhasedOut && gs.HasTypeOf(p, "land") && (gs.HasSubtypeOf(p, t) || cardHasType(p.Card, t)) {
+				n++
+				break
+			}
+		}
+	}
 	return n
 }

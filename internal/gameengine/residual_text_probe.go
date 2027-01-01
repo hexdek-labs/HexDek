@@ -37,8 +37,12 @@ func ProbeResidualText(raw string) (claimed bool) {
 			s.Graveyard = append(s.Graveyard, probeCard(seat, "creature"))
 		}
 		for _, typ := range []string{"creature", "land", "artifact"} {
+			c := probeCard(seat, typ)
+			if typ == "land" {
+				c.Types = append(c.Types, "forest") // a basic land type, as most lands have
+			}
 			p := &Permanent{
-				Card:       probeCard(seat, typ),
+				Card:       c,
 				Controller: seat,
 				Owner:      seat,
 				Timestamp:  gs.NextTimestamp(),

@@ -5718,6 +5718,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveAssignsNoCombatDamageText(gs, src, raw) {
 		return true
 	}
+	// "..., where X is <count>" / "... for each <count>" with a count the
+	// engine knows (residual_count_rewrite.go).
+	if resolveCountRewriteText(gs, src, raw) {
+		return true
+	}
 	// "each player other than its controller creates a token that's a
 	// copy of it" (Fractured Identity; residual_others_copy_token.go).
 	if resolveOthersCopyTokenText(gs, src, raw) {
