@@ -103,6 +103,7 @@ func fireTapForManaTriggers(gs *GameState, tapped *Permanent, produced string) {
 	if gs == nil || tapped == nil || tapped.Card == nil {
 		return
 	}
+	fireSelfTappedForMana(gs, tapped)
 	for _, s := range gs.Seats {
 		if s == nil {
 			continue
@@ -159,6 +160,22 @@ func fireTapForManaTriggers(gs *GameState, tapped *Permanent, produced string) {
 					},
 				})
 			}
+		}
+	}
+}
+
+// fireSelfTappedForMana: "Whenever you tap this land for mana, target
+// opponent creates a 1/1 Spirit" (Forbidden Orchard), "Whenever you tap
+// this creature for mana, it deals 1 damage to each opponent" (Zhur-Taa
+// Druid). Not mana abilities (they target, or add no mana), so they go on
+// the stack (CR 605.1b, 603.2).
+func fireSelfTappedForMana(gs *GameState, p *Permanent) {
+	if gs == nil || p == nil || p.Card == nil || p.Card.AST == nil || p.PhasedOut || IsFaceDown(p) || gs.HasLostAllAbilities(p) {
+		return
+	}
+	for _, ab := range p.Card.AST.Abilities {
+		if tr, ok := ab.(*gameast.Triggered); ok && tr.Trigger.Event == "self_tapped_for_mana" {
+			PushTriggeredAbilityNode(gs, p, tr)
 		}
 	}
 }

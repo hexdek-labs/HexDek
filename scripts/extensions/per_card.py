@@ -1549,16 +1549,6 @@ def clever_concealment_handler(card):
     )
 
 
-def forbidden_orchard_handler(card):
-    return _ast(
-        card["name"],
-        _custom_activated("forbidden_orchard_any_color",
-                          Cost(tap=True)),
-        _custom_triggered("forbidden_orchard_opp_gets_spirit_when_tapped",
-                          "tap_for_mana"),
-    )
-
-
 def borne_upon_a_wind_handler(card):
     return _ast(
         card["name"],
@@ -3068,11 +3058,6 @@ def oubliette_handler(card):
 def blastfurnace_hellkite_handler(card):
     """Blast-Furnace Hellkite (#3873) — Artifact offering (You may cast this spell as though it had flash by sacrificing"""
     return _ast(card["name"], _custom("blastfurnace_hellkite"))
-
-
-def zhurtaa_druid_handler(card):
-    """Zhur-Taa Druid (#3951) — {T}: Add {G}."""
-    return _ast(card["name"], _custom("zhurtaa_druid"))
 
 
 def allout_assault_handler(card):
@@ -5278,7 +5263,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Plaguecrafter": plaguecrafter_handler,
     "Torment of Hailfire": torment_of_hailfire_handler,
     "Clever Concealment": clever_concealment_handler,
-    "Forbidden Orchard": forbidden_orchard_handler,
     "Borne Upon a Wind": borne_upon_a_wind_handler,
     "Bridgeworks Battle // Tanglespan Bridgeworks": bridgeworks_battle_handler,
     "Elves of Deep Shadow": elves_of_deep_shadow_handler,
@@ -5456,7 +5440,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'Firebending Student': firebending_student_handler,
     'Oubliette': oubliette_handler,
     'Blast-Furnace Hellkite': blastfurnace_hellkite_handler,
-    'Zhur-Taa Druid': zhurtaa_druid_handler,
     'All-Out Assault': allout_assault_handler,
     'Feasting Hobbit': feasting_hobbit_handler,
     'Darksteel Reactor': darksteel_reactor_handler,

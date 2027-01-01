@@ -1295,6 +1295,9 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 		// the rider is part of the same mana ability and resolves inline
 		// with it.
 		applyManaAbilityRiders(gs, perm, abilityIdx)
+		if ab.Cost.Tap {
+			fireSelfTappedForMana(gs, perm)
+		}
 		popIIDEnabler(gs)
 		// Exhaust: mark used after inline resolution (mana-ability path).
 		if IsExhaustAbility(perm, abilityIdx) || IsPowerUpAbility(perm, abilityIdx) {
