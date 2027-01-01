@@ -5722,6 +5722,15 @@ func (h *YggdrasilHat) activationHeuristic(gs *gameengine.GameState, seatIdx int
 	}
 	c := opt.Permanent.Card
 
+	// A mass removal ability ("destroy all creatures with power 4 or
+	// greater", Elspeth, Sun's Champion's −3) that would remove none of
+	// the opponents' permanents is worse than passing: it spends loyalty
+	// or mana, and can hit its own side (MAS decision board
+	// use-the-planeswalker).
+	if n, ok := massRemovalOpponentHits(gs, seatIdx, opt); ok && n == 0 {
+		return -1.0
+	}
+
 	// The One Ring — burden counters compound life loss each upkeep.
 	// Activation adds another counter and draws N cards, so over a
 	// full life cycle we lose 1 + 2 + 3 + ... per consecutive activation.
@@ -12046,4 +12055,41 @@ func untappedFieldColorSources(seat *gameengine.Seat, color string) int {
 		}
 	}
 	return count
+}
+
+// massRemovalOpponentHits counts the opponents' permanents a "destroy /
+// exile all|each ..." activated ability would remove, using the engine's
+// own resolution-time pick (which reads the ability's qualifiers). ok is
+// false for any other ability.
+func massRemovalOpponentHits(gs *gameengine.GameState, seatIdx int, opt *gameengine.Activation) (int, bool) {
+	if gs == nil || opt == nil || opt.Permanent == nil || opt.Permanent.Card == nil || opt.Permanent.Card.AST == nil {
+		return 0, false
+	}
+	abs := opt.Permanent.Card.AST.Abilities
+	if opt.Ability < 0 || opt.Ability >= len(abs) {
+		return 0, false
+	}
+	act, ok := abs[opt.Ability].(*gameast.Activated)
+	if !ok || act.Effect == nil {
+		return 0, false
+	}
+	var f gameast.Filter
+	switch e := act.Effect.(type) {
+	case *gameast.Destroy:
+		f = e.Target
+	case *gameast.Exile:
+		f = e.Target
+	default:
+		return 0, false
+	}
+	if f.Quantifier != "all" && f.Quantifier != "each" {
+		return 0, false
+	}
+	n := 0
+	for _, t := range gameengine.PickTargetHarmful(gs, opt.Permanent, f) {
+		if t.Kind == gameengine.TargetKindPermanent && t.Permanent != nil && t.Permanent.Controller != seatIdx {
+			n++
+		}
+	}
+	return n, true
 }
