@@ -825,6 +825,9 @@ type GameState struct {
 	// re-running the engine policy pick. Set/restored by ResolveStackTop
 	// around each resolution frame; transient, never serialized or cloned.
 	announcedTargets []Target
+	// preventCombatRiders: "for each 1 damage prevented this way" effects
+	// waiting on a seat's prevent-combat-to-you shield (prevent_combat_to_you.go).
+	preventCombatRiders []preventCombatRider
 	// droppedTargets are the resolving item's announced targets that were
 	// illegal at resolution (CR 608.2b); a targeted part of the effect
 	// whose object was among them does nothing instead of picking anew.
