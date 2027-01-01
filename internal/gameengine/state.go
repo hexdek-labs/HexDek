@@ -144,6 +144,12 @@ type GameState struct {
 	// internal/masbench) uses it to take its moves for that step. Nil in
 	// production. Not copied by CloneForRollout.
 	StepHook func(gs *GameState)
+	// CombatBlocks are the current combat's declared blocks, set as
+	// blockers are declared and cleared when combat begins and ends
+	// (read-only for observers such as the MAS game recorder). A slice,
+	// not a per-permanent map, so it holds only this combat's creatures.
+	// Not copied by CloneForRollout.
+	CombatBlocks []BlockPair
 
 	// Cards points at the loaded corpus. Resolver handlers reach in via
 	// Cards.Get(name) when they need to spawn token cards or reveal cards.
@@ -3200,6 +3206,11 @@ type StackItem struct {
 
 // Event is a single entry in the game log. Kind is the event
 // discriminator (matches the effect kind when applicable).
+// BlockPair is one declared block (GameState.CombatBlocks).
+type BlockPair struct {
+	Attacker, Blocker *Permanent
+}
+
 type Event struct {
 	Kind    string
 	Seat    int    // primary actor, -1 if not applicable

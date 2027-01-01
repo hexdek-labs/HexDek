@@ -396,6 +396,7 @@ func CombatPhase(gs *GameState) {
 
 	// §507 Beginning of combat step.
 	gs.Phase, gs.Step = "combat", "begin_of_combat"
+	gs.CombatBlocks = nil
 	gs.LogEvent(Event{Kind: "phase_step", Seat: attacker, Details: map[string]interface{}{
 		"phase": "combat", "step": "begin_of_combat",
 	}})
@@ -439,6 +440,12 @@ func CombatPhase(gs *GameState) {
 	DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Step = "declare_blockers"
 	blockerMap := DeclareBlockersMulti(gs, attackers)
+	gs.CombatBlocks = gs.CombatBlocks[:0]
+	for _, a := range attackers {
+		for _, b := range blockerMap[a] {
+			gs.CombatBlocks = append(gs.CombatBlocks, BlockPair{Attacker: a, Blocker: b})
+		}
+	}
 
 	// AST-driven block triggers: fire for each blocker that has a
 	// "block" event trigger, and for each attacker that "becomes blocked".
@@ -656,6 +663,21 @@ func combatBeginTriggerScope(tr *gameast.Trigger) string {
 // final list of attacking creatures (including any that entered
 // "tapped and attacking" via a token-creation effect — CR §508.4). Only
 // DECLARED attackers fire their own "attacks" triggers (§508.1).
+// LegalAttackerPool returns the creatures attackerSeat could declare as
+// attackers right now: the pool DeclareAttackers offers its player.
+func LegalAttackerPool(gs *GameState, attackerSeat int) []*Permanent {
+	if gs == nil || attackerSeat < 0 || attackerSeat >= len(gs.Seats) || gs.Seats[attackerSeat] == nil {
+		return nil
+	}
+	var legal []*Permanent
+	for _, p := range gs.Seats[attackerSeat].Battlefield {
+		if canAttackGS(gs, p) && passesCombatRestriction(gs, p) && !gs.HasKeywordOf(p, "defender") {
+			legal = append(legal, p)
+		}
+	}
+	return legal
+}
+
 func DeclareAttackers(gs *GameState, attackerSeat int) []*Permanent {
 	if gs == nil || attackerSeat < 0 || attackerSeat >= len(gs.Seats) {
 		return nil
@@ -3148,6 +3170,7 @@ func EndOfCombatStep(gs *GameState) {
 	}
 	DrainAllPools(gs, gs.Phase, gs.Step) // CR 106.4
 	gs.Phase, gs.Step = "combat", "end_of_combat"
+	gs.CombatBlocks = nil
 	gs.LogEvent(Event{Kind: "phase_step", Seat: gs.Active, Details: map[string]interface{}{
 		"phase": "combat", "step": "end_of_combat",
 	}})
