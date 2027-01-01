@@ -5,6 +5,7 @@ aim-mutation
 aim-swords
 atk-all-in
 atk-both-go
+atk-both-stay-home
 atk-commander-damage
 atk-fly-over
 atk-giant-growth
@@ -111,6 +112,7 @@ rem-bounce-the-token
 rem-ring-takes-elspeth
 rem-the-tithe
 save-the-counter
+stay-home
 storm-1-finish
 storm-2-start
 sweep-ahead

@@ -6632,6 +6632,15 @@ func (h *YggdrasilHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, le
 		}
 	}
 
+	// Keep enough blockers home to survive the counterattack (MAS full
+	// games: left_open). A lethal swing returns before this point.
+	if n := len(attackers); n > 0 {
+		attackers = keepCounterattackBlockers(gs, seatIdx, attackers)
+		if len(attackers) < n {
+			h.logf("  HOLD: %d attacker(s) kept home to block the counterattack", n-len(attackers))
+		}
+	}
+
 	h.logf("  → %d/%d creatures attacking", len(attackers), len(legal))
 	return attackers
 }
