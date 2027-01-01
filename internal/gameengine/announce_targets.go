@@ -125,6 +125,15 @@ func announceTargetFilter(item *StackItem) (gameast.Filter, bool) {
 		return gameast.Filter{}, false
 	}
 	switch e := item.Effect.(type) {
+	case *gameast.Damage:
+		// "deals N damage to any target" (Lightning Bolt): the player
+		// chooses as it is cast (CR 601.2c). The exporter files the
+		// shape as quantifier "any", which the fizzle gate rightly
+		// leaves alone, so nobody chose and resolution aimed at the
+		// first opponent's face.
+		if isAnyTargetShape(e.Target) && !e.Divided {
+			return e.Target, true
+		}
 	case *gameast.Buff:
 		if isRequiredSingleTargetFilter(e.Target) {
 			return e.Target, true
@@ -205,7 +214,39 @@ func AnnounceTargetsForEffect(gs *GameState, src *Permanent, controller int, f g
 			return []Target{t}
 		}
 	}
+	// "N damage to any target" that knocks an opponent out goes to that
+	// opponent: removing a player outweighs any creature (Lightning Bolt
+	// on a player at 3 life).
+	if d, ok := eff.(*gameast.Damage); ok && isAnyTargetShape(f) {
+		if t, ok := lethalPlayerTarget(gs, controller, d); ok {
+			return []Target{t}
+		}
+	}
 	return announceTargets(gs, src, controller, f, announceIntentHarmful(eff), exclude...)
+}
+
+// lethalPlayerTarget: the living opponent with the lowest life whose life
+// the damage covers, if any (no damage prevention for that player).
+func lethalPlayerTarget(gs *GameState, controller int, d *gameast.Damage) (Target, bool) {
+	n, ok := d.Amount.IntVal()
+	if !ok || n <= 0 || gs == nil {
+		return Target{}, false
+	}
+	best := -1
+	for _, o := range gs.LivingOpponents(controller) {
+		s := gs.Seats[o]
+		if s == nil || s.Life > n || (s.Flags != nil && (s.Flags["prevent_all_damage"] > 0 || s.Flags["protection_from_everything"] > 0)) ||
+			controlsPreventAllDamageToYou(gs, o) {
+			continue
+		}
+		if best < 0 || s.Life < gs.Seats[best].Life {
+			best = o
+		}
+	}
+	if best < 0 {
+		return Target{}, false
+	}
+	return Target{Kind: TargetKindSeat, Seat: best}, true
 }
 
 // announceUntapTarget picks the useful target for "untap target
@@ -256,7 +297,11 @@ func announceTargets(gs *GameState, src *Permanent, controller int, f gameast.Fi
 	switch f.Quantifier {
 	case "", "one":
 	default:
-		return nil // multi-target shapes keep the lazy path
+		// "any target" is one target (the exporter files it as
+		// quantifier "any"); other multi-target shapes keep the lazy path.
+		if !isAnyTargetShape(f) {
+			return nil
+		}
 	}
 
 	// A cast/activation can be announced MID-resolution of an outer item
