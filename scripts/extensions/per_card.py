@@ -340,30 +340,6 @@ def natural_balance_handler(card):
     )
 
 
-def titanias_command_handler(card):
-    """Titania's Command — choose-2 charm, 4 modes."""
-    return _ast(
-        card["name"],
-        _custom("titanias_command_choose_2_of_4",
-                "exile_graveyard_life",
-                "fetch_two_lands_tapped",
-                "create_two_bears",
-                "proliferate_counters_anthem"),
-    )
-
-
-def archdruids_charm_handler(card):
-    """Archdruid's Charm — choose-1 charm with 4 modes."""
-    return _ast(
-        card["name"],
-        _custom("archdruids_charm_choose_1_of_4",
-                "tutor_creature_or_land",
-                "counter_boost_fight",
-                "destroy_artifact_enchantment_or_planeswalker",
-                "destroy_nonbasic_land"),
-    )
-
-
 def guff_rewrites_history_handler(card):
     """Guff Rewrites History — per-player permanent shuffle + reveal-until-nonland."""
     return _ast(
@@ -961,15 +937,6 @@ def master_of_the_wild_hunt_handler(card):
     )
 
 
-def megatons_fate_handler(card):
-    return _ast(
-        card["name"],
-        _custom("megatons_fate_choose_one"),
-        _custom("megatons_fate_disarm_destroy_artifact_4_treasures"),
-        _custom("megatons_fate_detonate_8_each_creature_4_rad_each"),
-    )
-
-
 def rex_cyber_hound_handler(card):
     return _ast(
         card["name"],
@@ -1270,15 +1237,6 @@ def dark_intimations_handler(card):
         _custom("dark_intimations_recur_then_draw"),
         _custom_triggered("dark_intimations_bolas_cast_grave_recur_loyalty_bonus",
                           "cast_bolas_planeswalker"),
-    )
-
-
-def extract_the_truth_handler(card):
-    return _ast(
-        card["name"],
-        _custom("extract_the_truth_choose_one"),
-        _custom("extract_the_truth_targeted_creature_ench_pw_discard"),
-        _custom("extract_the_truth_opp_sac_enchantment"),
     )
 
 
@@ -4792,14 +4750,6 @@ def invasion_of_ravnica_handler(card):
     )
 
 
-def scout_the_city_handler(card):
-    """Scout the City (#13459) — Choose one — • Look Around — Mill three cards. You may put a permanent card from"""
-    return _ast(
-        card["name"],
-        _custom("scout_the_city"),
-    )
-
-
 def wisecrack_handler(card):
     """Wisecrack (#13470) — Target creature deals damage equal to its power to itself. If that creature is a"""
     return _ast(
@@ -4999,14 +4949,6 @@ def evelyn_the_covetous_handler(card):
     )
 
 
-def dai_li_indoctrination_handler(card):
-    """Dai Li Indoctrination (#13963) — Choose one — • Target opponent reveals their hand. You choose a nonland permanen"""
-    return _ast(
-        card["name"],
-        _custom("dai_li_indoctrination"),
-    )
-
-
 def lara_croft_tomb_raider_handler(card):
     """Lara Croft, Tomb Raider (#13965) — First strike, reach Whenever Lara Croft attacks, exile up to one target legendar"""
     return _ast(
@@ -5119,8 +5061,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Selective Adaptation": selective_adaptation_handler,
     "Hibernation's End": hibernations_end_handler,
     "Natural Balance": natural_balance_handler,
-    "Titania's Command": titanias_command_handler,
-    "Archdruid's Charm": archdruids_charm_handler,
     "Guff Rewrites History": guff_rewrites_history_handler,
     "Hew the Entwood": hew_the_entwood_handler,
     "Map to Lorthos's Temple": map_to_lorthos_handler,
@@ -5181,7 +5121,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Vaevictis Asmadi, the Dire": vaevictis_handler,
     "Ninja's Blades": ninjas_blades_handler,
     "Master of the Wild Hunt": master_of_the_wild_hunt_handler,
-    "Megaton's Fate": megatons_fate_handler,
     "Rex, Cyber-Hound": rex_cyber_hound_handler,
     "The Eleventh Doctor": eleventh_doctor_handler,
     "Gollum, Scheming Guide": gollum_scheming_handler,
@@ -5213,7 +5152,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     "Sigil of Distinction": sigil_of_distinction_handler,
     "Zndrsplt's Judgment": zndrsplts_judgment_handler,
     "Dark Intimations": dark_intimations_handler,
-    "Extract the Truth": extract_the_truth_handler,
     "Immortal Coil": immortal_coil_handler,
     "Regna's Sanction": regnas_sanction_handler,
     "Turtles Forever": turtles_forever_handler,
@@ -5663,7 +5601,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'Blaster, Combat DJ // Blaster, Morale Booster': blaster_combat_dj_handler,
     "In Bolas's Clutches": in_bolass_clutches_handler,
     'Invasion of Ravnica // Guildpact Paragon': invasion_of_ravnica_handler,
-    'Scout the City': scout_the_city_handler,
     'Wisecrack': wisecrack_handler,
     'The Duke, Rebel Sentry': the_duke_rebel_sentry_handler,
     'Syr Elenora, the Discerning': syr_elenora_the_discerning_handler,
@@ -5688,7 +5625,6 @@ PER_CARD_HANDLERS: dict[str, callable] = {
     'Beastie Beatdown': beastie_beatdown_handler,
     'Lochmere Serpent': lochmere_serpent_handler,
     'Evelyn, the Covetous': evelyn_the_covetous_handler,
-    'Dai Li Indoctrination': dai_li_indoctrination_handler,
     'Lara Croft, Tomb Raider': lara_croft_tomb_raider_handler,
     'Portal Manipulator': portal_manipulator_handler,
     'Waxing Moon': waxing_moon_handler,

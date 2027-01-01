@@ -1351,8 +1351,13 @@ def _choose_modal(m):
             continue
         # Strip named-mode prefix ("Cure Wounds — You gain 2 life" → "You gain 2 life")
         named_m = re.match(r"^[A-Z][^—]+?—\s*(.+)$", opt)
+        if not named_m:
+            # The consolidated line is lower-cased with "—" as " - ":
+            # "disarm - destroy target artifact" (Megaton's Fate), "look
+            # around - mill three cards" (Scout the City).
+            named_m = re.match(r"^[a-z][a-z' ]{0,30}? - (.+)$", opt)
         effect_text = named_m.group(1) if named_m else opt
-        e = parse_effect(effect_text) or UnknownEffect(raw_text=opt)
+        e = parse_effect(effect_text) or UnknownEffect(raw_text=effect_text)
         opts.append(e)
     if isinstance(pick, str):
         # "1+" / "any" — use pick string
