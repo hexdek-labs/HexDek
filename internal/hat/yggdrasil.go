@@ -7383,11 +7383,9 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 			// Find an affordable counterspell and use it. Mirrors the
 			// counter-cast logic below at line ~6402.
 			seat := gs.Seats[seatIdx]
-			colored := gameengine.AvailableResponseManaEstimate(gs, seat)
 			for _, c := range seat.Hand {
 				if c != nil && gameengine.CardHasCounterSpell(c) {
-					cost, commanderFree := gameengine.ResponseCounterCost(gs, c, seatIdx)
-					if !gameengine.CanPayCounterResponse(colored, c, cost, commanderFree) {
+					if ok, _ := gameengine.CounterResponseAffordable(gs, seatIdx, c); !ok {
 						continue
 					}
 					h.logf("SELF-TRIGGER-COUNTER seat=%d top=%v (self-harm via punisher)",
@@ -7451,13 +7449,9 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 	// skips the expensive relativePosition call entirely.
 	seat := gs.Seats[seatIdx]
 	var bestCounter *gameengine.Card
-	// R60 color-aware mana gate: a Counterspell {U}{U} needs blue, not
-	// just generic. CanPayColoredCost folds the seat's untapped lands
-	// (mono-color → Fixed, dual → Flex bitmask) plus current pool into a
-	// greedy match against the card's printed pip cost. Falls through to
-	// the legacy generic-CMC check via Total when ManaCostString is empty
-	// (engine-minted cards / tests without printed costs still work).
-	colored := gameengine.AvailableResponseManaEstimate(gs, seat)
+	// Affordability is gameengine.CounterResponseAffordable: the colour-
+	// aware mana check (a Counterspell {U}{U} needs blue), or the pitch
+	// cost when the mana is short (Force of Will).
 	// Among all affordable counterspells, pick the CHEAPEST sufficient one
 	// (by CMC, then name for determinism) rather than the first in hand
 	// order — so we don't burn a Cryptic Command when a plain Counterspell
@@ -7481,9 +7475,15 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 		if !gameengine.CounterCanTarget(gameengine.CounterSpellEffectOf(c), top) {
 			continue
 		}
-		cmc, commanderFree := gameengine.ResponseCounterCost(gs, c, seatIdx)
-		if !gameengine.CanPayCounterResponse(colored, c, cmc, commanderFree) {
+		cmc, _ := gameengine.ResponseCounterCost(gs, c, seatIdx)
+		// Mana, or a pitch cost when the mana is short (Force of Will).
+		// A pitch costs a card: rank it after every counter paid in mana.
+		ok, pitch := gameengine.CounterResponseAffordable(gs, seatIdx, c)
+		if !ok {
 			continue
+		}
+		if pitch {
+			cmc += 100
 		}
 		if bestCounter == nil || cmc < bestCounterCMC ||
 			(cmc == bestCounterCMC && c.DisplayName() < bestCounter.DisplayName()) {

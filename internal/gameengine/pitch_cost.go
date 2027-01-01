@@ -43,3 +43,24 @@ func PitchAlternative(gs *GameState, seat int, card *Card) *AlternativeCost {
 	}
 	return nil
 }
+
+// CounterResponseAffordable reports whether seat can pay for counterspell
+// card as a response: its mana cost (or a free commander cast), or, when
+// the mana is short, its pitch alternative (Force of Will). pitch reports
+// that only the pitch cost is affordable. The response cast itself takes
+// the pitch cost in the same case (stack.go), so a player's choice and
+// the engine agree.
+func CounterResponseAffordable(gs *GameState, seatIdx int, card *Card) (ok, pitch bool) {
+	if gs == nil || card == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
+		return false, false
+	}
+	s := gs.Seats[seatIdx]
+	cost, commanderFree := ResponseCounterCost(gs, card, seatIdx)
+	if CanPayCounterResponse(AvailableResponseManaEstimate(gs, s), card, cost, commanderFree) {
+		return true, false
+	}
+	if alt := PitchAlternative(gs, seatIdx, card); alt != nil && canPayPitchCost(gs, s, card, alt) {
+		return true, true
+	}
+	return false, false
+}
