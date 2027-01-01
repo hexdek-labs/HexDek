@@ -5900,6 +5900,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	if resolveThatPlayerSacrificesResidual(gs, src, raw) {
 		return true
 	}
+	// "target opponent reveals their hand. you choose a <kind> card from
+	// it. that player discards that card" (residual_reveal_hand_discard.go).
+	if resolveRevealHandDiscardResidual(gs, src, raw) {
+		return true
+	}
 	// "sacrifice / discard any number of ..." — the player chooses how
 	// many (residual_any_number.go).
 	if resolveAnyNumberResidual(gs, src, raw) {

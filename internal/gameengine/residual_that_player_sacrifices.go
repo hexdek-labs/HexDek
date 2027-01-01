@@ -22,6 +22,12 @@ var reResThatPlayerSacrifices = regexp.MustCompile(`^that player sacrifices (?:a
 // sacrifices a creature of their choice" (Kaya's Guile's mode), "each
 // player sacrifices a land". Each of those players chooses and sacrifices
 // one (CR 701.21a).
+// reResTargetSacrifices is the targeted edict: "target opponent
+// sacrifices a creature of their choice" (Pharika's Libation, Silverquill
+// Command, Extract the Truth's modes). The caster picks the player (an
+// opponent with a matching permanent, the one with the most), who chooses.
+var reResTargetSacrifices = regexp.MustCompile(`^target (opponent|player) sacrifices (?:a|an) (.+?)(?: of their choice)?\.?$`)
+
 var reResGroupSacrifices = regexp.MustCompile(`^each (opponent|player) sacrifices (?:a|an) (.+?)(?: of their choice)?\.?$`)
 
 var sacNouns = map[string]bool{"creature": true, "land": true, "artifact": true, "enchantment": true, "planeswalker": true, "permanent": true}
@@ -104,6 +110,28 @@ func sacFilterFromPhrase(gs *GameState, phrase string) (func(*Permanent) bool, b
 
 func resolveThatPlayerSacrificesResidual(gs *GameState, src *Permanent, raw string) bool {
 	low := strings.ToLower(strings.TrimSpace(raw))
+	if g := reResTargetSacrifices.FindStringSubmatch(low); g != nil && gs != nil {
+		match, ok := sacFilterFromPhrase(gs, g[2])
+		if !ok {
+			return false
+		}
+		best, most := -1, 0
+		for _, opp := range gs.Opponents(controllerSeat(src)) {
+			n := 0
+			for _, q := range gs.Seats[opp].Battlefield {
+				if match(q) {
+					n++
+				}
+			}
+			if n > most {
+				best, most = opp, n
+			}
+		}
+		if best >= 0 {
+			forcedSacrifice(gs, src, best, match)
+		}
+		return true
+	}
 	if g := reResGroupSacrifices.FindStringSubmatch(low); g != nil && gs != nil {
 		match, ok := sacFilterFromPhrase(gs, g[2])
 		if !ok {
