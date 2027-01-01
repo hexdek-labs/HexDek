@@ -47,6 +47,15 @@ func activationRequiredTargetFilter(ab *gameast.Activated) (gameast.Filter, bool
 // the phrase reader would keep only X.
 func leadingTargetFilter(sentence string) (gameast.Filter, bool) {
 	s := strings.ToLower(strings.TrimSpace(sentence))
+	// "return target creature to its owner's hand unless its controller
+	// pays {1}" (Erratic Portal, Crystal Shard), "destroy / exile / tap /
+	// untap target ...": a one-word verb before the target.
+	for _, verb := range []string{"return ", "destroy ", "exile ", "tap ", "untap "} {
+		if rest, ok := strings.CutPrefix(s, verb); ok && strings.HasPrefix(rest, "target ") {
+			s = rest
+			break
+		}
+	}
 	if !strings.HasPrefix(s, "target ") {
 		return gameast.Filter{}, false
 	}

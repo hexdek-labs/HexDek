@@ -58,6 +58,14 @@ func spellBodyWithSentences(ast *gameast.CardAST, first int, firstEff gameast.Ef
 					items = append(items, eff)
 				}
 			}
+			// A one-shot sentence printed before the typed body ("Creatures
+			// you control get +0/+1 until end of turn. They get an
+			// additional +0/+2 ... unless any player pays {2}." — Rhystic
+			// Shield): the allowlisted bare spell-body kinds.
+			if a.Modification != nil && a.Condition == nil && bareStaticSpellBodies[a.Modification.ModKind] &&
+				!isSpellStatementTail(a) {
+				items = append(items, &gameast.ModificationEffect{ModKind: a.Modification.ModKind, Args: a.Modification.Args})
+			}
 		case *gameast.Triggered, *gameast.Activated:
 			items = nil
 		}
@@ -314,4 +322,20 @@ func leadingResidualSentence(st *gameast.Static) bool {
 	}
 	inner, ok := m.Args[0].(*gameast.Modification)
 	return ok && inner != nil && inner.ModKind != "" && promotableSpellBodyKind(inner.ModKind)
+}
+
+// isSpellStatementTail: a parsed_tail that states something about the
+// spell rather than doing something ("This spell can't be copied",
+// "Ghostfire is colorless", "Choose one ...", an ability word header).
+func isSpellStatementTail(a *gameast.Static) bool {
+	if a.Modification.ModKind != "parsed_tail" {
+		return false
+	}
+	t := strings.ToLower(strings.TrimSpace(modArgString(a.Modification.Args, 0)))
+	for _, p := range []string{"this spell", "~ is ", "~ can't", "choose ", "as an additional cost", "descend", "if "} {
+		if strings.HasPrefix(t, p) {
+			return true
+		}
+	}
+	return strings.Contains(t, " — ")
 }
