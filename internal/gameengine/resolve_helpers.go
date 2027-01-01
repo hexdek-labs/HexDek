@@ -6066,8 +6066,13 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// "You may choose new targets for target spell or ability"
+	// (retarget.go); other change-target shapes stay logged.
+	if resolveChooseNewTargetsText(gs, src, raw) {
+		return true
+	}
 	if reResChangeTgt.MatchString(raw) {
-		gs.LogEvent(Event{Kind: "change_target", Seat: seat, Source: sourceName(src)})
+		gs.LogEvent(Event{Kind: "change_target_unhandled", Seat: seat, Source: sourceName(src)})
 		return true
 	}
 
