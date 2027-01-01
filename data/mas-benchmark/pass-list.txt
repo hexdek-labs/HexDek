@@ -132,6 +132,7 @@ howling-mine-tapped
 hushbringer
 imprisoned
 infect-kills
+inkshield
 kicked-copies
 krrik
 lab-man
