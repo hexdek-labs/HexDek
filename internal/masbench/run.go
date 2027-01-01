@@ -501,6 +501,7 @@ func (r *runner) beginTurn(target point) bool {
 
 	gameengine.DrainAllPools(gs, gs.Phase, gs.Step)
 	gs.Phase, gs.Step = "main", "precombat_main"
+	gameengine.FireDelayedTriggers(gs, gs.Phase, gs.Step)
 	gameengine.FirePhaseTriggers(gs, gs.Phase, gs.Step)
 	r.settle()
 	gameengine.ResolveParadigmCopies(gs, active)
@@ -519,6 +520,7 @@ func (r *runner) mainPhase(n int) bool {
 	}
 	gameengine.DrainAllPools(gs, gs.Phase, gs.Step)
 	gs.Phase, gs.Step = "main", "postcombat_main"
+	gameengine.FireDelayedTriggers(gs, gs.Phase, gs.Step)
 	gameengine.FirePhaseTriggers(gs, "postcombat_main", "main")
 	gameengine.FireCardTrigger(gs, "postcombat_main_controller", map[string]interface{}{"active_seat": gs.Active})
 	r.settle()

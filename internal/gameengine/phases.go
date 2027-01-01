@@ -871,6 +871,15 @@ func delayedTriggerMatches(dt *DelayedTrigger, gs *GameState, phase, step string
 			gs.Turn > dt.CreatedTurn
 	case "end_of_combat":
 		return phase == "combat" && (step == "end_of_combat" || step == "combat_end")
+	case "your_next_main_phase":
+		// "At the beginning of your next main phase" (Mana Drain): the
+		// controller's next precombat or postcombat main phase, which is
+		// this turn's postcombat main when it was created earlier in
+		// that player's own turn.
+		if phase != "main" || (step != "precombat_main" && step != "postcombat_main") || gs.Active != dt.ControllerSeat {
+			return false
+		}
+		return gs.Turn > dt.CreatedTurn || (step == "postcombat_main" && dt.CreatedStep != "postcombat_main")
 	case "your_next_turn":
 		return step == "untap" &&
 			gs.Active == dt.ControllerSeat &&
