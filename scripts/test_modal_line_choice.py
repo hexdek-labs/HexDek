@@ -63,7 +63,8 @@ if not trig or not isinstance(trig[0].effect, Modification) or trig[0].effect.ki
 # stat qualifier the loader can't restore, or a mode whose player became
 # the caster keeps the text path.
 for name, text in [
-    ("Crux of Fate", "Choose one —\n• Destroy all Dragon creatures.\n• Destroy all non-Dragon creatures."),
+    ("Wail of the Nim", "Choose one —\n• Regenerate each creature you control.\n"
+     "• Wail of the Nim deals 1 damage to each creature and each player.\nEntwine {B}"),
     ("Test Charm", "Choose one —\n• Destroy target creature with the greatest power among creatures on the battlefield.\n"
      "• Draw a card."),
     ("Riveteers Charm", "Choose one —\n• Target opponent sacrifices a creature or planeswalker they control with the greatest "
@@ -92,6 +93,10 @@ for name, text in [
      "Entwine—Sacrifice two lands. (Choose both if you pay the entwine cost.)"),
     ("Take Down", "Choose one —\n• Take Down deals 4 damage to target creature with flying.\n"
      "• Take Down deals 1 damage to each creature with flying."),
+    ("Crux of Fate", "Choose one —\n• Destroy all Dragon creatures.\n• Destroy all non-Dragon creatures."),
+    ("Cleansing Nova", "Choose one —\n• Destroy all creatures.\n• Destroy all artifacts and enchantments."),
+    ("Brotherhood's End", "Choose one —\n• Brotherhood's End deals 3 damage to each creature and each planeswalker.\n"
+     "• Destroy all artifacts with mana value 3 or less."),
     ("Artistic Process", "Choose one —\n• Artistic Process deals 6 damage to target creature.\n"
      "• Artistic Process deals 2 damage to each creature you don't control.\n"
      "• Create a 3/3 blue and red Elemental creature token with flying. It gains haste until end of turn."),
