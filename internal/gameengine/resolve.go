@@ -1581,6 +1581,13 @@ func resolveDraw(gs *GameState, src *Permanent, e *gameast.Draw) {
 }
 
 func resolveDiscard(gs *GameState, src *Permanent, e *gameast.Discard) {
+	// "Discard any number of cards" (Celes, Illuminate History): the
+	// controller chooses how many (amount_choice.go); a following "draw
+	// that many" reads it.
+	if cs, ok := e.Count.StrVal(); ok && cs == "any" && e.Target.Base == "self" && src != nil {
+		resolveAnyDiscard(gs, src, "", anyNumberPer(src, ""), false, false)
+		return
+	}
 	count, resolvedCount := evalNumber(gs, src, &e.Count)
 	wholeHand := isWholeHandAmount(&e.Count)
 	if count <= 0 && !wholeHand {
