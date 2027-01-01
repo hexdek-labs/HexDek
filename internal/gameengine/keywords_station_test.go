@@ -214,18 +214,19 @@ func TestActivateStation_RejectsAlreadyTapped(t *testing.T) {
 	}
 }
 
-func TestActivateStation_RejectsNonSpacecraft(t *testing.T) {
+// CR 702.184a: station is not Spacecraft-only; a Planet land has it too.
+// (This test used to pin the old Spacecraft-only gate.)
+func TestActivateStation_AcceptsNonSpacecraftHost(t *testing.T) {
 	gs := newStationGame(t)
-	notShip := &Permanent{
-		Card:       newCreatureCard("Just A Bear", 2, 2),
+	planet := &Permanent{
+		Card:       &Card{Name: "Some Planet", Types: []string{"land"}, TypeLine: "Land — Planet", AST: &gameast.CardAST{Name: "Some Planet"}},
 		Controller: 0,
 	}
-	// Force station keyword without spacecraft subtype.
-	notShip.Card.AST.Abilities = append(notShip.Card.AST.Abilities,
+	planet.Card.AST.Abilities = append(planet.Card.AST.Abilities,
 		&gameast.Keyword{Name: "station", Args: []any{float64(3)}})
 	pilot := &Permanent{Card: newCreatureCard("Pilot", 2, 2), Controller: 0}
-	if err := ActivateStation(gs, 0, notShip, pilot); err == nil {
-		t.Fatal("ActivateStation should reject non-spacecraft host")
+	if err := ActivateStation(gs, 0, planet, pilot); err != nil {
+		t.Fatalf("a Planet's station works: %v", err)
 	}
 }
 
