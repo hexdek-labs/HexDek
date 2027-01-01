@@ -102,8 +102,9 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		}
 	case "winnowing":
 		resolveWinnowing(gs, src)
-	case chainControllerClauseKind, "chain_controller_creates", "chain_controller_verb", "chain_controller_loses_var":
-		ok := resolveChainControllerText(gs, src, modArgString(e.Args, 0))
+	case chainControllerClauseKind, "chain_controller_creates", "chain_controller_verb", "chain_controller_loses_var",
+		"chain_that_player_loses", "chain_that_player_draws":
+		ok := resolveChainControllerText(gs, src, modArgString(e.Args, 0)) || resolveThatPlayerText(gs, src, modArgString(e.Args, 0))
 		reportEffectOutcome(gs, ok)
 		if !ok {
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
@@ -6329,6 +6330,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
+	// "that player <does ...>" (chain_controller_clause.go): last, so the
+	// readers above keep the shapes they already read.
+	if resolveThatPlayerText(gs, src, raw) {
+		return true
+	}
 	return false
 }
 
