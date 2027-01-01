@@ -17,7 +17,7 @@ import (
 // targets, each targeted permanent's own "becomes the target of a spell or
 // ability" triggers go on the stack.
 // FlagSacrificeWhenTargeted marks a permanent that has gained that
-// ability (Phantasmal Image's copy, CR 707.9b exception).
+// ability (Phantasmal Image's copy gains it, CR 707.9a).
 
 // FlagSacrificeWhenTargeted: the permanent has "When this creature becomes
 // the target of a spell or ability, sacrifice it."
