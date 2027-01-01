@@ -167,6 +167,12 @@ func continuationEffects(ast *gameast.CardAST, idx int) []gameast.Effect {
 				out = append(out, &gameast.ModificationEffect{ModKind: st.Modification.ModKind, Args: st.Modification.Args})
 				continue
 			}
+			// "Its controller creates a 3/3 Ape" / "discards a card"
+			// (chain_controller_clause.go).
+			if eff := chainControllerEffect(st); eff != nil {
+				out = append(out, eff)
+				continue
+			}
 		}
 		if !ok || st.Modification == nil || st.Modification.ModKind != "typed_spell_effect" ||
 			len(st.Modification.Args) == 0 || st.Condition != nil {
