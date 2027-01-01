@@ -12,6 +12,7 @@ annihilator
 arcane-denial
 arena
 assault
+aurelia
 authority
 beacon
 blink
