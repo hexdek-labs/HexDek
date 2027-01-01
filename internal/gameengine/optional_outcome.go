@@ -24,9 +24,9 @@ import (
 // and the "if you do" half never happened even when the payment was made
 // (Sanguine Spy paid 2 life and drew nothing).
 //
-// An Optional_ now reports exactly what its body reports: the body runs
-// (the greedy policy accepts every "may"), and its own verdict — paid or
-// not, drew or not — is the Optional_'s. The life-payment form is
+// An Optional_ now reports exactly what its body reports: the controller
+// is asked (optional_action.go); a taken body's own verdict — paid or not,
+// drew or not — is the Optional_'s, a declined one reports not done. The life-payment form is
 // decided here because LoseLife does not report: "you may pay N life"
 // succeeds when the controller's life actually went down, and is not
 // offered at all when their life total is below N (CR 119.4).
@@ -36,6 +36,18 @@ import (
 func resolveOptional(gs *GameState, src *Permanent, e *gameast.Optional_) {
 	if e == nil || e.Body == nil {
 		return
+	}
+	// "You may": the controller decides (optional_action.go). A declined
+	// action did not happen, for the "if you do" after it.
+	if seat := controllerSeat(src); seat >= 0 {
+		if !OfferOptionalAction(gs, seat, OptionalActionOffer{
+			Source: sourceName(src), Kind: optionalActionKind(e.Body), Effect: e.Body,
+		}) {
+			if priorActionReportingKind(e) {
+				reportEffectOutcome(gs, false)
+			}
+			return
+		}
 	}
 	if ll, ok := e.Body.(*gameast.LoseLife); ok {
 		resolveOptionalLifePayment(gs, src, ll)

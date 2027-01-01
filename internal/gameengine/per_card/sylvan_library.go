@@ -46,7 +46,7 @@ func sylvanLibraryDraw(gs *gameengine.GameState, perm *gameengine.Permanent, ctx
 	}
 	s := gs.Seats[seat]
 
-	if chooser, ok := s.Hat.(gameengine.OptionalDrawChooser); ok && !chooser.ChooseOptionalDraw(gs, seat, perm.Card) {
+	if !gameengine.OfferOptionalAction(gs, seat, gameengine.OptionalActionOffer{Source: perm.Card.DisplayName(), Kind: "draw"}) {
 		return
 	}
 
