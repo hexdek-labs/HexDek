@@ -59,14 +59,16 @@ if not trig or not isinstance(trig[0].effect, Modification) or trig[0].effect.ki
         or tuple(trig[0].effect.args) != ("up_to", 1):
     fails.append(f"Hullbreaker Horror trigger effect is {trig[0].effect if trig else None!r}, want modal_header_typed up_to 1")
 
-# A mass mode, or a stat qualifier the loader can't restore, keeps the text
-# path: the grammar drops those riders ("destroy all creatures with power 2
-# or less" -> "destroy all creatures").
+# A mass mode whose rider the parse drops and the loader can't restore, a
+# stat qualifier the loader can't restore, or a mode whose player became
+# the caster keeps the text path.
 for name, text in [
-    ("Solar Tide", "Choose one —\n• Destroy all creatures with power 2 or less.\n• Destroy all creatures with power 3 or greater.\n"
-     "Entwine—Sacrifice two lands. (Choose both if you pay the entwine cost.)"),
+    ("Crux of Fate", "Choose one —\n• Destroy all Dragon creatures.\n• Destroy all non-Dragon creatures."),
     ("Test Charm", "Choose one —\n• Destroy target creature with the greatest power among creatures on the battlefield.\n"
      "• Draw a card."),
+    ("Riveteers Charm", "Choose one —\n• Target opponent sacrifices a creature or planeswalker they control with the greatest "
+     "mana value among creatures and planeswalkers they control.\n• Exile the top three cards of your library. Until your "
+     "next end step, you may play those cards.\n• Exile target player's graveyard."),
 ]:
     if isinstance(spell_body(name, text), Choice):
         fails.append(f"{name}: exported as a Choice, want the text path kept")
@@ -81,6 +83,21 @@ kinds = [a.modification.kind for a in ast.abilities if isinstance(a, Static) and
 esc = [a for a in ast.abilities if isinstance(a, Keyword) and a.name == "escalate"]
 if not esc or "typed_spell_effect" not in kinds or "custom" in kinds:
     fails.append(f"Collective Effort abilities {kinds} escalate={esc!r}, want an escalate keyword + typed_spell_effect, no custom")
+
+# Riders the loader writes back (stat_qualifiers.go, modal_mass_riders.go)
+# let a mass mode move: Solar Tide, Take Down ("each creature with flying"),
+# Artistic Process ("each creature you don't control").
+for name, text in [
+    ("Solar Tide", "Choose one —\n• Destroy all creatures with power 2 or less.\n• Destroy all creatures with power 3 or greater.\n"
+     "Entwine—Sacrifice two lands. (Choose both if you pay the entwine cost.)"),
+    ("Take Down", "Choose one —\n• Take Down deals 4 damage to target creature with flying.\n"
+     "• Take Down deals 1 damage to each creature with flying."),
+    ("Artistic Process", "Choose one —\n• Artistic Process deals 6 damage to target creature.\n"
+     "• Artistic Process deals 2 damage to each creature you don't control.\n"
+     "• Create a 3/3 blue and red Elemental creature token with flying. It gains haste until end of turn."),
+]:
+    if not isinstance(spell_body(name, text, "Sorcery"), Choice):
+        fails.append(f"{name}: kept as text, want a Choice (the loader restores its rider)")
 
 for f in fails:
     print("FAIL:", f)
