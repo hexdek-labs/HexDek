@@ -2689,6 +2689,11 @@ func applyCombatDamageToPlayer(gs *GameState, src *Permanent, amount, seatIdx in
 		}
 		amount = ctx.Amount
 	}
+	// "Prevent all combat damage that would be dealt to you this turn"
+	// (prevent_combat_to_you.go).
+	if preventCombatDamageToYou(gs, seatIdx, amount, src) {
+		return CombatPlayerHit{}
+	}
 	// §615: apply prevention shields before dealing combat damage.
 	amount = PreventDamageToPlayer(gs, seatIdx, amount, src)
 	if amount <= 0 {

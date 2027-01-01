@@ -149,7 +149,11 @@ func ResolveEffect(gs *GameState, src *Permanent, effect gameast.Effect) {
 		// damage" to a specific source/target.
 		amt, _ := evalNumber(gs, src, &e.Amount)
 		isAll := (e.Amount.IsStr && e.Amount.Str == "all") || e.Duration == "until_end_of_turn"
-		if amt == 0 && isAll {
+		if amt == 0 && isAll && preventCombatToYouThisTurn(gs, src, e) {
+			// "Prevent all combat damage that would be dealt to you this
+			// turn" (Inkshield, Druid's Deliverance): only its caster
+			// (prevent_combat_to_you.go).
+		} else if amt == 0 && isAll {
 			// Global fog: prevent ALL combat damage this turn. ~40 cards
 			// (Fog, Moment's Peace, Clinging Mists, etc.)
 			if gs.Flags == nil {
