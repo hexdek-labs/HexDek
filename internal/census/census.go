@@ -76,6 +76,9 @@ type Input struct {
 	// Static as a later sentence of the ability before it
 	// (gameengine.IfTailContinues).
 	TailContinues func(*gameast.Static) bool
+	// InsteadRiders lists a spell's text riders the engine reads as
+	// "instead" riders (gameengine.InsteadRiderTexts).
+	InsteadRiders func(*gameast.CardAST) []string
 	// SpellBodies lists the ability-word sentences the engine resolves by
 	// text as a spell's body (gameengine.AbilityWordSpellBodies).
 	SpellBodies func(*gameast.CardAST) []string
@@ -238,6 +241,12 @@ func Analyze(in Input) *Report {
 			}
 		}
 		spell := isSpellType(row.TypeLine)
+		riderText := map[string]bool{}
+		if spell && in.InsteadRiders != nil {
+			for _, t := range in.InsteadRiders(card) {
+				riderText[t] = true
+			}
+		}
 		spellBodies := map[string]bool{}
 		if spell && in.SpellBodies != nil {
 			for _, b := range in.SpellBodies(card) {
@@ -302,7 +311,7 @@ func Analyze(in Input) *Report {
 					if c.Kind == "parsed_effect_residual" || c.Kind == "untyped_effect" {
 						sawStrict = true
 					}
-					if (probeable(ab, spell) || continuation || c.Granted) && probedKinds[c.Kind] && probe(c.Text) ||
+					if (probeable(ab, spell) || continuation || c.Granted) && probedKinds[c.Kind] && probe(c.Text) || riderText[c.Text] ||
 						staticRegistered(ab, spell, c) {
 						c.Claimed = true
 						cr.Status = worse(cr.Status, StatusTextMatched)
