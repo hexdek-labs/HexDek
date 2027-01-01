@@ -4806,7 +4806,6 @@ func cardTargetInGraveyard(gs *GameState, controller int, f gameast.Filter) bool
 // targets just the same (tape r12 g1102 #1257: a rebound Distortion
 // Strike on King of the Oathbreakers did not phase it out).
 func fireTargetedBySpell(gs *GameState, seatIdx int, card *Card, targets []Target) {
-	fireSelfBecomesTargetForAll(gs, targets)
 	for _, t := range targets {
 		if t.Kind == TargetKindPermanent && t.Permanent != nil {
 			FireCardTrigger(gs, "permanent_targeted_by_spell", map[string]interface{}{

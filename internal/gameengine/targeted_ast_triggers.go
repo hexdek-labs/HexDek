@@ -172,9 +172,17 @@ func fireTargetedASTTriggers(gs *GameState, item *StackItem) {
 		idx int
 	}
 	fired := map[onceKey]bool{}
+	sacked := map[*Permanent]bool{}
 	for _, t := range item.Targets {
 		if t.Kind != TargetKindPermanent && t.Kind != TargetKindSeat {
 			continue
+		}
+		// A Phantasmal Image copy's gained "When this creature becomes the
+		// target of a spell or ability, sacrifice it" (becomes_target_self.go).
+		if p := t.Permanent; t.Kind == TargetKindPermanent && p != nil && !sacked[p] && p.Flags != nil &&
+			p.Flags[FlagSacrificeWhenTargeted] > 0 && !p.PhasedOut && !gs.HasLostAllAbilities(p) {
+			sacked[p] = true
+			PushTriggeredAbility(gs, p, &gameast.Sacrifice{Query: gameast.Filter{Base: "self", Quantifier: "one"}})
 		}
 		for _, seatIdx := range APNAPOrder(gs) {
 			seat := gs.Seats[seatIdx]
