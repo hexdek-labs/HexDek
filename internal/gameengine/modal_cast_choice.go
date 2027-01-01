@@ -126,7 +126,7 @@ func parseModalText(raw string) (modes []string, pick int, fewerOK bool, ok bool
 	switch {
 	case strings.EqualFold(m[4], "both"):
 		pick, fewerOK = 2, true
-	case strings.EqualFold(m[4], "more"), strings.Contains(strings.ToLower(raw), "entwine"):
+	case strings.EqualFold(m[4], "more"):
 		pick, fewerOK = len(modes), true
 	case strings.TrimSpace(m[1]) != "":
 		fewerOK = true
@@ -242,19 +242,30 @@ func modalModeUsefulAtCast(gs *GameState, src *Permanent, mode string) bool {
 }
 
 // stampModalCastChoice records a modal text spell's cast-time mode choice
-// on its stack item.
-func stampModalCastChoice(gs *GameState, seatIdx int, card *Card, item *StackItem) {
+// on its stack item. An entwined spell arrives with every mode chosen and
+// the entwine cost paid (modeSet, mode_set_cast.go).
+func stampModalCastChoice(gs *GameState, seatIdx int, card *Card, item *StackItem, modeSet *castModeSetResult) {
 	raw := modalTextSpellBody(card)
 	if raw == "" || item == nil {
 		return
 	}
-	modes, pick, fewerOK, ok := parseModalText(raw)
-	if !ok {
-		return
+	var chosen []int
+	var counterTarget *StackItem
+	if modeSet != nil && modeSet.node == nil && modeSet.text == raw {
+		chosen, counterTarget = modeSet.chosen, modeSet.counter
+	} else {
+		modes, pick, fewerOK, ok := parseModalText(raw)
+		if !ok {
+			return
+		}
+		chosen, counterTarget = chooseModalTextModes(gs, seatIdx, card, modes, pick, fewerOK)
 	}
-	chosen, counterTarget := chooseModalTextModes(gs, seatIdx, card, modes, pick, fewerOK)
 	if item.CostMeta == nil {
 		item.CostMeta = map[string]interface{}{}
+	}
+	if modeSet != nil && modeSet.node == nil && modeSet.extraMana > 0 {
+		// Entwine mana, read by the legality cost check.
+		item.CostMeta[costMetaModeExtraCost] = modeSet.extraMana
 	}
 	item.CostMeta[costMetaModalText] = strings.ToLower(strings.TrimSpace(raw))
 	item.CostMeta[costMetaModalModes] = chosen

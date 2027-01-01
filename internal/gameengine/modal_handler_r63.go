@@ -24,8 +24,8 @@ package gameengine
 //                         something legal.
 //   - choose two/N      → execute up to N modes that do something, in order.
 //   - choose one or more → greedily execute every executable mode.
-//   - entwine present   → execute ALL modes (the engine's documented greedy
-//                         entwine policy, ShouldEntwine).
+//   - entwine           → chosen and paid for as the spell is cast
+//                         (mode_set_cast.go); never free here.
 // Modes the executor doesn't recognize are skipped (logged), so the spell is
 // never worse than before and frequently does its dominant mode.
 
@@ -65,7 +65,6 @@ func ResolveModalText(gs *GameState, src *Permanent, raw string) bool {
 	orMore := strings.EqualFold(m[4], "more")
 	orBoth := strings.EqualFold(m[4], "both")
 	upTo := strings.TrimSpace(m[1]) != ""
-	entwine := strings.Contains(strings.ToLower(raw), "entwine")
 
 	// Modes are the bulleted clauses after the header.
 	body := raw[loc[1]:]
@@ -96,7 +95,7 @@ func ResolveModalText(gs *GameState, src *Permanent, raw string) bool {
 	if orBoth {
 		maxPick = 2
 	}
-	if orMore || entwine {
+	if orMore {
 		maxPick = len(modes) // greedy: all
 	}
 	if maxPick > len(modes) {
@@ -110,9 +109,8 @@ func ResolveModalText(gs *GameState, src *Permanent, raw string) bool {
 		Seat:   controllerSeat(src),
 		Source: sourceName(src),
 		Details: map[string]interface{}{
-			"modes":   len(modes),
-			"pick":    maxPick,
-			"entwine": entwine,
+			"modes": len(modes),
+			"pick":  maxPick,
 		},
 	})
 

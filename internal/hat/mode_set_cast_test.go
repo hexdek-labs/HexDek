@@ -34,6 +34,9 @@ func modeSetGame(t *testing.T, h gameengine.Hat) *gameengine.GameState {
 		}
 	}
 	gs.Seats[0].Hat = h
+	// The ride-along legality validator checks the escalate / entwine
+	// mana is counted in the cost (CR 601.2f-h).
+	gs.Legality = gameengine.NewLegalityValidator(7)
 	return gs
 }
 
@@ -74,6 +77,11 @@ func modeSetCast(t *testing.T, gs *gameengine.GameState, corpus *astload.Corpus,
 	}
 	for len(gs.Stack) > 0 {
 		gameengine.ResolveStackTop(gs)
+	}
+	for _, v := range gs.Legality.Violations {
+		if v.Rule == "601.2f-h" {
+			t.Errorf("cost violation casting %s: %+v", name, v)
+		}
 	}
 }
 

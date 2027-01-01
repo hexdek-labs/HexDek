@@ -8,17 +8,20 @@ import (
 
 // mode_set_cast.go — the cast side of mode_set_choice.go: a "choose one or
 // more" instant or sorcery chooses its modes while it is cast (CR 700.2a)
-// and pays escalate for each mode beyond the first (CR 702.120a; paid
-// like any additional cost, CR 601.2f-h). CastSpell calls castModeSet
+// and pays escalate for each mode beyond the first (CR 702.120a); an
+// entwine spell may choose all its modes for its entwine cost (CR
+// 702.42a). Both are paid like any additional cost (CR 601.2f-h). CastSpell calls castModeSet
 // after the mana cost, kicker and buyback are paid (the engine's order
 // for additional costs) and stamps the result on the stack item through
 // stampChoiceCastModes; resolveChoice then runs exactly those modes.
 
 // castModeSetResult is the cast-time mode choice for an or_more Choice.
 type castModeSetResult struct {
-	node      *gameast.Choice
+	node      *gameast.Choice // the Choice body, or nil for a modal text body
+	text      string          // the modal text body (entwined text spells)
 	chosen    []int
-	extraMana int // mana paid for the extra modes (escalate)
+	counter   *StackItem // the spell a chosen text counter mode is aimed at
+	extraMana int        // mana paid for the extra modes (escalate, entwine)
 }
 
 // modeExtraCost is a modal spell's cost for choosing more modes.
@@ -73,9 +76,31 @@ func nonManaEscalate(raw string) modeExtraCost {
 	return modeExtraCost{}
 }
 
-// castModeSet chooses (and pays for) the modes of an or_more instant or
-// sorcery being cast. It returns nil for any other spell, leaving the
-// fixed-number path (stampChoiceCastModes) unchanged.
+// entwineCost reads a card's entwine mana cost. Non-mana entwine costs
+// (Solar Tide's "sacrifice two lands") are not modelled: ok is false and
+// the spell is cast with its normal number of modes.
+func entwineCost(card *Card) (modeExtraCost, bool) {
+	if card == nil || card.AST == nil {
+		return modeExtraCost{}, false
+	}
+	for _, ab := range card.AST.Abilities {
+		if kw, ok := ab.(*gameast.Keyword); ok && strings.EqualFold(kw.Name, "entwine") {
+			mana := strings.TrimSpace(firstStringArg(kw.Args))
+			if strings.HasPrefix(mana, "{") {
+				return modeExtraCost{mana: strings.ToUpper(mana), known: true}, true
+			}
+			return modeExtraCost{}, false
+		}
+	}
+	return modeExtraCost{}, false
+}
+
+// castModeSet chooses (and pays for) the modes of an instant or sorcery
+// being cast whose controller picks how many: an or_more Choice
+// (escalate), or an entwine spell (a Choice, or a modal text body) whose
+// caster chooses to entwine. It returns nil for any other spell, and for
+// an entwine spell that isn't entwined, leaving the fixed-number paths
+// (stampChoiceCastModes, stampModalCastChoice) unchanged.
 func castModeSet(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) *castModeSetResult {
 	if gs == nil || card == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil ||
 		!(cardHasType(card, "instant") || cardHasType(card, "sorcery")) {
@@ -83,9 +108,50 @@ func castModeSet(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) *ca
 	}
 	src := &Permanent{Card: card, Controller: seatIdx, Owner: seatIdx, Flags: map[string]int{}}
 	node := castChoiceNode(gs, src, eff)
-	if node == nil || !node.OrMore || len(node.Options) == 0 {
+	if node != nil && len(node.Options) > 0 && node.OrMore {
+		return castOrMoreModeSet(gs, seatIdx, card, src, node)
+	}
+	ent, hasEnt := entwineCost(card)
+	if !hasEnt {
 		return nil
 	}
+	if node != nil && len(node.Options) > 0 {
+		pick, _ := evalNumber(gs, src, &node.Pick)
+		req := ModeSetRequest{Card: card, Modes: node.Options, Legal: legalChoiceOptions(gs, seatIdx, card, node)}
+		chosen := chooseEntwine(gs, seatIdx, card, req, pick, ent)
+		if chosen == nil {
+			return nil
+		}
+		return &castModeSetResult{node: node, chosen: chosen, extraMana: payModeCost(gs, seatIdx, card, ent, 1, "entwine", "702.42a")}
+	}
+	raw := modalTextSpellBody(card)
+	modes, pick, _, ok := parseModalText(raw)
+	if !ok {
+		return nil
+	}
+	req := ModeSetRequest{Card: card}
+	for i, m := range modes {
+		req.Modes = append(req.Modes, &gameast.ModificationEffect{ModKind: "parsed_tail", Args: []interface{}{m}})
+		if modalModeLegalAtCast(gs, seatIdx, m) {
+			req.Legal = append(req.Legal, i)
+		}
+	}
+	chosen := chooseEntwine(gs, seatIdx, card, req, pick, ent)
+	if chosen == nil {
+		return nil
+	}
+	res := &castModeSetResult{text: raw, chosen: chosen, extraMana: payModeCost(gs, seatIdx, card, ent, 1, "entwine", "702.42a")}
+	for _, m := range modes {
+		if reModeCounter.MatchString(strings.ToLower(m)) {
+			res.counter = topCounterableSpell(gs, seatIdx)
+		}
+	}
+	return res
+}
+
+// castOrMoreModeSet is castModeSet for an or_more Choice: the caster picks
+// how many modes, paying escalate for each beyond the first.
+func castOrMoreModeSet(gs *GameState, seatIdx int, card *Card, src *Permanent, node *gameast.Choice) *castModeSetResult {
 	seat := gs.Seats[seatIdx]
 	esc, hasEsc := escalateCost(card)
 	req := ModeSetRequest{
@@ -97,53 +163,73 @@ func castModeSet(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) *ca
 	}
 	if hasEsc {
 		req.ExtraCost = "escalate"
-		req.Allowed = func(n int) bool { return canPayEscalate(seat, card, esc, n-1) }
+		req.Allowed = func(n int) bool { return canPayModeCost(seat, card, esc, n-1) }
 	}
 	chosen := chooseModeSet(gs, seatIdx, req)
 	res := &castModeSetResult{node: node, chosen: chosen}
 	if extra := len(chosen) - 1; hasEsc && extra > 0 {
-		res.extraMana = payEscalate(gs, seatIdx, card, esc, extra)
+		res.extraMana = payModeCost(gs, seatIdx, card, esc, extra, "escalate", "702.120a")
 	}
 	return res
 }
 
-// canPayEscalate reports whether seat can pay esc extra times now.
-func canPayEscalate(seat *Seat, card *Card, esc modeExtraCost, extra int) bool {
-	if extra <= 0 {
+// chooseEntwine asks the caster whether to entwine (CR 702.42a: all modes
+// instead of pick, for the entwine cost). Returns every mode when they
+// entwine, nil otherwise. A mode without legal targets can't be chosen
+// (CR 700.2a), so entwining needs every mode legal.
+func chooseEntwine(gs *GameState, seatIdx int, card *Card, req ModeSetRequest, pick int, ent modeExtraCost) []int {
+	if pick < 1 {
+		pick = 1
+	}
+	n := len(req.Modes)
+	if n <= pick || len(req.Legal) != n || !canPayModeCost(gs.Seats[seatIdx], card, ent, 1) {
+		return nil
+	}
+	req.Min, req.Max, req.ExtraCost = pick, n, "entwine"
+	req.Allowed = func(k int) bool { return k == pick || k == n }
+	if chosen := chooseModeSet(gs, seatIdx, req); len(chosen) == n {
+		return chosen
+	}
+	return nil
+}
+
+// canPayModeCost reports whether seat can pay c times times now.
+func canPayModeCost(seat *Seat, card *Card, c modeExtraCost, times int) bool {
+	if times <= 0 {
 		return true
 	}
-	if !esc.known {
+	if !c.known {
 		return false
 	}
-	if esc.mana != "" {
+	if c.mana != "" {
 		pool := EnsureTypedPool(seat)
-		if _, ok := printedManaPayment(*pool, strings.Repeat(esc.mana, extra), cmcFromManaCostString(esc.mana)*extra, spellTypeForPool(pool, card)); !ok {
+		if _, ok := printedManaPayment(*pool, strings.Repeat(c.mana, times), cmcFromManaCostString(c.mana)*times, spellTypeForPool(pool, card)); !ok {
 			return false
 		}
 	}
-	if esc.discard > 0 {
+	if c.discard > 0 {
 		others := 0
 		for _, h := range seat.Hand {
 			if h != nil && h != card {
 				others++
 			}
 		}
-		if others < esc.discard*extra {
+		if others < c.discard*times {
 			return false
 		}
 	}
 	return true
 }
 
-// payEscalate pays esc extra times (CR 702.120a) and returns the mana
-// spent.
-func payEscalate(gs *GameState, seatIdx int, card *Card, esc modeExtraCost, extra int) int {
+// payModeCost pays c times times (escalate, CR 702.120a; entwine, CR
+// 702.42a) and returns the mana spent.
+func payModeCost(gs *GameState, seatIdx int, card *Card, c modeExtraCost, times int, reason, rule string) int {
 	seat := gs.Seats[seatIdx]
 	spent := 0
-	if esc.mana != "" {
+	if c.mana != "" {
 		pool := EnsureTypedPool(seat)
-		amount := cmcFromManaCostString(esc.mana) * extra
-		if paid, ok := printedManaPayment(*pool, strings.Repeat(esc.mana, extra), amount, spellTypeForPool(pool, card)); ok {
+		amount := cmcFromManaCostString(c.mana) * times
+		if paid, ok := printedManaPayment(*pool, strings.Repeat(c.mana, times), amount, spellTypeForPool(pool, card)); ok {
 			*pool = paid
 			seat.ManaPool = pool.Total()
 			spent = amount
@@ -153,21 +239,21 @@ func payEscalate(gs *GameState, seatIdx int, card *Card, esc modeExtraCost, extr
 				Amount: amount,
 				Source: card.DisplayName(),
 				Details: map[string]interface{}{
-					"reason": "escalate",
-					"rule":   "702.120a",
-					"extra":  extra,
+					"reason": reason,
+					"rule":   rule,
+					"times":  times,
 				},
 			})
 		}
 	}
-	if n := esc.discard * extra; n > 0 {
+	if n := c.discard * times; n > 0 {
 		final, _ := payDiscardCost(gs, seatIdx, card, n, false)
 		gs.LogEvent(Event{
-			Kind:    "escalate_discard",
+			Kind:    reason + "_discard",
 			Seat:    seatIdx,
 			Amount:  len(final),
 			Source:  card.DisplayName(),
-			Details: map[string]interface{}{"rule": "702.120a"},
+			Details: map[string]interface{}{"rule": rule},
 		})
 	}
 	return spent
