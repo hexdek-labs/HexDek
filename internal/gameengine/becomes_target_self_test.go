@@ -35,7 +35,7 @@ func TestBecomesTarget_PhantasmalBear(t *testing.T) {
 	gs := NewGameState(4, rand.New(rand.NewSource(7075)), nil)
 	b1 := addBattlefieldWithAST(gs, 1, "Phantasmal Bear", 2, 2, a, "creature", "bear", "illusion")
 	b2 := addBattlefieldWithAST(gs, 1, "Phantasmal Bear", 2, 2, a, "creature", "bear", "illusion")
-	fireTargetedBySpell(gs, 0, &Card{Name: "Murder", Types: []string{"instant"}}, []Target{{Kind: TargetKindPermanent, Permanent: b1, Seat: 1}})
+	fireTargetedASTTriggers(gs, &StackItem{Controller: 0, Card: &Card{Name: "Murder", Types: []string{"instant"}}, Targets: []Target{{Kind: TargetKindPermanent, Permanent: b1, Seat: 1}}})
 	DrainStack(gs)
 	if becomesTargetOnBF(gs, b1) {
 		t.Fatal("the targeted Phantasmal Bear is sacrificed")
@@ -51,7 +51,7 @@ func TestBecomesTarget_PhantasmalImageCopy(t *testing.T) {
 	image := addBattlefield(gs, 0, "Craw Wurm", 6, 4, "creature", "wurm", "illusion")
 	image.Flags[FlagSacrificeWhenTargeted] = 1
 	wurm := addBattlefield(gs, 1, "Craw Wurm", 6, 4, "creature", "wurm")
-	fireTargetedBySpell(gs, 0, &Card{Name: "Ephemerate", Types: []string{"instant"}}, []Target{{Kind: TargetKindPermanent, Permanent: image, Seat: 0}})
+	fireTargetedASTTriggers(gs, &StackItem{Controller: 0, Card: &Card{Name: "Ephemerate", Types: []string{"instant"}}, Targets: []Target{{Kind: TargetKindPermanent, Permanent: image, Seat: 0}}})
 	DrainStack(gs)
 	if becomesTargetOnBF(gs, image) {
 		t.Fatal("the Image copy is sacrificed when targeted")
