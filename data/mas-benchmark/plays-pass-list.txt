@@ -64,6 +64,7 @@ live-sign-in-blood
 new-aim-the-edict
 new-arena-healthy
 new-attack-the-open-player
+new-ballista-three
 new-best-in-any-graveyard
 new-block-both
 new-bolt-the-player
