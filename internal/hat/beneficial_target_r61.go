@@ -237,6 +237,13 @@ func (h *YggdrasilHat) resolvingTargetIntent(gs *gameengine.GameState, seatIdx i
 	if gs == nil {
 		return intentUnknown
 	}
+	// An activated ability announces its targets before it is on the
+	// stack; the engine names the effect being announced.
+	if eff := gs.AnnouncingEffect(); eff != nil {
+		if intent := classifyTargetIntent(eff); intent != intentUnknown {
+			return intent
+		}
+	}
 	// Walk the stack top-down; the resolving/just-cast item is the top.
 	for i := len(gs.Stack) - 1; i >= 0; i-- {
 		item := gs.Stack[i]

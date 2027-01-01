@@ -835,6 +835,12 @@ type GameState struct {
 	// re-running the engine policy pick. Set/restored by ResolveStackTop
 	// around each resolution frame; transient, never serialized or cloned.
 	announcedTargets []Target
+
+	// announcingEffect is the effect whose targets are being announced
+	// (AnnounceTargetsForEffect). An activated ability announces before
+	// it is on the stack, so a Hat reading the stack for the effect's
+	// intent saw nothing; AnnouncingEffect exposes it.
+	announcingEffect gameast.Effect
 	// preventCombatRiders: "for each 1 damage prevented this way" effects
 	// waiting on a seat's prevent-combat-to-you shield (prevent_combat_to_you.go).
 	preventCombatRiders []preventCombatRider
@@ -3924,4 +3930,14 @@ func (gs *GameState) Snapshot() {
 		Seat:    gs.Active,
 		Details: details,
 	})
+}
+
+// AnnouncingEffect is the effect whose targets are being announced right
+// now, or nil. A Hat uses it to tell a beneficial target (a pump, a granted
+// keyword) from a harmful one before the ability is on the stack.
+func (gs *GameState) AnnouncingEffect() gameast.Effect {
+	if gs == nil {
+		return nil
+	}
+	return gs.announcingEffect
 }

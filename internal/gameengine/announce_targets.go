@@ -147,6 +147,22 @@ func announceTargetFilter(item *StackItem) (gameast.Filter, bool) {
 	return gameast.Filter{}, false
 }
 
+// beneficialSingleTargetFilter is the beneficial part of
+// announceTargetFilter: a pump or a granted ability on one required target.
+func beneficialSingleTargetFilter(eff gameast.Effect) (gameast.Filter, bool) {
+	switch e := eff.(type) {
+	case *gameast.Buff:
+		if isRequiredSingleTargetFilter(e.Target) {
+			return e.Target, true
+		}
+	case *gameast.GrantAbility:
+		if isRequiredSingleTargetFilter(e.Target) {
+			return e.Target, true
+		}
+	}
+	return gameast.Filter{}, false
+}
+
 // announceSpellTargetSpec is announceTargetFilter for a spell being cast,
 // returning the effect that owns the target too. A spell with several
 // effects ("Target creature gains shadow until end of turn. Draw a card":
@@ -223,6 +239,9 @@ func AnnounceTargetsForEffect(gs *GameState, src *Permanent, controller int, f g
 			return []Target{t}
 		}
 	}
+	prevEff := gs.announcingEffect
+	gs.announcingEffect = eff
+	defer func() { gs.announcingEffect = prevEff }()
 	return announceTargets(gs, src, controller, f, announceIntentHarmful(eff), exclude...)
 }
 
