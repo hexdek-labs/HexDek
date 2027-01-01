@@ -42,6 +42,7 @@ counter-the-sweeper
 counter-the-win
 drain-1-finish
 force-at-one-life
+force-the-oracle
 free-attack
 give-up-the-token
 greaves-for-haste
