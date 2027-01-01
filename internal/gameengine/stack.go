@@ -1296,8 +1296,9 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 		}
 	}
 
-	// CR 700.2a / 702.120a — a "choose one or more" spell chooses how many
-	// modes now and pays escalate for each beyond the first
+	// CR 700.2a / 702.120a / 702.42a — a "choose one or more" spell
+	// chooses how many modes now and pays escalate for each beyond the
+	// first; an entwine spell may take every mode for its entwine cost
 	// (mode_set_cast.go).
 	modeSet := castModeSet(gs, seatIdx, card, eff)
 
@@ -1411,7 +1412,7 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	}
 	// CR 601.2b / 700.2a — a modal text spell (Cryptic Command) chooses
 	// its modes now, before it goes on the stack (modal_cast_choice.go).
-	stampModalCastChoice(gs, seatIdx, card, item)
+	stampModalCastChoice(gs, seatIdx, card, item, modeSet)
 	// The same for a Choice-bodied modal spell (Mystic Confluence;
 	// choice_cast_modes.go).
 	stampChoiceCastModes(gs, seatIdx, card, item, modeSet)

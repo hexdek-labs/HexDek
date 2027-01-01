@@ -279,49 +279,6 @@ func TestForetellCastPermission(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// 3. Entwine tests — CR §702.42
-// ---------------------------------------------------------------------------
-
-func TestCanPayEntwine(t *testing.T) {
-	gs := newP1P2Game(t)
-	gs.Seats[0].ManaPool = 7
-
-	// Spell costs 3, entwine costs 2, total 5 -- affordable.
-	if !CanPayEntwine(gs, 0, 3, 2) {
-		t.Fatal("should be able to pay entwine with 7 mana (need 5)")
-	}
-
-	// Not enough mana.
-	gs.Seats[0].ManaPool = 4
-	if CanPayEntwine(gs, 0, 3, 2) {
-		t.Fatal("should NOT be able to pay entwine with 4 mana (need 5)")
-	}
-}
-
-func TestPayEntwineCost(t *testing.T) {
-	gs := newP1P2Game(t)
-	gs.Seats[0].ManaPool = 5
-
-	card := &Card{Name: "Tooth and Nail", CMC: 7}
-	ok := PayEntwineCost(gs, 0, card, 2)
-	if !ok {
-		t.Fatal("PayEntwineCost should succeed with 5 mana for cost 2")
-	}
-	if gs.Seats[0].ManaPool != 3 {
-		t.Fatalf("expected 3 mana remaining, got %d", gs.Seats[0].ManaPool)
-	}
-}
-
-func TestShouldEntwine_Greedy(t *testing.T) {
-	gs := newP1P2Game(t)
-	gs.Seats[0].ManaPool = 10
-
-	if !ShouldEntwine(gs, 0, 3, 2) {
-		t.Fatal("greedy policy should always entwine when affordable")
-	}
-}
-
 // Buyback tests live in keywords_buyback_test.go (TestHasBuyback*,
 // TestBuybackCost*, TestCastBuyback*, TestIsBoughtBack_*,
 // TestShouldReturnToHandOnResolve_*, TestBuyback_*EndToEnd*) — the
@@ -993,9 +950,6 @@ func TestNilSafety_AllFunctions(t *testing.T) {
 	// These should all handle nils gracefully without panicking.
 	ApplyUnearth(nil, 0, nil, 0)
 	ForetellExile(nil, 0, nil)
-	CanPayEntwine(nil, 0, 0, 0)
-	PayEntwineCost(nil, 0, nil, 0)
-	ShouldEntwine(nil, 0, 0, 0)
 	ApplyWitherDamageToCreature(nil, nil, nil, 0)
 	HasWither(nil, nil)
 	HasDevoid(nil)

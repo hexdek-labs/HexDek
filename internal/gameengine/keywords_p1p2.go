@@ -5,7 +5,7 @@ package gameengine
 // P1 — Medium impact:
 //   1. Unearth (54 cards)  — CR §702.84
 //   2. Foretell (49 cards) — CR §702.143
-//   3. Entwine (31 cards)  — CR §702.42
+//   3. Entwine (31 cards)  — chosen and paid at cast (mode_set_cast.go)
 //   4. Buyback (29 cards)  — CR §702.27
 //   5. Wither  (27 cards)  — CR §702.80
 //   6. Disturb (32 cards)  — CR §702.146
@@ -246,61 +246,6 @@ func NewForetellCastPermission(foretellCost int) *ZoneCastPermission {
 		ExileOnResolve:    false, // Goes to graveyard normally after cast.
 		RequireController: -1,
 	}
-}
-
-// ---------------------------------------------------------------------------
-// 3. Entwine — CR §702.42
-//
-// Modal spells: pay entwine cost to choose ALL modes instead of one.
-// ---------------------------------------------------------------------------
-
-// EntwineDecision represents the choice to pay entwine on a modal spell.
-type EntwineDecision struct {
-	// EntwineCost is the additional mana to pay for all modes.
-	EntwineCost int
-
-	// Entwined is true if the player chose (and can afford) to entwine.
-	Entwined bool
-}
-
-// CanPayEntwine checks if a player can afford the entwine cost ON TOP OF
-// the spell's normal mana cost. CR §702.42a.
-func CanPayEntwine(gs *GameState, seatIdx int, spellCost int, entwineCost int) bool {
-	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
-		return false
-	}
-	return gs.Seats[seatIdx].ManaPool >= spellCost+entwineCost
-}
-
-// PayEntwineCost pays the additional entwine cost. Must be called after
-// the normal mana cost is paid. Returns true on success.
-func PayEntwineCost(gs *GameState, seatIdx int, card *Card, entwineCost int) bool {
-	if gs == nil || card == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
-		return false
-	}
-	seat := gs.Seats[seatIdx]
-	if seat.ManaPool < entwineCost {
-		return false
-	}
-	seat.ManaPool -= entwineCost
-	SyncManaAfterSpend(seat)
-	gs.LogEvent(Event{
-		Kind:   "pay_mana",
-		Seat:   seatIdx,
-		Amount: entwineCost,
-		Source: card.DisplayName(),
-		Details: map[string]interface{}{
-			"reason": "entwine",
-			"rule":   "702.42",
-		},
-	})
-	return true
-}
-
-// ShouldEntwine decides whether the GreedyHat should pay entwine.
-// Greedy policy: if affordable, always entwine (more value).
-func ShouldEntwine(gs *GameState, seatIdx int, spellCost int, entwineCost int) bool {
-	return CanPayEntwine(gs, seatIdx, spellCost, entwineCost)
 }
 
 // Buyback (CR §702.27) lives in keywords_buyback.go as a real alt-cost

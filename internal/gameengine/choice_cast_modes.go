@@ -101,8 +101,8 @@ func chooseChoiceIndices(gs *GameState, seatIdx int, src *Permanent, e *gameast.
 
 // stampChoiceCastModes records a Choice-bodied spell's cast-time choice on
 // its stack item.
-// A "choose one or more" spell arrives with its modes already chosen and
-// paid for (modeSet, mode_set_cast.go).
+// A "choose one or more" or entwined spell arrives with its modes already
+// chosen and paid for (modeSet, mode_set_cast.go).
 func stampChoiceCastModes(gs *GameState, seatIdx int, card *Card, item *StackItem, modeSet *castModeSetResult) {
 	if gs == nil || item == nil || card == nil || !(cardHasType(card, "instant") || cardHasType(card, "sorcery")) {
 		return
@@ -111,6 +111,9 @@ func stampChoiceCastModes(gs *GameState, seatIdx int, card *Card, item *StackIte
 	var node *gameast.Choice
 	var chosen []int
 	if modeSet != nil {
+		if modeSet.node == nil {
+			return // an entwined modal text body (stampModalCastChoice)
+		}
 		node, chosen = modeSet.node, modeSet.chosen
 	} else {
 		node = castChoiceNode(gs, src, item.Effect)
@@ -123,7 +126,7 @@ func stampChoiceCastModes(gs *GameState, seatIdx int, card *Card, item *StackIte
 		item.CostMeta = map[string]interface{}{}
 	}
 	if modeSet != nil && modeSet.extraMana > 0 {
-		// Escalate mana, read by the legality cost check.
+		// Escalate / entwine mana, read by the legality cost check.
 		item.CostMeta[costMetaModeExtraCost] = modeSet.extraMana
 	}
 	item.CostMeta[costMetaChoiceNode] = node

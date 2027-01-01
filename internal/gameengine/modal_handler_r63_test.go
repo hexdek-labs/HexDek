@@ -85,8 +85,10 @@ func TestModal_Command_ChooseTwo(t *testing.T) {
 	}
 }
 
-// Entwine: ALL modes execute (greedy entwine policy).
-func TestModal_Entwine_AllModes(t *testing.T) {
+// Entwine is chosen and paid for as the spell is cast (mode_set_cast.go);
+// the word "entwine" in resolving text no longer runs every mode for free
+// (CR 702.42a: all modes only if the entwine cost was paid).
+func TestModal_EntwineTextIsNotFree(t *testing.T) {
 	gs, src := modalGame(2)
 	gs.Seats[0].Life = 20
 	gs.Seats[1].Life = 25
@@ -95,14 +97,15 @@ func TestModal_Entwine_AllModes(t *testing.T) {
 	raw := "choose one — • you draw a card ; • you gain 2 life ; • ~ deals 5 damage to target player. entwine {2}"
 
 	ResolveModalText(gs, src, raw)
-	if got := len(gs.Seats[0].Hand) - preHand; got != 1 {
-		t.Errorf("entwine: draw mode should fire, got +%d", got)
+	ran := len(gs.Seats[0].Hand) - preHand
+	if gs.Seats[0].Life == 22 {
+		ran++
 	}
-	if gs.Seats[0].Life != 22 {
-		t.Errorf("entwine: gain-2-life should fire (20→22), got %d", gs.Seats[0].Life)
+	if gs.Seats[1].Life == 20 {
+		ran++
 	}
-	if gs.Seats[1].Life != 20 {
-		t.Errorf("entwine: 5-damage mode should fire (25→20), got %d", gs.Seats[1].Life)
+	if ran != 1 {
+		t.Errorf("unpaid entwine ran %d modes, want 1", ran)
 	}
 }
 
