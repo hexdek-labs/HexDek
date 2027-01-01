@@ -43,6 +43,9 @@ type insteadRider struct {
 	// shared tail evaluator ("If you control four or more creatures, that
 	// creature gets +4/+4 until end of turn instead" — For the Family).
 	tailArgs []interface{}
+	// text is the rider's printed clause when it is a text node (the
+	// census counts it as read).
+	text string
 }
 
 // spellInsteadRiders lists card's instead riders paired with the body each
@@ -81,7 +84,7 @@ func spellInsteadRiders(card *Card) []insteadRider {
 			if repl == nil {
 				continue
 			}
-			r := insteadRider{main: main, repl: repl}
+			r := insteadRider{main: main, repl: repl, text: text}
 			if isMode {
 				r.castMode = mode
 			} else if _, _, isCount := controlsCountTailCondition(m.Args[0]); isCount {
@@ -107,7 +110,7 @@ func spellInsteadRiders(card *Card) []insteadRider {
 				// of turn instead") is the body with those numbers.
 				text, _ := m.Args[2].(string)
 				if main, repl := insteadNumericVariant(lastBody, text); repl != nil {
-					out = append(out, insteadRider{word: word, main: main, repl: repl})
+					out = append(out, insteadRider{word: word, main: main, repl: repl, text: text})
 				}
 				continue
 			}
@@ -116,6 +119,21 @@ func spellInsteadRiders(card *Card) []insteadRider {
 				continue
 			}
 			out = append(out, insteadRider{word: word, main: lastBody, repl: repl})
+		}
+	}
+	return out
+}
+
+// InsteadRiderTexts lists the text riders of an instant or sorcery the
+// engine reads as instead riders (the corpus census asks it).
+func InsteadRiderTexts(ast *gameast.CardAST) []string {
+	if ast == nil {
+		return nil
+	}
+	var out []string
+	for _, r := range spellInsteadRiders(&Card{Name: ast.Name, Types: []string{"instant"}, AST: ast}) {
+		if r.text != "" {
+			out = append(out, r.text)
 		}
 	}
 	return out
@@ -288,7 +306,13 @@ func insteadRiderClause(text string) string {
 		s = s[:i]
 	}
 	s = strings.TrimSpace(strings.TrimPrefix(s, "instead "))
-	return strings.TrimSpace(strings.TrimSuffix(s, " instead"))
+	s = strings.TrimSpace(strings.TrimSuffix(s, " instead"))
+	// "If this spell was kicked, it deals 4 damage instead" (Burst
+	// Lightning): on a spell's rider "it" is the spell.
+	if rest, ok := strings.CutPrefix(s, "it deals "); ok {
+		s = "~ deals " + rest
+	}
+	return s
 }
 
 func insteadCount(w string) (int, bool) {

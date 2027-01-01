@@ -76,6 +76,9 @@ type Input struct {
 	// Static as a later sentence of the ability before it
 	// (gameengine.IfTailContinues).
 	TailContinues func(*gameast.Static) bool
+	// InsteadRiders lists a spell's text riders the engine reads as
+	// "instead" riders (gameengine.InsteadRiderTexts).
+	InsteadRiders func(*gameast.CardAST) []string
 }
 
 // Clause is one fallback node inside an ability.
@@ -235,6 +238,12 @@ func Analyze(in Input) *Report {
 			}
 		}
 		spell := isSpellType(row.TypeLine)
+		riderText := map[string]bool{}
+		if spell && in.InsteadRiders != nil {
+			for _, t := range in.InsteadRiders(card) {
+				riderText[t] = true
+			}
+		}
 		var sawResidual, sawUntyped, sawCustom, sawStrict bool
 		// inRun: the previous abilities are a trigger or activation
 		// followed only by typed_spell_effect statics, so a
@@ -284,7 +293,7 @@ func Analyze(in Input) *Report {
 					if c.Kind == "parsed_effect_residual" || c.Kind == "untyped_effect" {
 						sawStrict = true
 					}
-					if (probeable(ab, spell) || continuation || c.Granted) && probedKinds[c.Kind] && probe(c.Text) ||
+					if (probeable(ab, spell) || continuation || c.Granted) && probedKinds[c.Kind] && probe(c.Text) || riderText[c.Text] ||
 						staticRegistered(ab, spell, c) {
 						c.Claimed = true
 						cr.Status = worse(cr.Status, StatusTextMatched)

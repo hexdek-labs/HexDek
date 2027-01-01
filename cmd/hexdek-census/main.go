@@ -62,6 +62,7 @@ func main() {
 		in.Probe = gameengine.ProbeResidualText
 		in.StaticProbe = gameengine.ProbeStaticText
 		in.TailContinues = gameengine.IfTailContinues
+		in.InsteadRiders = gameengine.InsteadRiderTexts
 	}
 	rep := census.Analyze(in)
 
