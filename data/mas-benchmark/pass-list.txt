@@ -243,6 +243,7 @@ sphinx
 spirit-guide
 split-attack
 split-second
+station
 steal-from-graveyard
 stolen-comes-back
 stolen-then-gone
