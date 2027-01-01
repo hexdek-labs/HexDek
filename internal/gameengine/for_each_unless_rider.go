@@ -73,6 +73,40 @@ func resolveForEachUnlessRider(gs *GameState, src *Permanent, set, raw string) b
 		return OfferUnlessPayment(gs, owner, offer)
 	}
 
+	// Cards in a revealed hand: "Target player reveals their hand. For each
+	// blue instant card revealed this way, that player discards that card
+	// unless they pay 4 life" (Sirocco). The caster targets the opponent
+	// holding the most such cards.
+	if desc, ok := strings.CutSuffix(set, " card revealed this way"); ok {
+		if body != "that player discards that card" {
+			return false
+		}
+		matches := func(seat int) []*Card {
+			var out []*Card
+			for _, c := range gs.Seats[seat].Hand {
+				if c != nil && handCardMatches(c, desc) {
+					out = append(out, c)
+				}
+			}
+			return out
+		}
+		target, best := -1, -1
+		for _, s := range otherPlayersInTurnOrder(gs, controllerSeat(src)) {
+			if n := len(matches(s)); n > best {
+				target, best = s, n
+			}
+		}
+		if target < 0 {
+			return true
+		}
+		for _, c := range matches(target) {
+			if !OfferUnlessPayment(gs, target, offer) {
+				DiscardCard(gs, c, target)
+			}
+		}
+		return true
+	}
+
 	// Stack objects: "each spell and ability your opponents control,
 	// counter it".
 	if set == "spell and ability your opponents control" {
@@ -152,6 +186,29 @@ func resolveForEachUnlessRider(gs *GameState, src *Permanent, set, raw string) b
 			continue
 		}
 		act(p)
+	}
+	return true
+}
+
+// handCardMatches reads "blue instant" / "creature" / "nonland" against a
+// card in hand: colour words and card types, all required.
+func handCardMatches(c *Card, desc string) bool {
+	for _, w := range strings.Fields(desc) {
+		if letter, ok := gyColorLetters[w]; ok {
+			if _, has := cardColors(c)[letter]; !has {
+				return false
+			}
+			continue
+		}
+		if neg, ok := strings.CutPrefix(w, "non"); ok && neg != "" {
+			if cardHasType(c, neg) {
+				return false
+			}
+			continue
+		}
+		if !cardHasType(c, w) {
+			return false
+		}
 	}
 	return true
 }

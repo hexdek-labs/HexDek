@@ -176,6 +176,14 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 	if eff := chainControllerEffect(st); eff != nil {
 		return eff // "Its controller creates a 3/3 Ape" (chain_controller_clause.go)
 	}
+	// "For each blue instant card revealed this way, that player discards
+	// that card unless they pay 4 life" after Sirocco's reveal
+	// (for_each_unless_rider.go); the exporter also files the rider as the
+	// static's for_each condition.
+	if st != nil && st.Modification != nil && st.Modification.ModKind == "for_each_rider" && len(st.Modification.Args) >= 2 &&
+		reForEachUnless.MatchString(strings.TrimRight(strings.ToLower(strings.TrimSpace(modArgString(st.Modification.Args, 1))), ". ")) {
+		return &gameast.ModificationEffect{ModKind: st.Modification.ModKind, Args: st.Modification.Args}
+	}
 	if st == nil || st.Modification == nil || st.Condition != nil {
 		return nil
 	}
