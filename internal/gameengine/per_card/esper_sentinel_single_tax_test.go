@@ -27,6 +27,7 @@ func TestEsperSentinel_TaxChargedExactlyOnce(t *testing.T) {
 	// would visibly diverge from the correct X = 1.
 	sentinel := addPerm(gs, 1, "Esper Sentinel", "artifact", "creature", "human", "soldier")
 	sentinel.Card.BasePower, sentinel.Card.BaseToughness = 1, 1
+	giveUnlessPayAST(t, sentinel)
 	bystander1 := addPerm(gs, 1, "Bystander A", "creature")
 	bystander1.Card.BasePower, bystander1.Card.BaseToughness = 2, 2
 	bystander2 := addPerm(gs, 1, "Bystander B", "creature")
@@ -46,6 +47,7 @@ func TestEsperSentinel_TaxChargedExactlyOnce(t *testing.T) {
 	if err := gameengine.CastSpell(gs, 0, spell, nil); err != nil {
 		t.Fatalf("CastSpell failed: %v", err)
 	}
+	gameengine.DrainStack(gs)
 
 	// Exactly one Sentinel tax payment, amount 1 (power, not creature count).
 	taxEvents := 0

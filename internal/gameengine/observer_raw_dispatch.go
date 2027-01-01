@@ -2,6 +2,7 @@ package gameengine
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -480,6 +481,20 @@ func castSpecFromRaw(raw string) (castRawSpec, bool) {
 			if strings.HasPrefix(rest, "their "+o.word+" spell each turn,") {
 				return castRawSpec{who: who, filter: "ordinal:" + o.n + ":any"}, true
 			}
+			// "an opponent casts their first noncreature spell each turn,"
+			// (Esper Sentinel, The Frightful Four, The Queen of Dale): the
+			// ordinal counts the caster's noncreature spells this turn.
+			if strings.HasPrefix(rest, "their "+o.word+" noncreature spell each turn,") {
+				return castRawSpec{who: who, filter: "ordinal:" + o.n + ":any:noncreature"}, true
+			}
+		}
+	}
+	if who == "you" {
+		for _, o := range []struct{ word, n string }{{"first", "1"}, {"second", "2"}, {"third", "3"}} {
+			// "your first noncreature spell each turn," (Valeria Richards).
+			if strings.HasPrefix(rest, "your "+o.word+" noncreature spell each turn,") {
+				return castRawSpec{who: who, filter: "ordinal:" + o.n + ":any:noncreature"}, true
+			}
 		}
 	}
 	if who == "you" {
@@ -634,8 +649,23 @@ func observerCastMatchesByRaw(gs *GameState, trig *gameast.Triggered, observer *
 	}
 	if ord, ok2 := strings.CutPrefix(spec.filter, "ordinal:"); ok2 {
 		n, scope, _ := strings.Cut(ord, ":")
-		if casterSeat < 0 || casterSeat >= len(gs.Seats) || gs.Seats[casterSeat] == nil ||
-			strconv.Itoa(gs.Seats[casterSeat].Turn.SpellsCast) != n {
+		scope, kind, _ := strings.Cut(scope, ":")
+		if casterSeat < 0 || casterSeat >= len(gs.Seats) || gs.Seats[casterSeat] == nil {
+			return false
+		}
+		count := gs.Seats[casterSeat].Turn.SpellsCast
+		if kind == "noncreature" {
+			if card == nil || cardHasType(card, "creature") {
+				return false
+			}
+			count = 0
+			for _, rec := range gs.Seats[casterSeat].Turn.Casts {
+				if !slices.Contains(rec.Types, "creature") {
+					count++
+				}
+			}
+		}
+		if strconv.Itoa(count) != n {
 			return false
 		}
 		switch scope {
