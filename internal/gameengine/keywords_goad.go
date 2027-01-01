@@ -224,7 +224,8 @@ func MustAttackIfAble(gs *GameState, perm *Permanent) bool {
 	if gs == nil || perm == nil {
 		return false
 	}
-	return perm.Controller == gs.Active && (IsGoaded(perm, gs.Turn) || len(opponentAttackRequirements(gs, perm.Controller)) > 0)
+	return perm.Controller == gs.Active && (IsGoaded(perm, gs.Turn) || len(opponentAttackRequirements(gs, perm.Controller)) > 0 ||
+		hasFlagAttackRequirement(gs, perm))
 }
 
 // activeGoaders returns every seat that currently has an active goad on
