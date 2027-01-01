@@ -26,9 +26,31 @@ type castModeSetResult struct {
 
 // modeExtraCost is a modal spell's cost for choosing more modes.
 type modeExtraCost struct {
-	mana    string // mana per extra mode ("{1}", "{1}{W}")
-	discard int    // cards discarded per extra mode ("Escalate—Discard a card")
-	known   bool   // false: the card has escalate but its cost isn't modelled
+	mana  string                // mana per extra mode ("{1}", "{1}{W}")
+	opts  []mandatoryCostOption // non-mana parts: discard a card, tap an untapped creature, sacrifice lands
+	known bool                  // false: the card has the keyword but its cost isn't modelled
+}
+
+// heavy reports whether paying c gives up permanents (a sacrifice).
+func (c modeExtraCost) heavy() bool {
+	for _, o := range c.opts {
+		if o.kind == "sacrifice" {
+			return true
+		}
+	}
+	return false
+}
+
+// nonManaModeCost reads a non-mana escalate / entwine cost ("discard a
+// card", "tap an untapped creature you control", "sacrifice two lands")
+// with the additional-cost reader (mandatory_additional_cost.go). An
+// unreadable cost leaves known false.
+func nonManaModeCost(text string) modeExtraCost {
+	s := strings.ToLower(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(text), ".")))
+	if opt, ok := parseMandatoryCostOption(s); ok && opt.kind != "pay_life_x" && opt.n > 0 {
+		return modeExtraCost{opts: []mandatoryCostOption{opt}, known: true}
+	}
+	return modeExtraCost{}
 }
 
 // escalateCost reads a card's escalate cost. ok is false for a card
@@ -63,22 +85,17 @@ func escalateCost(card *Card) (modeExtraCost, bool) {
 	return modeExtraCost{}, false
 }
 
-// nonManaEscalate reads "escalate-discard a card" / "escalate—discard a
-// card". Other non-mana escalate costs (Collective Effort's "tap an
-// untapped creature you control") are not modelled: known stays false
-// and only one mode can be chosen.
+// nonManaEscalate reads "escalate-discard a card" / "escalate—tap an
+// untapped creature you control".
 func nonManaEscalate(raw string) modeExtraCost {
 	low := strings.ToLower(raw)
-	low = strings.TrimLeft(strings.TrimPrefix(low, "escalate"), " -—–")
-	if strings.TrimSpace(strings.TrimSuffix(low, ".")) == "discard a card" {
-		return modeExtraCost{discard: 1, known: true}
-	}
-	return modeExtraCost{}
+	return nonManaModeCost(strings.TrimLeft(strings.TrimPrefix(low, "escalate"), " -—–"))
 }
 
-// entwineCost reads a card's entwine mana cost. Non-mana entwine costs
-// (Solar Tide's "sacrifice two lands") are not modelled: ok is false and
-// the spell is cast with its normal number of modes.
+// entwineCost reads a card's entwine cost: mana, or a non-mana cost the
+// additional-cost reader understands (Solar Tide's "sacrifice two lands").
+// ok is false for an unreadable cost; the spell is then cast with its
+// normal number of modes.
 func entwineCost(card *Card) (modeExtraCost, bool) {
 	if card == nil || card.AST == nil {
 		return modeExtraCost{}, false
@@ -88,6 +105,9 @@ func entwineCost(card *Card) (modeExtraCost, bool) {
 			mana := strings.TrimSpace(firstStringArg(kw.Args))
 			if strings.HasPrefix(mana, "{") {
 				return modeExtraCost{mana: strings.ToUpper(mana), known: true}, true
+			}
+			if c := nonManaModeCost(mana); c.known {
+				return c, true
 			}
 			return modeExtraCost{}, false
 		}
@@ -129,20 +149,38 @@ func castModeSet(gs *GameState, seatIdx int, card *Card, eff gameast.Effect) *ca
 	if !ok {
 		return nil
 	}
-	req := ModeSetRequest{Card: card}
-	for i, m := range modes {
-		req.Modes = append(req.Modes, &gameast.ModificationEffect{ModKind: "parsed_tail", Args: []interface{}{m}})
-		if modalModeLegalAtCast(gs, seatIdx, m) {
-			req.Legal = append(req.Legal, i)
-		}
-	}
+	req := textModeRequest(gs, seatIdx, card, modes, false)
 	chosen := chooseEntwine(gs, seatIdx, card, req, pick, ent)
 	if chosen == nil {
 		return nil
 	}
-	res := &castModeSetResult{text: raw, chosen: chosen, extraMana: payModeCost(gs, seatIdx, card, ent, 1, "entwine", "702.42a")}
-	for _, m := range modes {
-		if reModeCounter.MatchString(strings.ToLower(m)) {
+	return textModeResult(gs, seatIdx, raw, modes, chosen, payModeCost(gs, seatIdx, card, ent, 1, "entwine", "702.42a"))
+}
+
+// textModeRequest offers a modal text body's modes: the legal ones, and
+// with useful set only those with something to do now.
+func textModeRequest(gs *GameState, seatIdx int, card *Card, modes []string, useful bool) ModeSetRequest {
+	req := ModeSetRequest{Card: card}
+	src := &Permanent{Card: card, Controller: seatIdx, Owner: seatIdx, Flags: map[string]int{}}
+	for i, m := range modes {
+		req.Modes = append(req.Modes, &gameast.ModificationEffect{ModKind: "parsed_tail", Args: []interface{}{m}})
+		if !modalModeLegalAtCast(gs, seatIdx, m) {
+			continue
+		}
+		if useful && !reModeCounter.MatchString(strings.ToLower(m)) && !modalModeUsefulAtCast(gs, src, m) {
+			continue
+		}
+		req.Legal = append(req.Legal, i)
+	}
+	return req
+}
+
+// textModeResult stamps the chosen text modes and the spell a chosen
+// counter mode is aimed at.
+func textModeResult(gs *GameState, seatIdx int, raw string, modes []string, chosen []int, spent int) *castModeSetResult {
+	res := &castModeSetResult{text: raw, chosen: chosen, extraMana: spent}
+	for _, i := range chosen {
+		if reModeCounter.MatchString(strings.ToLower(modes[i])) {
 			res.counter = topCounterableSpell(gs, seatIdx)
 		}
 	}
@@ -162,8 +200,8 @@ func castOrMoreModeSet(gs *GameState, seatIdx int, card *Card, src *Permanent, n
 		Max:   len(node.Options),
 	}
 	if hasEsc {
-		req.ExtraCost = "escalate"
-		req.Allowed = func(n int) bool { return canPayModeCost(seat, card, esc, n-1) }
+		req.ExtraCost, req.ExtraCostHeavy = "escalate", esc.heavy()
+		req.Allowed = func(n int) bool { return canPayModeCost(gs, seat, card, esc, n-1) }
 	}
 	chosen := chooseModeSet(gs, seatIdx, req)
 	res := &castModeSetResult{node: node, chosen: chosen}
@@ -182,10 +220,10 @@ func chooseEntwine(gs *GameState, seatIdx int, card *Card, req ModeSetRequest, p
 		pick = 1
 	}
 	n := len(req.Modes)
-	if n <= pick || len(req.Legal) != n || !canPayModeCost(gs.Seats[seatIdx], card, ent, 1) {
+	if n <= pick || len(req.Legal) != n || !canPayModeCost(gs, gs.Seats[seatIdx], card, ent, 1) {
 		return nil
 	}
-	req.Min, req.Max, req.ExtraCost = pick, n, "entwine"
+	req.Min, req.Max, req.ExtraCost, req.ExtraCostHeavy = pick, n, "entwine", ent.heavy()
 	req.Allowed = func(k int) bool { return k == pick || k == n }
 	if chosen := chooseModeSet(gs, seatIdx, req); len(chosen) == n {
 		return chosen
@@ -194,7 +232,7 @@ func chooseEntwine(gs *GameState, seatIdx int, card *Card, req ModeSetRequest, p
 }
 
 // canPayModeCost reports whether seat can pay c times times now.
-func canPayModeCost(seat *Seat, card *Card, c modeExtraCost, times int) bool {
+func canPayModeCost(gs *GameState, seat *Seat, card *Card, c modeExtraCost, times int) bool {
 	if times <= 0 {
 		return true
 	}
@@ -207,14 +245,9 @@ func canPayModeCost(seat *Seat, card *Card, c modeExtraCost, times int) bool {
 			return false
 		}
 	}
-	if c.discard > 0 {
-		others := 0
-		for _, h := range seat.Hand {
-			if h != nil && h != card {
-				others++
-			}
-		}
-		if others < c.discard*times {
+	for _, o := range c.opts {
+		o.n *= times
+		if !canPayOption(gs, seat, card, o) {
 			return false
 		}
 	}
@@ -246,14 +279,15 @@ func payModeCost(gs *GameState, seatIdx int, card *Card, c modeExtraCost, times 
 			})
 		}
 	}
-	if n := c.discard * times; n > 0 {
-		final, _ := payDiscardCost(gs, seatIdx, card, n, false)
+	for _, o := range c.opts {
+		o.n *= times
+		paid, ok := payCostOption(gs, seatIdx, card, o, 0, map[string]interface{}{})
 		gs.LogEvent(Event{
-			Kind:    reason + "_discard",
+			Kind:    reason + "_cost_paid",
 			Seat:    seatIdx,
-			Amount:  len(final),
+			Amount:  paid.n,
 			Source:  card.DisplayName(),
-			Details: map[string]interface{}{"rule": rule},
+			Details: map[string]interface{}{"paid": paid.kind, "ok": ok, "rule": rule},
 		})
 	}
 	return spent

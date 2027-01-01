@@ -44,6 +44,9 @@ func (h *MCTSHat) ChooseModeSet(gs *gameengine.GameState, seatIdx int, req gamee
 const (
 	modeSetFreeThreshold = 0.10
 	modeSetPaidThreshold = 0.30
+	// A cost that sacrifices permanents (Solar Tide's entwine) needs
+	// every extra mode to be near the top of the scale.
+	modeSetHeavyThreshold = 0.70
 )
 
 // ChooseModeSet scores each legal mode with the ChooseMode scorer, takes
@@ -79,6 +82,9 @@ func (h *YggdrasilHat) ChooseModeSet(gs *gameengine.GameState, seatIdx int, req 
 	threshold := modeSetFreeThreshold
 	if req.ExtraCost != "" {
 		threshold = modeSetPaidThreshold
+	}
+	if req.ExtraCostHeavy {
+		threshold = modeSetHeavyThreshold
 	}
 	want := 0
 	prefs := make([]int, len(all))

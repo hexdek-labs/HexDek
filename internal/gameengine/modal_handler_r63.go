@@ -31,6 +31,7 @@ package gameengine
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -38,14 +39,15 @@ var (
 	// "choose one —", "choose two —", "choose one or both —", "choose one
 	// or more —", "choose up to two —". The em dash (— U+2014) or a hyphen
 	// follows the header. We tolerate either.
-	reModalHeader = regexp.MustCompile(`(?i)\bchoose\s+(up to\s+)?(one|two|three)(\s+or\s+(both|more))?\s*[—\-]`)
-	reModeDamage  = regexp.MustCompile(`(?i)deals?\s+(\d+)\s+damage\s+to\s+(.+)`)
-	reModeDraw    = regexp.MustCompile(`(?i)\b(?:you\s+)?draws?\s+(a|one|two|three|four|five|\d+)\s+cards?`)
-	reModeGain    = regexp.MustCompile(`(?i)\byou\s+gain\s+(\d+)\s+life`)
-	reModeDestroy = regexp.MustCompile(`(?i)\bdestroy\s+target\s+([a-z ]+?)(?:\s+(?:you|an opponent|that)\b|\.|$)`)
-	reModePump    = regexp.MustCompile(`(?i)target\s+creature\s+(?:you control\s+)?gets\s+([+-]\d+)/([+-]\d+)`)
-	reModeCounter = regexp.MustCompile(`(?i)\bcounter\s+target\s+(?:[a-z ]+\s+)?spell`)
-	reModeDiscard = regexp.MustCompile(`(?i)^target\s+(player|opponent)\s+discards\s+(a|one|two|three|\d+)\s+cards?$`)
+	reModalHeader       = regexp.MustCompile(`(?i)\bchoose\s+(up to\s+)?(one|two|three)(\s+or\s+(both|more))?\s*[—\-]`)
+	reModeDamage        = regexp.MustCompile(`(?i)deals?\s+(\d+)\s+damage\s+to\s+(.+)`)
+	reModeDraw          = regexp.MustCompile(`(?i)\b(?:you\s+)?draws?\s+(a|one|two|three|four|five|\d+)\s+cards?`)
+	reModeGain          = regexp.MustCompile(`(?i)\byou\s+gain\s+(\d+)\s+life`)
+	reModeStatQualifier = regexp.MustCompile(`\s+with (power|toughness|mana value) (\d+) or (greater|less)$`)
+	reModeDestroy       = regexp.MustCompile(`(?i)\bdestroy\s+target\s+([a-z0-9 ]+?)(?:\s+(?:you|an opponent|that)\b|\.|$)`)
+	reModePump          = regexp.MustCompile(`(?i)target\s+creature\s+(?:you control\s+)?gets\s+([+-]\d+)/([+-]\d+)`)
+	reModeCounter       = regexp.MustCompile(`(?i)\bcounter\s+target\s+(?:[a-z ]+\s+)?spell`)
+	reModeDiscard       = regexp.MustCompile(`(?i)^target\s+(player|opponent)\s+discards\s+(a|one|two|three|\d+)\s+cards?$`)
 )
 
 // ResolveModalText detects and resolves a modal spell from raw residual
@@ -359,6 +361,31 @@ func pickOwnCreature(gs *GameState, seat int) *Permanent {
 // non-creature types takes the first match.
 func pickHarmfulPermanentOfType(gs *GameState, seat int, typ string) *Permanent {
 	typ = strings.TrimSpace(typ)
+	// "creature with power 4 or greater" / "... with mana value 3 or less"
+	// (Collective Effort, the Commands): the rider narrows the pick.
+	qual := func(*Permanent) bool { return true }
+	if m := reModeStatQualifier.FindStringSubmatch(typ); m != nil {
+		typ = strings.TrimSpace(typ[:len(typ)-len(m[0])])
+		n, _ := strconv.Atoi(m[2])
+		stat, atLeast := m[1], m[3] == "greater"
+		qual = func(p *Permanent) bool {
+			v := 0
+			switch stat {
+			case "power":
+				v = gs.PowerOf(p)
+			case "toughness":
+				v = gs.ToughnessOf(p)
+			default:
+				if p.Card != nil {
+					v = ManaCostOf(p.Card)
+				}
+			}
+			if atLeast {
+				return v >= n
+			}
+			return v <= n
+		}
+	}
 	wantAny := typ == "permanent" || typ == "nonland permanent" || typ == ""
 	var best *Permanent
 	bestPow := -1
@@ -378,7 +405,7 @@ func pickHarmfulPermanentOfType(gs *GameState, seat int, typ string) *Permanent 
 			if typ == "nonland permanent" && gs.HasTypeOf(p, "land") {
 				match = false
 			}
-			if !match {
+			if !match || !qual(p) {
 				continue
 			}
 			pw := gs.PowerOf(p)
