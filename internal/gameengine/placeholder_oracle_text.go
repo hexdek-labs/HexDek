@@ -204,3 +204,15 @@ var rePlaceholderKeywordLine = regexp.MustCompile(`^(?i)(kicker|multikicker|flas
 func placeholderKeywordLine(line string) bool {
 	return rePlaceholderKeywordLine.MatchString(strings.TrimSpace(line))
 }
+
+// abilityTextOrPrinted is an ability's own text, or its printed line when
+// the ability is a placeholder (Dress Down's "Creatures lose all
+// abilities.").
+func abilityTextOrPrinted(c *Card, idx int, raw string) string {
+	if placeholderAbilityText(raw) {
+		if line, ok := placeholderAbilityLine(c, idx); ok {
+			return line
+		}
+	}
+	return raw
+}
