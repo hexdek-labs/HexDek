@@ -257,6 +257,7 @@ func pushStackItem(gs *GameState, item *StackItem, announcementComplete bool) *S
 	}
 	if announcementComplete {
 		queueAnnouncedCrime(gs, item)
+		fireTargetedASTTriggers(gs, item)
 	}
 	return item
 }
@@ -1465,6 +1466,9 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	}
 	queueAnnouncedCrime(gs, item)
 	fireTargetedBySpell(gs, seatIdx, card, item.Targets)
+	// "Whenever this creature becomes the target of a spell ..." printed
+	// triggers (targeted_ast_triggers.go).
+	fireTargetedASTTriggers(gs, item)
 	// "Spells your opponents cast that target this creature cost an
 	// additional 3 life to cast" (Terror of the Peaks; targeting_life_tax.go).
 	payTargetingLifeTax(gs, seatIdx, item)
