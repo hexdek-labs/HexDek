@@ -102,8 +102,15 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 		}
 	case "winnowing":
 		resolveWinnowing(gs, src)
+	case chainControllerClauseKind, "chain_controller_creates", "chain_controller_verb", "chain_controller_loses_var":
+		ok := resolveChainControllerText(gs, src, modArgString(e.Args, 0))
+		reportEffectOutcome(gs, ok)
+		if !ok {
+			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
+				Details: map[string]interface{}{"handled": false}})
+		}
 	case "chain_possessive_controller":
-		if !resolveChainPossessiveController(gs, src, e) {
+		if !resolveChainPossessiveController(gs, src, e) && !resolveChainControllerText(gs, src, modArgString(e.Args, 0)) {
 			gs.LogEvent(Event{Kind: e.ModKind, Seat: controllerSeat(src), Source: sourceName(src),
 				Details: map[string]interface{}{"handled": false}})
 		}
@@ -5716,6 +5723,10 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// "this creature assigns no combat damage this turn"
 	// (assigns_no_combat_damage.go).
 	if resolveAssignsNoCombatDamageText(gs, src, raw) {
+		return true
+	}
+	// "its controller <does ...>" (chain_controller_clause.go).
+	if resolveChainControllerText(gs, src, raw) {
 		return true
 	}
 	// "..., where X is <count>" / "... for each <count>" with a count the

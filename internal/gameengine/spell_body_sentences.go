@@ -165,6 +165,9 @@ func spellSentenceEffect(st *gameast.Static) gameast.Effect {
 	if eff := pronounQuotedGrantEffect(st); eff != nil {
 		return eff // "It has 'Sacrifice this token: Add {C}.'" (pronoun_quoted_grant.go)
 	}
+	if eff := chainControllerEffect(st); eff != nil {
+		return eff // "Its controller creates a 3/3 Ape" (chain_controller_clause.go)
+	}
 	if st == nil || st.Modification == nil || st.Condition != nil {
 		return nil
 	}
