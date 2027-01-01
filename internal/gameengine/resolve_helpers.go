@@ -2455,6 +2455,13 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			Source: sourceName(src),
 		})
 
+	case "must_attack":
+		ok := resolveMustAttackTarget(gs, src)
+		reportEffectOutcome(gs, ok)
+		if !ok {
+			resolveModificationGap(gs, src, e)
+		}
+
 	case "attacks_each_combat":
 		// CR §508.1d — "attacks each combat if able" (goaded, Berserker,
 		// etc.). Set the must_attack flag on the source creature so the
@@ -6238,18 +6245,10 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 		return true
 	}
 
-	if reResMustAttack.MatchString(raw) {
-		targets := pickCreatureTargets(gs, src, true)
-		for _, t := range targets {
-			if t.Kind == TargetKindPermanent && t.Permanent != nil {
-				if t.Permanent.Flags == nil {
-					t.Permanent.Flags = map[string]int{}
-				}
-				t.Permanent.Flags["must_attack"] = 1
-			}
-		}
-		gs.LogEvent(Event{Kind: "must_attack", Seat: seat, Source: sourceName(src)})
-		return true
+	// "target creature attacks this turn if able" (must_attack.go). The
+	// "blocks ... if able" half has no reader and stays unread.
+	if reResMustAttack.MatchString(raw) && !strings.Contains(strings.ToLower(raw), "block") {
+		return resolveMustAttackTarget(gs, src)
 	}
 
 	if reResEndTurn.MatchString(raw) {

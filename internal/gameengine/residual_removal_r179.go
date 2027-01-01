@@ -30,10 +30,9 @@ package gameengine
 //     canonical TapPermanent should be extracted — proposed in NOTES.md.
 //
 // NO combat-restriction flag is written by this file. Flags["cant_block"]
-// and Flags["must_attack"] were both checked for engine-side readers and
-// have none that a generic residual can reach (cant_block: no reader at all;
-// must_attack: the only gate, MustAttackIfAble, requires IsGoaded). Those
-// wordings therefore return false rather than writing a flag nobody reads.
+// was checked for engine-side readers and has none (cant_block: no reader
+// at all), so those wordings return false rather than writing a flag nobody
+// reads. Flags["must_attack"] is read by MustAttackIfAble (must_attack.go).
 
 import (
 	"strings"
