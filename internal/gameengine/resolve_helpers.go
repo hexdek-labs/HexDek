@@ -5651,6 +5651,11 @@ var (
 func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// #1290: a trigger's "that many" is its event amount.
 	raw = substituteEventThatMany(gs, raw)
+	// "enchanted creature's controller, <sentence>": the rest, with that
+	// player and that creature bound (unless_pay_residual.go).
+	if rest, ok := stripEnchantedControllerRemnant(gs, src, strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), ". ")); ok {
+		raw = rest
+	}
 	// "When this land enters untapped, ..." (Mystic Sanctuary, Witch's
 	// Cottage, the Eldraine castles' kin) exports as an enters trigger
 	// whose text keeps "untapped, ": it does nothing if the land entered
@@ -5844,6 +5849,11 @@ func resolveResidualByText(gs *GameState, src *Permanent, raw string) bool {
 	// "that player may pay {2}" / "that player loses 2 life unless they
 	// pay {2}": the event player decides (unless_pay_residual.go).
 	if resolveUnlessPayResidual(gs, src, raw) {
+		return true
+	}
+	// "that player sacrifices that creature", "untap the creature": the
+	// trigger's event object (residual_event_object_action.go).
+	if resolveEventObjectActionResidual(gs, src, raw) {
 		return true
 	}
 	// "if that player has no cards in hand, they lose 2 life"

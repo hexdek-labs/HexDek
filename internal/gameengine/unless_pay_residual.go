@@ -31,8 +31,9 @@ import (
 // creature's controller, not the event player, and is left alone.
 
 var (
-	reThatPlayerMayPay     = regexp.MustCompile(`^(?:that player|they) may pay \{(\d+)\}$`)
-	reUnlessThatPlayerPays = regexp.MustCompile(`^(that player .+?|(?:you )?draw a card) unless (?:they|that player) pays? \{(\d+|x)\}(,? where x is this creature's power)?$`)
+	reEnchantedControllerRemnant = regexp.MustCompile(`^enchanted (?:creature|land|enchantment|artifact|permanent)'s controller, (.+)$`)
+	reThatPlayerMayPay           = regexp.MustCompile(`^(?:that player|they) may pay \{(\d+)\}$`)
+	reUnlessThatPlayerPays       = regexp.MustCompile(`^(that player .+?|(?:you )?draw a card) unless (?:they|that player) pays? \{(\d+|x)\}(,? where x is (?:this creature's power|its mana value))?$`)
 )
 
 // thatPlayerMayPayAmount matches "that player may pay {N}".
@@ -55,7 +56,11 @@ func thatPlayerMayPayReports(e *gameast.ModificationEffect) bool {
 	if e == nil || (e.ModKind != "parsed_effect_residual" && e.ModKind != "untyped_effect") {
 		return false
 	}
-	_, ok := thatPlayerMayPayAmount(modArgString(e.Args, 0))
+	raw := normalizeUnlessRaw(modArgString(e.Args, 0))
+	if m := reEnchantedControllerRemnant.FindStringSubmatch(raw); m != nil {
+		raw = m[1]
+	}
+	_, ok := thatPlayerMayPayAmount(raw)
 	return ok
 }
 
@@ -92,6 +97,17 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 		return false
 	}
 	low := normalizeUnlessRaw(raw)
+	// "At the beginning of the upkeep of enchanted creature's controller,
+	// that player ..." (Power Taint, Slow Motion, Soul Tithe, Mind Whip,
+	// Paralyze): stripEnchantedControllerRemnant binds that player and
+	// the enchanted permanent; "its mana value" is the latter's.
+	auraX := -1
+	if rest, ok := stripEnchantedControllerRemnant(gs, src, low); ok {
+		low = rest
+	}
+	if ep := resolvingTriggerEventPerm(gs); ep != nil && ep == src.AttachedTo {
+		auraX = ep.ManaValue()
+	}
 	if n, ok := thatPlayerMayPayAmount(low); ok {
 		payer, ok := thatPlayerEventSeat(gs)
 		if !ok {
@@ -118,7 +134,11 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 	}
 	var n int
 	switch {
-	case m[2] == "x" && m[3] != "":
+	case m[2] == "x" && strings.HasSuffix(m[3], "its mana value") && auraX >= 0:
+		// "{X}, where X is its mana value" (Soul Tithe): the enchanted
+		// permanent's.
+		n = auraX
+	case m[2] == "x" && m[3] != "" && strings.Contains(m[3], "power"):
 		// "{X}, where X is this creature's power" (Esper Sentinel).
 		n = max(src.Power(), 0)
 	case m[2] == "x":
@@ -168,4 +188,46 @@ func stakeEffectValue(effect string) int {
 		return max(1, n/2)
 	}
 	return 1
+}
+
+// bindResolvingEventObject records seat and perm as the resolving
+// trigger's event player and object, for "that player" / "that creature"
+// / "it" in this and the following sentences. A trigger that already
+// recorded a different event player is left alone (reports false).
+func bindResolvingEventObject(gs *GameState, seat int, perm *Permanent) bool {
+	if gs == nil || len(gs.resolvingItems) == 0 {
+		return false
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil {
+		return false
+	}
+	if it.HasEventCtx && it.EventSeat >= 0 && it.EventSeat != seat {
+		return false
+	}
+	it.HasEventCtx = true
+	it.EventSeat = seat
+	it.EventPerm = perm
+	return true
+}
+
+// stripEnchantedControllerRemnant removes the "enchanted creature's
+// controller, " the exporter leaves in front of an "at the beginning of
+// the upkeep of enchanted creature's controller, <sentence>" effect and
+// binds that player and the enchanted permanent as the trigger's event
+// player and object (~30 Auras: Apathy, Cursed Land, Feedback, Power
+// Taint, Slow Motion, Unstable Mutation ...).
+func stripEnchantedControllerRemnant(gs *GameState, src *Permanent, low string) (string, bool) {
+	m := reEnchantedControllerRemnant.FindStringSubmatch(low)
+	if m == nil || src == nil {
+		return low, false
+	}
+	host := src.AttachedTo
+	if host == nil || host.Controller < 0 || host.Controller >= len(gs.Seats) {
+		return low, false
+	}
+	if !bindResolvingEventObject(gs, host.Controller, host) {
+		return low, false
+	}
+	return m[1], true
 }

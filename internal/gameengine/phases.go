@@ -252,7 +252,10 @@ func triggerMatchesPhaseStep(t *gameast.Trigger, phase, step string) bool {
 	}
 	// Upkeep (CR §503.1).
 	if step == "upkeep" {
-		if tp == "upkeep" || ev == "upkeep" || ev == "your_upkeep" || ev == "each_upkeep" {
+		// "upkeep_of": "at the beginning of the upkeep of enchanted
+		// creature's controller" (Apathy, Slow Motion, Power Taint, Curse
+		// Artifact ...); whose upkeep is read by playerOwnedStepController.
+		if tp == "upkeep" || tp == "upkeep_of" || ev == "upkeep" || ev == "your_upkeep" || ev == "each_upkeep" {
 			return true
 		}
 	}
@@ -398,10 +401,16 @@ func playerOwnedStepMatches(raw, phase, step string) bool {
 // playerOwnedStepController reports, for an "<owner>'s <step>" trigger
 // clause, whether the active player is that owner. ok is false when the
 // clause names no such owner.
+var reUpkeepOfEnchantedController = regexp.MustCompile(`of enchanted (?:creature|land|enchantment|artifact|permanent)'s controller$`)
+
 func playerOwnedStepController(gs *GameState, perm *Permanent, clause string) (fires, ok bool) {
 	switch {
 	case strings.Contains(clause, "each other player's"):
 		return perm.Controller != gs.Active, true
+	case reUpkeepOfEnchantedController.MatchString(clause):
+		// "at the beginning of the upkeep of enchanted creature's
+		// controller" (Power Taint, Slow Motion, Mind Whip, Paralyze).
+		return perm.AttachedTo != nil && perm.AttachedTo.Controller == gs.Active, true
 	case strings.Contains(clause, "enchanted player's"):
 		seat, legal := EnchantedPlayer(gs, perm)
 		return legal && seat == gs.Active, true
