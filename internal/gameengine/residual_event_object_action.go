@@ -147,6 +147,27 @@ func resolveLifeEqualSpellMV(gs *GameState, src *Permanent, low string) bool {
 	return true
 }
 
+var reTheyGainControlOfThis = regexp.MustCompile(`^(?:they|that player) gains? control of (?:this creature|this permanent|this artifact|~)$`)
+
+// resolveTheyGainControlOfThis: "If the player does, they gain control of
+// this creature" (Emberwilde Djinn).
+func resolveTheyGainControlOfThis(gs *GameState, src *Permanent, low string) bool {
+	if !reTheyGainControlOfThis.MatchString(low) {
+		return false
+	}
+	seat, ok := thatPlayerEventSeat(gs)
+	if !ok || src == nil || !permanentOnBattlefield(gs, src) {
+		return false
+	}
+	if src.Controller != seat {
+		old := src.Controller
+		ApplyControlChange(gs, src, seat)
+		gs.LogEvent(Event{Kind: "gain_control", Seat: seat, Target: old, Source: sourceName(src),
+			Details: map[string]interface{}{"target_card": src.Card.DisplayName()}})
+	}
+	return true
+}
+
 var reThatPlayerBouncesOwn = regexp.MustCompile(`^(?:they|that player) returns? a permanent they control to its owner's hand$`)
 
 func resolveEventObjectActionResidual(gs *GameState, src *Permanent, raw string) bool {
@@ -155,6 +176,9 @@ func resolveEventObjectActionResidual(gs *GameState, src *Permanent, raw string)
 		return true
 	}
 	if resolveLifeEqualSpellMV(gs, src, low) {
+		return true
+	}
+	if resolveTheyGainControlOfThis(gs, src, low) {
 		return true
 	}
 	// "they return a permanent they control to its owner's hand"

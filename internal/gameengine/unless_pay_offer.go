@@ -58,6 +58,22 @@ type UnlessPayOffer struct {
 	// Amount — or instead of it when EitherCost ("{1} or 1 life").
 	Life       int
 	EitherCost bool
+	// ManaCost is the printed mana cost when it has coloured pips
+	// ("{R}{R}", "{U}"); Amount is then its mana value.
+	ManaCost string
+}
+
+// unlessManaAffordable is UnlessPayAffordable for the offer's mana part,
+// coloured pips included.
+func unlessManaAffordable(gs *GameState, seatIdx int, offer UnlessPayOffer) bool {
+	if offer.ManaCost == "" || !activationHasColoredPips(offer.ManaCost) {
+		return UnlessPayAffordable(gs, seatIdx, offer.Amount)
+	}
+	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil || gs.Seats[seatIdx].Lost {
+		return false
+	}
+	need := &Card{Name: offer.Source, ManaCostString: offer.ManaCost, CMC: offer.Amount}
+	return canPayColoredCost(AvailableResponseManaEstimate(gs, gs.Seats[seatIdx]), need, offer.Amount)
 }
 
 // unlessLifeAffordable: CR 119.4 — life can be paid only when the life
@@ -75,9 +91,9 @@ func unlessLifeAffordable(gs *GameState, seatIdx, life int) bool {
 // unlessOfferAffordable reports whether seat can pay the whole offer.
 func unlessOfferAffordable(gs *GameState, seatIdx int, offer UnlessPayOffer) bool {
 	if offer.EitherCost {
-		return UnlessPayAffordable(gs, seatIdx, offer.Amount) || unlessLifeAffordable(gs, seatIdx, offer.Life)
+		return unlessManaAffordable(gs, seatIdx, offer) || unlessLifeAffordable(gs, seatIdx, offer.Life)
 	}
-	return UnlessPayAffordable(gs, seatIdx, offer.Amount) && unlessLifeAffordable(gs, seatIdx, offer.Life)
+	return unlessManaAffordable(gs, seatIdx, offer) && unlessLifeAffordable(gs, seatIdx, offer.Life)
 }
 
 // unlessOfferFree: nothing is asked.
@@ -147,7 +163,7 @@ func DefaultUnlessPayDecision(gs *GameState, seatIdx int, offer UnlessPayOffer) 
 		return false
 	}
 	value := unlessStakeValue(offer)
-	manaOK := offer.Amount <= value && UnlessPayAffordable(gs, seatIdx, offer.Amount)
+	manaOK := offer.Amount <= value && unlessManaAffordable(gs, seatIdx, offer)
 	lifeOK := offer.Life <= 0 || (unlessLifeAffordable(gs, seatIdx, offer.Life) &&
 		gs.Seats[seatIdx].Life-offer.Life >= 10 && (offer.Life+1)/2 <= value)
 	if offer.EitherCost {
@@ -219,6 +235,13 @@ func payUnlessOffer(gs *GameState, payerSeat int, offer UnlessPayOffer) bool {
 		if offer.Amount <= 0 {
 			return true
 		}
+		if offer.ManaCost != "" && activationHasColoredPips(offer.ManaCost) {
+			ok := FundAndPayManaCost(gs, seat, offer.ManaCost, "unless_cost", offer.Source)
+			if ok {
+				gs.Legality.NoteManaSpend(payerSeat, offer.Amount)
+			}
+			return ok
+		}
 		ok := false
 		if seat.ManaPool >= offer.Amount {
 			ok = PayGenericCost(gs, seat, offer.Amount, "ability", "unless_cost", offer.Source)
@@ -242,7 +265,7 @@ func payUnlessOffer(gs *GameState, payerSeat int, offer UnlessPayOffer) bool {
 		return true
 	}
 	if offer.EitherCost {
-		if offer.Amount > 0 && UnlessPayAffordable(gs, payerSeat, offer.Amount) && payMana() {
+		if offer.Amount > 0 && unlessManaAffordable(gs, payerSeat, offer) && payMana() {
 			return true
 		}
 		return offer.Life > 0 && payLife()
