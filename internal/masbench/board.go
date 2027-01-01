@@ -36,6 +36,11 @@ type Board struct {
 	Tests    []string        `json:"tests"`
 	Choices  []string        `json:"choices"`
 	Needs    []string        `json:"needs"`
+	// Decides is the seat whose own computer player makes every choice
+	// (decision boards, plays.json); nil on rules boards.
+	Decides *int `json:"decides"`
+	// Asks is "make the play" or "avoid the mistake" (decision boards).
+	Asks string `json:"asks"`
 }
 
 // Player is one seat of a board.

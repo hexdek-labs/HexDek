@@ -46,10 +46,31 @@ func readList(path string) map[string]bool {
 	return out
 }
 
+var (
+	playsOnce sync.Once
+	playsErr  error
+	playsS    *CardSource
+)
+
+// playsSource is the card sample for the decision boards.
+func playsSource(t *testing.T) *CardSource {
+	t.Helper()
+	playsOnce.Do(func() {
+		playsS, playsErr = LoadCardSource(filepath.Join(dataDir, "ci-plays-ast-sample.jsonl"), filepath.Join(dataDir, "ci-plays-oracle-sample.json"))
+	})
+	if playsErr != nil {
+		t.Skipf("decision-board card sample not available: %v", playsErr)
+	}
+	return playsS
+}
+
 // runSet plays one board set and checks its pass list: every board on the
 // list must stay right (the list may only grow).
 func runSet(t *testing.T, boardsPath, passPath string) {
-	src := sampleSource(t)
+	runSetWith(t, sampleSource(t), boardsPath, passPath)
+}
+
+func runSetWith(t *testing.T, src *CardSource, boardsPath, passPath string) {
 	boards, err := LoadBoards(boardsPath)
 	if err != nil {
 		t.Skipf("boards not available: %v", err)
@@ -92,4 +113,11 @@ func TestMASRulesBoards(t *testing.T) {
 // public score rising while this one stays flat is overfitting.
 func TestHoldoutBoards(t *testing.T) {
 	runSet(t, "../../data/ourboards/rules.json", "../../data/ourboards/pass-list.txt")
+}
+
+// TestMASDecisionBoards runs the mas-benchmark decision boards (plays.json,
+// CC BY 4.0): the deciding seat is HexDek's own player. Holds
+// data/mas-benchmark/plays-pass-list.txt.
+func TestMASDecisionBoards(t *testing.T) {
+	runSetWith(t, playsSource(t), filepath.Join(dataDir, "plays.json"), filepath.Join(dataDir, "plays-pass-list.txt"))
 }

@@ -944,6 +944,13 @@ func seatCanAct(seat *gameengine.Seat) bool {
 
 // runMainPhase plays a land (pre-combat only) + adds mana + casts via
 // the Hat.
+// RunMainPhase lets seatIdx's player take one main phase (land drops,
+// casts, activations), the way a turn does. The benchmark harness uses it
+// for a decision board's deciding seat.
+func RunMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
+	runMainPhase(gs, seatIdx, precombat)
+}
+
 func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 	seat := gs.Seats[seatIdx]
 	if !seatCanAct(seat) {
