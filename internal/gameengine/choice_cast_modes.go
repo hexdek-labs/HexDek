@@ -24,6 +24,7 @@ const (
 	costMetaChoiceNode    = "choice_node"
 	costMetaChoiceModes   = "choice_modes"
 	costMetaChoiceCounter = "choice_counter_target"
+	costMetaModeExtraCost = "mode_extra_cost"
 )
 
 // castChoiceNode returns the Choice a spell body resolves through: the
@@ -100,18 +101,30 @@ func chooseChoiceIndices(gs *GameState, seatIdx int, src *Permanent, e *gameast.
 
 // stampChoiceCastModes records a Choice-bodied spell's cast-time choice on
 // its stack item.
-func stampChoiceCastModes(gs *GameState, seatIdx int, card *Card, item *StackItem) {
+// A "choose one or more" spell arrives with its modes already chosen and
+// paid for (modeSet, mode_set_cast.go).
+func stampChoiceCastModes(gs *GameState, seatIdx int, card *Card, item *StackItem, modeSet *castModeSetResult) {
 	if gs == nil || item == nil || card == nil || !(cardHasType(card, "instant") || cardHasType(card, "sorcery")) {
 		return
 	}
 	src := &Permanent{Card: card, Controller: seatIdx, Owner: seatIdx, Flags: map[string]int{}}
-	node := castChoiceNode(gs, src, item.Effect)
-	if node == nil {
-		return
+	var node *gameast.Choice
+	var chosen []int
+	if modeSet != nil {
+		node, chosen = modeSet.node, modeSet.chosen
+	} else {
+		node = castChoiceNode(gs, src, item.Effect)
+		if node == nil {
+			return
+		}
+		chosen = chooseChoiceIndices(gs, seatIdx, src, node)
 	}
-	chosen := chooseChoiceIndices(gs, seatIdx, src, node)
 	if item.CostMeta == nil {
 		item.CostMeta = map[string]interface{}{}
+	}
+	if modeSet != nil && modeSet.extraMana > 0 {
+		// Escalate mana, read by the legality cost check.
+		item.CostMeta[costMetaModeExtraCost] = modeSet.extraMana
 	}
 	item.CostMeta[costMetaChoiceNode] = node
 	item.CostMeta[costMetaChoiceModes] = chosen

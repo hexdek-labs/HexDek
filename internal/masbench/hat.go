@@ -22,7 +22,10 @@ type scriptHat struct {
 	seat int
 }
 
-var _ gameengine.Hat = (*scriptHat)(nil)
+var (
+	_ gameengine.Hat            = (*scriptHat)(nil)
+	_ gameengine.ModeSetChooser = (*scriptHat)(nil)
+)
 
 func (h *scriptHat) note(format string, args ...interface{}) {
 	h.r.notef("seat %d: "+format, append([]interface{}{h.seat}, args...)...)
@@ -297,6 +300,28 @@ func (h *scriptHat) ChooseMode(gs *gameengine.GameState, seatIdx int, modes []ga
 		return -1
 	}
 	return 0
+}
+
+// ChooseModeSet ("choose one or more", escalate): the modes the script
+// names ("modes: 1, 3", printed order counted from 1); otherwise the
+// fewest allowed, first legal first, so nothing optional is bought.
+func (h *scriptHat) ChooseModeSet(gs *gameengine.GameState, seatIdx int, req gameengine.ModeSetRequest) []int {
+	for _, w := range h.r.choiceWords(seatIdx) {
+		lw := strings.ToLower(strings.TrimSpace(w))
+		if !strings.HasPrefix(lw, "modes:") && !strings.HasPrefix(lw, "mode:") {
+			continue
+		}
+		var picks []int
+		for _, f := range strings.FieldsFunc(lw[strings.Index(lw, ":")+1:], func(r rune) bool { return r == ',' || r == ' ' }) {
+			if n, err := strconv.Atoi(f); err == nil && n >= 1 {
+				picks = append(picks, n-1)
+			}
+		}
+		if len(picks) > 0 {
+			return picks
+		}
+	}
+	return gameengine.LargestAllowedModeSet(req, req.Legal, req.Min)
 }
 
 func (h *scriptHat) ShouldRedirectCommanderZone(gs *gameengine.GameState, seatIdx int, commander *gameengine.Card, to string) bool {

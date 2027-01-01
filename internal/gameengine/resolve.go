@@ -343,6 +343,12 @@ func resolveChoice(gs *GameState, src *Permanent, e *gameast.Choice) {
 	if resolveManaColorChoice(gs, src, e) {
 		return
 	}
+	// "Choose one or more" with no cast-time choice (a triggered ability):
+	// the controller picks how many (mode_set_choice.go).
+	if e.OrMore {
+		resolveOrMoreChoice(gs, src, e)
+		return
+	}
 	pick, _ := evalNumber(gs, src, &e.Pick)
 	if pick < 1 {
 		pick = 1

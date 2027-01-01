@@ -370,44 +370,9 @@ func payMandatoryAdditionalCosts(gs *GameState, seatIdx int, card *Card, lifeX i
 				}
 			}
 		case "discard", "discard_random":
-			hand := make([]*Card, 0, len(seat.Hand))
-			for _, h := range seat.Hand {
-				if h != nil && h != card {
-					hand = append(hand, h)
-				}
-			}
-			var picks []*Card
-			if opt.kind == "discard" && seat.Hat != nil {
-				picks = seat.Hat.ChooseDiscard(gs, seatIdx, hand, opt.n)
-			}
-			if opt.kind == "discard_random" && gs.Rng != nil {
-				gs.Rng.Shuffle(len(hand), func(i, j int) { hand[i], hand[j] = hand[j], hand[i] })
-			}
-			// Keep only real hand cards, then top up in hand order.
-			chosen := map[*Card]bool{}
-			var final []*Card
-			for _, p := range picks {
-				for _, h := range hand {
-					if p == h && !chosen[h] && len(final) < opt.n {
-						chosen[h] = true
-						final = append(final, h)
-					}
-				}
-			}
-			for _, h := range hand {
-				if len(final) >= opt.n {
-					break
-				}
-				if !chosen[h] {
-					chosen[h] = true
-					final = append(final, h)
-				}
-			}
-			if len(final) < opt.n {
+			final, ok := payDiscardCost(gs, seatIdx, card, opt.n, opt.kind == "discard_random")
+			if !ok {
 				return meta, false
-			}
-			for _, d := range final {
-				DiscardCard(gs, d, seatIdx)
 			}
 			meta["discarded_count"] = len(final)
 		case "pay_life":
@@ -506,4 +471,51 @@ func defaultLifeX(gs *GameState, seatIdx int, card *Card, maxLife int) int {
 		}
 	}
 	return max(0, min(x, maxLife-1))
+}
+
+// payDiscardCost discards n cards other than card from seatIdx's hand as a
+// cost: the player's picks (ChooseDiscard), topped up in hand order, or n
+// at random. ok is false (nothing discarded) when the hand is too small.
+func payDiscardCost(gs *GameState, seatIdx int, card *Card, n int, random bool) ([]*Card, bool) {
+	seat := gs.Seats[seatIdx]
+	hand := make([]*Card, 0, len(seat.Hand))
+	for _, h := range seat.Hand {
+		if h != nil && h != card {
+			hand = append(hand, h)
+		}
+	}
+	var picks []*Card
+	if !random && seat.Hat != nil {
+		picks = seat.Hat.ChooseDiscard(gs, seatIdx, hand, n)
+	}
+	if random && gs.Rng != nil {
+		gs.Rng.Shuffle(len(hand), func(i, j int) { hand[i], hand[j] = hand[j], hand[i] })
+	}
+	// Keep only real hand cards, then top up in hand order.
+	chosen := map[*Card]bool{}
+	var final []*Card
+	for _, p := range picks {
+		for _, h := range hand {
+			if p == h && !chosen[h] && len(final) < n {
+				chosen[h] = true
+				final = append(final, h)
+			}
+		}
+	}
+	for _, h := range hand {
+		if len(final) >= n {
+			break
+		}
+		if !chosen[h] {
+			chosen[h] = true
+			final = append(final, h)
+		}
+	}
+	if len(final) < n {
+		return nil, false
+	}
+	for _, d := range final {
+		DiscardCard(gs, d, seatIdx)
+	}
+	return final, true
 }
