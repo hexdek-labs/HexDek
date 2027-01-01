@@ -118,6 +118,7 @@ tokens-4-set-up
 tomb-at-two
 tomb-only
 wait-for-the-bomb
+warp-an-opponent
 wipe-behind-avacyn
 wipe-overload-rift
 wipe-pyroclasm-yes

@@ -2037,6 +2037,9 @@ func resolveDestroy(gs *GameState, src *Permanent, e *gameast.Destroy) {
 			permanents = append(permanents, target.Permanent)
 		}
 	}
+	// "... with mana value X whose controller was dealt combat damage by
+	// this creature this turn" (each_destroy_qualifiers.go).
+	permanents = eachDestroyQualifiers(gs, src, e, permanents)
 	chainRecordPerms(gs, permanents) // #1290: "that permanent's mana value"
 	anyDestroyed := DestroyPermanents(gs, permanents, src, !sourceForbidsRegeneration(src)) > 0
 	reportEffectOutcome(gs, anyDestroyed)
