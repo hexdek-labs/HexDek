@@ -583,6 +583,8 @@ func evalCondition(gs *GameState, src *Permanent, c *gameast.Condition) bool {
 		n, _ := asInt(c.Args[1])
 		life := gs.Seats[src.Controller].Life
 		return compareInt(life, op, n)
+	case compareOpponentCondKind:
+		return evalCompareOpponent(gs, src, c)
 	case "you_control":
 		if color, ok := coloredPermanentCondition(c); ok {
 			return controlsColoredPermanent(gs, controllerSeat(src), color)

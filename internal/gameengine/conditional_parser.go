@@ -210,6 +210,11 @@ func parseConditionText(cond string) *gameast.Condition {
 	cond = strings.TrimSpace(strings.ToLower(cond))
 	// "a creature you control has flying" says the same as "you control
 	// a creature with flying".
+	// "you have less life than an opponent" (condition_compare_opponent.go),
+	// read before the plain "you control ..." shape swallows it.
+	if c := parseCompareOpponent(cond); c != nil {
+		return c
+	}
 	if m := reAPermYouControlHas.FindStringSubmatch(cond); m != nil {
 		cond = "you control a " + m[1] + " with " + m[2]
 	}
