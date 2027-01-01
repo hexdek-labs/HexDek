@@ -1918,6 +1918,9 @@ func typedSpellBodyEffect(card *Card) gameast.Effect {
 			// #1293: the later sentences of the spell resolve too.
 			return spellBodyWithSentences(card.AST, i, gateSpentClause(massBuffSpellBody(eff, s.Raw), s.Raw))
 		}
+		if eff := textSpellSentence(s); eff != nil {
+			return spellBodyWithSentences(card.AST, i, eff)
+		}
 	}
 	// Second pass. The loader decodes a nested {"__ast_type__":
 	// "Modification"} inside Modification.Args as an ABILITY-side
@@ -4883,4 +4886,26 @@ func spellIfSentence(s *gameast.Static) bool {
 		return false
 	}
 	return spellTailEvaluable(s.Modification.Args[0]) || boardTailDecidable(s.Modification.Args[0])
+}
+
+// textSpellSentence: a typed_spell_effect / spell_effect static whose
+// argument is text, not a node ("~ deals 2 damage" for Electrolyze's "~
+// deals 2 damage divided as you choose among one or two targets"): the
+// sentence resolves from its full printed text through the residual
+// reader. Before this it was skipped, so Electrolyze only drew a card and
+// Forked Bolt, Fire // Ice, Magma Opus and Boulderfall had no body.
+func textSpellSentence(s *gameast.Static) gameast.Effect {
+	if s == nil || s.Condition != nil || s.Modification == nil || len(s.Modification.Args) == 0 ||
+		(s.Modification.ModKind != "typed_spell_effect" && s.Modification.ModKind != "spell_effect") {
+		return nil
+	}
+	if _, ok := s.Modification.Args[0].(string); !ok || strings.TrimSpace(s.Raw) == "" {
+		return nil
+	}
+	// "~ deals 5 damage instead if ..." replaces another sentence
+	// (instead_rider.go); it is not one of its own.
+	if strings.Contains(strings.ToLower(s.Raw), "instead") {
+		return nil
+	}
+	return &gameast.ModificationEffect{ModKind: "parsed_tail", Args: []interface{}{s.Raw}}
 }
