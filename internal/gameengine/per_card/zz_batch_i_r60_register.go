@@ -1,8 +1,7 @@
 package per_card
 
-// Batch I (R60) — 5 high-impact unstubbed cards.
+// Batch I (R60) — 4 high-impact unstubbed cards.
 //
-//   - Esper Sentinel ({W} 1/1 cEDH tax cantrip)
 //   - Up the Beanstalk ({1}{G} CMC>=5 value engine)
 //   - Grim Tutor ({1}{B}{B} tutor + 3 life)
 //   - Scroll Rack ({2} hand-sculpt activator)
@@ -22,7 +21,6 @@ func RegisterBatchIR60(r *Registry) {
 	if r == nil {
 		return
 	}
-	registerEsperSentinel(r)
 	registerUpTheBeanstalk(r)
 	registerGrimTutor(r)
 	registerScrollRack(r)
