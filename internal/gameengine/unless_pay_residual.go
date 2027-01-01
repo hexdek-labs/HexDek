@@ -33,7 +33,7 @@ import (
 var (
 	reEnchantedControllerRemnant = regexp.MustCompile(`^enchanted (?:creature|land|enchantment|artifact|permanent)'s controller, (.+)$`)
 	reThatPlayerMayPay           = regexp.MustCompile(`^(?:that player|they) may pay \{(\d+)\}$`)
-	reUnlessPays                 = regexp.MustCompile(`^(.+?) unless (they|that player|that opponent|target opponent|any player) pays? (.+)$`)
+	reUnlessPays                 = regexp.MustCompile(`^(.+?) unless (they|that player|that opponent|target opponent|any player|that creature's controller|its controller) pays? (.+)$`)
 	reUnlessCost                 = regexp.MustCompile(`^(?:\{(\d+|x)\}(?: or (\d+) life)?|(\d+) life)(,? where x is (?:this creature's power|its mana value))?$`)
 )
 
@@ -160,8 +160,30 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 			offer.EitherCost = true
 		}
 	}
+	// "that creature's controller loses 2 life unless they pay {2}"
+	// (Death Charmer), "you gain 2 life unless that creature's controller
+	// pays {2}" (Soul Charmer), "this aura deals 3 damage to that
+	// creature's controller unless that player pays {3}" (Seizures),
+	// "return target creature to its owner's hand unless its controller
+	// pays {1}" (Erratic Portal, Crystal Shard): the payer is the
+	// controller of the trigger's event creature or the ability's target,
+	// bound as "that player".
+	if who == "that creature's controller" || who == "its controller" || strings.Contains(body, "that creature's controller") {
+		obj := unlessCreatureObject(gs, src)
+		if obj == nil || !bindResolvingEventObject(gs, obj.Controller, obj) {
+			return false
+		}
+		body = strings.ReplaceAll(body, "that creature's controller", "that player")
+		who = "that creature's controller"
+	}
 	var payers []int
 	switch who {
+	case "that creature's controller":
+		seat, ok := thatPlayerEventSeat(gs)
+		if !ok {
+			return false
+		}
+		payers = []int{seat}
 	case "they", "that player":
 		// "target player discards their hand unless they pay 7 life"
 		// (Tyrannize): the caster targets the opponent least able to pay,
@@ -230,6 +252,33 @@ func resolveUnlessPayResidual(gs *GameState, src *Permanent, raw string) bool {
 		})
 	}
 	return true
+}
+
+// unlessCreatureObject is "that creature" of an unless sentence: the
+// resolving trigger's event object, else the resolving ability's or
+// spell's first permanent target.
+func unlessCreatureObject(gs *GameState, src *Permanent) *Permanent {
+	if p := resolvingTriggerEventPerm(gs); p != nil {
+		return p
+	}
+	if len(gs.resolvingItems) == 0 {
+		return nil
+	}
+	it := gs.resolvingItems[len(gs.resolvingItems)-1]
+	if it == nil {
+		return nil
+	}
+	for _, t := range it.Targets {
+		if t.Kind == TargetKindPermanent && t.Permanent != nil {
+			return t.Permanent
+		}
+	}
+	// "Whenever enchanted creature becomes tapped, ... that creature's
+	// controller" (Seizures).
+	if src != nil && src.AttachedTo != nil {
+		return src.AttachedTo
+	}
+	return nil
 }
 
 // otherPlayersInTurnOrder lists the living players after seat in turn

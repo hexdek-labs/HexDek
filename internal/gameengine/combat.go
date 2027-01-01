@@ -3062,7 +3062,14 @@ func fireCombatDamageTriggers(gs *GameState, src *Permanent, amount int, targetK
 			if targetKind == "player" {
 				ctxSeat = targetSeat
 			}
-			withTriggerEventCtx(gs, ctxSeat, amount, func() {
+			// "Whenever this creature deals combat damage to a creature,
+			// that creature's controller ..." (Death Charmer, Soul
+			// Charmer): the damaged creature is the event object.
+			var ctxPerm *Permanent
+			if targetKind == "creature" {
+				ctxPerm = targetPerm
+			}
+			withTriggerEventPerm(gs, ctxSeat, amount, ctxPerm, func() {
 				PushTriggeredAbilityNode(gs, src, t)
 			})
 		}
