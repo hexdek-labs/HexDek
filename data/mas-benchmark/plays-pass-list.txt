@@ -118,6 +118,7 @@ tokens-2-start
 tokens-4-set-up
 tomb-at-two
 tomb-only
+use-the-planeswalker
 wait-for-the-bomb
 warp-an-opponent
 wipe-behind-avacyn
