@@ -454,6 +454,7 @@ func fireAnnouncedTargetedTrigger(gs *GameState, srcSeat int, t Target) {
 	FireCardTrigger(gs, "targeted", map[string]interface{}{
 		"seat":   t.Permanent.Controller,
 		"card":   t.Permanent.Card.DisplayName(),
+		"perm":   t.Permanent,
 		"source": srcSeat,
 	})
 }
