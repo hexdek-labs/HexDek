@@ -42,6 +42,10 @@ type ModeSetRequest struct {
 	// ExtraCost names what choosing more costs: "escalate", "entwine" or
 	// "" when the extra modes are free.
 	ExtraCost string
+	// ExtraCostHeavy marks an extra-mode cost that gives up permanents
+	// (entwine "sacrifice two lands"), which a player should weigh harder
+	// than mana.
+	ExtraCostHeavy bool
 	// Allowed reports whether n modes may be chosen and paid for (escalate
 	// per extra mode, entwine only for all of them). nil means any n in
 	// [Min, Max] is fine.
