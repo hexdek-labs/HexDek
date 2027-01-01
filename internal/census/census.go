@@ -116,6 +116,8 @@ type CardReport struct {
 	Status     string          `json:"status"`
 	HasHandler bool            `json:"has_handler"`
 	Abilities  []AbilityReport `json:"abilities,omitempty"`
+	// Dropped is text the exporter could not place (parse_errors).
+	Dropped []string `json:"dropped,omitempty"`
 }
 
 // Cluster is one ability signature.
@@ -159,6 +161,8 @@ type Headline struct {
 	// StrictResidualCards: cards with a parsed_effect_residual or
 	// untyped_effect node (the 2026-10-16 baseline metric, 5,917).
 	StrictResidualCards int `json:"cards_with_residual_or_untyped_effect"`
+	// DroppedTextCards: cards with parse_errors (text in no ability).
+	DroppedTextCards int `json:"cards_with_dropped_text"`
 }
 
 // Report is the full census.
@@ -310,6 +314,33 @@ func Analyze(in Input) *Report {
 				acc.unresolved[card.Name] = true
 			}
 			cr.Abilities = append(cr.Abilities, ar)
+		}
+		// Text the exporter could not place in any ability (parse_errors)
+		// is dropped: the engine never sees it. Before this the census
+		// counted such a card as fully compiled when its other abilities
+		// were typed.
+		if len(card.ParseErrors) > 0 {
+			h.DroppedTextCards++
+			cr.Dropped = append([]string(nil), card.ParseErrors...)
+			cr.Status = worse(cr.Status, StatusUnresolved)
+			for _, pe := range card.ParseErrors {
+				ph := NormalizePhrase(pe)
+				if ph == "" {
+					continue
+				}
+				key := "dropped\x00" + ph
+				pa := phrases[key]
+				if pa == nil {
+					pa = &phAcc{family: "dropped", cards: map[string]bool{}}
+					phrases[key] = pa
+				}
+				if !pa.cards[card.Name] {
+					pa.cards[card.Name] = true
+					if len(pa.examples) < 5 {
+						pa.examples = append(pa.examples, card.Name)
+					}
+				}
+			}
 		}
 		if sawResidual {
 			h.ResidualCards++
