@@ -16,7 +16,12 @@ func bf_bestowCard(gs *GameState, seat int, name string, bestowCost, pow, tough 
 		Name: name, Owner: seat, Types: []string{"enchantment", "creature"},
 		BasePower: pow, BaseToughness: tough, CMC: 3,
 		AST: &gameast.CardAST{Name: name,
-			Abilities: []gameast.Ability{&gameast.Keyword{Name: "bestow", Args: []interface{}{float64(bestowCost)}}}},
+			Abilities: []gameast.Ability{&gameast.Keyword{Name: "bestow", Args: []interface{}{float64(bestowCost)}},
+				// The test creatures' Aura text: "Enchanted creature gets
+				// +4/+2" (the bonus is this static, CR 702.103b).
+				&gameast.Static{Modification: &gameast.Modification{ModKind: "aura_buff",
+					Args: []interface{}{float64(4), float64(2), gameast.Filter{Base: "enchanted_creature", Quantifier: "one"}}},
+					Raw: "enchanted creature gets +4/+2"}}},
 	}
 	gs.Seats[seat].Hand = append(gs.Seats[seat].Hand, c)
 	return c
@@ -57,8 +62,8 @@ func TestBestow_AttachedIsAuraNotCreature(t *testing.T) {
 		t.Error("a bestowed permanent must be an enchantment while attached")
 	}
 	// (a) — the host got +4/+2.
-	if target.Power() != 6 || target.Toughness() != 4 {
-		t.Errorf("host should be 6/4 after bestow (+4/+2), got %d/%d", target.Power(), target.Toughness())
+	if gs.PowerOf(target) != 6 || gs.ToughnessOf(target) != 4 {
+		t.Errorf("host should be 6/4 after bestow (+4/+2), got %d/%d", gs.PowerOf(target), gs.ToughnessOf(target))
 	}
 }
 

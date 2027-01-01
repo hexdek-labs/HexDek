@@ -15,6 +15,7 @@ assault
 aurelia
 authority
 beacon
+bestow
 blink
 blink-token
 block-and-sacrifice

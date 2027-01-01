@@ -977,17 +977,24 @@ func CastWithBestow(gs *GameState, seatIdx int, card *Card, target *Permanent) e
 			if !hasEnchantment {
 				chars.Types = append(chars.Types, "enchantment")
 			}
+			// CR 702.103b: a bestowed permanent is an Aura enchantment,
+			// not a creature.
+			kept := chars.Types[:0]
+			for _, t := range chars.Types {
+				if t != "creature" {
+					kept = append(kept, t)
+				}
+			}
+			chars.Types = kept
 		},
 	})
 
-	// Grant +P/+T to enchanted creature.
-	target.Modifications = append(target.Modifications, Modification{
-		Power:     card.BasePower,
-		Toughness: card.BaseToughness,
-		Duration:  "permanent",
-		Timestamp: perm.Timestamp,
-	})
-	gs.InvalidateCharacteristicsCache() // P/T modification changes characteristics
+	// The bonus to the enchanted creature is the Aura's own "Enchanted
+	// creature gets +N/+N" static (CR 702.103b: it is an Aura). Adding the
+	// card's power and toughness as a permanent modification as well
+	// doubled the bonus (Springheart Nantuko: an 8/8 Grave Titan) and
+	// outlived the Aura.
+	gs.InvalidateCharacteristicsCache()
 
 	seat.Battlefield = append(seat.Battlefield, perm)
 	RegisterReplacementsForPermanent(gs, perm)
