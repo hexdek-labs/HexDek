@@ -1861,6 +1861,12 @@ func resolveModificationEffect(gs *GameState, src *Permanent, e *gameast.Modific
 			},
 		})
 
+	case protectionFromScopeKind:
+		ok := resolveProtectionFromScope(gs, src, e)
+		reportEffectOutcome(gs, ok)
+		if !ok {
+			resolveModificationGap(gs, src, e)
+		}
 	case "becomes_creature_subject":
 		// Self-animating artifacts with a printed N/M (keyrunes, totems,
 		// monuments, Firdoch Core, Guardian Idol). Copy / targeted /

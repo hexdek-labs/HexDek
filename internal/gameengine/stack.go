@@ -1969,6 +1969,9 @@ var bareStaticSpellBodies = map[string]bool{
 	// "Until end of turn, creatures you control gain trample and get
 	// +X/+X ..." (Overwhelming Stampede; spell_typed_have_eot.go).
 	"typed_you_control_have": true,
+	// "Target creature you control gains protection from the color of
+	// your choice until end of turn." (Stave Off; protection_from_scope.go)
+	protectionFromScopeKind: true,
 	// "For each creature, its controller sacrifices it unless they pay X
 	// life" (Killing Wave, Fade Away, Cleansing; for_each_unless_rider.go).
 	// An unrecognised rider logs and does nothing, as before.
