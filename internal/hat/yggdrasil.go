@@ -5034,6 +5034,10 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 		if c == nil || gameengine.CardHasCounterSpell(c) {
 			continue
 		}
+		// A spell that does nothing if cast now (useless_now.go).
+		if uselessNow(gs, seatIdx, c) {
+			continue
+		}
 		if isMothmanPilot(gs, seatIdx) && c.DisplayName() == "Nuclear Fallout" {
 			left := gameengine.EnsureTypedPool(gs.Seats[seatIdx]).Total() - gameengine.CalculateTotalCost(gs, c, seatIdx)
 			if mothmanFalloutX(gs, seatIdx, left) == 0 {
