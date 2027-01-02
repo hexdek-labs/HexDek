@@ -1196,6 +1196,7 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 	// Zealous Conscripts, a sacrifice outlet with Zulaport Cutthroat), and
 	// the caps stopped each one after two. maxLoopActivations bounds it.
 	progressed := map[*gameengine.Permanent]bool{}
+	loopProgress := false
 	for actCount, total := 0, 0; actCount < maxMainPhaseActivations && total < maxLoopActivations; total++ {
 		if !seatCanAct(seat) {
 			return
@@ -1221,6 +1222,14 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 			break
 		}
 		permActCount[chosen.Permanent]++
+		// A mana ability resolves inline with no priority round, so the
+		// triggers its cost set off (Zulaport Cutthroat when Phyrexian
+		// Altar sacrifices) are still waiting: resolve them before the
+		// progress is measured.
+		if len(gs.Stack) > 0 && gameengine.IsManaAbility(chosen.Permanent, chosen.Ability) {
+			gameengine.PriorityRound(gs)
+			gameengine.DrainStack(gs)
+		}
 		gameengine.StateBasedActions(gs)
 		if gs.CheckEnd() {
 			return
@@ -1230,6 +1239,13 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		}
 		if gameengine.ActivationProgressOf(gs, seatIdx).Beats(before) {
 			progressed[chosen.Permanent] = true
+			loopProgress = true
+			// A creature that may be cast from the graveyard is there now
+			// (Gravecrawler sacrificed to Phyrexian Altar): go back to the
+			// cast pass before sacrificing anything else (recastPassAllowed).
+			if graveyardCreatureCastable(seat) {
+				break
+			}
 		} else {
 			progressed[chosen.Permanent] = false
 			actCount++
@@ -1248,11 +1264,66 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 	if seatCanAct(seat) && !gs.CheckEnd() && canPlayAnotherLand(gs, seatIdx) && handHasLand(seat) && tryPlayLand(gs, seatIdx) {
 		runMainPhase(gs, seatIdx, false)
 	}
+
+	// A loop that made progress in the activation pass may need the cast
+	// pass again: a creature sacrificed for mana is recast from the
+	// graveyard with that mana (Gravecrawler with Phyrexian Altar and
+	// Zulaport Cutthroat, MAS decision boards altar-*). Only with a death
+	// payoff or a creature castable from the graveyard present, and at most
+	// maxRecastPasses extra passes per main phase (recastPassAllowed).
+	if loopProgress && seatCanAct(seat) && !gs.CheckEnd() && recastPassAllowed(gs, seatIdx) {
+		runMainPhase(gs, seatIdx, false)
+	}
 }
 
 // maxLoopActivations bounds the activations of one main phase, counting
 // the ones that made progress.
 const maxLoopActivations = 200
+
+// maxRecastPasses bounds the extra passes a progressing loop may take in
+// one main phase.
+const maxRecastPasses = 3
+
+const recastPassTurnFlag, recastPassCountFlag = "_recast_pass_turn", "_recast_pass_count"
+
+// recastPassAllowed reports whether another main-phase pass may run for a
+// loop: a death payoff or a creature castable from the graveyard is
+// present, and fewer than maxRecastPasses extra passes ran in this main
+// phase. It counts the pass it allows.
+func recastPassAllowed(gs *gameengine.GameState, seatIdx int) bool {
+	seat := gs.Seats[seatIdx]
+	if !gameengine.DeathPayoffPresent(gs, seatIdx) && !graveyardCreatureCastable(seat) {
+		return false
+	}
+	if seat.Flags == nil {
+		seat.Flags = map[string]int{}
+	}
+	// Counted per main phase: the stamp is the turn and the step.
+	stamp := (gs.Turn+1)*2 + 0
+	if gs.Step == "postcombat_main" {
+		stamp++
+	}
+	if seat.Flags[recastPassTurnFlag] != stamp {
+		seat.Flags[recastPassTurnFlag] = stamp
+		seat.Flags[recastPassCountFlag] = 0
+	}
+	if seat.Flags[recastPassCountFlag] >= maxRecastPasses {
+		return false
+	}
+	seat.Flags[recastPassCountFlag]++
+	return true
+}
+
+// graveyardCreatureCastable: a creature card in the graveyard says it may
+// be cast from there (Gravecrawler, Squee).
+func graveyardCreatureCastable(seat *gameengine.Seat) bool {
+	for _, c := range seat.Graveyard {
+		if c != nil && cardHasTypeString(c, "creature") && strings.Contains(gameengine.OracleTextLower(c), "cast this card from your graveyard") {
+			return true
+		}
+	}
+	return false
+}
 
 func handHasLand(seat *gameengine.Seat) bool {
 	for _, c := range seat.Hand {
@@ -1703,7 +1774,10 @@ func buildCastableListWithPayment(gs *gameengine.GameState, seatIdx int, canPlan
 // land-drop path, not a cast. Each candidate is marked CastingZoneGrant so
 // the driver routes it to CastFromZone.
 func exileGrantCandidates(gs *gameengine.GameState, seatIdx, availableMana int) []*gameengine.Card {
-	if len(gs.ZoneCastGrants) == 0 {
+	// A card's own "you may cast this card from your graveyard" grant is
+	// registered lazily by GetZoneCastGrant, so with no grant yet the early
+	// return hid Gravecrawler in the graveyard from the cast pass.
+	if len(gs.ZoneCastGrants) == 0 && !graveyardCreatureCastable(gs.Seats[seatIdx]) {
 		return nil
 	}
 	seat := gs.Seats[seatIdx]

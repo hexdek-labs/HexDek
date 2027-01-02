@@ -3,6 +3,9 @@ aim-baleful
 aim-beast-within
 aim-mutation
 aim-swords
+altar-1-finish
+altar-2-start
+altar-4-set-up
 atk-all-in
 atk-both-go
 atk-both-stay-home

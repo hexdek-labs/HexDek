@@ -5056,6 +5056,10 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 	if len(pool) == 0 {
 		return nil
 	}
+	// A recast that is the next step of a sacrifice loop (loop_continue.go).
+	if c := loopRecast(gs, seatIdx, pool); c != nil {
+		return c
+	}
 
 	if card := mothmanComboCast(gs, seatIdx, pool); card != nil {
 		return card

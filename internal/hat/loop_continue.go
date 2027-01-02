@@ -48,3 +48,22 @@ func (h *YggdrasilHat) noteActivation(gs *gameengine.GameState, seatIdx int, opt
 	}
 	return opt
 }
+
+// loopRecast is a card in the cast pool that sits in the caster's
+// graveyard while a sacrifice outlet loop pays off (Gravecrawler recast
+// after Phyrexian Altar sacrificed it, with Zulaport Cutthroat out): the
+// recast is the next step of the loop. UCB1 scoring would pass on the same
+// cast a second time.
+func loopRecast(gs *gameengine.GameState, seatIdx int, pool []*gameengine.Card) *gameengine.Card {
+	if !gameengine.SacrificeOutletUseful(gs, seatIdx) {
+		return nil
+	}
+	for _, c := range pool {
+		for _, g := range gs.Seats[seatIdx].Graveyard {
+			if c == g {
+				return c
+			}
+		}
+	}
+	return nil
+}
