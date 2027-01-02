@@ -93,6 +93,7 @@ new-rats-trade-up
 new-reservoir
 new-ring-into-titan
 new-ritual-into-titan
+new-sacrifice-for-the-win
 new-slime
 new-snuff-out-at-four
 new-strip-mine
@@ -112,6 +113,8 @@ rem-bounce-the-counters
 rem-bounce-the-token
 rem-ring-takes-elspeth
 rem-the-tithe
+sacrifice-1-finish
+sacrifice-2-start
 save-the-counter
 stay-home
 storm-1-finish

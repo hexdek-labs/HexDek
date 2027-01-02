@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -9974,11 +9975,20 @@ func (h *YggdrasilHat) sacrificePreferenceScore(gs *gameengine.GameState, seatId
 		score += 3.0
 	}
 
-	// Dies-trigger that draws or otherwise pays off death (Bone Shards,
-	// Bridge from Below proxy, blood artist, etc.).
-	if strings.Contains(ot, "when") && strings.Contains(ot, "dies") &&
+	// A payoff for OTHER creatures dying (Zulaport Cutthroat, Blood
+	// Artist, Pitiless Plunderer: "whenever ... another creature you
+	// control dies") is the engine a sacrifice feeds; it goes last. It
+	// scored as a self death trigger and was sacrificed first, so the
+	// creatures after it drained nothing (MAS decision board
+	// sacrifice-1-finish: Viscera Seer sacrificed Zulaport Cutthroat, then
+	// three Elvish Mystics).
+	if diesObserverOfOthers(ot) {
+		score -= 8.0
+	} else if strings.Contains(ot, "when") && strings.Contains(ot, "dies") &&
 		(strings.Contains(ot, "draw") || strings.Contains(ot, "create") ||
 			strings.Contains(ot, "each opponent")) {
+		// Dies-trigger that draws or otherwise pays off its own death
+		// (Bone Shards, Bridge from Below proxy, etc.).
 		score += 1.5
 	}
 
@@ -12255,4 +12265,13 @@ func massRemovalOpponentHits(gs *gameengine.GameState, seatIdx int, opt *gameeng
 		}
 	}
 	return n, true
+}
+
+// diesObserverOfOthers: the text triggers on another creature dying
+// ("whenever ~ or another creature you control dies", "whenever a
+// creature dies", "another creature or planeswalker you control dies").
+var diesObserverOfOthersRE = regexp.MustCompile(`whenever[^.]*\b(another|a)\b[^.]*creature[^.]*\bdies\b`)
+
+func diesObserverOfOthers(ot string) bool {
+	return diesObserverOfOthersRE.MatchString(ot)
 }
