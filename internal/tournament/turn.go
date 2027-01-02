@@ -1189,7 +1189,14 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		maxActivationsPerPerm = 3
 	}
 	permActCount := map[*gameengine.Permanent]int{}
-	for actCount := 0; actCount < maxMainPhaseActivations; actCount++ {
+	// An activation that makes progress (an opponent loses life or leaves
+	// the game, or our board grows) doesn't count against either cap, and
+	// its permanent may go again: a combo loop is many activations
+	// (Walking Ballista pinging with Heliod's lifelink, Kiki-Jiki copying
+	// Zealous Conscripts, a sacrifice outlet with Zulaport Cutthroat), and
+	// the caps stopped each one after two. maxLoopActivations bounds it.
+	progressed := map[*gameengine.Permanent]bool{}
+	for actCount, total := 0, 0; actCount < maxMainPhaseActivations && total < maxLoopActivations; total++ {
 		if !seatCanAct(seat) {
 			return
 		}
@@ -1197,7 +1204,7 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		// Filter out permanents that hit their per-turn cap.
 		filtered := options[:0]
 		for _, o := range options {
-			if permActCount[o.Permanent] < maxActivationsPerPerm {
+			if permActCount[o.Permanent] < maxActivationsPerPerm || progressed[o.Permanent] {
 				filtered = append(filtered, o)
 			}
 		}
@@ -1208,6 +1215,7 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		if chosen == nil {
 			break
 		}
+		before := gameengine.ActivationProgressOf(gs, seatIdx)
 		err := gameengine.ActivateAbility(gs, seatIdx, chosen.Permanent, chosen.Ability, nil)
 		if err != nil {
 			break
@@ -1219,6 +1227,12 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		}
 		if !seatCanAct(seat) {
 			return
+		}
+		if gameengine.ActivationProgressOf(gs, seatIdx).Beats(before) {
+			progressed[chosen.Permanent] = true
+		} else {
+			progressed[chosen.Permanent] = false
+			actCount++
 		}
 		// Re-tap new mana sources that may have appeared from ability resolution.
 		tapAllManaSources(gs, seat)
@@ -1235,6 +1249,10 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		runMainPhase(gs, seatIdx, false)
 	}
 }
+
+// maxLoopActivations bounds the activations of one main phase, counting
+// the ones that made progress.
+const maxLoopActivations = 200
 
 func handHasLand(seat *gameengine.Seat) bool {
 	for _, c := range seat.Hand {

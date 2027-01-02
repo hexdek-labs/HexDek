@@ -29,6 +29,9 @@ type YggdrasilHat struct {
 	// attack goes at (0: none); set by ChooseAttackers, read by
 	// ChooseAttackTarget.
 	lethalAttackSeatP1 int
+	// lastAct is the last activation this hat chose and the progress
+	// snapshot taken just before it (loop_continue.go).
+	lastAct loopStep
 	// lethalPlan assigns this combat's attackers to the players they kill
 	// together when several players have no untapped creature.
 	lethalPlan map[*gameengine.Permanent]int
@@ -5631,6 +5634,9 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 	if option := mothmanComboActivation(gs, seatIdx, options); option != nil {
 		return option
 	}
+	if option := h.continueLoop(gs, seatIdx, options); option != nil {
+		return option
+	}
 
 	// Combo sequencer override: if a combo is executable and the next
 	// action matches an activation (already on battlefield), prefer it.
@@ -5645,7 +5651,7 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 						roundTag(gs, seatIdx), seatIdx,
 						opt.Permanent.Card.DisplayName(),
 						assessment.BestLine.Name)
-					return opt
+					return h.noteActivation(gs, seatIdx, opt)
 				}
 			}
 		}
@@ -5671,7 +5677,7 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 		if bestIdx < 0 || bestScore <= 0.15 {
 			return nil
 		}
-		return &options[bestIdx]
+		return h.noteActivation(gs, seatIdx, &options[bestIdx])
 	}
 	h.spendTurnBudget(gs, 1)
 
@@ -5720,7 +5726,7 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 
 	heurVal := h.activationHeuristic(gs, seatIdx, chosen.opt)
 	h.recordAction(chosen.key, pos+heurVal)
-	return chosen.opt
+	return h.noteActivation(gs, seatIdx, chosen.opt)
 }
 
 func (h *YggdrasilHat) activationHeuristic(gs *gameengine.GameState, seatIdx int, opt *gameengine.Activation) float64 {
