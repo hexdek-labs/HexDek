@@ -5646,6 +5646,17 @@ func (h *YggdrasilHat) ChooseActivation(gs *gameengine.GameState, seatIdx int, o
 	}
 	h.recordParentTier(h.classifyDecision(gs), gs.Turn)
 
+	// Keep attackers' mana for the attack (attacker_mana.go).
+	kept := options[:0:0]
+	for _, o := range options {
+		if !spendsAttackersMana(gs, seatIdx, o) {
+			kept = append(kept, o)
+		}
+	}
+	if options = kept; len(options) == 0 {
+		return nil
+	}
+
 	if option := mothmanComboActivation(gs, seatIdx, options); option != nil {
 		return option
 	}

@@ -305,3 +305,7 @@ func releaseFilterTaps(gs *GameState) {
 		}
 	}
 }
+
+// HasSpeculativeTap: p is tapped only for a speculative float, which is
+// undone (p untaps) if the mana goes unspent.
+func HasSpeculativeTap(p *Permanent) bool { return hasSpeculativeTap(p) }
