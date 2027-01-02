@@ -428,13 +428,15 @@ func (r *Recorder) OnEvent(gs *gameengine.GameState, ev *gameengine.Event) {
 		e := map[string]interface{}{"e": "leave", "name": frontName(ev.Source), "seat": ctrl, "to": str("to_zone")}
 		// the permanent that just left: a live one of that name no
 		// longer on the battlefield
-		for p := range r.live {
-			if p.Card != nil && p.Controller == ctrl && (p.Card.DisplayName() == ev.Source) && !onBattlefield(gs, p) {
-				e["id"] = r.permID[p]
-				e["token"] = p.IsToken()
-				delete(r.live, p)
-				break
-			}
+		if p := r.goneLive(gs, ev.Source, ctrl, true); p != nil {
+			e["id"] = r.permID[p]
+			e["token"] = p.IsToken()
+			delete(r.live, p)
+		} else if p := r.goneLive(gs, ev.Source, ctrl, false); p != nil {
+			// its controller changed since it was seen
+			e["id"] = r.permID[p]
+			e["token"] = p.IsToken()
+			delete(r.live, p)
 		}
 		if w, ok := r.pendingWhy[ev.Source]; ok {
 			e["why"] = w.why
@@ -449,6 +451,8 @@ func (r *Recorder) OnEvent(gs *gameengine.GameState, ev *gameengine.Event) {
 			e["why"] = "other"
 		}
 		r.add(e)
+	case "sba_cycle_complete":
+		r.reconcileLeaves(gs)
 	case "discard":
 		why := "effect"
 		switch rs := str("reason"); {
@@ -517,6 +521,60 @@ func isEquip(it *gameengine.StackItem) bool {
 		return strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.Raw)), "equip")
 	}
 	return false
+}
+
+// goneLive is a seen permanent named name that is no longer on the
+// battlefield, controlled by ctrl when sameCtrl; the lowest id wins.
+func (r *Recorder) goneLive(gs *gameengine.GameState, name string, ctrl int, sameCtrl bool) *gameengine.Permanent {
+	var best *gameengine.Permanent
+	for p := range r.live {
+		if p.Card == nil || p.Card.DisplayName() != name || (sameCtrl && p.Controller != ctrl) || onBattlefield(gs, p) {
+			continue
+		}
+		if best == nil || r.permID[p] < r.permID[best] {
+			best = p
+		}
+	}
+	return best
+}
+
+// reconcileLeaves records a leave for each seen permanent that is gone
+// without one. A token that dies emits no zone_change (it ceases to
+// exist), so without this the scorer saw a 1/1 token block and kill a
+// creature and survive, and counted the attack as lost for nothing.
+func (r *Recorder) reconcileLeaves(gs *gameengine.GameState) {
+	var gone []*gameengine.Permanent
+	for p := range r.live {
+		if !onBattlefield(gs, p) {
+			gone = append(gone, p)
+		}
+	}
+	sort.Slice(gone, func(i, j int) bool { return r.permID[gone[i]] < r.permID[gone[j]] })
+	for _, p := range gone {
+		name := ""
+		if p.Card != nil {
+			name = p.Card.DisplayName()
+		}
+		e := map[string]interface{}{"e": "leave", "name": frontName(name), "seat": p.Controller, "id": r.permID[p], "token": p.IsToken(), "to": "graveyard", "why": "other"}
+		if w, ok := r.pendingWhy[name]; ok {
+			e["why"] = w.why
+			switch w.why {
+			case "exile":
+				e["to"] = "exile"
+			case "bounce":
+				e["to"] = "hand"
+			}
+			if w.byName != "" {
+				e["by_name"] = w.byName
+			}
+			if w.bySeat >= 0 {
+				e["by_seat"] = w.bySeat
+			}
+			delete(r.pendingWhy, name)
+		}
+		delete(r.live, p)
+		r.add(e)
+	}
 }
 
 func onBattlefield(gs *gameengine.GameState, p *gameengine.Permanent) bool {

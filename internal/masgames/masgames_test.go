@@ -78,3 +78,46 @@ func TestRecorderCombatLines(t *testing.T) {
 		}
 	}
 }
+
+// A token that dies emits no zone_change (it ceases to exist), so the
+// recorder wrote no leave for it: the scorer then saw a Spirit token block
+// and kill Ragavan and survive, and counted Ragavan as lost for nothing
+// (bad_attack). Four seats.
+func TestRecorderTokenDeathLeaves(t *testing.T) {
+	gs := gameengine.NewGameState(4, rand.New(rand.NewSource(1)), nil)
+	for i := range gs.Seats {
+		gs.Seats[i].Life = 40
+	}
+	gs.Active, gs.Turn = 0, 6
+	tok := creature(gs, 2, "Spirit Token", 1, 1)
+	tok.Card.Types = append(tok.Card.Types, "token")
+	creature(gs, 0, "Ragavan, Nimble Pilferer", 2, 1)
+	rec := NewRecorder()
+	rec.Start(gs, "t", 1, Options{Setting: "default"}, [][]string{{"A"}, {"B"}, {"C"}, {"D"}})
+	gs.EventTap = rec.OnEvent
+	rec.TurnStart(gs, 6, false)
+	id := rec.id(tok)
+	tok.MarkedDamage = 2
+	gameengine.StateBasedActions(gs)
+	rec.Finish(gs, Result{End: "finished", Winner: -1})
+	var buf bytes.Buffer
+	if err := rec.Write(&buf); err != nil {
+		t.Fatal(err)
+	}
+	leaves := 0
+	for _, l := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+		var m map[string]interface{}
+		if err := json.Unmarshal([]byte(l), &m); err != nil {
+			t.Fatal(err)
+		}
+		if m["e"] == "leave" && m["name"] == "Spirit Token" {
+			leaves++
+			if m["id"] != float64(id) || m["token"] != true || m["why"] != "damage" || m["to"] != "graveyard" {
+				t.Fatalf("token leave line: %v", m)
+			}
+		}
+	}
+	if leaves != 1 {
+		t.Fatalf("one leave line for the dead token, got %d", leaves)
+	}
+}
