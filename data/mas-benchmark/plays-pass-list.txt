@@ -150,6 +150,7 @@ tomb-only
 use-the-planeswalker
 wait-for-the-bomb
 warp-an-opponent
+win-drain
 wipe-behind-avacyn
 wipe-overload-rift
 wipe-pyroclasm-yes
