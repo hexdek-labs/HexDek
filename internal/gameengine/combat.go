@@ -427,6 +427,11 @@ func CombatPhase(gs *GameState) {
 	if gs.CheckEnd() {
 		return
 	}
+	// The defending players' instant-speed window (combat_defense.go).
+	offerCombatDefense(gs, attacker)
+	if gs.CheckEnd() {
+		return
+	}
 	// Creatures put onto the battlefield attacking by the attack triggers
 	// that just resolved (mobilize Warriors, Myriad copies) are attacking
 	// creatures too; DeclareAttackers gathered its list before
