@@ -7830,6 +7830,12 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 				mustCounter = true // Sheoldred / wheel-style trigger
 			}
 		}
+		// Removal aimed at one of our key creatures (MAS decision board
+		// protect-the-winner: Swords to Plowshares on Blightsteel
+		// Colossus, Swan Song in hand, passed).
+		if h.removalOnOurKeyCreature(gs, seatIdx, top) {
+			mustCounter = true
+		}
 		// 3rd Eye: Counter kingmaker's key plays more aggressively.
 		if h.isKingmaker(gs, top.Controller) && score >= 2 {
 			mustCounter = true
@@ -12301,4 +12307,30 @@ var diesObserverOfOthersRE = regexp.MustCompile(`whenever[^.]*\b(another|a)\b[^.
 
 func diesObserverOfOthers(ot string) bool {
 	return diesObserverOfOthersRE.MatchString(ot)
+}
+
+// removalOnOurKeyCreature: the stack item is an opponent's destroy, exile
+// or bounce that targets a creature seatIdx controls which wins games:
+// infect, power 5 or more, or a combo piece / value engine.
+func (h *YggdrasilHat) removalOnOurKeyCreature(gs *gameengine.GameState, seatIdx int, top *gameengine.StackItem) bool {
+	if top == nil || top.Controller == seatIdx {
+		return false
+	}
+	eff := top.Effect
+	if eff == nil && top.Card != nil {
+		eff = gameengine.CollectSpellEffectOf(top.Card)
+	}
+	if !isRemovalEffect(eff) {
+		return false
+	}
+	for _, t := range top.Targets {
+		p := t.Permanent
+		if p == nil || p.Controller != seatIdx || !p.IsCreature() || p.Card == nil {
+			continue
+		}
+		if gs.HasKeywordOf(p, "infect") || gs.PowerOf(p) >= 5 || h.isComboRelevant(p.Card) || h.isValueEngineKey(p.Card) {
+			return true
+		}
+	}
+	return false
 }

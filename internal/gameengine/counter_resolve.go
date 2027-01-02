@@ -228,6 +228,23 @@ func matchesCounterFilter(si *StackItem, filter gameast.Filter) bool {
 
 	base := strings.ToLower(filter.Base)
 
+	// "counter target A, B, or C spell" (Swan Song): the loader records
+	// the list as "anyof:a|b|c" (astload counter_spell_type_list.go); the
+	// item matches when it matches any alternative as the base.
+	for i, ex := range filter.Extra {
+		if alts, ok := strings.CutPrefix(strings.ToLower(ex), "anyof:"); ok {
+			rest := filter
+			rest.Extra = append(append([]string(nil), filter.Extra[:i]...), filter.Extra[i+1:]...)
+			for _, alt := range strings.Split(alts, "|") {
+				rest.Base = alt
+				if matchesCounterFilter(si, rest) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+
 	// --- Ability filters (Stifle, Trickbind, etc.) ---
 	//
 	// "activated_ability" is a defensive alias for the canonical
