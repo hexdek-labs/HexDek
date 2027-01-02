@@ -14,14 +14,17 @@ import (
 // hold-back was the overcommitment guard, which keeps one value creature
 // home when three or more attack.
 
-// counterattackDamage estimates the damage the opponents can deal to seat
-// before its next turn if home is what stays back to block: each opponent
-// attacks with every creature it controls (they untap first), and each
-// home creature blocks that opponent's biggest attacker it can legally
-// block. Blocking doesn't tap, so home blocks once in each opponent's
-// combat.
+// counterattackDamage estimates the damage one opponent can deal to seat
+// before its next turn if home is what stays back to block: the worst
+// opponent attacks with every creature it controls (they untap first), and
+// each home creature blocks that opponent's biggest attacker it can legally
+// block. It is the worst single opponent, not the sum of all of them: in a
+// four-player game the sum nearly always exceeded our life late in the
+// game, so the guard decided it was dead either way and kept nothing home
+// (MAS full games, left_open: Thrasios attacked, then Void Winnower's 11
+// killed its controller at 11 life).
 func counterattackDamage(gs *gameengine.GameState, seatIdx int, home []*gameengine.Permanent) int {
-	total := 0
+	worst := 0
 	for i, s := range gs.Seats {
 		if i == seatIdx || s == nil || s.Lost || s.LeftGame {
 			continue
@@ -45,13 +48,17 @@ func counterattackDamage(gs *gameengine.GameState, seatIdx int, home []*gameengi
 				}
 			}
 		}
+		total := 0
 		for j, a := range atks {
 			if !blocked[j] {
 				total += gs.PowerOf(a)
 			}
 		}
+		if total > worst {
+			worst = total
+		}
 	}
-	return total
+	return worst
 }
 
 // keepCounterattackBlockers trims attackers so the counterattack is not
@@ -74,7 +81,20 @@ func keepCounterattackBlockers(gs *gameengine.GameState, seatIdx int, attackers 
 		}
 	}
 	if counterattackDamage(gs, seatIdx, all) >= life {
-		return attackers // dead either way on this estimate; attacking is no worse
+		// Under a lethal threat even with everything home. Opponents
+		// rarely swing with everything, and a chip attack doesn't change
+		// the race, while a blocker cuts the damage that does come (MAS
+		// full games, left_open: same-151, a lone 1/1 attacked at 9 life
+		// into a board of 31 power, then died to 1 damage it could have
+		// blocked). Keep home every attacker that can block one of the
+		// worst opponent's creatures; vigilance attackers block anyway.
+		var kept []*gameengine.Permanent
+		for _, a := range attackers {
+			if gs.HasKeywordOf(a, "vigilance") || !canBlockWorstOpponent(gs, seatIdx, a) {
+				kept = append(kept, a)
+			}
+		}
+		return kept
 	}
 	sending := map[*gameengine.Permanent]bool{}
 	for _, a := range attackers {
@@ -116,4 +136,33 @@ func keepCounterattackBlockers(gs *gameengine.GameState, seatIdx int, attackers 
 		}
 	}
 	return kept
+}
+
+// canBlockWorstOpponent: b could block one of the creatures of the
+// opponent with the most power.
+func canBlockWorstOpponent(gs *gameengine.GameState, seatIdx int, b *gameengine.Permanent) bool {
+	worst, worstPow := -1, 0
+	for i, s := range gs.Seats {
+		if i == seatIdx || s == nil || s.Lost || s.LeftGame {
+			continue
+		}
+		pw := 0
+		for _, p := range s.Battlefield {
+			if p != nil && p.IsCreature() {
+				pw += gs.PowerOf(p)
+			}
+		}
+		if pw > worstPow {
+			worst, worstPow = i, pw
+		}
+	}
+	if worst < 0 {
+		return false
+	}
+	for _, p := range gs.Seats[worst].Battlefield {
+		if p != nil && p.IsCreature() && gs.PowerOf(p) > 0 && gameengine.CanBlockGS(gs, p, b) {
+			return true
+		}
+	}
+	return false
 }

@@ -46,3 +46,42 @@ func TestCrackBack_SafeLifeAttacksWithAll(t *testing.T) {
 		t.Fatalf("not lethal: both attack, got %d", len(got))
 	}
 }
+
+// The estimate was the sum over every opponent, as if all of them attacked
+// us with everything; late in a four-player game that always exceeded our
+// life, so the guard kept nothing home (MAS full games same-035 turn 52:
+// Thrasios attacked and Void Winnower's 11 killed its controller at 11).
+// Here the three opponents together would kill us even with both 2/2s
+// home, but the worst one alone (four 2/2s) does not.
+func TestCrackBack_WorstSingleOpponent(t *testing.T) {
+	gs, legal := crackBackGame(t, 5)
+	mk := func(seat int) {
+		gs.Seats[seat].Battlefield = append(gs.Seats[seat].Battlefield, &gameengine.Permanent{
+			Card:       &gameengine.Card{Name: "Grizzly Bears", Owner: seat, Types: []string{"creature"}, BasePower: 2, BaseToughness: 2},
+			Controller: seat, Owner: seat, Flags: map[string]int{}, Counters: map[string]int{}})
+	}
+	for _, s := range []int{2, 3} {
+		for i := 0; i < 4; i++ {
+			mk(s)
+		}
+	}
+	if got := keepCounterattackBlockers(gs, 0, legal); len(got) != 0 {
+		t.Fatalf("both 2/2s stay home: the worst opponent's four 2/2s deal 4 at 5 life with both blocking, 6 with one; got %d attackers", len(got))
+	}
+}
+
+// Under a lethal threat even with everything home, a chip attacker still
+// stays back to block: opponents rarely swing with everything (MAS full
+// games same-151 turn 31: a lone 1/1 attacked at 9 life into 31 power,
+// then died to 1 damage it could have blocked).
+func TestCrackBack_LethalThreatKeepsTheChipAttackerHome(t *testing.T) {
+	gs, legal := crackBackGame(t, 3)
+	for i := 0; i < 3; i++ {
+		gs.Seats[1].Battlefield = append(gs.Seats[1].Battlefield, &gameengine.Permanent{
+			Card:       &gameengine.Card{Name: "Craw Wurm", Owner: 1, Types: []string{"creature"}, BasePower: 6, BaseToughness: 4},
+			Controller: 1, Owner: 1, Flags: map[string]int{}, Counters: map[string]int{}})
+	}
+	if got := keepCounterattackBlockers(gs, 0, legal); len(got) != 0 {
+		t.Fatalf("3 life against 24 power: both 2/2s stay home to block, got %d attackers", len(got))
+	}
+}
