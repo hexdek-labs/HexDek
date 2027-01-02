@@ -69,6 +69,16 @@ func responseArtifactMana(gs *GameState, seat *Seat, permanent *Permanent) (int,
 			return 1, color
 		}
 		return 0, ""
+	case "Mox Opal":
+		// Metalcraft: no mana with fewer than three artifacts, as in
+		// ApplyArtifactMana. The estimate counted it anyway, so a seat with
+		// Mox Opal and one other artifact looked able to cast a one-mana
+		// spell it could not (the MAS game recorder's playable list: idle
+		// and discard on Mana Vault with no mana at all).
+		if !MetalcraftActive(gs, seat.Idx) {
+			return 0, ""
+		}
+		return 1, ""
 	case "Powerstone Token", "Jeweled Lotus":
 		return 0, ""
 	case "Fellwar Stone":
