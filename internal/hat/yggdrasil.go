@@ -6566,8 +6566,14 @@ func (h *YggdrasilHat) ChooseAttackers(gs *gameengine.GameState, seatIdx int, le
 					// Etali) where the trigger value outweighs the
 					// trade, or a commander-damage clock that's close
 					// enough to lethal that one more poke matters.
-					strategic := h.isValueEngineKey(p.Card) ||
-						h.isComboRelevant(p.Card)
+					// A value engine or combo piece is worth risking only
+					// when attacking is where its value comes from (a
+					// "whenever this attacks" trigger). Esper Sentinel,
+					// Thassa's Oracle and Kinnan are worth something alive;
+					// the shield sent them into blockers that killed them
+					// for nothing (MAS full games: bad_attack).
+					strategic := (h.isValueEngineKey(p.Card) || h.isComboRelevant(p.Card)) &&
+						hasSelfAttackTrigger(gameengine.OracleTextLower(p.Card))
 					if isCommanderCard(gs, seatIdx, p.Card) {
 						if hasAttackTriggerValue(p.Card) ||
 							commanderClockNearLethal(gs, seatIdx, p.Card, 13) {
