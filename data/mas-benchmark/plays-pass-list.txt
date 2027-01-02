@@ -119,6 +119,7 @@ own-sacrifice
 pact-to-live
 path-the-attacker
 play-the-ring
+protect-the-winner
 protection-to-live
 protection-wasted
 reanimate-1-finish
