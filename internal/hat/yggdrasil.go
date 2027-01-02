@@ -7706,6 +7706,11 @@ func (h *YggdrasilHat) ChooseResponse(gs *gameengine.GameState, seatIdx int, top
 		// only fires when no counter is in hand. Loop-safe: see
 		// maybeCastReactiveRemoval's one-shot guard + the top.Controller==seat
 		// gate at the top of ChooseResponse.
+		// Save our creatures from the removal on the stack
+		// (protect_response.go).
+		if prResp := h.maybeCastProtection(gs, seatIdx, top); prResp != nil {
+			return prResp
+		}
 		if rmResp := h.maybeCastReactiveRemoval(gs, seatIdx, top); rmResp != nil {
 			return rmResp
 		}

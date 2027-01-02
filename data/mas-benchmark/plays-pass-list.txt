@@ -76,6 +76,7 @@ new-arena-healthy
 new-attack-the-open-player
 new-ballista-three
 new-best-in-any-graveyard
+new-blink-to-save
 new-block-both
 new-bolt-the-player
 new-bounce-the-attack
@@ -135,6 +136,7 @@ rem-the-tithe
 sacrifice-1-finish
 sacrifice-2-start
 save-the-counter
+shield-the-board
 stay-home
 storm-1-finish
 storm-2-start
