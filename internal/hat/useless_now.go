@@ -18,7 +18,26 @@ func uselessNow(gs *gameengine.GameState, seatIdx int, c *gameengine.Card) bool 
 	if c == nil || gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) {
 		return false
 	}
-	return extraCombatWithoutAttackers(gs, seatIdx, c) || zeroXCreature(gs, seatIdx, c)
+	return extraCombatWithoutAttackers(gs, seatIdx, c) || extraCombatBeforeFirstAttack(gs, seatIdx, c) ||
+		zeroXCreature(gs, seatIdx, c) || selfLethalNow(gs, seatIdx, c)
+}
+
+// extraCombatBeforeFirstAttack: an extra combat that comes "after this main
+// phase" (Relentless Assault, Seize the Day), in the first main phase
+// before anything has attacked: cast it in the second main phase, after
+// the first combat, so the creatures attack twice (MAS full games,
+// extra_combat "before any attack": Relentless Assault cast precombat).
+func extraCombatBeforeFirstAttack(gs *gameengine.GameState, seatIdx int, c *gameengine.Card) bool {
+	if gs.Step != "precombat_main" || !strings.Contains(gameengine.OracleTextLower(c), "after this main phase") ||
+		!strings.Contains(gameengine.OracleTextLower(c), "additional combat phase") {
+		return false
+	}
+	for _, p := range gs.Seats[seatIdx].Battlefield {
+		if p != nil && p.Flags != nil && p.Flags["_attacked_turn"] == gs.Turn {
+			return false
+		}
+	}
+	return true
 }
 
 // extraCombatWithoutAttackers: an instant or sorcery that gives an

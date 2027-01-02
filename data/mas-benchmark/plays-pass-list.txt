@@ -61,7 +61,9 @@ live-necropotence-at-one
 live-probe-at-two
 live-shock-land-at-two
 live-sign-in-blood
+live-tutor-at-two
 new-aim-the-edict
+new-arena-at-one
 new-arena-healthy
 new-attack-the-open-player
 new-ballista-three
