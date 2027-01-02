@@ -71,7 +71,22 @@ func ArtifactHasDestructiveCost(p *Permanent) bool {
 	if p == nil || p.Card == nil {
 		return false
 	}
-	return p.Card.DisplayName() == "Lion's Eye Diamond"
+	if p.Card.DisplayName() == "Lion's Eye Diamond" {
+		return true
+	}
+	// A mana ability that sacrifices a creature (Phyrexian Altar, Ashnod's
+	// Altar): tapping "all mana sources" would sacrifice creatures for mana
+	// nobody asked for (it sacrificed the Zombie Gravecrawler needs to be
+	// recast). The sacrifice-loop path activates it on purpose
+	// (death_payoff.go); Treasure and Lotus Petal sacrifice themselves.
+	if p.Card.AST != nil {
+		for idx := range p.Card.AST.Abilities {
+			if SacrificeCreatureManaAbility(p, idx) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ArtifactManaPotential returns the expected pip count produced by

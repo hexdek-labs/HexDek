@@ -40,6 +40,13 @@ func SacrificeOutletUseful(gs *GameState, seatIdx int) bool {
 			return true
 		}
 	}
+	// A creature in the graveyard that may be cast from there comes back
+	// too (Gravecrawler after its first sacrifice).
+	for _, c := range gs.Seats[seatIdx].Graveyard {
+		if c != nil && CardHasTypeInZone(c, "graveyard", "creature") && recursiveCreatureRE.MatchString(OracleTextLower(c)) {
+			return true
+		}
+	}
 	lowest := -1
 	for _, o := range gs.LivingOpponents(seatIdx) {
 		if l := gs.Seats[o].Life; lowest < 0 || l < lowest {
