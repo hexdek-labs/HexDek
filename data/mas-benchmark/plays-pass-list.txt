@@ -33,6 +33,7 @@ blk-undying
 blk-with-the-engine
 block-or-die
 block-the-big-one
+block-with-the-token
 bond-1-finish
 bond-2-start
 bond-4-set-up
@@ -42,6 +43,7 @@ cast-your-commander
 clamp-the-token
 counter-the-sweeper
 counter-the-win
+do-not-chump-early
 drain-1-finish
 finale-1-finish
 force-at-one-life
