@@ -999,7 +999,9 @@ func runMainPhase(gs *gameengine.GameState, seatIdx int, precombat bool) {
 		tapAllManaSources(gs, seat)
 	}
 
-	if gs.CommanderFormat && seat.Hat != nil {
+	// A lethal X spell in hand goes before the commander (lethal_first.go);
+	// the commander retry after the cast loop still runs.
+	if gs.CommanderFormat && seat.Hat != nil && !lethalXSpellInHand(gs, seatIdx) {
 		tryCastCommander(gs, seatIdx)
 	}
 
