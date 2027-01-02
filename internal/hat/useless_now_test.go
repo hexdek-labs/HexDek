@@ -58,7 +58,7 @@ func TestUselessNow_ExtraCombatWithoutAttackers(t *testing.T) {
 		if !uselessNow(gs, 0, c) {
 			t.Fatalf("%s before the first attack waits for the second main phase", name)
 		}
-		bear.Flags["_attacked_turn"] = gs.Turn
+		bear.Flags["_attacked_turn"] = gs.Turn + 1 // markAttackedThisTurn's stamp
 		if uselessNow(gs, 0, c) {
 			t.Fatalf("%s after a creature attacked gives another attack", name)
 		}
@@ -66,6 +66,14 @@ func TestUselessNow_ExtraCombatWithoutAttackers(t *testing.T) {
 		bear.Flags["_attacked_turn"] = 0
 		if uselessNow(gs, 0, c) {
 			t.Fatalf("%s in the second main phase with an untapped creature gives it an attack", name)
+		}
+		// The usual case: the creature attacked and is tapped; the spell
+		// untaps it (MAS decision board new-second-combat). The engine
+		// stamps the attack as gs.Turn+1 (AttackedThisTurn).
+		bear.Tapped = true
+		bear.Flags["_attacked_turn"] = gs.Turn + 1
+		if uselessNow(gs, 0, c) {
+			t.Fatalf("%s after the tapped creature attacked gives it another attack", name)
 		}
 	}
 }

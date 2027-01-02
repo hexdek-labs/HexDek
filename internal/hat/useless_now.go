@@ -33,7 +33,7 @@ func extraCombatBeforeFirstAttack(gs *gameengine.GameState, seatIdx int, c *game
 		return false
 	}
 	for _, p := range gs.Seats[seatIdx].Battlefield {
-		if p != nil && p.Flags != nil && p.Flags["_attacked_turn"] == gs.Turn {
+		if p != nil && gameengine.AttackedThisTurn(gs, p) {
 			return false
 		}
 	}
@@ -56,7 +56,7 @@ func extraCombatWithoutAttackers(gs *gameengine.GameState, seatIdx int, c *gamee
 		}
 		// Untapped, or it attacked this turn (these spells untap the
 		// creatures that attacked).
-		if !p.Tapped || (p.Flags != nil && p.Flags["_attacked_turn"] == gs.Turn) {
+		if !p.Tapped || gameengine.AttackedThisTurn(gs, p) {
 			return false
 		}
 	}
