@@ -1,8 +1,10 @@
 package per_card
 
 import (
+	"sort"
 	"strings"
 
+	"github.com/hexdek/hexdek/internal/gameast"
 	"github.com/hexdek/hexdek/internal/gameengine"
 )
 
@@ -19,9 +21,10 @@ import (
 // never finds a match, so the whole library gets exiled — triggering
 // Thassa's Oracle's "library ≤ devotion" win.
 //
-// Context support: ctx["named_card"] optionally provides the named
-// card. When absent or empty, we default to the combo-line behavior
-// (library-empty).
+// Without a named-card hint, the caster names a card not in its deck (the
+// combo line) only when an empty library wins
+// (gameengine.EmptyLibraryWinAvailable); otherwise it names a nonland card
+// still in its library, chosen from the card names, not their order.
 func registerDemonicConsultation(r *Registry) {
 	r.OnResolve("Demonic Consultation", demonicConsultationResolve)
 }
@@ -47,6 +50,13 @@ func demonicConsultationResolve(gs *gameengine.GameState, item *gameengine.Stack
 		// Look for a "named_card" hint attached to the card's Flags.
 		// Tests can set this via card.Types as "named:Foo"; extract here.
 		named = extractNamedCardHint(item.Card)
+	}
+	// The combo line (name a card not in the deck, exile the whole library)
+	// wins only when an empty library wins; otherwise it decks the caster
+	// (MAS full games, self_kill). Name a nonland card still in the
+	// library instead, as a tutor.
+	if named == "" && !gameengine.EmptyLibraryWinAvailable(gs, seat) {
+		named = consultationName(gs, seat)
 	}
 
 	// Step 1: exile top six.
@@ -129,4 +139,33 @@ func intToStr(n int) string {
 		buf[i] = '-'
 	}
 	return string(buf[i:])
+}
+
+// consultationName picks the card to name: the seat's Hat chooses among
+// the nonland cards left in its library (one per name, in name order, so
+// the pick doesn't depend on the library's hidden order); "" when there
+// are none.
+func consultationName(gs *gameengine.GameState, seat int) string {
+	s := gs.Seats[seat]
+	seen := map[string]bool{}
+	var cands []gameengine.Target
+	for _, c := range s.Library {
+		if c == nil || seen[c.DisplayName()] || gameengine.CardHasTypeInZone(c, "library", "land") {
+			continue
+		}
+		seen[c.DisplayName()] = true
+		cands = append(cands, gameengine.Target{Kind: gameengine.TargetKindCard, Card: c, Seat: seat})
+	}
+	if len(cands) == 0 {
+		return ""
+	}
+	// By name, not by position: the player knows its deck, not its order.
+	sort.Slice(cands, func(i, j int) bool { return cands[i].Card.DisplayName() < cands[j].Card.DisplayName() })
+	pick := cands[0]
+	if s.Hat != nil && len(cands) > 1 {
+		if t := s.Hat.ChooseTarget(gs, seat, gameast.Filter{Base: "card", Quantifier: "one"}, cands); t.Card != nil {
+			pick = t
+		}
+	}
+	return pick.Card.DisplayName()
 }

@@ -181,6 +181,9 @@ func handNames(hand []*gameengine.Card) []string {
 
 func TestTaintedPact_SingletonDeckEmpties(t *testing.T) {
 	gs := newGame(t, 2)
+	// The combo line: an empty library wins with Laboratory Maniac.
+	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, &gameengine.Permanent{Card: winCard("Laboratory Maniac",
+		"if you would draw a card while your library has no cards in it, you win the game instead"), Controller: 0, Owner: 0, Flags: map[string]int{}})
 	addLibrary(gs, 0, "A", "B", "C", "D", "E")
 	card := addCard(gs, 0, "Tainted Pact", "instant")
 	item := &gameengine.StackItem{Controller: 0, Card: card}
@@ -197,6 +200,9 @@ func TestTaintedPact_SingletonDeckEmpties(t *testing.T) {
 
 func TestTaintedPact_StopsOnDuplicate(t *testing.T) {
 	gs := newGame(t, 2)
+	// The combo line: an empty library wins with Laboratory Maniac.
+	gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, &gameengine.Permanent{Card: winCard("Laboratory Maniac",
+		"if you would draw a card while your library has no cards in it, you win the game instead"), Controller: 0, Owner: 0, Flags: map[string]int{}})
 	addLibrary(gs, 0, "A", "B", "C", "A", "D", "E") // "A" duplicate at index 3
 	card := addCard(gs, 0, "Tainted Pact", "instant")
 	item := &gameengine.StackItem{Controller: 0, Card: card}
