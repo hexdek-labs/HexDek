@@ -2607,7 +2607,12 @@ func chumpScore(gs *gameengine.GameState, p *gameengine.Permanent) float64 {
 			}
 		}
 		ot := gameengine.OracleTextLower(p.Card)
-		if strings.Contains(ot, "when") && (strings.Contains(ot, "dies") || strings.Contains(ot, "leaves the battlefield")) {
+		if diesObserverOfOthers(ot) {
+			// A payoff for other creatures dying (Blood Artist) is an
+			// engine, not a chump (MAS decision board block-with-the-
+			// token: Blood Artist blocked instead of the Saproling).
+			score -= 8.0
+		} else if strings.Contains(ot, "when") && (strings.Contains(ot, "dies") || strings.Contains(ot, "leaves the battlefield")) {
 			score += 2.0
 		}
 	}

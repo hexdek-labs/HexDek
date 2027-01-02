@@ -7200,13 +7200,13 @@ func (h *YggdrasilHat) AssignBlockers(gs *gameengine.GameState, seatIdx int, att
 		if len(chosen) == 0 && atkPow > 0 {
 			atkSum := atkPow + atkTou
 			var best *gameengine.Permanent
-			bestSum := atkSum
+			bestScore := 0.0
 			for _, b := range legal {
 				if b == nil {
 					continue
 				}
 				bSum := gs.PowerOf(b) + gs.ToughnessOf(b)
-				if bSum >= bestSum {
+				if bSum >= atkSum {
 					continue
 				}
 				if atkFS {
@@ -7215,8 +7215,25 @@ func (h *YggdrasilHat) AssignBlockers(gs *gameengine.GameState, seatIdx int, att
 						continue
 					}
 				}
-				best = b
-				bestSum = bSum
+				// A mana creature is worth more than its stats: thrown in
+				// front of an attacker it just dies, losing the mana it
+				// makes every turn, to save life we are not short of (MAS
+				// decision board do-not-chump-early: Birds of Paradise in
+				// front of a Craw Wurm at 40 life). Chumps under lethal
+				// pressure go through the chump branch below.
+				if !willDieIfUnblocked && gameengine.FreeTapManaAbilityIndex(b) >= 0 {
+					if aDies, bDies := simulateBlockerTrade(gs, atk, b); bDies && !aDies {
+						continue
+					}
+				}
+				// Among the lighter blockers, the one cheapest to lose
+				// (chumpScore: tokens first, lighter bodies, never a
+				// payoff for other deaths — MAS decision board
+				// block-with-the-token: Blood Artist, 0/1, was picked over
+				// a 1/1 Saproling for being lighter).
+				if sc := chumpScore(gs, b); best == nil || sc > bestScore {
+					best, bestScore = b, sc
+				}
 			}
 			if best != nil {
 				chosen = []*gameengine.Permanent{best}
