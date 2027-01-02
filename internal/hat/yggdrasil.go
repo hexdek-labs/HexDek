@@ -5029,6 +5029,7 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 	h.explorationFactor(gs, seatIdx)
 
 	var fallout *gameengine.Card
+	saver, saverCost := heldCombatSaver(gs, seatIdx)
 	pool := make([]*gameengine.Card, 0, len(castable))
 	for _, c := range castable {
 		if c == nil || gameengine.CardHasCounterSpell(c) {
@@ -5036,6 +5037,11 @@ func (h *YggdrasilHat) ChooseCastFromHand(gs *gameengine.GameState, seatIdx int,
 		}
 		// A spell that does nothing if cast now (useless_now.go).
 		if uselessNow(gs, seatIdx, c) {
+			continue
+		}
+		// Keep the answer to a lethal attack, and its mana
+		// (reserve_defense.go).
+		if spendsTheSaversMana(gs, seatIdx, c, saver, saverCost) {
 			continue
 		}
 		if isMothmanPilot(gs, seatIdx) && c.DisplayName() == "Nuclear Fallout" {

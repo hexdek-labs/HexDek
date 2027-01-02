@@ -55,13 +55,16 @@ keep-combo-pieces
 keep-the-shield
 kill-open-player
 live-drain-to-survive
+live-fog-and-cultivate
 live-ghostly-prison
+live-keep-fog-mana
 live-lifelink-attack
 live-necropotence-at-one
 live-probe-at-two
 live-shock-land-at-two
 live-sign-in-blood
 live-tutor-at-two
+live-two-cards-left
 new-aim-the-edict
 new-arena-at-one
 new-arena-healthy
