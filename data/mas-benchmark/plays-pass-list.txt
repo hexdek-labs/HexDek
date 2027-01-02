@@ -105,6 +105,7 @@ new-reservoir
 new-ring-into-titan
 new-ritual-into-titan
 new-sacrifice-for-the-win
+new-second-combat
 new-slime
 new-snuff-out-at-four
 new-strip-mine
