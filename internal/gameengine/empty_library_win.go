@@ -14,8 +14,9 @@ import "strings"
 
 // EmptyLibraryWinAvailable reports whether seat can win with an empty
 // library: it controls a permanent that wins when it would draw from an
-// empty library, or it has a card in hand that wins when its library is
-// small enough (with an empty library, any X) and the mana to cast it now.
+// empty library, or, in its own main phase, it has a card in hand that wins
+// when its library is small enough (with an empty library, any X) and the
+// mana, colours included, to cast it now.
 func EmptyLibraryWinAvailable(gs *GameState, seatIdx int) bool {
 	if gs == nil || seatIdx < 0 || seatIdx >= len(gs.Seats) || gs.Seats[seatIdx] == nil {
 		return false
@@ -26,9 +27,15 @@ func EmptyLibraryWinAvailable(gs *GameState, seatIdx int) bool {
 			return true
 		}
 	}
-	avail := AvailableManaEstimate(gs, seat)
+	// A card to cast: only in our own main phase (Thassa's Oracle is a
+	// creature; cast in another player's turn it would wait past our draw
+	// step and the empty library would lose first), with the colours paid.
+	if gs.Active != seatIdx || gs.Phase != "main" {
+		return false
+	}
+	est := AvailableResponseManaEstimate(gs, seat)
 	for _, c := range seat.Hand {
-		if c != nil && smallLibraryWins(OracleTextLower(c)) && ManaCostOf(c) <= avail {
+		if c != nil && smallLibraryWins(OracleTextLower(c)) && CanPayCounterResponse(est, c, CalculateTotalCost(gs, c, seatIdx), false) {
 			return true
 		}
 	}

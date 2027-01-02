@@ -49,11 +49,48 @@ func TestUselessNow_ExtraCombatWithoutAttackers(t *testing.T) {
 		if !uselessNow(gs, 0, c) {
 			t.Fatalf("%s with no creature to attack with does nothing", name)
 		}
-		gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, &gameengine.Permanent{
+		bear := &gameengine.Permanent{
 			Card:       &gameengine.Card{Name: "Grizzly Bears", Owner: 0, Types: []string{"creature"}, BasePower: 2, BaseToughness: 2},
-			Controller: 0, Owner: 0, Flags: map[string]int{}})
+			Controller: 0, Owner: 0, Flags: map[string]int{}}
+		gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, bear)
+		// In the first main phase, before any attack, it waits for the
+		// second main phase so the creature attacks twice.
+		if !uselessNow(gs, 0, c) {
+			t.Fatalf("%s before the first attack waits for the second main phase", name)
+		}
+		bear.Flags["_attacked_turn"] = gs.Turn
 		if uselessNow(gs, 0, c) {
-			t.Fatalf("%s with an untapped creature gives it another attack", name)
+			t.Fatalf("%s after a creature attacked gives another attack", name)
+		}
+		gs.Step = "postcombat_main"
+		bear.Flags["_attacked_turn"] = 0
+		if uselessNow(gs, 0, c) {
+			t.Fatalf("%s in the second main phase with an untapped creature gives it an attack", name)
+		}
+	}
+}
+
+// A fixed "you lose N life" at least the caster's life: Vampiric Tutor at
+// 2 life, Deadpool, Trading Card at 3 (MAS full games, self_kill: the
+// caster lost to its own card). Sibling off the benchmark: Sign in Blood.
+func TestUselessNow_SelfLethalLifeLoss(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw string
+		life      int
+		lethal    bool
+	}{
+		{"Vampiric Tutor", "search your library for a card, then shuffle and put that card on top. you lose 2 life", 2, true},
+		{"Vampiric Tutor", "search your library for a card, then shuffle and put that card on top. you lose 2 life", 3, false},
+		{"Deadpool, Trading Card", "at the beginning of your upkeep, you lose 3 life", 3, true},
+		{"Sign in Blood", "target player draws two cards and loses 2 life", 2, false},
+		{"Night's Whisper", "you draw two cards and you lose two life", 2, true},
+	} {
+		gs := uselessGame(t, 4)
+		gs.Seats[0].Life = tc.life
+		c := &gameengine.Card{Name: tc.name, Owner: 0, Types: []string{"sorcery"},
+			AST: &gameast.CardAST{Name: tc.name, Abilities: []gameast.Ability{&gameast.Static{Raw: tc.raw}}}}
+		if got := uselessNow(gs, 0, c); got != tc.lethal {
+			t.Fatalf("%s at %d life: self-lethal %v, want %v", tc.name, tc.life, got, tc.lethal)
 		}
 	}
 }

@@ -66,17 +66,38 @@ func TestTaintedPactTake_LabManiacEmptiesLibrary(t *testing.T) {
 	}
 }
 
-func TestTaintedPactTake_CastableOracleEmptiesLibrary(t *testing.T) {
+func castableOracleGame(t *testing.T) (*gameengine.GameState, *gameengine.StackItem) {
+	t.Helper()
 	gs, item := pactGame(t)
-	gs.Seats[0].Hand = append(gs.Seats[0].Hand, winCard("Thassa's Oracle",
-		"if x is greater than or equal to the number of cards in your library, you win the game"))
+	gs.Phase, gs.Step = "main", "precombat_main"
+	oracle := winCard("Thassa's Oracle", "if x is greater than or equal to the number of cards in your library, you win the game")
+	oracle.ManaCostString = "{U}{U}"
+	gs.Seats[0].Hand = append(gs.Seats[0].Hand, oracle)
 	for i := 0; i < 2; i++ {
 		gs.Seats[0].Battlefield = append(gs.Seats[0].Battlefield, &gameengine.Permanent{
 			Card: &gameengine.Card{Name: "Island", Owner: 0, Types: []string{"land", "basic", "island"}}, Controller: 0, Owner: 0, Flags: map[string]int{}})
 	}
+	return gs, item
+}
+
+func TestTaintedPactTake_CastableOracleEmptiesLibrary(t *testing.T) {
+	gs, item := castableOracleGame(t)
 	gameengine.InvokeResolveHook(gs, item)
 	if len(gs.Seats[0].Library) != 0 {
 		t.Fatalf("with Thassa's Oracle castable, Tainted Pact empties the library; %d left", len(gs.Seats[0].Library))
+	}
+}
+
+// Cast in another player's turn, Thassa's Oracle (a creature) would wait
+// past the caster's draw step, and the empty library loses first: take a
+// card instead (MAS full games, self_kill: Tainted Pact still decked its
+// caster 8 times).
+func TestTaintedPactTake_OracleNotCastableInAnotherTurn(t *testing.T) {
+	gs, item := castableOracleGame(t)
+	gs.Active = 1
+	gameengine.InvokeResolveHook(gs, item)
+	if len(gs.Seats[0].Library) == 0 {
+		t.Fatal("in another player's turn the Oracle can't be cast now; Tainted Pact takes a card")
 	}
 }
 
