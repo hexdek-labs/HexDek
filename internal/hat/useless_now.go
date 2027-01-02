@@ -19,7 +19,7 @@ func uselessNow(gs *gameengine.GameState, seatIdx int, c *gameengine.Card) bool 
 		return false
 	}
 	return extraCombatWithoutAttackers(gs, seatIdx, c) || extraCombatBeforeFirstAttack(gs, seatIdx, c) ||
-		zeroXCreature(gs, seatIdx, c) || selfLethalNow(gs, seatIdx, c)
+		zeroXCreature(gs, seatIdx, c) || selfLethalNow(gs, seatIdx, c) || drawsPastTheLibrary(gs, seatIdx, c)
 }
 
 // extraCombatBeforeFirstAttack: an extra combat that comes "after this main

@@ -197,6 +197,11 @@ func TestChooseCastFromHand_Main2DeployPushReducesPass(t *testing.T) {
 		})
 	gs.Seats[0].Hand = []*gameengine.Card{draw}
 	gs.Seats[0].Hat = hatForCastTest(t)
+	// A library to draw from: drawing past an empty library is left out
+	// of the cast pool (reserve_defense.go, drawsPastTheLibrary).
+	for i := 0; i < 10; i++ {
+		gs.Seats[0].Library = append(gs.Seats[0].Library, &gameengine.Card{Name: "Island", Types: []string{"land"}})
+	}
 
 	pick := gs.Seats[0].Hat.ChooseCastFromHand(gs, 0, gs.Seats[0].Hand)
 	if pick == nil {
