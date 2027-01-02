@@ -688,6 +688,22 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 			// its target (activation_target_gate.go).
 			filter, ok = activationRequiredTargetFilter(ab)
 		}
+		if !ok {
+			// A beneficial single target ("another target creature gains
+			// lifelink", "target creature gets +2/+2") is not in the
+			// required-target gate, so it was never announced: resolution
+			// then picked with neutral intent, which prefers an opponent's
+			// creature (Heliod, Sun-Crowned gave an opponent's creature
+			// lifelink instead of its controller's Walking Ballista). Spells
+			// already announce these shapes (announceTargetFilter); announce
+			// them here too, letting the Hat choose (CR 602.2b). No legal
+			// target keeps the old behaviour: it does not reject.
+			if bf, bok := beneficialSingleTargetFilter(ab.Effect); bok {
+				if picked := AnnounceTargetsForEffect(gs, perm, seatIdx, bf, ab.Effect); len(picked) > 0 {
+					targets = picked
+				}
+			}
+		}
 		if ok {
 			// r62.1 — predict the activation cost's sacrifice victim BEFORE
 			// picking targets, and exclude it from the legal set. A
