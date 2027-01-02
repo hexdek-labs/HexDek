@@ -1489,9 +1489,6 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	}
 	queueAnnouncedCrime(gs, item)
 	fireTargetedBySpell(gs, seatIdx, card, item.Targets)
-	// "Whenever this creature becomes the target of a spell ..." printed
-	// triggers (targeted_ast_triggers.go).
-	fireTargetedASTTriggers(gs, item)
 	// "Spells your opponents cast that target this creature cost an
 	// additional 3 life to cast" (Terror of the Peaks; targeting_life_tax.go).
 	payTargetingLifeTax(gs, seatIdx, item)
@@ -1502,6 +1499,12 @@ func CastSpell(gs *GameState, seatIdx int, card *Card, targets []Target) error {
 	// casualty additional costs below are out of phase-1 scope). Runs
 	// the registered checks. nil-receiver no-op when off.
 	gs.Legality.FinishCast(gs, legalityObs, item)
+
+	// "Whenever this creature becomes the target of a spell ..." printed
+	// triggers (targeted_ast_triggers.go) go on the stack once the
+	// announcement is complete and the validator has seen its targets: an
+	// Illusion's "sacrifice it" resolves above the spell, which fizzles.
+	fireTargetedASTTriggers(gs, item)
 
 	// CR §702.56 / §702.78 / §702.153 — cast-time ADDITIONAL costs that COPY
 	// the spell (replicate / conspire / casualty). These act on the StackItem

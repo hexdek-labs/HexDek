@@ -1394,7 +1394,7 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	if counterTargetsAnnounced {
 		markCreatureCounterTargets(item)
 	}
-	PushStackItem(gs, item)
+	pushStackItem(gs, item, false)
 	if counterTargetsAnnounced {
 		for _, target := range item.Targets {
 			fireAnnouncedTargetedTrigger(gs, seatIdx, target)
@@ -1404,6 +1404,14 @@ func ActivateAbility(gs *GameState, seatIdx int, perm *Permanent, abilityIdx int
 	// Ride-along legality validator: the activation is announced and on
 	// the stack with its costs paid. nil-receiver no-op when off.
 	gs.Legality.FinishActivation(gs, legalityObs, item)
+
+	// The announcement is complete: "becomes the target" triggers go on
+	// the stack now, after the validator has seen the announced targets.
+	// An Illusion's "sacrifice it" resolves above the ability, which then
+	// fizzles; fired inside the push, it ran before the validator and was
+	// reported as an illegal announced target (608.2c).
+	queueAnnouncedCrime(gs, item)
+	fireTargetedASTTriggers(gs, item)
 
 	// CR §702.21 — Ward triggers on abilities too, not just spells.
 	CheckWardOnTargeting(gs, item)
