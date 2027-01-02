@@ -3003,6 +3003,14 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 	}
 
 	gameengine.EnsureTypedPool(seat)
+	// Evaluated only when a sacrifice-for-mana ability is found (rare).
+	payoffKnown, payoffOut := false, false
+	outletUseful := func() bool {
+		if !payoffKnown {
+			payoffKnown, payoffOut = true, gameengine.SacrificeOutletUseful(gs, seatIdx)
+		}
+		return payoffOut
+	}
 	if availableMana < 0 {
 		availableMana = seat.Mana.Total()
 	}
@@ -3033,8 +3041,13 @@ func buildActivationOptionsWithMana(gs *gameengine.GameState, seatIdx int, phase
 				continue
 			}
 
-			// Skip mana abilities — they resolve inline, not through Hat.
-			if gameengine.IsManaAbility(perm, idx) {
+			// Skip mana abilities — they resolve inline, not through Hat —
+			// except a sacrifice outlet that makes mana while a payoff for
+			// creatures dying is out and a creature can come back or the
+			// drain is lethal (Phyrexian Altar with Zulaport Cutthroat and
+			// Gravecrawler): the sacrifice is the point (death_payoff.go).
+			if gameengine.IsManaAbility(perm, idx) &&
+				!(gameengine.SacrificeCreatureManaAbility(perm, idx) && outletUseful()) {
 				continue
 			}
 

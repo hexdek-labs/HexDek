@@ -9986,6 +9986,11 @@ func (h *YggdrasilHat) sacrificePreferenceScore(gs *gameengine.GameState, seatId
 	if strings.Contains(ot, "unearth") {
 		score += 3.5
 	}
+	// "You may cast this card from your graveyard" (Gravecrawler, Squee):
+	// it comes back to be sacrificed again.
+	if strings.Contains(ot, "cast this card from your graveyard") {
+		score += 3.5
+	}
 	if strings.Contains(ot, "escape") {
 		score += 3.0
 	}
